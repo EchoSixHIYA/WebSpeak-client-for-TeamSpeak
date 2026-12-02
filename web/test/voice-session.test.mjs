@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
 import { computed, effectScope, nextTick, ref } from "vue";
+import { encodeVoiceBatch } from "../../src/shared/voice-audio.ts";
 
 // Exercise the actual composable and shared wire parser. Only browser/network
 // boundaries are simulated; these tests make no claim about real audio quality.
@@ -1993,6 +1994,7 @@ test("session recovery resets compatibility diagnostics without mutating old sna
   assert.deepEqual(current.fallbackPlayback, {
     framesReceived: 0, framesDropped: 0, decodeErrors: 0,
     bufferTargetMs: 0, bufferResets: 0, maxBufferAheadMs: 0,
+    skippedFrames: 0, concealedFrames: 0, lateFrames: 0,
   });
   assert.equal(previous.fallbackPlayback.framesReceived, 2);
 });
@@ -2241,15 +2243,46 @@ test("adaptive profile from connected switches playback without requiring CFT tr
   const socket = await connect();
   socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive", audioJitterMaxMs: 300, audioUplinkCodecs: ["pcm"] });
   await nextTurn();
-  receiveAudio(socket);
+  for (let index = 0; index < 5; index++) receiveAudio(socket);
   const decoder = AudioDecoderStub.instances.at(-1);
   const initialGain = AudioContextStub.gains.at(-1);
   const chunks = Array.from({ length: 5 }, decodedChunk);
   for (const chunk of chunks) decoder.callbacks.output(chunk);
-  assert.deepEqual(AudioContextStub.sources.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140, 80]);
+  assert.deepEqual(AudioContextStub.sources.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140]);
   assert.equal(decoder.closed, 0);
   assert.equal(initialGain.disconnects, 0);
   assert.ok(chunks.every(chunk => chunk.closed === 1));
+});
+
+test("v3 negotiation sends audioCaps and plays one batched tunnel message", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300,
+  });
+  const caps = socket.messages.find(message => message?.type === "audioCaps");
+  assert.deepEqual(caps?.payload, { downlinkVersion: 3, maxFrameMs: 40, codecs: ["pcm"] });
+  socket.receive({ type: "audioConfig", downlinkVersion: 3, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  const decodersBefore = AudioDecoderStub.instances.length;
+  const packet = encodeVoiceBatch(1_000, [
+    { codec: 4, clientId: 7, seq: 1, data: new Uint8Array([1, 2, 3]) },
+    { codec: 4, clientId: 1, seq: 1, data: new Uint8Array([4, 5, 6]) },
+  ]);
+  assert.ok(packet);
+  socket.onmessage({ data: packet.buffer });
+  assert.equal(AudioDecoderStub.instances.length, decodersBefore + 1, "one batch creates one decoder for the remote speaker");
+});
+
+test("a 40 ms audioConfig changes the compatibility capture frame size", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive" });
+  await nextTurn();
+  socket.receive({ type: "audioConfig", downlinkVersion: 3, frameMs: 40, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  const sentBefore = socket.messages.length;
+  for (const processor of AudioContextStub.processors) {
+    processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(1_920).fill(0.2) } });
+  }
+  assert.ok(socket.messages.slice(sentBefore).some(message => message instanceof ArrayBuffer && message.byteLength === 3_840));
 });
 
 test("legacy playback stays within its 80 ms window and tears down the decoder on overflow", async () => {

@@ -37,8 +37,11 @@ const settings = object({
   voiceTurnUrls: value => value === undefined ? "" : text(value),
   hasVoiceTurnSecret: value => value === undefined ? false : boolean(value),
   voiceTurnTtlSeconds: value => value === undefined ? 21600 : number(value),
-  voiceOpusWs: value => value === undefined ? false : boolean(value),
+  voiceOpusWs: value => value === undefined ? true : boolean(value),
   voiceJitterMaxMs: value => value === undefined ? 300 : number(value),
+  voiceDownlinkFrameMs: value => value === undefined ? 20 : value === 20 || value === 40 ? value : invalid(),
+  voiceAssumeCloudflare: value => value === undefined ? false : boolean(value),
+  voiceAutoRelayRetry: value => value === undefined ? true : boolean(value),
   relayConfigured: boolean, relayEnabled: boolean, relayName: text, relayTarget: text, hasRelayToken: boolean,
   relayNodes: array(relayNode), internalPort: number, updatedAt: text,
 });

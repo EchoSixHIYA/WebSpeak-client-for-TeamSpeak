@@ -157,7 +157,7 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   assert.equal(original.voiceTurnUrls, "");
   assert.equal(original.hasVoiceTurnSecret, false);
   assert.equal(original.voiceTurnTtlSeconds, 21600);
-  assert.equal(original.voiceOpusWs, false);
+  assert.equal(original.voiceOpusWs, true);
   assert.equal(original.voiceJitterMaxMs, 300);
   const network = { webRtcPublicHost: " MEDIA.example.com ", webRtcIpv6Enabled: true, webRtcStunServer: "stun:stun.example.com" };
   const updated = await api.saveSettings({ ...withoutVoiceSettings(original), ...network });
@@ -239,6 +239,9 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
     voiceTurnTtlSeconds: 3600,
     voiceOpusWs: true,
     voiceJitterMaxMs: 200,
+    voiceDownlinkFrameMs: 40 as const,
+    voiceAssumeCloudflare: true,
+    voiceAutoRelayRetry: false,
   };
   const savedVoice = await api.saveSettings(voiceInput);
   assert.equal(savedVoice.settings.voiceProfile, "adaptive");
@@ -246,6 +249,9 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   assert.equal(savedVoice.settings.voiceTurnTtlSeconds, 3600);
   assert.equal(savedVoice.settings.voiceOpusWs, true);
   assert.equal(savedVoice.settings.voiceJitterMaxMs, 200);
+  assert.equal(savedVoice.settings.voiceDownlinkFrameMs, 40);
+  assert.equal(savedVoice.settings.voiceAssumeCloudflare, true);
+  assert.equal(savedVoice.settings.voiceAutoRelayRetry, false);
   assert.equal(JSON.stringify(savedVoice).includes("fixture-turn-shared-secret"), false, "the TURN secret must never be returned");
   const storedVoice = database.getSettings();
   assert.ok(storedVoice.voiceTurnSecretEncrypted, "stored TURN secret must not be plaintext or empty");
@@ -255,6 +261,9 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   assert.equal(voiceConfig.profile, "adaptive");
   assert.equal(voiceConfig.opusWebSocket, true);
   assert.equal(voiceConfig.jitterMaxMs, 200);
+  assert.equal(voiceConfig.downlinkFrameMs, 40);
+  assert.equal(voiceConfig.assumeCloudflare, true);
+  assert.equal(voiceConfig.autoRelayRetry, false);
   assert.deepEqual(voiceConfig.turnRest, {
     urls: ["turn:turn.example.com:3478", "turns:turn.example.com:5349?transport=tcp"],
     secret: "fixture-turn-shared-secret",

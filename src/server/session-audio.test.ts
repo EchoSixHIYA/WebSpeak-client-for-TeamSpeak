@@ -285,3 +285,45 @@ test("invalid SDK speaker IDs and codecs cannot throw while packing the header",
   assert.equal(f.audio.egressDroppedFrames, 6);
   assert.equal(f.packets.length, 0);
 });
+
+test("a 40 ms PCM frame is split into two TeamSpeak frames and costs two rate tokens", () => {
+  const f = fixture();
+  f.transport.receivePcm(Buffer.alloc(3_840));
+  assert.equal(f.encoded.length, 2);
+  assert.deepEqual(f.forwarded.map(entry => entry.codec), [4, 4]);
+  assert.equal(f.audio.ingressPcmFrames, 2);
+  for (let index = 0; index < 24; index++) f.state.now = 20 + index * 20;
+  for (let index = 0; index < 24; index++) f.transport.receivePcm(Buffer.alloc(3_840));
+  assert.equal(f.audio.ingressDroppedFrames, 0, "40 ms frames consume their two tokens without exceeding the budget");
+});
+
+test("a v3 client gets one batched packet per audio tick instead of one message per speaker", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  f.transport.setDownlinkBatch(20);
+  f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([1, 2]) });
+  f.transport.receiveTeamSpeak({ clientId: 3, codec: 5, data: Buffer.from([3]) });
+  f.transport.receiveTeamSpeak({ clientId: 4, codec: 4, data: Buffer.from([4]) });
+  assert.equal(f.packets.length, 0, "no immediate small messages after negotiation");
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 1);
+  assert.equal(f.packets[0]![0], 0xf3);
+  assert.equal(f.audio.egressFrames, 3, "flow counters still count frames, not batches");
+  assert.equal(f.audio.downlinkBatchMessages, 1);
+  assert.equal(f.audio.downlinkBatchEntries, 3);
+});
+
+test("a 40 ms v3 negotiation holds a batch for two 20 ms frames", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  f.transport.setDownlinkBatch(40);
+  f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([1]) });
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 0);
+  f.state.now = 40;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 1);
+  assert.equal(f.audio.downlinkBatchEntries, 1);
+});

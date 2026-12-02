@@ -15,6 +15,7 @@ export interface ClientCommandPayloads {
   setMemberVolume: { clientId: number; volume: number };
   latencyProbe: { sequence: string };
   audioStatsProbe: { sequence: string };
+  audioCaps: { downlinkVersion: 3; maxFrameMs: 20 | 40; codecs: ("pcm" | "opus")[] };
 }
 
 export type ClientCommandType = keyof ClientCommandPayloads;
@@ -37,7 +38,7 @@ export function parseClientCommand(raw: string): ClientCommandResult {
   if (value.requestId !== undefined && (typeof value.requestId !== "string" || value.requestId.length > 64)) {
     return { error: { code: "INVALID_REQUEST_ID", message: "请求标识无效" } };
   }
-  const supportedTypes = new Set(["createInvite", "switchChannel", "moveClient", "sendTextMessage", "sendServerMessage", "sendPrivateMessage", "poke", "setAway", "setWhisperTargets", "setWhisperActive", "setMicrophoneMuted", "setAccompanimentActive", "setMemberVolume", "latencyProbe", "audioStatsProbe"]);
+  const supportedTypes = new Set(["createInvite", "switchChannel", "moveClient", "sendTextMessage", "sendServerMessage", "sendPrivateMessage", "poke", "setAway", "setWhisperTargets", "setWhisperActive", "setMicrophoneMuted", "setAccompanimentActive", "setMemberVolume", "latencyProbe", "audioStatsProbe", "audioCaps"]);
   if (!supportedTypes.has(value.type)) {
     return { error: { code: "UNKNOWN_MESSAGE_TYPE", message: "不支持的消息类型" } };
   }
@@ -109,6 +110,16 @@ export function parseClientCommand(raw: string): ClientCommandResult {
   }
   if (value.type === "latencyProbe" && (typeof value.payload.sequence !== "string" || value.payload.sequence.length > 64)) {
     return { error: { code: "INVALID_LATENCY_PROBE", message: "延迟探测标识无效" } };
+  }
+  if (value.type === "audioCaps") {
+    const payload = value.payload;
+    const codecs = payload.codecs;
+    if (payload.downlinkVersion !== 3 || (payload.maxFrameMs !== 20 && payload.maxFrameMs !== 40)
+      || !Array.isArray(codecs) || codecs.length < 1 || codecs.length > 2
+      || codecs.some(codec => codec !== "pcm" && codec !== "opus")
+      || new Set(codecs).size !== codecs.length) {
+      return { error: { code: "INVALID_AUDIO_CAPS", message: "音频能力声明无效" } };
+    }
   }
   return {
     type: value.type as ClientCommand["type"],

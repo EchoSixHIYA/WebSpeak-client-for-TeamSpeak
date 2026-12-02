@@ -24,6 +24,7 @@ const samples: Record<ServerMessage["type"], ServerMessage> = {
   serverEvent: { type: "serverEvent", event },
   channelSwitched: { type: "channelSwitched", channelId: "1" },
   audioStats: { type: "audioStats", sequence: "probe", stats: parseVoiceAudioBridgeStats({})! },
+  audioConfig: { type: "audioConfig", downlinkVersion: 3, frameMs: 20, uplinkCodecs: ["pcm", "opus"], jitterMaxMs: 300 },
   latencyPong: { type: "latencyPong", sequence: "legacy", teamSpeakLatencyMs: null, teamSpeakReachable: false, teamSpeakErrorCode: "TIMEOUT" },
   disconnected: { type: "disconnected", recoverable: false },
   reconnecting: { type: "reconnecting", attempt: 2, delayMs: 1_000 },

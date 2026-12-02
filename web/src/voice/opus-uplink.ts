@@ -38,8 +38,8 @@ const OPUS_CONFIG: AudioEncoderConfig = {
   opus: {
     frameDuration: FRAME_DURATION_US,
     complexity: 5,
-    packetlossperc: 0,
-    useinbandfec: false,
+    packetlossperc: 10,
+    useinbandfec: true,
     usedtx: false,
   },
 };

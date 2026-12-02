@@ -13,6 +13,7 @@ test("all command payloads preserve request IDs through the shared parser", () =
     setWhisperTargets: { targetIds: [2, 3] }, setWhisperActive: { active: true },
     setMicrophoneMuted: { muted: false }, setAccompanimentActive: { active: true },
     setMemberVolume: { clientId: 2, volume: 0 }, latencyProbe: { sequence: "old" }, audioStatsProbe: { sequence: "new" },
+    audioCaps: { downlinkVersion: 3, maxFrameMs: 40, codecs: ["pcm", "opus"] },
   };
   for (const [type, payload] of Object.entries(payloads)) {
     const command = { type, payload, requestId: "request-1" };

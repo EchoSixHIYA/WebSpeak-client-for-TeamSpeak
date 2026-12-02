@@ -15,10 +15,12 @@ export type { AudioPermission, BrowserVoiceAudioStats, VoiceAudioStatusSample } 
 import type { SinkAudioElement } from "../voice/webrtc-playback.js";
 import { createScreenShareController } from "../voice/screen-share.js";
 import type { VoiceIceServer, VoiceIceTransportPolicy } from "../../../src/shared/voice-ice.js";
+import { hasVoiceTurnServer } from "../../../src/shared/voice-ice.js";
 import { createOpusUplink } from "../voice/opus-uplink.js";
 import { requestMediaBeforeAudioResume } from "../services/microphone-start.js";
 export type { ScreenShareOutputSettings, ScreenShareCaptureStats, ScreenSharePeerStats, ScreenShareWebRtcStats } from "../voice/screen-share.js";
 import { parseServerMessage } from "../../../src/shared/server-messages.js";
+import { decodeVoiceBatch, VOICE_BATCH_TAG } from "../../../src/shared/voice-audio.js";
 import type { ChatMessage } from "../../../src/shared/voice-models.js";
 import type { ClientCommandPayloads, ClientCommandType } from "../../../src/shared/client-commands.js";
 export type { ScreenShareStreamDescription as ScreenShareStream, ScreenShareViewerDescription as ScreenShareViewer, ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
@@ -333,16 +335,18 @@ export function useVoiceWebSocket() {
   const whisperActive = ref(false);
   const speakingTimers = new Map<number, ReturnType<typeof setTimeout>>();
   const SPEAKING_HOLD_MS = 360;
-  const AUDIO_FRAME_SAMPLES = 960;
-  const AUDIO_FRAME_BYTES = AUDIO_FRAME_SAMPLES * 2;
+  const AUDIO_FRAME_SAMPLES_20 = 960;
+  const AUDIO_FRAME_BYTES_20 = AUDIO_FRAME_SAMPLES_20 * 2;
+  let audioFrameSamples = AUDIO_FRAME_SAMPLES_20;
+  let audioFrameBytes = AUDIO_FRAME_BYTES_20;
   const LEGACY_AUDIO_BUFFERED_FRAMES = 10;
   const ADAPTIVE_AUDIO_BUFFERED_FRAMES = 15;
   let maxAudioBufferedFrames = LEGACY_AUDIO_BUFFERED_FRAMES;
-  let maxAudioBufferedBytes = AUDIO_FRAME_BYTES * maxAudioBufferedFrames;
+  let maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
   const MAX_OPUS_BUFFERED_BYTES = 4_096;
   let voiceProfile: "legacy" | "adaptive" = "legacy";
   let audioJitterMaxMs = 80;
-  let audioFrameVersion = 1;
+  let audioFrameMs: 20 | 40 = 20;
   let audioUplinkCodecs: ("pcm" | "opus")[] = ["pcm"];
   const remotePlayback = createRemotePlayback({
     getContext: getAudioCtx,
@@ -357,6 +361,10 @@ export function useVoiceWebSocket() {
   let webRtcFailed = false;
   let voiceIceServers: VoiceIceServer[] = [];
   let voiceIceTransportPolicy: VoiceIceTransportPolicy = "all";
+  let voiceIceTransportPolicyBase: VoiceIceTransportPolicy = "all";
+  let voiceAutoRelayRetry = true;
+  let webRtcRetryCount = 0;
+  let webRtcRetryTimer: number | null = null;
   const webrtc = createWebRtcTransport({
     stunServer: () => webRtcStunServer,
     iceServers: () => voiceIceServers,
@@ -376,12 +384,19 @@ export function useVoiceWebSocket() {
       else if (state.tsClientId) clearSpeaking(state.tsClientId);
     },
     onReady() {
-      const switchingFromCompatibility = webRtcFailed;
+      // An automatic relay retry succeeds while `webRtcFailed` is still false;
+      // compatibility playback has been running during the retry and must be
+      // stopped here as well, or WebRTC and WebSocket audio would mix.
+      const switchingFromCompatibility = webRtcFailed || webRtcRetryCount > 0;
       webRtcFailed = false;
       state.webrtcReconnecting = false;
+      webRtcRetryCount = 0;
+      if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+      webRtcRetryTimer = null;
       stopCaptureGraph();
       if (switchingFromCompatibility) remotePlayback.clearAll();
       clearAudioNotice("WEBRTC_FAILED");
+      clearAudioNotice("WEBRTC_RETRYING");
       sessionTrace.record("webrtc.media", { state: "active" });
       syncWebRtcMemberVolumes();
     },
@@ -392,12 +407,46 @@ export function useVoiceWebSocket() {
     async onFailure(reason, isCurrent) {
       if (!isCurrent()) return;
       const switchingFromWebRtc = !webRtcFailed;
-      webRtcFailed = true;
-      state.webrtcReconnecting = false;
       const code = safeClientErrorCode(reason) || "WEBRTC_UNAVAILABLE";
       sessionTrace.record("webrtc.failed", { code });
       if (switchingFromWebRtc) remotePlayback.clearAll();
       resumeCompatibilityCapture();
+      // Direct UDP through a tunnel often fails without an ICE failure event
+      // that names the cause. If a TURN server is configured, make one
+      // automatic relay-only attempt while compatibility audio keeps playing.
+      if (!webRtcFailed && webRtcRetryCount < 1 && voiceAutoRelayRetry
+        && voiceIceTransportPolicy !== "relay" && hasVoiceTurnServer(voiceIceServers)) {
+        webRtcRetryCount++;
+        voiceIceTransportPolicy = "relay";
+        state.webrtcReconnecting = true;
+        setAudioNotice("WEBRTC_RETRYING", "实时语音直连失败，正在通过 TURN 中继重试；兼容音频会继续播放");
+        sessionTrace.record("webrtc.relay-retry", { code });
+        if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+        webRtcRetryTimer = window.setTimeout(() => {
+          webRtcRetryTimer = null;
+          const socket = ws.value;
+          if (!state.connected || !socket || socket.readyState !== WebSocket.OPEN) return;
+          void startWebRtcTransport(voiceConnection.generation, socket).catch(error => {
+            state.webrtcReconnecting = false;
+            if (!state.connected) return;
+            // `webrtc.start` can reject before it ever reports onFailure
+            // (microphone permission, missing device, ICE setup). Without
+            // settling the retry state here the banner would stay on
+            // "retrying" forever while compatibility audio keeps playing.
+            webRtcFailed = true;
+            clearAudioNotice("WEBRTC_RETRYING");
+            const retryCode = safeClientErrorCode(error) || "WEBRTC_UNAVAILABLE";
+            setAudioNotice("WEBRTC_FAILED", webRtcFailureMessage(retryCode));
+            setMicrophoneError(error);
+          });
+        }, 3_000);
+        return;
+      }
+      webRtcFailed = true;
+      state.webrtcReconnecting = false;
+      if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+      webRtcRetryTimer = null;
+      clearAudioNotice("WEBRTC_RETRYING");
       setAudioNotice("WEBRTC_FAILED", webRtcFailureMessage(code));
     },
     playback: {
@@ -752,9 +801,9 @@ export function useVoiceWebSocket() {
     accumLen = need;
 
     let offset = 0;
-    while (offset + AUDIO_FRAME_SAMPLES <= accumLen && socket.readyState === WebSocket.OPEN && socket.bufferedAmount <= maxAudioBufferedBytes) {
-      socket.send(accumBuf.slice(offset, offset + AUDIO_FRAME_SAMPLES).buffer);
-      offset += AUDIO_FRAME_SAMPLES;
+    while (offset + audioFrameSamples <= accumLen && socket.readyState === WebSocket.OPEN && socket.bufferedAmount <= maxAudioBufferedBytes) {
+      socket.send(accumBuf.slice(offset, offset + audioFrameSamples).buffer);
+      offset += audioFrameSamples;
     }
     if (offset > 0) markSpeaking(state.tsClientId);
     accumLen -= offset;
@@ -1136,6 +1185,11 @@ export function useVoiceWebSocket() {
     microphoneTest.dispose();
     audioDiagnostics.reset();
     commands.clear(new Error("语音连接已关闭"));
+    if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+    webRtcRetryTimer = null;
+    webRtcRetryCount = 0;
+    voiceAutoRelayRetry = true;
+    voiceIceTransportPolicyBase = "all";
     screenShare.stopTransport(sendScreenStop);
     webrtc.stop();
     remotePlayback.clearAll();
@@ -1146,9 +1200,11 @@ export function useVoiceWebSocket() {
     voiceIceTransportPolicy = "all";
     voiceProfile = "legacy";
     maxAudioBufferedFrames = LEGACY_AUDIO_BUFFERED_FRAMES;
-    maxAudioBufferedBytes = AUDIO_FRAME_BYTES * maxAudioBufferedFrames;
+    audioFrameSamples = AUDIO_FRAME_SAMPLES_20;
+    audioFrameBytes = AUDIO_FRAME_BYTES_20;
+    maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
     audioJitterMaxMs = 80;
-    audioFrameVersion = 1;
+    audioFrameMs = 20;
     audioUplinkCodecs = ["pcm"];
     opusUplink.disable();
     opusStreamOpen = false;
@@ -1195,13 +1251,28 @@ export function useVoiceWebSocket() {
         webRtcStunServer = msg.webRtcStunServer ?? "";
         voiceIceServers = msg.voiceIceServers ?? [];
         voiceIceTransportPolicy = msg.voiceIceTransportPolicy ?? "all";
+        voiceIceTransportPolicyBase = voiceIceTransportPolicy;
+        voiceAutoRelayRetry = msg.voiceRelayAutoRetry !== false;
+        webRtcRetryCount = 0;
+        if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+        webRtcRetryTimer = null;
+        clearAudioNotice("WEBRTC_RETRYING");
         voiceProfile = msg.voiceProfile ?? "legacy";
         const adaptiveProfile = voiceProfile === "adaptive";
         maxAudioBufferedFrames = adaptiveProfile ? ADAPTIVE_AUDIO_BUFFERED_FRAMES : LEGACY_AUDIO_BUFFERED_FRAMES;
-        maxAudioBufferedBytes = AUDIO_FRAME_BYTES * maxAudioBufferedFrames;
+        audioFrameSamples = AUDIO_FRAME_SAMPLES_20;
+        audioFrameBytes = AUDIO_FRAME_BYTES_20;
+        maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
         audioJitterMaxMs = adaptiveProfile ? (msg.audioJitterMaxMs ?? 300) : 80;
-        audioFrameVersion = msg.audioFrameVersion ?? 1;
+        audioFrameMs = 20;
         audioUplinkCodecs = adaptiveProfile ? (msg.audioUplinkCodecs ?? ["pcm"]) : ["pcm"];
+        if (adaptiveProfile && msg.audioDownlinkVersions?.includes(3)) {
+          sendCmd("audioCaps", {
+            downlinkVersion: 3,
+            maxFrameMs: 40,
+            codecs: audioUplinkCodecs.includes("opus") ? ["pcm", "opus"] : ["pcm"],
+          });
+        }
         if (adaptiveProfile && audioUplinkCodecs.includes("opus")) {
           void opusUplink.init().then(active => sessionTrace.record("audio.opus", { state: active ? "active" : "pcm-fallback" }));
         } else {
@@ -1234,6 +1305,15 @@ export function useVoiceWebSocket() {
         state.error = "";
         state.errorCode = "";
         break;
+      case "audioConfig": {
+        audioFrameMs = msg.frameMs === 40 ? 40 : 20;
+        audioFrameSamples = audioFrameMs * 48;
+        audioFrameBytes = audioFrameSamples * 2;
+        maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
+        audioJitterMaxMs = msg.jitterMaxMs;
+        audioUplinkCodecs = msg.uplinkCodecs;
+        break;
+      }
       case "audioStats": {
         const sequence = typeof msg.sequence === "string" ? msg.sequence : "";
         audioDiagnostics.receive(sequence, msg.stats);
@@ -1336,6 +1416,27 @@ export function useVoiceWebSocket() {
     if (webRtcCarriesAudio()) return;
     if (data.length < 4) {
       audioDiagnostics.count("framesDropped");
+      return;
+    }
+    if (data[0] === VOICE_BATCH_TAG) {
+      const batch = decodeVoiceBatch(data);
+      if (!batch) {
+        audioDiagnostics.count("framesDropped");
+        return;
+      }
+      for (const entry of batch.entries) {
+        if (entry.clientId === state.tsClientId) continue;
+        if (entry.codec !== 4 && entry.codec !== 5) {
+          audioDiagnostics.count("framesDropped");
+          continue;
+        }
+        audioDiagnostics.count("framesReceived");
+        markSpeaking(entry.clientId);
+        remotePlayback.play(entry.clientId, entry.codec, entry.data, {
+          audioStartMs: batch.audioStartMs,
+          seq: entry.seq,
+        });
+      }
       return;
     }
     const clientId = (data[1] << 8) | data[2];
@@ -1469,6 +1570,12 @@ export function useVoiceWebSocket() {
     }
     const sequence = voiceConnection.generation;
     state.webrtcReconnecting = true;
+    // A manual retry starts from the configured policy (direct first) instead
+    // of inheriting the previous automatic relay attempt.
+    voiceIceTransportPolicy = voiceIceTransportPolicyBase;
+    webRtcRetryCount = 0;
+    if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+    webRtcRetryTimer = null;
     clearMicrophoneError();
     if (webRtcFailed) resumeCompatibilityCapture();
     try {

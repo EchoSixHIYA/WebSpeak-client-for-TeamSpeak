@@ -232,6 +232,12 @@ function localizedAudioNotice(code: string, message: string) {
     ? message.match(/错误代码：([A-Z0-9_-]{1,64})/)?.[1] ?? normalizedCode
     : normalizedCode;
   const messages: Record<string, { en: string; de: string; ru: string; ja: string }> = {
+    WEBRTC_RETRYING: {
+      en: "The direct WebRTC path failed; retrying through TURN in a few seconds. Compatibility audio keeps playing",
+      de: "Der direkte WebRTC-Weg ist fehlgeschlagen; in wenigen Sekunden wird über TURN erneut versucht. Kompatibilitätsaudio läuft weiter",
+      ru: "Прямой путь WebRTC не удался; через несколько секунд будет выполнена повторная попытка через TURN. Совместимое аудио продолжает работать",
+      ja: "WebRTC の直接経路に失敗しました。数秒後に TURN 経由で再試行します。互換オーディオは継続します",
+    },
     WEBRTC_FAILED: {
       en: `WebRTC realtime voice is unavailable (error code: ${webRtcReason}). Compatibility audio (PCM/Opus over WebSocket) is active to keep this voice session working; use “Reconnect WebRTC” to try again`,
       de: `Echtzeitstimme über WebRTC ist nicht verfügbar (Fehlercode: ${webRtcReason}). Der kompatible Audioweg (PCM/Opus über WebSocket) ist aktiv, damit diese Sprachsitzung bestehen bleibt; klicke auf „WebRTC neu verbinden“, um es erneut zu versuchen`,
