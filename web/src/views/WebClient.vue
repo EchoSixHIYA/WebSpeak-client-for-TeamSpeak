@@ -1060,7 +1060,7 @@ const {
   pokeNotifications,
   microphoneMuted,
   noiseSuppressionEnabled,
-  noiseSuppressionLevel,
+  noiseSuppressionMode,
   inputVolume,
   outputVolume,
   outputMuted,
@@ -1073,17 +1073,19 @@ const {
   outputDeviceSupported,
   audioPermission,
   audioContextState,
+  microphoneProcessing,
   identityMaterial,
   micLevel,
   microphoneTestActive,
   testAudioUrl,
+  testAudioDryUrl,
   speakingIds,
   volumes,
   whisperTargetIds,
   whisperActive,
   setVolume,
   setInputVolume,
-  setNoiseSuppressionLevel,
+  setNoiseSuppressionMode,
   setOutputVolume,
   toggleOutputMute,
   setVoxThreshold,
@@ -1279,7 +1281,7 @@ const skinHomeFeatures = computed(() => {
 const audioControls = useWebClientAudioControls({
   settingsOpen,
   microphoneMuted,
-  noiseSuppressionLevel,
+  noiseSuppressionMode,
   inputVolume,
   voxThreshold,
   notificationVolume,
@@ -1290,7 +1292,7 @@ const audioControls = useWebClientAudioControls({
   whisperTargetIds,
   prepareInputDevices,
   setInputVolume,
-  setNoiseSuppressionLevel,
+  setNoiseSuppressionMode,
   setOutputVolume,
   setVoxThreshold,
   setNotificationVolume,
@@ -1314,7 +1316,7 @@ function reconnectMobile(): void {
   reconnectNow();
 }
 const { toggleMicrophone, stopWhisperTalk } = audioControls;
-const audioDockState = { microphoneMuted, inputVolume, outputVolume, outputMuted, noiseSuppressionLevel, accompanimentActive };
+const audioDockState = { microphoneMuted, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive };
 const audioSettingsState = {
   inputDevices,
   outputDevices,
@@ -1323,8 +1325,9 @@ const audioSettingsState = {
   outputDeviceSupported,
   audioPermission,
   audioContextState,
+  microphoneProcessing,
   microphoneMuted,
-  noiseSuppressionLevel,
+  noiseSuppressionMode,
   inputVolume,
   outputVolume,
   voxThreshold,
@@ -1332,6 +1335,7 @@ const audioSettingsState = {
   micLevel,
   microphoneTestActive,
   testAudioUrl,
+  testAudioDryUrl,
 };
 
 

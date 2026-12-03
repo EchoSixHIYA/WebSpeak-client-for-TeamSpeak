@@ -1,13 +1,22 @@
-import { RnnoiseWorkletNode, loadRnnoise } from "@sapphi-red/web-noise-suppressor";
+import { GtcrnWorkletNode, RnnoiseWorkletNode, loadGtcrn, loadRnnoise } from "@sapphi-red/web-noise-suppressor";
+import gtcrnWasmUrl from "@sapphi-red/web-noise-suppressor/gtcrn.wasm?url";
+import gtcrnWorkletUrl from "@sapphi-red/web-noise-suppressor/gtcrnWorklet.js?url";
 import rnnoiseSimdWasmUrl from "@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url";
 import rnnoiseWasmUrl from "@sapphi-red/web-noise-suppressor/rnnoise.wasm?url";
 import rnnoiseWorkletUrl from "@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js?url";
+import { isNeuralDenoiseEngine, type DenoiseEngine, type DenoiseFallback, type DenoisePlan } from "./noise-suppression.js";
 
 export interface MicrophoneProcessingSettings {
   echoCancellation: boolean | null;
   noiseSuppression: boolean | null;
   autoGainControl: boolean | null;
-  rnnoise: boolean | null;
+  /** Engine that actually ran, after capability/load fallbacks. */
+  engine: DenoiseEngine;
+  /** Engine the user asked for before fallbacks. */
+  requestedEngine: DenoiseEngine;
+  fallback: DenoiseFallback;
+  /** The browser ignored `noiseSuppression:false`; model and browser NS may stack. */
+  warning: "browser-ns-active" | null;
 }
 
 export interface MicrophoneCapture {
@@ -22,18 +31,24 @@ export interface MicrophoneCapture {
 interface CaptureOptions {
   context: AudioContext;
   stream: MediaStream;
-  rnnoiseEnabled: boolean;
+  plan: DenoisePlan;
   volume: number;
   signal: AbortSignal;
   assertCurrent(): void;
   onSamples(input: Float32Array, rms?: number): void;
 }
 
+// A single high-pass before the neural model removes rumble the model would
+// otherwise have to separate from speech. Chrome's APM uses the same corner.
+const DENOISE_HIGHPASS_HZ = 80;
+
 // Each prepared graph owns its stream and nodes. It cannot publish PCM before
 // activation, and aborting preparation never touches the currently live graph.
 export function createMicrophoneCaptureFactory() {
   const modules = new WeakMap<AudioContext, Map<string, Promise<void>>>();
-  let wasmPromise: Promise<ArrayBuffer> | null = null;
+  let rnnoiseWasmPromise: Promise<ArrayBuffer> | null = null;
+  let gtcrnWasmPromise: Promise<ArrayBuffer> | null = null;
+
   function loadModule(ctx: AudioContext, url: string): Promise<void> {
     let cache = modules.get(ctx);
     if (!cache) { cache = new Map(); modules.set(ctx, cache); }
@@ -49,10 +64,44 @@ export function createMicrophoneCaptureFactory() {
     return pending;
   }
 
+  function loadWasm(engine: "rnnoise" | "gtcrn"): Promise<ArrayBuffer> {
+    if (engine === "gtcrn") {
+      if (!gtcrnWasmPromise) {
+        gtcrnWasmPromise = loadGtcrn({ url: gtcrnWasmUrl }).catch(error => {
+          gtcrnWasmPromise = null;
+          throw error;
+        });
+      }
+      return gtcrnWasmPromise;
+    }
+    if (!rnnoiseWasmPromise) {
+      rnnoiseWasmPromise = loadRnnoise({ url: rnnoiseWasmUrl, simdUrl: rnnoiseSimdWasmUrl }).catch(error => {
+        rnnoiseWasmPromise = null;
+        throw error;
+      });
+    }
+    return rnnoiseWasmPromise;
+  }
+
+  function engineWorkletUrl(engine: "rnnoise" | "gtcrn"): string {
+    return engine === "gtcrn" ? gtcrnWorkletUrl : rnnoiseWorkletUrl;
+  }
+
+  /**
+   * Load WASM and the AudioWorklet module before getUserMedia. This lets the
+   * capture path request `noiseSuppression:false` only when the model is really
+   * available, without re-acquiring the microphone for a fallback.
+   */
+  async function preload(ctx: AudioContext, engine: DenoiseEngine): Promise<void> {
+    if (!isNeuralDenoiseEngine(engine)) return;
+    await Promise.all([loadWasm(engine), loadModule(ctx, engineWorkletUrl(engine))]);
+  }
+
   async function prepare(options: CaptureOptions): Promise<MicrophoneCapture> {
     const { context: ctx, stream, assertCurrent } = options;
     let source: MediaStreamAudioSourceNode | null = null;
-    let denoiser: RnnoiseWorkletNode | null = null;
+    let highpass: BiquadFilterNode | null = null;
+    let denoiser: RnnoiseWorkletNode | GtcrnWorkletNode | null = null;
     let destination: MediaStreamAudioDestinationNode | null = null;
     let gain: GainNode | null = null;
     let silent: GainNode | null = null;
@@ -61,6 +110,9 @@ export function createMicrophoneCaptureFactory() {
     let active = false;
     let captureConnected = false;
     let disposed = false;
+    const requestedEngine = options.plan.engine;
+    let activeEngine: DenoiseEngine = requestedEngine === "browser" ? "browser" : requestedEngine === "off" ? "off" : "off";
+    let fallback: DenoiseFallback = options.plan.fallback;
     const clean = (operation: () => void) => { try { operation(); } catch { /* release the other resources too */ } };
     function stopCapture() {
       active = false;
@@ -77,6 +129,7 @@ export function createMicrophoneCaptureFactory() {
       stopCapture();
       if (worklet) clean(() => worklet!.port.close());
       if (denoiser) { clean(() => denoiser!.destroy()); clean(() => denoiser!.disconnect()); }
+      if (highpass) clean(() => highpass!.disconnect());
       if (source) clean(() => source!.disconnect());
       if (destination) {
         clean(() => destination!.disconnect());
@@ -95,21 +148,34 @@ export function createMicrophoneCaptureFactory() {
       const settings = track.getSettings();
       source = ctx.createMediaStreamSource(stream);
       const supportsWorklet = typeof AudioWorkletNode !== "undefined" && Boolean(ctx.audioWorklet);
-      if (options.rnnoiseEnabled && supportsWorklet) {
+      if (isNeuralDenoiseEngine(requestedEngine) && supportsWorklet) {
         try {
-          if (!wasmPromise) wasmPromise = loadRnnoise({ url: rnnoiseWasmUrl, simdUrl: rnnoiseSimdWasmUrl }).catch(error => {
-            wasmPromise = null;
-            throw error;
-          });
-          const [wasmBinary] = await Promise.all([wasmPromise, loadModule(ctx, rnnoiseWorkletUrl)]);
+          const [wasmBinary] = await Promise.all([
+            loadWasm(requestedEngine),
+            loadModule(ctx, engineWorkletUrl(requestedEngine)),
+          ]);
           assertCurrent();
-          denoiser = new RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary });
+          denoiser = requestedEngine === "gtcrn"
+            ? new GtcrnWorkletNode(ctx, { maxChannels: 1, wasmBinary })
+            : new RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary });
+          activeEngine = requestedEngine;
         } catch {
-          assertCurrent(); // RNNoise is optional; cancellation is not a fallback.
+          assertCurrent(); // A model failure must not consume cancellation as a fallback.
+          denoiser = null;
+          activeEngine = "off";
+          fallback = "load-failed";
         }
       }
-      const processedSource = denoiser ?? source;
-      if (denoiser) source.connect(denoiser);
+      let processedSource: AudioNode = source;
+      if (denoiser) {
+        highpass = ctx.createBiquadFilter();
+        highpass.type = "highpass";
+        highpass.frequency.value = DENOISE_HIGHPASS_HZ;
+        highpass.Q.value = Math.SQRT1_2;
+        source.connect(highpass);
+        highpass.connect(denoiser);
+        processedSource = denoiser;
+      }
       destination = ctx.createMediaStreamDestination();
       destination.channelCount = 1;
       destination.channelCountMode = "explicit";
@@ -152,7 +218,10 @@ export function createMicrophoneCaptureFactory() {
           echoCancellation: typeof settings.echoCancellation === "boolean" ? settings.echoCancellation : null,
           noiseSuppression: typeof settings.noiseSuppression === "boolean" ? settings.noiseSuppression : null,
           autoGainControl: typeof settings.autoGainControl === "boolean" ? settings.autoGainControl : null,
-          rnnoise: Boolean(denoiser),
+          engine: activeEngine,
+          requestedEngine: options.plan.mode,
+          fallback,
+          warning: isNeuralDenoiseEngine(activeEngine) && settings.noiseSuppression === true ? "browser-ns-active" : null,
         },
         activate() {
           if (disposed || !(worklet || script)) return;
@@ -176,5 +245,5 @@ export function createMicrophoneCaptureFactory() {
       options.signal.removeEventListener("abort", dispose);
     }
   }
-  return { prepare };
+  return { prepare, preload };
 }

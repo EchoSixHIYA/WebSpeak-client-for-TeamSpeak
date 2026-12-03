@@ -64,10 +64,20 @@ class RecorderStub {
   state = "inactive";
   mimeType = "audio/webm";
   stops = 0;
+  finished = false;
   constructor(stream) { this.stream = stream; RecorderStub.instances.push(this); }
   start() { if (RecorderStub.failStart) throw new Error("Recorder start failed"); this.state = "recording"; }
   stop() { this.stops++; this.state = "inactive"; }
-  finish() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["audio"]) }); this.onstop?.(); }
+  finish() {
+    // A/B tests start two recorders; finishing simulates both stopping together.
+    for (const recorder of RecorderStub.instances) {
+      if (recorder.finished) continue;
+      recorder.finished = true;
+      recorder.state = "inactive";
+      recorder.ondataavailable?.({ data: new Blob(["audio"]) });
+      recorder.onstop?.();
+    }
+  }
 }
 function decodedChunk() {
   return { sampleRate: 48000, numberOfChannels: 1, numberOfFrames: 960, closed: 0, copyTo() {}, close() { this.closed++; } };
@@ -2331,7 +2341,7 @@ test("a replacement microphone test stops the old recorder and ignores its late 
   const currentUrl = voice.testAudioUrl.value;
   old.finish();
   assert.equal(voice.testAudioUrl.value, currentUrl);
-  assert.equal(created.length, 1);
+  assert.equal(created.length, 2, "denoised and dry takes each produce one URL");
 });
 
 test("an old microphone test permission failure cannot stop a new recording", async () => {
@@ -2371,9 +2381,11 @@ test("a naturally finished microphone recording clears active state and standalo
   assert.equal(voice.microphoneTestActive.value, false);
   assert.equal(recorder.stream.track.readyState, "ended");
   assert.equal(voice.testAudioUrl.value, "blob:finished");
+  assert.equal(voice.testAudioDryUrl.value, "blob:finished");
   voice.disconnect();
-  assert.deepEqual(revoked, ["blob:finished"]);
+  assert.deepEqual(revoked, ["blob:finished", "blob:finished"]);
   assert.equal(voice.testAudioUrl.value, "");
+  assert.equal(voice.testAudioDryUrl.value, "");
 });
 
 test("recorder startup failure releases standalone microphone capture", async () => {
@@ -2580,8 +2592,36 @@ test("a failed noise suppression change restores its setting and preserves WebRT
   await voice.setNoiseSuppressionEnabled(false);
   assert.notEqual(peer.connectionState, "closed");
   assert.equal(voice.noiseSuppressionEnabled.value, true);
+  assert.equal(voice.noiseSuppressionMode.value, "gtcrn", "a failed change restores the committed engine");
   assert.equal(initial.track.readyState, "live");
   assert.notEqual(voice.state.microphoneErrorCode, "");
+});
+
+test("the default denoise mode reports a browser fallback when AudioWorklet is unavailable", async () => {
+  const getUserMedia = navigator.mediaDevices.getUserMedia;
+  let lastConstraints;
+  navigator.mediaDevices.getUserMedia = async constraints => { lastConstraints = constraints; return getUserMedia(constraints); };
+  await connectWebRtc();
+  assert.equal(voice.noiseSuppressionMode.value, "gtcrn");
+  assert.equal(voice.microphoneProcessing.requestedEngine, "gtcrn");
+  assert.equal(voice.microphoneProcessing.engine, "browser");
+  assert.equal(voice.microphoneProcessing.fallback, "no-worklet");
+  assert.equal(lastConstraints.audio.noiseSuppression, true, "the fallback must still ask for browser denoising");
+});
+
+test("browser and off modes request the matching native constraint without a model", async () => {
+  const getUserMedia = navigator.mediaDevices.getUserMedia;
+  let lastConstraints;
+  navigator.mediaDevices.getUserMedia = async constraints => { lastConstraints = constraints; return getUserMedia(constraints); };
+  await connectWebRtc();
+  await voice.setNoiseSuppressionMode("browser");
+  assert.equal(lastConstraints.audio.noiseSuppression, true);
+  assert.equal(voice.microphoneProcessing.engine, "browser");
+  assert.equal(voice.microphoneProcessing.fallback, null);
+  await voice.setNoiseSuppressionMode("off");
+  assert.equal(lastConstraints.audio.noiseSuppression, false);
+  assert.equal(voice.microphoneProcessing.engine, "off");
+  assert.equal(voice.noiseSuppressionEnabled.value, false);
 });
 
 test("changing processing during an input switch commits the device actually acquired", async () => {

@@ -2,6 +2,15 @@ import { createRemotePlayback } from "../voice/remote-playback.js";
 import { createMicrophoneTest } from "../voice/microphone-test.js";
 import { createMicrophoneCaptureFactory, type MicrophoneCapture, type MicrophoneProcessingSettings } from "../voice/microphone-capture.js";
 export type { MicrophoneProcessingSettings } from "../voice/microphone-capture.js";
+import {
+  isNeuralDenoiseEngine,
+  legacyNoiseSuppressionLevel,
+  migrateStoredNoiseSuppression,
+  resolveDenoisePlan,
+  type DenoisePlan,
+  type NoiseSuppressionMode,
+  type StoredNoiseSuppressionLevel,
+} from "../voice/noise-suppression.js";
 import { createAudioSinkRouter } from "../voice/audio-sink.js";
 import { createAccompaniment, type AccompanimentErrorCode } from "../voice/accompaniment.js";
 import { createWebRtcTransport } from "../voice/webrtc-transport.js";
@@ -298,24 +307,35 @@ export function useVoiceWebSocket() {
     echoCancellation: null,
     noiseSuppression: null,
     autoGainControl: null,
-    rnnoise: null,
+    engine: "off",
+    requestedEngine: "gtcrn",
+    fallback: null,
+    warning: null,
   });
   const audioContextState = ref<AudioContextState | "unknown">("unknown");
   const micLevel = ref(0);
   const microphoneTestActive = ref(false);
   const testAudioUrl = ref("");
+  const testAudioDryUrl = ref("");
   const microphoneTest = createMicrophoneTest({
-    prepare: async () => { await prepareInputDevices(); return micStream; },
+    prepare: async () => {
+      await prepareInputDevices();
+      if (!micStream) return null;
+      return { dry: micStream, processed: microphoneCapture?.processedStream ?? micStream };
+    },
     onActive: active => { microphoneTestActive.value = active; },
     onUrl: url => { testAudioUrl.value = url; },
+    onDryUrl: url => { testAudioDryUrl.value = url; },
     onStopped: () => { if (!state.connected) stopMicrophone(); },
     onError: error => { setMicrophoneError(error); },
   });
   const microphoneMuted = ref(false);
-  const noiseSuppressionLevel = ref<"off" | "standard" | "strong">("strong");
-  const noiseSuppressionEnabled = computed(() => noiseSuppressionLevel.value !== "off");
+  const noiseSuppressionMode = ref<NoiseSuppressionMode>("gtcrn");
+  // Compatibility view for existing skins/tests: the old three-value field.
+  const noiseSuppressionLevel = computed<StoredNoiseSuppressionLevel>(() => legacyNoiseSuppressionLevel(noiseSuppressionMode.value));
+  const noiseSuppressionEnabled = computed(() => noiseSuppressionMode.value !== "off");
   let noiseSuppressionTouched = false;
-  let committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
+  let committedNoiseSuppressionMode = noiseSuppressionMode.value;
   const inputVolume = ref(1);
   const outputVolume = ref(1);
   const outputMuted = ref(false);
@@ -509,8 +529,9 @@ export function useVoiceWebSocket() {
       preferredInputDeviceId: committedInputDeviceId,
       inputDeviceId: committedInputDeviceId,
       microphoneMuted: microphoneMuted.value,
-      noiseSuppressionEnabled: committedNoiseSuppressionLevel !== "off",
-      noiseSuppressionLevel: committedNoiseSuppressionLevel,
+      noiseSuppressionEnabled: committedNoiseSuppressionMode !== "off",
+      noiseSuppressionMode: committedNoiseSuppressionMode,
+      noiseSuppressionLevel: legacyNoiseSuppressionLevel(committedNoiseSuppressionMode),
       voxThreshold: voxThreshold.value,
       inputGain: inputVolume.value,
       outputVolume: outputVolume.value,
@@ -534,14 +555,13 @@ export function useVoiceWebSocket() {
     }
     if (typeof preferences.microphoneMuted === "boolean") microphoneMuted.value = preferences.microphoneMuted;
     if (!noiseSuppressionTouched) {
-      const storedLevel = preferences.noiseSuppressionLevel;
-      if (storedLevel === "off" || storedLevel === "standard" || storedLevel === "strong") {
-        noiseSuppressionLevel.value = storedLevel;
-        committedNoiseSuppressionLevel = storedLevel;
-      } else if (typeof preferences.noiseSuppressionEnabled === "boolean") {
-        noiseSuppressionLevel.value = preferences.noiseSuppressionEnabled ? "strong" : "off";
-        committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
-      }
+      const storedMode = migrateStoredNoiseSuppression({
+        mode: preferences.noiseSuppressionMode,
+        level: preferences.noiseSuppressionLevel,
+        enabled: preferences.noiseSuppressionEnabled,
+      });
+      noiseSuppressionMode.value = storedMode;
+      committedNoiseSuppressionMode = storedMode;
     }
     if (typeof preferences.voxThreshold === "number") voxThreshold.value = clamp(preferences.voxThreshold, 0.001, 0.08);
     if (typeof preferences.inputGain === "number") inputVolume.value = Math.max(0, Math.min(1, preferences.inputGain));
@@ -688,12 +708,18 @@ export function useVoiceWebSocket() {
     return null;
   }
 
-  function microphoneConstraints(): MediaTrackConstraints {
+  function audioWorkletSupported(ctx: AudioContext): boolean {
+    return typeof AudioWorkletNode !== "undefined" && Boolean(ctx.audioWorklet);
+  }
+
+  function microphoneConstraints(plan: DenoisePlan): MediaTrackConstraints {
     const constraints: MediaTrackConstraints = {
       sampleRate: { ideal: 48000 },
       channelCount: { ideal: 1 },
       echoCancellation: true,
-      noiseSuppression: noiseSuppressionLevel.value !== "off",
+      // Model-based denoise and the browser suppressor are mutually exclusive:
+      // Chrome's NS smears speech before GTCRN/RNNoise sees it.
+      noiseSuppression: plan.requestBrowserNs,
       // Keep the microphone's natural dynamics. Browser AGC can make speech
       // pump in volume, especially while background noise changes.
       autoGainControl: false,
@@ -822,9 +848,32 @@ export function useVoiceWebSocket() {
     let nextStream: MediaStream | null = null;
     let nextCapture: MicrophoneCapture | null = null;
     let factoryOwnsStream = false;
+    const requestedMode = noiseSuppressionMode.value;
+    let plan = resolveDenoisePlan({
+      mode: requestedMode,
+      sampleRate: ctx.sampleRate,
+      workletSupported: audioWorkletSupported(ctx),
+    });
     try {
+      if (isNeuralDenoiseEngine(plan.engine)) {
+        try {
+          // Probe the model before asking for the microphone: if it loads, the
+          // constraint below keeps browser NS off; if it fails, we still get
+          // browser denoising without a second permission prompt.
+          await microphoneCaptureFactory.preload(ctx, plan.engine);
+          assertCurrent();
+        } catch {
+          assertCurrent();
+          plan = {
+            mode: requestedMode,
+            engine: "browser",
+            requestBrowserNs: true,
+            fallback: "load-failed",
+          };
+        }
+      }
       nextStream = await requestMediaBeforeAudioResume(
-        () => navigator.mediaDevices.getUserMedia({ audio: microphoneConstraints() }),
+        () => navigator.mediaDevices.getUserMedia({ audio: microphoneConstraints(plan) }),
         () => ctx.state === "suspended" ? ctx.resume() : Promise.resolve(),
       );
       assertCurrent();
@@ -832,7 +881,7 @@ export function useVoiceWebSocket() {
       factoryOwnsStream = true;
       nextCapture = await microphoneCaptureFactory.prepare({
         context: ctx, stream: nextStream, signal: controller.signal, assertCurrent,
-        rnnoiseEnabled: noiseSuppressionLevel.value === "strong", volume: inputVolume.value, onSamples: handleCaptureChunk,
+        plan, volume: inputVolume.value, onSamples: handleCaptureChunk,
       });
       assertCurrent();
       // Commit only a complete graph. Permission and node failures leave the
@@ -849,12 +898,18 @@ export function useVoiceWebSocket() {
         microphoneTrack.addEventListener("ended", () => recordTrack("ended"));
       }
       Object.assign(microphoneProcessing, nextCapture.processing);
+      sessionTrace.record("microphone.denoise", {
+        requested: nextCapture.processing.requestedEngine,
+        active: nextCapture.processing.engine,
+        fallback: nextCapture.processing.fallback ?? "",
+        sampleRate: ctx.sampleRate,
+      });
       nextCapture.setVolume(inputVolume.value);
       nextCapture.activate();
       // The fallback for a later failed change is this actual live graph, even
       // if device enumeration or WebRTC negotiation is still in progress.
       committedInputDeviceId = selectedInputDeviceId.value;
-      committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
+      committedNoiseSuppressionMode = requestedMode;
       clearMicrophoneError();
     } catch (error) {
       nextCapture?.dispose();
@@ -984,13 +1039,13 @@ export function useVoiceWebSocket() {
       await refreshAudioDevices();
       if (!isCurrent()) return;
       committedInputDeviceId = selectedInputDeviceId.value;
-      committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
+      committedNoiseSuppressionMode = noiseSuppressionMode.value;
       localStorage.setItem("webspeak:input-device", committedInputDeviceId);
       await saveAudioPreferences();
     } catch (error) {
       if (!isCurrent() || error instanceof CancelledMediaOperation) return;
       selectedInputDeviceId.value = committedInputDeviceId;
-      noiseSuppressionLevel.value = committedNoiseSuppressionLevel;
+      noiseSuppressionMode.value = committedNoiseSuppressionMode;
       localStorage.setItem("webspeak:input-device", committedInputDeviceId);
       throw error;
     }
@@ -1181,7 +1236,7 @@ export function useVoiceWebSocket() {
     deviceListGeneration++;
     selectedInputDeviceId.value = committedInputDeviceId;
     selectedOutputDeviceId.value = committedOutputDeviceId;
-    noiseSuppressionLevel.value = committedNoiseSuppressionLevel;
+    noiseSuppressionMode.value = committedNoiseSuppressionMode;
     microphoneTest.dispose();
     audioDiagnostics.reset();
     commands.clear(new Error("语音连接已关闭"));
@@ -1672,21 +1727,28 @@ export function useVoiceWebSocket() {
     void saveAudioPreferences();
   }
 
-  async function setNoiseSuppressionLevel(level: "off" | "standard" | "strong"): Promise<void> {
-    if (noiseSuppressionLevel.value === level) return;
+  async function setNoiseSuppressionMode(mode: NoiseSuppressionMode): Promise<void> {
+    if (noiseSuppressionMode.value === mode) return;
     noiseSuppressionTouched = true;
-    const previousLevel = noiseSuppressionLevel.value;
-    noiseSuppressionLevel.value = level;
+    const previousMode = noiseSuppressionMode.value;
+    noiseSuppressionMode.value = mode;
     try {
       await reconfigureMicrophone();
     } catch (error) {
-      noiseSuppressionLevel.value = previousLevel;
+      noiseSuppressionMode.value = previousMode;
       setMicrophoneError(error);
     }
   }
 
+  /** Legacy three-value entry point; kept for external callers and skins. */
+  async function setNoiseSuppressionLevel(level: StoredNoiseSuppressionLevel): Promise<void> {
+    await setNoiseSuppressionMode(level === "off" ? "off" : level === "standard" ? "browser" : "gtcrn");
+  }
+
   function setNoiseSuppressionEnabled(enabled: boolean): Promise<void> {
-    return setNoiseSuppressionLevel(enabled ? (noiseSuppressionLevel.value === "off" ? "strong" : noiseSuppressionLevel.value) : "off");
+    return setNoiseSuppressionMode(enabled
+      ? (noiseSuppressionMode.value === "off" ? "gtcrn" : noiseSuppressionMode.value)
+      : "off");
   }
 
   function setOutputVolume(volume: number): void {
@@ -1727,6 +1789,7 @@ export function useVoiceWebSocket() {
     pokeNotifications,
     microphoneMuted,
     noiseSuppressionEnabled,
+    noiseSuppressionMode,
     noiseSuppressionLevel,
     inputVolume,
     outputVolume,
@@ -1745,6 +1808,7 @@ export function useVoiceWebSocket() {
     micLevel,
     microphoneTestActive,
     testAudioUrl,
+    testAudioDryUrl,
     speakingIds,
     whisperTargetIds,
     whisperActive,
@@ -1754,6 +1818,7 @@ export function useVoiceWebSocket() {
     accompanimentErrorCode,
     setVolume,
     setInputVolume,
+    setNoiseSuppressionMode,
     setNoiseSuppressionLevel,
     setNoiseSuppressionEnabled,
     setOutputVolume,

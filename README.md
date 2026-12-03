@@ -29,7 +29,7 @@ Join voice channels, chat and share your screen from a browser. Deploy your own 
 
 | 能力 · Capability | 说明 · Highlights |
 | --- | --- |
-| 🎙️ 语音 · Voice | Opus、可选 WebRTC、WebSocket 回退、降噪与成员音量 / Opus, optional WebRTC, fallback, noise suppression and per-member volume |
+| 🎙️ 语音 · Voice | Opus、可选 WebRTC、WebSocket 回退、GTCRN / RNNoise 双引擎降噪、成员音量 / Opus, optional WebRTC, fallback, GTCRN/RNNoise denoising and per-member volume |
 | 💬 频道与聊天 · Channels & chat | 实时频道树、成员状态、私聊与本地历史 / Live channel tree, member state, private chat and local history |
 | 🖥️ 屏幕共享 · Screen sharing | 浏览器之间及与受支持的 TS6 客户端互通 / Between browsers and supported native TS6 clients |
 | 🎨 皮肤 · Skins | `.wskin` 外观、布局和小组件，支持 GitHub 分发 / Portable appearance, layouts and widgets, distributed through GitHub |
