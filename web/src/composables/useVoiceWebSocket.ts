@@ -321,7 +321,10 @@ export function useVoiceWebSocket() {
     prepare: async () => {
       await prepareInputDevices();
       if (!micStream) return null;
-      return { dry: micStream, processed: microphoneCapture?.processedStream ?? micStream };
+      return {
+        dry: microphoneCapture?.dryStream ?? micStream,
+        processed: microphoneCapture?.processedStream ?? micStream,
+      };
     },
     onActive: active => { microphoneTestActive.value = active; },
     onUrl: url => { testAudioUrl.value = url; },

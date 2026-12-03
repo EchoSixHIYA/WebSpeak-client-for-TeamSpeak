@@ -21,6 +21,8 @@ export interface MicrophoneProcessingSettings {
 
 export interface MicrophoneCapture {
   processedStream: MediaStream;
+  /** Pre-denoise tap of the same capture, safe to hand to MediaRecorder. */
+  dryStream: MediaStream;
   processing: MicrophoneProcessingSettings;
   activate(): void;
   setVolume(value: number): void;
@@ -103,6 +105,7 @@ export function createMicrophoneCaptureFactory() {
     let highpass: BiquadFilterNode | null = null;
     let denoiser: RnnoiseWorkletNode | GtcrnWorkletNode | null = null;
     let destination: MediaStreamAudioDestinationNode | null = null;
+    let dryDestination: MediaStreamAudioDestinationNode | null = null;
     let gain: GainNode | null = null;
     let silent: GainNode | null = null;
     let worklet: AudioWorkletNode | null = null;
@@ -131,6 +134,10 @@ export function createMicrophoneCaptureFactory() {
       if (denoiser) { clean(() => denoiser!.destroy()); clean(() => denoiser!.disconnect()); }
       if (highpass) clean(() => highpass!.disconnect());
       if (source) clean(() => source!.disconnect());
+      if (dryDestination) {
+        clean(() => dryDestination!.disconnect());
+        for (const track of dryDestination.stream.getTracks()) clean(() => track.stop());
+      }
       if (destination) {
         clean(() => destination!.disconnect());
         for (const track of destination.stream.getTracks()) clean(() => track.stop());
@@ -176,6 +183,13 @@ export function createMicrophoneCaptureFactory() {
         highpass.connect(denoiser);
         processedSource = denoiser;
       }
+      // A destination tap of the raw source, before the high-pass / model.
+      // MediaRecorder cannot reliably record a getUserMedia track that is
+      // already attached to an AudioContext as a MediaStreamSource.
+      dryDestination = ctx.createMediaStreamDestination();
+      dryDestination.channelCount = 1;
+      dryDestination.channelCountMode = "explicit";
+      source.connect(dryDestination);
       destination = ctx.createMediaStreamDestination();
       destination.channelCount = 1;
       destination.channelCountMode = "explicit";
@@ -214,6 +228,7 @@ export function createMicrophoneCaptureFactory() {
       if (track.readyState !== "live") throw new DOMException("Microphone track ended", "NotReadableError");
       return {
         processedStream: destination.stream,
+        dryStream: dryDestination.stream,
         processing: {
           echoCancellation: typeof settings.echoCancellation === "boolean" ? settings.echoCancellation : null,
           noiseSuppression: typeof settings.noiseSuppression === "boolean" ? settings.noiseSuppression : null,
