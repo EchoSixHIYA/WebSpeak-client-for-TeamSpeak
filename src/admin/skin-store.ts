@@ -27,12 +27,18 @@ function parseIndex(value: unknown): { id: string; repository: string }[] {
   const root = record(value);
   if (root.schemaVersion !== 1 || !Array.isArray(root.skins) || root.skins.length > 50) return fail("SKIN_STORE_INVALID");
   const seen = new Set<string>();
-  return root.skins.map(item => {
+  const sources: { id: string; repository: string }[] = [];
+  for (const item of root.skins) {
     const entry = record(item);
-    if (typeof entry.id !== "string" || !ID.test(entry.id) || isBuiltinSkinId(entry.id) || entry.id.startsWith("builtin.") || seen.has(entry.id)) return fail("SKIN_STORE_INVALID");
+    if (typeof entry.id !== "string" || !ID.test(entry.id) || seen.has(entry.id)) return fail("SKIN_STORE_INVALID");
     seen.add(entry.id);
-    return { id: entry.id, repository: skinRepository(entry.repository) };
-  });
+    // Skins that ship with the client are not installable from the store. Skip
+    // such an index entry instead of rejecting the whole index, so an index
+    // that still lists a newly bundled skin keeps working for every other skin.
+    if (isBuiltinSkinId(entry.id) || entry.id.startsWith("builtin.")) continue;
+    sources.push({ id: entry.id, repository: skinRepository(entry.repository) });
+  }
+  return sources;
 }
 
 function parseMetadata(value: unknown, id: string): SkinStoreMetadata {
