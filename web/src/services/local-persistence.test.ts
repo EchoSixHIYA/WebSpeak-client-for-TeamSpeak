@@ -120,3 +120,33 @@ test("storage read success still returns its original data after transaction com
   tx.read({ schemaVersion: 1, skinId: "builtin.dark" }); tx.commit();
   assert.deepEqual(await pending, { schemaVersion: 1, skinId: "builtin.dark", volumesByUid: {} });
 });
+test("noise suppression mode is stored beside the legacy level for older builds", async () => {
+  const pending = saveLocalPreferences({
+    schemaVersion: 1,
+    noiseSuppressionMode: "gtcrn",
+    noiseSuppressionLevel: "strong",
+    noiseSuppressionEnabled: true,
+  });
+  await nextTurn(); const tx = transactions[0];
+  tx.read({ schemaVersion: 1, noiseSuppressionMode: "browser", noiseSuppressionLevel: "standard" });
+  assert.deepEqual(tx.written, {
+    id: "singleton",
+    schemaVersion: 1,
+    noiseSuppressionMode: "gtcrn",
+    noiseSuppressionLevel: "strong",
+    noiseSuppressionEnabled: true,
+    volumesByUid: {},
+  });
+  tx.writtenSuccessfully(); tx.commit(); await pending;
+
+  const read = loadLocalPreferences();
+  await nextTurn(); const readTx = transactions[1];
+  readTx.read({ schemaVersion: 1, noiseSuppressionLevel: "strong", noiseSuppressionEnabled: true });
+  readTx.commit();
+  assert.deepEqual(await read, {
+    schemaVersion: 1,
+    noiseSuppressionLevel: "strong",
+    noiseSuppressionEnabled: true,
+    volumesByUid: {},
+  });
+});

@@ -327,6 +327,27 @@
           </div>
           <small class="field-help">{{ tr('voiceApplyHint') }}</small>
         </section>
+        <section class="settings-subsection voice-tuning-card">
+          <header class="settings-subsection-heading"><div><h4>{{ tr('voiceTuning') }}</h4><p class="card-help">{{ tr('voiceTuningLead') }}</p></div></header>
+          <div class="voice-fields">
+            <label><span>{{ tr('voiceDownlinkFrameMs') }}</span>
+              <select v-model.number="serverForm.voiceDownlinkFrameMs" :disabled="serverForm.voiceProfile === 'legacy'">
+                <option :value="20">20 ms</option>
+                <option :value="40">40 ms</option>
+              </select>
+              <small class="field-help">{{ tr('voiceDownlinkFrameLead') }}</small>
+            </label>
+          </div>
+          <label class="choice toggle-choice" :class="{ selected: serverForm.voiceAutoRelayRetry }">
+            <input v-model="serverForm.voiceAutoRelayRetry" type="checkbox" />
+            <span><strong>{{ tr('voiceAutoRelayRetry') }}</strong><small>{{ tr('voiceAutoRelayRetryLead') }}</small></span>
+          </label>
+          <label class="choice toggle-choice" :class="{ selected: serverForm.voiceAssumeCloudflare }">
+            <input v-model="serverForm.voiceAssumeCloudflare" type="checkbox" />
+            <span><strong>{{ tr('voiceAssumeCloudflare') }}</strong><small>{{ tr('voiceAssumeCloudflareLead') }}</small></span>
+          </label>
+          <small class="field-help">{{ tr('voiceApplyHint') }}</small>
+        </section>
         <section class="settings-subsection turn-card">
           <header class="settings-subsection-heading"><div><h4>{{ tr('turnSettings') }}</h4><p class="card-help">{{ tr('turnLead') }}</p></div></header>
           <label class="webrtc-network-field">

@@ -47,12 +47,29 @@ WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all
 WEBSPEAK_VOICE_PROFILE=auto
 ```
 
-TURN does not require Opus; `WEBSPEAK_VOICE_OPUS_WS` remains off by default.
+TURN does not require Opus. Compatibility Opus defaults to auto (adaptive
+browsers use WebCodecs when available and fall back to PCM); set
+`WEBSPEAK_VOICE_OPUS_WS=0` to force PCM.
 
 `WEBSPEAK_TURN_REST_URLS` accepts only `turn:`/`turns:` URL tokens. For static
 ICE credentials, use `WEBSPEAK_VOICE_ICE_SERVERS` with a JSON array of ICE
 server objects instead. WebSpeak generates short-lived `username`/`credential`
 pairs with HMAC-SHA1, compatible with coturn's `use-auth-secret`.
+
+### Using a bare public IP
+
+If the web domain only resolves to Cloudflare Tunnel, keep TURN on the public
+IP rather than on that domain:
+
+```bash
+WEBSPEAK_TURN_REST_URLS='turn:203.0.113.10:3478?transport=udp,turn:203.0.113.10:3478?transport=tcp'
+```
+
+`turn:` is cleartext TURN and needs no DNS name or certificate. If TCP/3478 is
+blocked, change coturn's `--listening-port` to `443` (and allow TCP/443), then
+use `turn:203.0.113.10:443?transport=tcp`. Only `turns:` requires a
+certificate. The web page can still be served as HTTPS/WSS by Cloudflare
+Tunnel; media does not use that hostname.
 
 ## 4. Verify
 
@@ -80,3 +97,6 @@ adaptive jitter buffer.
 - This template has not been exercised end-to-end with a live Tunnel and
   browser deployment; validate TURN reachability and credentials in the target
   network before relying on it.
+- Using a bare IP for media does not by itself determine whether a public
+  service needs ICP filing or another permit; confirm the applicable
+  requirements for the host's jurisdiction and use.

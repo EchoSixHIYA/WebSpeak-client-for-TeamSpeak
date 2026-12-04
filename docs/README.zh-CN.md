@@ -34,7 +34,7 @@ WebSpeak 是可自行部署的 TeamSpeak 3 / TeamSpeak 6 网页客户端与语�
 
 | 能力 | 说明 |
 | --- | --- |
-| 实时语音 | Opus 音频、可选 WebRTC、兼容 WebSocket 回退；支持闭麦、VOX、设备选择、浏览器降噪和成员独立音量。 |
+| 实时语音 | Opus 音频、可选 WebRTC、兼容 WebSocket 回退；支持闭麦、VOX、设备选择、GTCRN / RNNoise 双引擎降噪、原始/降噪 A/B 试听和成员独立音量。 |
 | 频道与消息 | 频道树、TeamSpeak 频道分隔栏、成员状态、频道切换、频道/服务器/私聊消息、戳一戳、耳语及本地聊天历史。 |
 | 屏幕与音频共享 | 浏览器之间及与受支持的 TeamSpeak 6 原生客户端共享屏幕；提供采集质量、码率和统计面板，桌面端还可分享窗口或标签页音频。 |
 | 身份与连接 | 身份保持、TS3 身份导入/导出、收藏和历史连接、SRV 与 Nickname 地址解析、IPv4/IPv6 及邀请链接。 |
@@ -220,7 +220,7 @@ WebRTC 启用后端口范围会锁定。要修改端口，先关闭 WebRTC 并�
 
 保存后重新连接。网页和 WebSocket 经反代可达，不代表媒体 UDP 可达；STUN 仅发现地址，不中继音频，也不保证穿透所有 NAT。应开放配置的整个 UDP 端口范围；静态端口转发需保持相同端口映射。
 
-手机流量或 UDP 被拦时，可配置外部 TURN 作为可选后备：在管理台“服务器 → 语音”填写 TURN REST URL、共享密钥和有效期，或使用 `WEBSPEAK_TURN_REST_URLS`、`WEBSPEAK_TURN_REST_SECRET` 环境变量。控制台保存的配置优先，且不需要重启网关，对新连接生效。默认保持 `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all`，先试直连；只有确认 UDP 完全不可用时才用 `relay`。`WEBSPEAK_VOICE_PROFILE` 默认 `auto`：只有经过可信 Cloudflare 代理的请求才启用自适应 buffer，直连及其他请求继续使用旧 80ms/裸 PCM 行为；本机 Tunnel 连接默认可信，cloudflared 从其他地址连接时需配置 `WEBSPEAK_TRUSTED_PROXIES`。需要直连也启用时显式设 `adaptive`，也可在控制台“语音模式”覆盖。WebSocket Opus 默认关闭，可在“服务器 → 语音”或通过 `WEBSPEAK_VOICE_OPUS_WS=1` 启用，并需使用 `adaptive`。直连 UDP 与 TURN 都无法提供媒体路径时，会话报告 `NO_MEDIA_PATH` 并使用兼容传输。完整部署、验收和回滚见 [`CLOUDFLARE_TUNNEL_VOICE.md`](CLOUDFLARE_TUNNEL_VOICE.md)，模板见 `deploy/coturn/` 和 `deploy/cloudflared/`。
+手机流量或 UDP 被拦时，可配置外部 TURN 作为可选后备：在管理台“服务器 → 语音”填写 TURN REST URL、共享密钥和有效期，或使用 `WEBSPEAK_TURN_REST_URLS`、`WEBSPEAK_TURN_REST_SECRET` 环境变量。控制台保存的配置优先，且不需要重启网关，对新连接生效。默认保持 `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all`，先试直连；只有确认 UDP 完全不可用时才用 `relay`。`WEBSPEAK_VOICE_PROFILE` 默认 `auto`：只有经过可信 Cloudflare 代理的请求才启用自适应 buffer，直连及其他请求继续使用旧 80ms/裸 PCM 行为；本机 Tunnel 连接默认可信，cloudflared 从其他地址连接时需配置 `WEBSPEAK_TRUSTED_PROXIES`。需要直连也启用时显式设 `adaptive`，也可在控制台“语音模式”覆盖。兼容模式 Opus 默认 auto：`adaptive` 下浏览器支持 WebCodecs 就用 24 kbps Opus + FEC，否则自动回退 PCM；可在“服务器 → 语音”或通过 `WEBSPEAK_VOICE_OPUS_WS=0` 强制关闭。自适应兼容模式使用 v3 批量下行（`audioCaps` 协商，一个 20/40ms tick 一条消息）、音频时钟锚点、p95 抖动目标、PLC 丢包隐藏和自动 relay 重试。直连 UDP 与 TURN 都无法提供媒体路径时，会话报告 `NO_MEDIA_PATH` 并使用兼容传输。完整部署、验收和回滚见 [`CLOUDFLARE_TUNNEL_VOICE.md`](CLOUDFLARE_TUNNEL_VOICE.md)，模板见 `deploy/coturn/` 和 `deploy/cloudflared/`。
 
 ### 屏幕共享的 ICE 候选
 

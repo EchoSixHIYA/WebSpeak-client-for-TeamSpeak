@@ -10,8 +10,11 @@ test("voice ICE env parses static servers and direct-first defaults", () => {
   assert.equal(config.transportPolicy, "all");
   assert.equal(config.gatewayTransportPolicy, "all");
   assert.equal(config.profile, "auto");
-  assert.equal(config.opusWebSocket, false);
+  assert.equal(config.opusWebSocket, true);
   assert.equal(config.jitterMaxMs, 300);
+  assert.equal(config.downlinkFrameMs, 20);
+  assert.equal(config.assumeCloudflare, false);
+  assert.equal(config.autoRelayRetry, true);
   assert.equal(config.turnRest, undefined);
 });
 
@@ -21,6 +24,10 @@ test("voice profile is explicit-only for Opus and can force legacy or adaptive",
   assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_PROFILE: "adaptive" }).profile, "adaptive");
   assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_PROFILE: "invalid" }).profile, "auto");
   assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_PROFILE: "adaptive", WEBSPEAK_VOICE_OPUS_WS: "1" }).opusWebSocket, true);
+  assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_OPUS_WS: "0" }).opusWebSocket, false);
+  assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_FRAME_MS: "40" }).downlinkFrameMs, 40);
+  assert.equal(readVoiceIceConfig({ WEBSPEAK_ASSUME_CLOUDFLARE: "1" }).assumeCloudflare, true);
+  assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_AUTO_RELAY_RETRY: "0" }).autoRelayRetry, false);
 });
 
 test("TURN REST env mints a per-session credential and keeps direct-first policy", () => {

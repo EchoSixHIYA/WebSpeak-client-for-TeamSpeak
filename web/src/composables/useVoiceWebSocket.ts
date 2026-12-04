@@ -2,6 +2,15 @@ import { createRemotePlayback } from "../voice/remote-playback.js";
 import { createMicrophoneTest } from "../voice/microphone-test.js";
 import { createMicrophoneCaptureFactory, type MicrophoneCapture, type MicrophoneProcessingSettings } from "../voice/microphone-capture.js";
 export type { MicrophoneProcessingSettings } from "../voice/microphone-capture.js";
+import {
+  isNeuralDenoiseEngine,
+  legacyNoiseSuppressionLevel,
+  migrateStoredNoiseSuppression,
+  resolveDenoisePlan,
+  type DenoisePlan,
+  type NoiseSuppressionMode,
+  type StoredNoiseSuppressionLevel,
+} from "../voice/noise-suppression.js";
 import { createAudioSinkRouter } from "../voice/audio-sink.js";
 import { createAccompaniment, type AccompanimentErrorCode } from "../voice/accompaniment.js";
 import { createWebRtcTransport } from "../voice/webrtc-transport.js";
@@ -15,10 +24,12 @@ export type { AudioPermission, BrowserVoiceAudioStats, VoiceAudioStatusSample } 
 import type { SinkAudioElement } from "../voice/webrtc-playback.js";
 import { createScreenShareController } from "../voice/screen-share.js";
 import type { VoiceIceServer, VoiceIceTransportPolicy } from "../../../src/shared/voice-ice.js";
+import { hasVoiceTurnServer } from "../../../src/shared/voice-ice.js";
 import { createOpusUplink } from "../voice/opus-uplink.js";
 import { requestMediaBeforeAudioResume } from "../services/microphone-start.js";
 export type { ScreenShareOutputSettings, ScreenShareCaptureStats, ScreenSharePeerStats, ScreenShareWebRtcStats } from "../voice/screen-share.js";
 import { parseServerMessage } from "../../../src/shared/server-messages.js";
+import { decodeVoiceBatch, VOICE_BATCH_TAG } from "../../../src/shared/voice-audio.js";
 import type { ChatMessage } from "../../../src/shared/voice-models.js";
 import type { ClientCommandPayloads, ClientCommandType } from "../../../src/shared/client-commands.js";
 export type { ScreenShareStreamDescription as ScreenShareStream, ScreenShareViewerDescription as ScreenShareViewer, ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
@@ -296,24 +307,38 @@ export function useVoiceWebSocket() {
     echoCancellation: null,
     noiseSuppression: null,
     autoGainControl: null,
-    rnnoise: null,
+    engine: "off",
+    requestedEngine: "gtcrn",
+    fallback: null,
+    warning: null,
   });
   const audioContextState = ref<AudioContextState | "unknown">("unknown");
   const micLevel = ref(0);
   const microphoneTestActive = ref(false);
   const testAudioUrl = ref("");
+  const testAudioDryUrl = ref("");
   const microphoneTest = createMicrophoneTest({
-    prepare: async () => { await prepareInputDevices(); return micStream; },
+    prepare: async () => {
+      await prepareInputDevices();
+      if (!micStream) return null;
+      return {
+        dry: microphoneCapture?.dryStream ?? micStream,
+        processed: microphoneCapture?.processedStream ?? micStream,
+      };
+    },
     onActive: active => { microphoneTestActive.value = active; },
     onUrl: url => { testAudioUrl.value = url; },
+    onDryUrl: url => { testAudioDryUrl.value = url; },
     onStopped: () => { if (!state.connected) stopMicrophone(); },
     onError: error => { setMicrophoneError(error); },
   });
   const microphoneMuted = ref(false);
-  const noiseSuppressionLevel = ref<"off" | "standard" | "strong">("strong");
-  const noiseSuppressionEnabled = computed(() => noiseSuppressionLevel.value !== "off");
+  const noiseSuppressionMode = ref<NoiseSuppressionMode>("gtcrn");
+  // Compatibility view for existing skins/tests: the old three-value field.
+  const noiseSuppressionLevel = computed<StoredNoiseSuppressionLevel>(() => legacyNoiseSuppressionLevel(noiseSuppressionMode.value));
+  const noiseSuppressionEnabled = computed(() => noiseSuppressionMode.value !== "off");
   let noiseSuppressionTouched = false;
-  let committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
+  let committedNoiseSuppressionMode = noiseSuppressionMode.value;
   const inputVolume = ref(1);
   const outputVolume = ref(1);
   const outputMuted = ref(false);
@@ -333,16 +358,18 @@ export function useVoiceWebSocket() {
   const whisperActive = ref(false);
   const speakingTimers = new Map<number, ReturnType<typeof setTimeout>>();
   const SPEAKING_HOLD_MS = 360;
-  const AUDIO_FRAME_SAMPLES = 960;
-  const AUDIO_FRAME_BYTES = AUDIO_FRAME_SAMPLES * 2;
+  const AUDIO_FRAME_SAMPLES_20 = 960;
+  const AUDIO_FRAME_BYTES_20 = AUDIO_FRAME_SAMPLES_20 * 2;
+  let audioFrameSamples = AUDIO_FRAME_SAMPLES_20;
+  let audioFrameBytes = AUDIO_FRAME_BYTES_20;
   const LEGACY_AUDIO_BUFFERED_FRAMES = 10;
   const ADAPTIVE_AUDIO_BUFFERED_FRAMES = 15;
   let maxAudioBufferedFrames = LEGACY_AUDIO_BUFFERED_FRAMES;
-  let maxAudioBufferedBytes = AUDIO_FRAME_BYTES * maxAudioBufferedFrames;
+  let maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
   const MAX_OPUS_BUFFERED_BYTES = 4_096;
   let voiceProfile: "legacy" | "adaptive" = "legacy";
   let audioJitterMaxMs = 80;
-  let audioFrameVersion = 1;
+  let audioFrameMs: 20 | 40 = 20;
   let audioUplinkCodecs: ("pcm" | "opus")[] = ["pcm"];
   const remotePlayback = createRemotePlayback({
     getContext: getAudioCtx,
@@ -357,6 +384,10 @@ export function useVoiceWebSocket() {
   let webRtcFailed = false;
   let voiceIceServers: VoiceIceServer[] = [];
   let voiceIceTransportPolicy: VoiceIceTransportPolicy = "all";
+  let voiceIceTransportPolicyBase: VoiceIceTransportPolicy = "all";
+  let voiceAutoRelayRetry = true;
+  let webRtcRetryCount = 0;
+  let webRtcRetryTimer: number | null = null;
   const webrtc = createWebRtcTransport({
     stunServer: () => webRtcStunServer,
     iceServers: () => voiceIceServers,
@@ -376,12 +407,19 @@ export function useVoiceWebSocket() {
       else if (state.tsClientId) clearSpeaking(state.tsClientId);
     },
     onReady() {
-      const switchingFromCompatibility = webRtcFailed;
+      // An automatic relay retry succeeds while `webRtcFailed` is still false;
+      // compatibility playback has been running during the retry and must be
+      // stopped here as well, or WebRTC and WebSocket audio would mix.
+      const switchingFromCompatibility = webRtcFailed || webRtcRetryCount > 0;
       webRtcFailed = false;
       state.webrtcReconnecting = false;
+      webRtcRetryCount = 0;
+      if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+      webRtcRetryTimer = null;
       stopCaptureGraph();
       if (switchingFromCompatibility) remotePlayback.clearAll();
       clearAudioNotice("WEBRTC_FAILED");
+      clearAudioNotice("WEBRTC_RETRYING");
       sessionTrace.record("webrtc.media", { state: "active" });
       syncWebRtcMemberVolumes();
     },
@@ -392,12 +430,46 @@ export function useVoiceWebSocket() {
     async onFailure(reason, isCurrent) {
       if (!isCurrent()) return;
       const switchingFromWebRtc = !webRtcFailed;
-      webRtcFailed = true;
-      state.webrtcReconnecting = false;
       const code = safeClientErrorCode(reason) || "WEBRTC_UNAVAILABLE";
       sessionTrace.record("webrtc.failed", { code });
       if (switchingFromWebRtc) remotePlayback.clearAll();
       resumeCompatibilityCapture();
+      // Direct UDP through a tunnel often fails without an ICE failure event
+      // that names the cause. If a TURN server is configured, make one
+      // automatic relay-only attempt while compatibility audio keeps playing.
+      if (!webRtcFailed && webRtcRetryCount < 1 && voiceAutoRelayRetry
+        && voiceIceTransportPolicy !== "relay" && hasVoiceTurnServer(voiceIceServers)) {
+        webRtcRetryCount++;
+        voiceIceTransportPolicy = "relay";
+        state.webrtcReconnecting = true;
+        setAudioNotice("WEBRTC_RETRYING", "实时语音直连失败，正在通过 TURN 中继重试；兼容音频会继续播放");
+        sessionTrace.record("webrtc.relay-retry", { code });
+        if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+        webRtcRetryTimer = window.setTimeout(() => {
+          webRtcRetryTimer = null;
+          const socket = ws.value;
+          if (!state.connected || !socket || socket.readyState !== WebSocket.OPEN) return;
+          void startWebRtcTransport(voiceConnection.generation, socket).catch(error => {
+            state.webrtcReconnecting = false;
+            if (!state.connected) return;
+            // `webrtc.start` can reject before it ever reports onFailure
+            // (microphone permission, missing device, ICE setup). Without
+            // settling the retry state here the banner would stay on
+            // "retrying" forever while compatibility audio keeps playing.
+            webRtcFailed = true;
+            clearAudioNotice("WEBRTC_RETRYING");
+            const retryCode = safeClientErrorCode(error) || "WEBRTC_UNAVAILABLE";
+            setAudioNotice("WEBRTC_FAILED", webRtcFailureMessage(retryCode));
+            setMicrophoneError(error);
+          });
+        }, 3_000);
+        return;
+      }
+      webRtcFailed = true;
+      state.webrtcReconnecting = false;
+      if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+      webRtcRetryTimer = null;
+      clearAudioNotice("WEBRTC_RETRYING");
       setAudioNotice("WEBRTC_FAILED", webRtcFailureMessage(code));
     },
     playback: {
@@ -460,8 +532,9 @@ export function useVoiceWebSocket() {
       preferredInputDeviceId: committedInputDeviceId,
       inputDeviceId: committedInputDeviceId,
       microphoneMuted: microphoneMuted.value,
-      noiseSuppressionEnabled: committedNoiseSuppressionLevel !== "off",
-      noiseSuppressionLevel: committedNoiseSuppressionLevel,
+      noiseSuppressionEnabled: committedNoiseSuppressionMode !== "off",
+      noiseSuppressionMode: committedNoiseSuppressionMode,
+      noiseSuppressionLevel: legacyNoiseSuppressionLevel(committedNoiseSuppressionMode),
       voxThreshold: voxThreshold.value,
       inputGain: inputVolume.value,
       outputVolume: outputVolume.value,
@@ -485,14 +558,13 @@ export function useVoiceWebSocket() {
     }
     if (typeof preferences.microphoneMuted === "boolean") microphoneMuted.value = preferences.microphoneMuted;
     if (!noiseSuppressionTouched) {
-      const storedLevel = preferences.noiseSuppressionLevel;
-      if (storedLevel === "off" || storedLevel === "standard" || storedLevel === "strong") {
-        noiseSuppressionLevel.value = storedLevel;
-        committedNoiseSuppressionLevel = storedLevel;
-      } else if (typeof preferences.noiseSuppressionEnabled === "boolean") {
-        noiseSuppressionLevel.value = preferences.noiseSuppressionEnabled ? "strong" : "off";
-        committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
-      }
+      const storedMode = migrateStoredNoiseSuppression({
+        mode: preferences.noiseSuppressionMode,
+        level: preferences.noiseSuppressionLevel,
+        enabled: preferences.noiseSuppressionEnabled,
+      });
+      noiseSuppressionMode.value = storedMode;
+      committedNoiseSuppressionMode = storedMode;
     }
     if (typeof preferences.voxThreshold === "number") voxThreshold.value = clamp(preferences.voxThreshold, 0.001, 0.08);
     if (typeof preferences.inputGain === "number") inputVolume.value = Math.max(0, Math.min(1, preferences.inputGain));
@@ -639,12 +711,18 @@ export function useVoiceWebSocket() {
     return null;
   }
 
-  function microphoneConstraints(): MediaTrackConstraints {
+  function audioWorkletSupported(ctx: AudioContext): boolean {
+    return typeof AudioWorkletNode !== "undefined" && Boolean(ctx.audioWorklet);
+  }
+
+  function microphoneConstraints(plan: DenoisePlan): MediaTrackConstraints {
     const constraints: MediaTrackConstraints = {
       sampleRate: { ideal: 48000 },
       channelCount: { ideal: 1 },
       echoCancellation: true,
-      noiseSuppression: noiseSuppressionLevel.value !== "off",
+      // Model-based denoise and the browser suppressor are mutually exclusive:
+      // Chrome's NS smears speech before GTCRN/RNNoise sees it.
+      noiseSuppression: plan.requestBrowserNs,
       // Keep the microphone's natural dynamics. Browser AGC can make speech
       // pump in volume, especially while background noise changes.
       autoGainControl: false,
@@ -752,9 +830,9 @@ export function useVoiceWebSocket() {
     accumLen = need;
 
     let offset = 0;
-    while (offset + AUDIO_FRAME_SAMPLES <= accumLen && socket.readyState === WebSocket.OPEN && socket.bufferedAmount <= maxAudioBufferedBytes) {
-      socket.send(accumBuf.slice(offset, offset + AUDIO_FRAME_SAMPLES).buffer);
-      offset += AUDIO_FRAME_SAMPLES;
+    while (offset + audioFrameSamples <= accumLen && socket.readyState === WebSocket.OPEN && socket.bufferedAmount <= maxAudioBufferedBytes) {
+      socket.send(accumBuf.slice(offset, offset + audioFrameSamples).buffer);
+      offset += audioFrameSamples;
     }
     if (offset > 0) markSpeaking(state.tsClientId);
     accumLen -= offset;
@@ -773,9 +851,32 @@ export function useVoiceWebSocket() {
     let nextStream: MediaStream | null = null;
     let nextCapture: MicrophoneCapture | null = null;
     let factoryOwnsStream = false;
+    const requestedMode = noiseSuppressionMode.value;
+    let plan = resolveDenoisePlan({
+      mode: requestedMode,
+      sampleRate: ctx.sampleRate,
+      workletSupported: audioWorkletSupported(ctx),
+    });
     try {
+      if (isNeuralDenoiseEngine(plan.engine)) {
+        try {
+          // Probe the model before asking for the microphone: if it loads, the
+          // constraint below keeps browser NS off; if it fails, we still get
+          // browser denoising without a second permission prompt.
+          await microphoneCaptureFactory.preload(ctx, plan.engine);
+          assertCurrent();
+        } catch {
+          assertCurrent();
+          plan = {
+            mode: requestedMode,
+            engine: "browser",
+            requestBrowserNs: true,
+            fallback: "load-failed",
+          };
+        }
+      }
       nextStream = await requestMediaBeforeAudioResume(
-        () => navigator.mediaDevices.getUserMedia({ audio: microphoneConstraints() }),
+        () => navigator.mediaDevices.getUserMedia({ audio: microphoneConstraints(plan) }),
         () => ctx.state === "suspended" ? ctx.resume() : Promise.resolve(),
       );
       assertCurrent();
@@ -783,7 +884,7 @@ export function useVoiceWebSocket() {
       factoryOwnsStream = true;
       nextCapture = await microphoneCaptureFactory.prepare({
         context: ctx, stream: nextStream, signal: controller.signal, assertCurrent,
-        rnnoiseEnabled: noiseSuppressionLevel.value === "strong", volume: inputVolume.value, onSamples: handleCaptureChunk,
+        plan, volume: inputVolume.value, onSamples: handleCaptureChunk,
       });
       assertCurrent();
       // Commit only a complete graph. Permission and node failures leave the
@@ -800,12 +901,18 @@ export function useVoiceWebSocket() {
         microphoneTrack.addEventListener("ended", () => recordTrack("ended"));
       }
       Object.assign(microphoneProcessing, nextCapture.processing);
+      sessionTrace.record("microphone.denoise", {
+        requested: nextCapture.processing.requestedEngine,
+        active: nextCapture.processing.engine,
+        fallback: nextCapture.processing.fallback ?? "",
+        sampleRate: ctx.sampleRate,
+      });
       nextCapture.setVolume(inputVolume.value);
       nextCapture.activate();
       // The fallback for a later failed change is this actual live graph, even
       // if device enumeration or WebRTC negotiation is still in progress.
       committedInputDeviceId = selectedInputDeviceId.value;
-      committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
+      committedNoiseSuppressionMode = requestedMode;
       clearMicrophoneError();
     } catch (error) {
       nextCapture?.dispose();
@@ -935,13 +1042,13 @@ export function useVoiceWebSocket() {
       await refreshAudioDevices();
       if (!isCurrent()) return;
       committedInputDeviceId = selectedInputDeviceId.value;
-      committedNoiseSuppressionLevel = noiseSuppressionLevel.value;
+      committedNoiseSuppressionMode = noiseSuppressionMode.value;
       localStorage.setItem("webspeak:input-device", committedInputDeviceId);
       await saveAudioPreferences();
     } catch (error) {
       if (!isCurrent() || error instanceof CancelledMediaOperation) return;
       selectedInputDeviceId.value = committedInputDeviceId;
-      noiseSuppressionLevel.value = committedNoiseSuppressionLevel;
+      noiseSuppressionMode.value = committedNoiseSuppressionMode;
       localStorage.setItem("webspeak:input-device", committedInputDeviceId);
       throw error;
     }
@@ -1132,10 +1239,15 @@ export function useVoiceWebSocket() {
     deviceListGeneration++;
     selectedInputDeviceId.value = committedInputDeviceId;
     selectedOutputDeviceId.value = committedOutputDeviceId;
-    noiseSuppressionLevel.value = committedNoiseSuppressionLevel;
+    noiseSuppressionMode.value = committedNoiseSuppressionMode;
     microphoneTest.dispose();
     audioDiagnostics.reset();
     commands.clear(new Error("语音连接已关闭"));
+    if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+    webRtcRetryTimer = null;
+    webRtcRetryCount = 0;
+    voiceAutoRelayRetry = true;
+    voiceIceTransportPolicyBase = "all";
     screenShare.stopTransport(sendScreenStop);
     webrtc.stop();
     remotePlayback.clearAll();
@@ -1146,9 +1258,11 @@ export function useVoiceWebSocket() {
     voiceIceTransportPolicy = "all";
     voiceProfile = "legacy";
     maxAudioBufferedFrames = LEGACY_AUDIO_BUFFERED_FRAMES;
-    maxAudioBufferedBytes = AUDIO_FRAME_BYTES * maxAudioBufferedFrames;
+    audioFrameSamples = AUDIO_FRAME_SAMPLES_20;
+    audioFrameBytes = AUDIO_FRAME_BYTES_20;
+    maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
     audioJitterMaxMs = 80;
-    audioFrameVersion = 1;
+    audioFrameMs = 20;
     audioUplinkCodecs = ["pcm"];
     opusUplink.disable();
     opusStreamOpen = false;
@@ -1195,13 +1309,28 @@ export function useVoiceWebSocket() {
         webRtcStunServer = msg.webRtcStunServer ?? "";
         voiceIceServers = msg.voiceIceServers ?? [];
         voiceIceTransportPolicy = msg.voiceIceTransportPolicy ?? "all";
+        voiceIceTransportPolicyBase = voiceIceTransportPolicy;
+        voiceAutoRelayRetry = msg.voiceRelayAutoRetry !== false;
+        webRtcRetryCount = 0;
+        if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+        webRtcRetryTimer = null;
+        clearAudioNotice("WEBRTC_RETRYING");
         voiceProfile = msg.voiceProfile ?? "legacy";
         const adaptiveProfile = voiceProfile === "adaptive";
         maxAudioBufferedFrames = adaptiveProfile ? ADAPTIVE_AUDIO_BUFFERED_FRAMES : LEGACY_AUDIO_BUFFERED_FRAMES;
-        maxAudioBufferedBytes = AUDIO_FRAME_BYTES * maxAudioBufferedFrames;
+        audioFrameSamples = AUDIO_FRAME_SAMPLES_20;
+        audioFrameBytes = AUDIO_FRAME_BYTES_20;
+        maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
         audioJitterMaxMs = adaptiveProfile ? (msg.audioJitterMaxMs ?? 300) : 80;
-        audioFrameVersion = msg.audioFrameVersion ?? 1;
+        audioFrameMs = 20;
         audioUplinkCodecs = adaptiveProfile ? (msg.audioUplinkCodecs ?? ["pcm"]) : ["pcm"];
+        if (adaptiveProfile && msg.audioDownlinkVersions?.includes(3)) {
+          sendCmd("audioCaps", {
+            downlinkVersion: 3,
+            maxFrameMs: 40,
+            codecs: audioUplinkCodecs.includes("opus") ? ["pcm", "opus"] : ["pcm"],
+          });
+        }
         if (adaptiveProfile && audioUplinkCodecs.includes("opus")) {
           void opusUplink.init().then(active => sessionTrace.record("audio.opus", { state: active ? "active" : "pcm-fallback" }));
         } else {
@@ -1234,6 +1363,15 @@ export function useVoiceWebSocket() {
         state.error = "";
         state.errorCode = "";
         break;
+      case "audioConfig": {
+        audioFrameMs = msg.frameMs === 40 ? 40 : 20;
+        audioFrameSamples = audioFrameMs * 48;
+        audioFrameBytes = audioFrameSamples * 2;
+        maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
+        audioJitterMaxMs = msg.jitterMaxMs;
+        audioUplinkCodecs = msg.uplinkCodecs;
+        break;
+      }
       case "audioStats": {
         const sequence = typeof msg.sequence === "string" ? msg.sequence : "";
         audioDiagnostics.receive(sequence, msg.stats);
@@ -1336,6 +1474,27 @@ export function useVoiceWebSocket() {
     if (webRtcCarriesAudio()) return;
     if (data.length < 4) {
       audioDiagnostics.count("framesDropped");
+      return;
+    }
+    if (data[0] === VOICE_BATCH_TAG) {
+      const batch = decodeVoiceBatch(data);
+      if (!batch) {
+        audioDiagnostics.count("framesDropped");
+        return;
+      }
+      for (const entry of batch.entries) {
+        if (entry.clientId === state.tsClientId) continue;
+        if (entry.codec !== 4 && entry.codec !== 5) {
+          audioDiagnostics.count("framesDropped");
+          continue;
+        }
+        audioDiagnostics.count("framesReceived");
+        markSpeaking(entry.clientId);
+        remotePlayback.play(entry.clientId, entry.codec, entry.data, {
+          audioStartMs: batch.audioStartMs,
+          seq: entry.seq,
+        });
+      }
       return;
     }
     const clientId = (data[1] << 8) | data[2];
@@ -1469,6 +1628,12 @@ export function useVoiceWebSocket() {
     }
     const sequence = voiceConnection.generation;
     state.webrtcReconnecting = true;
+    // A manual retry starts from the configured policy (direct first) instead
+    // of inheriting the previous automatic relay attempt.
+    voiceIceTransportPolicy = voiceIceTransportPolicyBase;
+    webRtcRetryCount = 0;
+    if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+    webRtcRetryTimer = null;
     clearMicrophoneError();
     if (webRtcFailed) resumeCompatibilityCapture();
     try {
@@ -1565,21 +1730,28 @@ export function useVoiceWebSocket() {
     void saveAudioPreferences();
   }
 
-  async function setNoiseSuppressionLevel(level: "off" | "standard" | "strong"): Promise<void> {
-    if (noiseSuppressionLevel.value === level) return;
+  async function setNoiseSuppressionMode(mode: NoiseSuppressionMode): Promise<void> {
+    if (noiseSuppressionMode.value === mode) return;
     noiseSuppressionTouched = true;
-    const previousLevel = noiseSuppressionLevel.value;
-    noiseSuppressionLevel.value = level;
+    const previousMode = noiseSuppressionMode.value;
+    noiseSuppressionMode.value = mode;
     try {
       await reconfigureMicrophone();
     } catch (error) {
-      noiseSuppressionLevel.value = previousLevel;
+      noiseSuppressionMode.value = previousMode;
       setMicrophoneError(error);
     }
   }
 
+  /** Legacy three-value entry point; kept for external callers and skins. */
+  async function setNoiseSuppressionLevel(level: StoredNoiseSuppressionLevel): Promise<void> {
+    await setNoiseSuppressionMode(level === "off" ? "off" : level === "standard" ? "browser" : "gtcrn");
+  }
+
   function setNoiseSuppressionEnabled(enabled: boolean): Promise<void> {
-    return setNoiseSuppressionLevel(enabled ? (noiseSuppressionLevel.value === "off" ? "strong" : noiseSuppressionLevel.value) : "off");
+    return setNoiseSuppressionMode(enabled
+      ? (noiseSuppressionMode.value === "off" ? "gtcrn" : noiseSuppressionMode.value)
+      : "off");
   }
 
   function setOutputVolume(volume: number): void {
@@ -1620,6 +1792,7 @@ export function useVoiceWebSocket() {
     pokeNotifications,
     microphoneMuted,
     noiseSuppressionEnabled,
+    noiseSuppressionMode,
     noiseSuppressionLevel,
     inputVolume,
     outputVolume,
@@ -1638,6 +1811,7 @@ export function useVoiceWebSocket() {
     micLevel,
     microphoneTestActive,
     testAudioUrl,
+    testAudioDryUrl,
     speakingIds,
     whisperTargetIds,
     whisperActive,
@@ -1647,6 +1821,7 @@ export function useVoiceWebSocket() {
     accompanimentErrorCode,
     setVolume,
     setInputVolume,
+    setNoiseSuppressionMode,
     setNoiseSuppressionLevel,
     setNoiseSuppressionEnabled,
     setOutputVolume,

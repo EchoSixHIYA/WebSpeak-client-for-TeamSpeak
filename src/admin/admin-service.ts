@@ -156,6 +156,9 @@ export class AdminService {
       voiceTurnTtlSeconds: turn.ttlSeconds,
       voiceOpusWs: settings.voiceOpusWs ?? this.voiceIceDefaults.opusWebSocket,
       voiceJitterMaxMs: settings.voiceJitterMaxMs ?? this.voiceIceDefaults.jitterMaxMs,
+      voiceDownlinkFrameMs: settings.voiceDownlinkFrameMs ?? this.voiceIceDefaults.downlinkFrameMs,
+      voiceAssumeCloudflare: settings.voiceAssumeCloudflare ?? this.voiceIceDefaults.assumeCloudflare,
+      voiceAutoRelayRetry: settings.voiceAutoRelayRetry ?? this.voiceIceDefaults.autoRelayRetry,
       relayConfigured: settings.relayConfigured,
       relayEnabled: settings.relayEnabled,
       relayName: settings.relayName,
@@ -193,6 +196,9 @@ export class AdminService {
       profile: settings.voiceProfile ?? this.voiceIceDefaults.profile,
       opusWebSocket: settings.voiceOpusWs ?? this.voiceIceDefaults.opusWebSocket,
       jitterMaxMs: settings.voiceJitterMaxMs ?? this.voiceIceDefaults.jitterMaxMs,
+      downlinkFrameMs: settings.voiceDownlinkFrameMs ?? this.voiceIceDefaults.downlinkFrameMs,
+      assumeCloudflare: settings.voiceAssumeCloudflare ?? this.voiceIceDefaults.assumeCloudflare,
+      autoRelayRetry: settings.voiceAutoRelayRetry ?? this.voiceIceDefaults.autoRelayRetry,
     };
   }
 
@@ -509,6 +515,18 @@ export class AdminService {
     if (voiceJitterMaxMs !== null && (!Number.isInteger(voiceJitterMaxMs) || voiceJitterMaxMs < VOICE_JITTER_MIN_MS || voiceJitterMaxMs > VOICE_JITTER_MAX_MS)) {
       throw new AdminInputError("INVALID_VOICE_JITTER_MAX", `Adaptive jitter limit must be between ${VOICE_JITTER_MIN_MS} and ${VOICE_JITTER_MAX_MS} ms`);
     }
+    const voiceDownlinkFrameMs = input.voiceDownlinkFrameMs === undefined ? current.voiceDownlinkFrameMs : input.voiceDownlinkFrameMs;
+    if (voiceDownlinkFrameMs !== null && voiceDownlinkFrameMs !== 20 && voiceDownlinkFrameMs !== 40) {
+      throw new AdminInputError("INVALID_VOICE_FRAME_MS", "Compatibility frame must be 20 or 40 ms");
+    }
+    const voiceAssumeCloudflare = input.voiceAssumeCloudflare === undefined ? current.voiceAssumeCloudflare : input.voiceAssumeCloudflare;
+    if (voiceAssumeCloudflare !== null && typeof voiceAssumeCloudflare !== "boolean") {
+      throw new AdminInputError("INVALID_VOICE_ASSUME_CLOUDFLARE", "Assume-Cloudflare must be a boolean");
+    }
+    const voiceAutoRelayRetry = input.voiceAutoRelayRetry === undefined ? current.voiceAutoRelayRetry : input.voiceAutoRelayRetry;
+    if (voiceAutoRelayRetry !== null && typeof voiceAutoRelayRetry !== "boolean") {
+      throw new AdminInputError("INVALID_VOICE_AUTO_RELAY_RETRY", "Automatic relay retry must be a boolean");
+    }
     let turnSecret = "";
     if (voiceTurnSecretEncrypted === null) {
       turnSecret = this.voiceIceDefaults.turnRest?.secret ?? "";
@@ -598,6 +616,9 @@ export class AdminService {
       voiceTurnTtlSeconds,
       voiceOpusWs,
       voiceJitterMaxMs,
+      voiceDownlinkFrameMs,
+      voiceAssumeCloudflare,
+      voiceAutoRelayRetry,
       relayConfigured,
       relayEnabled,
       relayName,
@@ -730,6 +751,9 @@ export class AdminService {
       voiceTurnTtlSeconds: settings.voiceTurnTtlSeconds,
       voiceOpusWs: settings.voiceOpusWs,
       voiceJitterMaxMs: settings.voiceJitterMaxMs,
+      voiceDownlinkFrameMs: settings.voiceDownlinkFrameMs,
+      voiceAssumeCloudflare: settings.voiceAssumeCloudflare,
+      voiceAutoRelayRetry: settings.voiceAutoRelayRetry,
       relayConfigured: settings.relayConfigured,
       relayEnabled: settings.relayEnabled,
       relayName: settings.relayName,
@@ -768,6 +792,9 @@ export class AdminService {
         voiceTurnTtlSeconds: current.voiceTurnTtlSeconds,
         voiceOpusWs: current.voiceOpusWs,
         voiceJitterMaxMs: current.voiceJitterMaxMs,
+        voiceDownlinkFrameMs: current.voiceDownlinkFrameMs,
+        voiceAssumeCloudflare: current.voiceAssumeCloudflare,
+        voiceAutoRelayRetry: current.voiceAutoRelayRetry,
         relayConfigured: current.relayConfigured,
         relayEnabled: current.relayEnabled,
         relayName: current.relayName,

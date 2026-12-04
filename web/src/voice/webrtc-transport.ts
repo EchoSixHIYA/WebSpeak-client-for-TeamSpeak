@@ -40,6 +40,7 @@ interface Attempt {
   meter: MicrophoneMeter | null;
   active: boolean;
   closed: boolean;
+  relay: boolean;
   answerTimer: number | null;
   connectionTimer: number | null;
   cancelIce: (() => void) | null;
@@ -111,29 +112,43 @@ export function createWebRtcTransport(options: TransportOptions) {
     options.onReady();
   }
 
-  async function waitForIce(record: Attempt, peer: RTCPeerConnection): Promise<void> {
+  async function waitForIce(record: Attempt, peer: RTCPeerConnection, relay: boolean): Promise<void> {
     if (peer.iceGatheringState === "complete") return;
     await new Promise<void>(resolve => {
       let settled = false;
+      let directTimer: number | null = null;
       const finish = (): void => {
         if (settled) return;
         settled = true;
         window.clearTimeout(timer);
+        if (directTimer !== null) window.clearTimeout(directTimer);
         clean(() => peer.removeEventListener("icegatheringstatechange", onStateChange));
+        clean(() => peer.removeEventListener("icecandidate", onCandidate));
         record.cancelIce = null;
         resolve();
       };
       const onStateChange = (): void => { if (peer.iceGatheringState === "complete") finish(); };
-      const timer = window.setTimeout(finish, 6_000);
+      // A direct host/srflx candidate is enough to offer; waiting for the full
+      // gathering timeout only delays signaling and leaves the tunnel fallback
+      // running longer than necessary.
+      const onCandidate = (event: RTCPeerConnectionIceEvent): void => {
+        if (relay || directTimer !== null) return;
+        const type = event.candidate?.type;
+        if (type === "host" || type === "srflx" || type === "prflx") {
+          directTimer = window.setTimeout(finish, 300);
+        }
+      };
+      const timer = window.setTimeout(finish, relay ? 4_000 : 6_000);
       record.cancelIce = finish;
       peer.addEventListener("icegatheringstatechange", onStateChange);
+      peer.addEventListener("icecandidate", onCandidate);
     });
   }
 
   async function start(connection: Connection): Promise<void> {
     stop();
     const record: Attempt = { connection, peer: null, input: null, meter: null,
-      active: false, closed: false, answerTimer: null, connectionTimer: null, cancelIce: null };
+      active: false, closed: false, relay: false, answerTimer: null, connectionTimer: null, cancelIce: null };
     current = record;
     let microphone: Microphone | null;
     try { microphone = await options.prepareMicrophone(); }
@@ -148,6 +163,7 @@ export function createWebRtcTransport(options: TransportOptions) {
       const configuredIceServers = options.iceServers?.() ?? [];
       const iceServers = configuredIceServers.length ? configuredIceServers : (stunServer ? [{ urls: stunServer }] : []);
       const iceTransportPolicy = options.iceTransportPolicy?.() ?? "all";
+      record.relay = iceTransportPolicy === "relay";
       if (iceTransportPolicy === "relay" && !hasVoiceTurnServer(iceServers)) {
         await failAttempt(record, "WEBRTC_NO_RELAY");
         return;
@@ -182,7 +198,7 @@ export function createWebRtcTransport(options: TransportOptions) {
       if (!isCurrent(record)) return;
       await peer.setLocalDescription({ ...offer, sdp: addOpusFmtpParameters(offer.sdp ?? "", ["stereo=1"]) });
       if (!isCurrent(record)) return;
-      await waitForIce(record, peer);
+      await waitForIce(record, peer, record.relay);
       if (!isCurrent(record)) return;
       const description = peer.localDescription;
       if (!description || description.type !== "offer") throw new Error("WebRTC offer was not created");
@@ -194,7 +210,7 @@ export function createWebRtcTransport(options: TransportOptions) {
         if (!isCurrent(record)) return;
         record.answerTimer = null;
         if (!peer.remoteDescription) void failAttempt(record, "WEBRTC_ANSWER_TIMEOUT");
-      }, 8_000);
+      }, record.relay ? 6_000 : 8_000);
     } catch {
       await failAttempt(record, "WEBRTC_NEGOTIATION_FAILED");
     }
@@ -217,7 +233,7 @@ export function createWebRtcTransport(options: TransportOptions) {
         record.connectionTimer = window.setTimeout(() => {
           record.connectionTimer = null;
           if (isCurrent(record) && !record.active) void failAttempt(record, "WEBRTC_CONNECTION_TIMEOUT");
-        }, 15_000);
+        }, record.relay ? 10_000 : 15_000);
       }
     } catch { await failAttempt(record, "WEBRTC_ANSWER_REJECTED"); }
   }

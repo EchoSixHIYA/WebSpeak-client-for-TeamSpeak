@@ -41,6 +41,8 @@ import { resolveVoiceProfile, type VoiceProfile } from "../shared/voice-profile.
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_MISSED_HEARTBEATS = 2;
 const MAX_LOGGED_WEBSOCKET_CLOSE_REASON_LENGTH = 160;
+/** Set when a reverse proxy strips Cloudflare headers but CFT is still the ingress. */
+const ASSUME_CLOUDFLARE = process.env.WEBSPEAK_ASSUME_CLOUDFLARE === "1";
 
 function sanitizeWebSocketCloseReason(reason: Buffer): string {
   return reason.toString("utf8")
@@ -193,12 +195,12 @@ export class VoiceBridge {
         return;
       }
       const clientIp = resolveClientIp(req, this.trustedProxies);
+      const voiceIce = this.getVoiceIceConfig();
       // Cloudflare Tunnel forwards the public hostname in `Host`, but that
       // hostname points at Cloudflare's edge, not at this origin's UDP ports.
       // Never advertise it as an ICE media address.
-      const cloudflareRequest = isCloudflareRequest(req, this.trustedProxies);
+      const cloudflareRequest = (voiceIce?.assumeCloudflare ?? ASSUME_CLOUDFLARE) || isCloudflareRequest(req, this.trustedProxies);
       const webrtcPublicHost = resolveWebRtcPublicHost(req, { allowHostFallback: !cloudflareRequest });
-      const voiceIce = this.getVoiceIceConfig();
       const voiceProfile = resolveVoiceProfile(voiceIce?.profile ?? "auto", cloudflareRequest);
       let identity;
       try {
@@ -377,8 +379,11 @@ export class VoiceBridge {
           voiceProfile: entry!.voiceProfile,
           voiceIceServers: entry!.voiceIceServers,
           voiceIceTransportPolicy: entry!.voiceIceTransportPolicy,
+          voiceRelayAutoRetry: voiceIce?.autoRelayRetry !== false,
           ...(entry!.voiceProfile === "adaptive" ? {
             audioFrameVersion: 2 as const,
+            audioDownlinkVersions: [...new Set([2, 3])] as (2 | 3)[],
+            audioFrameMsOptions: [...new Set([20, voiceIce?.downlinkFrameMs ?? 20])] as (20 | 40)[],
             audioUplinkCodecs: voiceIce?.opusWebSocket === true
               ? ["pcm", "opus"] as ("pcm" | "opus")[]
               : ["pcm"] as ("pcm" | "opus")[],
@@ -667,6 +672,25 @@ export class VoiceBridge {
         }
         if (!tsReady || session.state !== "connected") {
           sendProtocolError(sendJson, "SESSION_NOT_READY", "TeamSpeak 会话尚未就绪", command.requestId);
+          return;
+        }
+        if (command.type === "audioCaps") {
+          const uplinkCodecs: ("pcm" | "opus")[] = entry!.voiceProfile === "adaptive" && voiceIce?.opusWebSocket === true
+            ? ["pcm", "opus"]
+            : ["pcm"];
+          if (entry!.voiceProfile !== "adaptive") {
+            sendJson({ type: "audioConfig", downlinkVersion: 2, frameMs: 20, uplinkCodecs, jitterMaxMs: 80 });
+            return;
+          }
+          const frameMs = Math.min(command.payload.maxFrameMs, voiceIce?.downlinkFrameMs ?? 20) as 20 | 40;
+          entry!.audioTransport?.setDownlinkBatch(frameMs);
+          sendJson({
+            type: "audioConfig",
+            downlinkVersion: 3,
+            frameMs,
+            uplinkCodecs,
+            jitterMaxMs: voiceIce?.jitterMaxMs ?? 300,
+          });
           return;
         }
         if (command.type === "createInvite") {

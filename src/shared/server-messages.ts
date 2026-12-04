@@ -14,7 +14,8 @@ type ChatFields = { invokerId?: number; invokerName?: string; message: string; t
 /** Public JSON messages. Internal sockets, SDK clients and media objects stay out. */
 export type ServerMessage =
   | Message<"inviteCreated", Request & { token: string; expiresAt: number }>
-  | Message<"connected", { tsClientId: number; pluginSession?: string; members?: ChannelMember[]; serverEventLog?: ServerEvent[]; identity?: string; webrtcAvailable?: boolean; webrtcUnavailableReason?: "DISABLED" | "NO_MEDIA_PATH"; webRtcStunServer?: string; voiceProfile?: VoiceProfile; voiceIceServers?: VoiceIceServer[]; voiceIceTransportPolicy?: "all" | "relay"; audioFrameVersion?: 2; audioUplinkCodecs?: ("pcm" | "opus")[]; audioJitterMaxMs?: number; whisperTargetIds?: number[]; whisperActive?: boolean; screenShareIceServers?: ScreenShareIceServer[]; accelerated?: boolean }>
+  | Message<"connected", { tsClientId: number; pluginSession?: string; members?: ChannelMember[]; serverEventLog?: ServerEvent[]; identity?: string; webrtcAvailable?: boolean; webrtcUnavailableReason?: "DISABLED" | "NO_MEDIA_PATH"; webRtcStunServer?: string; voiceProfile?: VoiceProfile; voiceIceServers?: VoiceIceServer[]; voiceIceTransportPolicy?: "all" | "relay"; voiceRelayAutoRetry?: boolean; audioFrameVersion?: 2; audioDownlinkVersions?: (2 | 3)[]; audioFrameMsOptions?: (20 | 40)[]; audioUplinkCodecs?: ("pcm" | "opus")[]; audioJitterMaxMs?: number; whisperTargetIds?: number[]; whisperActive?: boolean; screenShareIceServers?: ScreenShareIceServer[]; accelerated?: boolean }>
+  | Message<"audioConfig", { downlinkVersion: 2 | 3; frameMs: 20 | 40; uplinkCodecs: ("pcm" | "opus")[]; jitterMaxMs: number }>
   | Message<"serverInfo", { name: string; icon?: string | null; bannerUrl?: string | null; welcomeMessage?: string }>
   | Message<"memberEnter", ChannelMember>
   | Message<"memberLeave", { id: number }>
@@ -146,7 +147,10 @@ const valid: Record<ServerMessage["type"], (message: RecordValue) => boolean> = 
     && optional(m.voiceProfile, isVoiceProfile)
     && optional(m.voiceIceServers, v => Array.isArray(v) && normalizeVoiceIceServers(v).length === v.length)
     && optional(m.voiceIceTransportPolicy, v => v === "all" || v === "relay")
+    && optional(m.voiceRelayAutoRetry, boolean)
     && optional(m.audioFrameVersion, v => v === 2)
+    && optional(m.audioDownlinkVersions, v => Array.isArray(v) && v.length > 0 && v.every(version => version === 2 || version === 3))
+    && optional(m.audioFrameMsOptions, v => Array.isArray(v) && v.length > 0 && v.every(ms => ms === 20 || ms === 40))
     && optional(m.audioUplinkCodecs, v => Array.isArray(v) && v.length > 0 && v.every(codec => codec === "pcm" || codec === "opus"))
     && optional(m.audioJitterMaxMs, v => finite(v) && Number.isInteger(v) && v >= 80 && v <= 500)
     && optional(m.whisperTargetIds, v => arrayOf(v, clientId)) && optional(m.whisperActive, boolean) && optional(m.accelerated, boolean),
@@ -166,6 +170,11 @@ const valid: Record<ServerMessage["type"], (message: RecordValue) => boolean> = 
   inviteCreated: m => text(m.token) && /^wi_[A-Za-z0-9_-]{43}$/.test(m.token) && typeof m.expiresAt === "number" && Number.isSafeInteger(m.expiresAt),
   channelSwitched: m => channelId(m.channelId),
   audioStats: m => text(m.sequence) && m.sequence.length <= 64 && isRecord(m.stats),
+  audioConfig: m => (m.downlinkVersion === 2 || m.downlinkVersion === 3)
+    && (m.frameMs === 20 || m.frameMs === 40)
+    && Array.isArray(m.uplinkCodecs) && m.uplinkCodecs.length > 0 && m.uplinkCodecs.length <= 2
+    && m.uplinkCodecs.every(codec => codec === "pcm" || codec === "opus")
+    && finite(m.jitterMaxMs) && m.jitterMaxMs >= 80 && m.jitterMaxMs <= 500,
   latencyPong: m => text(m.sequence) && (m.teamSpeakLatencyMs === null || finite(m.teamSpeakLatencyMs)) && boolean(m.teamSpeakReachable)
     && (m.teamSpeakErrorCode === null || text(m.teamSpeakErrorCode)),
   disconnected: m => optional(m.recoverable, boolean),

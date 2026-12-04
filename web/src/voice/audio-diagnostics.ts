@@ -107,7 +107,14 @@ function sameSource(left: DiagnosticSource | null, right: DiagnosticSource | nul
 export function createAudioDiagnostics(options: DiagnosticOptions) {
   const pending = new Map<string, { receive(bridge: VoiceAudioBridgeStats): void; finish(sample: VoiceAudioStatusSample | null): void }>();
   const fallback = { framesReceived: 0, framesDropped: 0, decodeErrors: 0 };
-  const emptyBuffer: FallbackPlaybackStats = { bufferTargetMs: 0, bufferResets: 0, maxBufferAheadMs: 0 };
+  const emptyBuffer: FallbackPlaybackStats = {
+    bufferTargetMs: 0,
+    bufferResets: 0,
+    maxBufferAheadMs: 0,
+    skippedFrames: 0,
+    concealedFrames: 0,
+    lateFrames: 0,
+  };
   let sequence = 0;
   let scopeId = 0;
   let previousSource: DiagnosticSource | null = null;

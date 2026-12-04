@@ -26,6 +26,12 @@ export interface VoiceIceConfig {
   profile: VoiceProfileSetting;
   opusWebSocket: boolean;
   jitterMaxMs: number;
+  /** Compatibility downlink batch tick. 40 ms halves messages and adds up to 20 ms. */
+  downlinkFrameMs: 20 | 40;
+  /** Treat every voice ingress as Cloudflare even if reverse-proxy headers were stripped. */
+  assumeCloudflare: boolean;
+  /** Allow one automatic relay-only WebRTC retry after a direct-path failure. */
+  autoRelayRetry: boolean;
 }
 
 export interface VoiceIceSettings {
@@ -35,6 +41,9 @@ export interface VoiceIceSettings {
   profile: VoiceProfileSetting;
   opusWebSocket: boolean;
   jitterMaxMs: number;
+  downlinkFrameMs: 20 | 40;
+  assumeCloudflare: boolean;
+  autoRelayRetry: boolean;
 }
 
 /** Baseline used when neither the console nor the environment configures a value. */
@@ -43,8 +52,13 @@ export const DEFAULT_VOICE_ICE_CONFIG: VoiceIceConfig = {
   transportPolicy: "all",
   gatewayTransportPolicy: "all",
   profile: "auto",
-  opusWebSocket: false,
+  // Adaptive clients use Opus when WebCodecs can encode it and silently fall
+  // back to PCM otherwise; legacy clients never see this flag.
+  opusWebSocket: true,
   jitterMaxMs: VOICE_JITTER_DEFAULT_MS,
+  downlinkFrameMs: 20,
+  assumeCloudflare: false,
+  autoRelayRetry: true,
 };
 
 function parseBoolean(value: string | undefined, fallback: boolean): boolean {
@@ -105,9 +119,13 @@ export function readVoiceIceConfig(env: NodeJS.ProcessEnv = process.env): VoiceI
     transportPolicy: normalizeVoiceIceTransportPolicy(env.WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY),
     gatewayTransportPolicy: normalizeVoiceIceTransportPolicy(env.WEBSPEAK_VOICE_GATEWAY_ICE_TRANSPORT_POLICY),
     profile: normalizeVoiceProfileSetting(env.WEBSPEAK_VOICE_PROFILE),
-    // Opus over WebSocket is additive and remains opt-in even in adaptive mode.
-    opusWebSocket: parseBoolean(env.WEBSPEAK_VOICE_OPUS_WS, false),
+    // Opus over WebSocket is negotiated only for adaptive clients; browsers
+    // without WebCodecs fall back to PCM at runtime.
+    opusWebSocket: parseBoolean(env.WEBSPEAK_VOICE_OPUS_WS, true),
     jitterMaxMs: parseInteger(env.WEBSPEAK_VOICE_JITTER_MAX_MS, VOICE_JITTER_DEFAULT_MS, VOICE_JITTER_MIN_MS, VOICE_JITTER_MAX_MS),
+    downlinkFrameMs: env.WEBSPEAK_VOICE_FRAME_MS?.trim() === "40" ? 40 : 20,
+    assumeCloudflare: parseBoolean(env.WEBSPEAK_ASSUME_CLOUDFLARE, false),
+    autoRelayRetry: parseBoolean(env.WEBSPEAK_VOICE_AUTO_RELAY_RETRY, true),
   };
 }
 
@@ -133,6 +151,9 @@ export function voiceConfigSettings(config: VoiceIceConfig): VoiceIceSettings {
     profile: config.profile,
     opusWebSocket: config.opusWebSocket,
     jitterMaxMs: config.jitterMaxMs,
+    downlinkFrameMs: config.downlinkFrameMs,
+    assumeCloudflare: config.assumeCloudflare,
+    autoRelayRetry: config.autoRelayRetry,
   };
 }
 

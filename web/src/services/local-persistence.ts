@@ -146,6 +146,7 @@ export interface LocalPreferences {
   skinId?: string;
   microphoneMuted?: boolean;
   noiseSuppressionEnabled?: boolean;
+  noiseSuppressionMode?: "off" | "browser" | "rnnoise" | "gtcrn";
   noiseSuppressionLevel?: "off" | "standard" | "strong";
   voxThreshold?: number;
   language?: "zh" | "en" | "de" | "ru" | "ja";

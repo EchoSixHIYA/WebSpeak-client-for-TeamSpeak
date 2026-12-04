@@ -6,6 +6,7 @@ import type { AudioFlowStats } from "./audio-stats.js";
 import type { TSClient, TSVoiceData } from "./ts-client.js";
 import type { WebRtcAudioSession } from "./webrtc-audio.js";
 import { AudioPacer } from "./audio-pacer.js";
+import { DownlinkBatcher } from "./downlink-batcher.js";
 import {
   VOICE_MAX_OPUS_FRAME_BYTES,
   VOICE_OPUS_TAG,
@@ -14,12 +15,16 @@ import {
 } from "../shared/voice-audio.js";
 
 const AUDIO_FRAME_BYTES = VOICE_PCM_FRAME_BYTES;
+const AUDIO_FRAME_BYTES_40 = AUDIO_FRAME_BYTES * 2;
 const TAGGED_PCM_FRAME_BYTES = AUDIO_FRAME_BYTES + 1;
+const TAGGED_PCM_FRAME_BYTES_40 = AUDIO_FRAME_BYTES_40 + 1;
 const PCM_FRAME_TAG = VOICE_PCM_TAG;
 const OPUS_FRAME_TAG = VOICE_OPUS_TAG;
 const MAX_OPUS_FRAME_BYTES = VOICE_MAX_OPUS_FRAME_BYTES;
-// Keep the established byte guard; the browser also bounds playback by time.
+// Keep the established byte guard for the per-packet v2 path; a negotiated v3
+// batch may hold several speakers' frames and uses the larger limit below.
 const MAX_BUFFERED_BYTES = 4_096;
+const BATCH_BUFFERED_BYTES = 32 * 1_024;
 // A client that keeps sending bad audio must not turn into one JSON error per
 // frame: the reply is roughly 100x the offending payload, and the browser only
 // ever shows the first one because it writes the same error string.
@@ -56,6 +61,8 @@ export class SessionAudioTransport {
   private readonly reportedAt = new Map<string, number>();
   private readonly logger: LoggerType | null;
   private readonly pacer: AudioPacer | null;
+  private downlinkBatcher: DownlinkBatcher | null = null;
+  private downlinkBufferedBytes = MAX_BUFFERED_BYTES;
   private pcmTokens = PCM_BURST_FRAMES;
   private pcmRefilledAt: number | null = null;
 
@@ -86,6 +93,47 @@ export class SessionAudioTransport {
   private mediaPeer() {
     const peer = this.options.peer();
     return peer?.isConnected ? peer : null;
+  }
+
+  /**
+   * Switch the compatibility downlink to one binary message per audio tick.
+   * Only called after a client has negotiated frame version 3, so a v2 client
+   * keeps the byte-for-byte per-packet path.
+   */
+  setDownlinkBatch(frameMs: 20 | 40): void {
+    if (this.closed) return;
+    this.downlinkBufferedBytes = BATCH_BUFFERED_BYTES;
+    if (this.downlinkBatcher) {
+      this.downlinkBatcher.setFrameMs(frameMs);
+      return;
+    }
+    this.downlinkBatcher = new DownlinkBatcher({
+      frameMs,
+      now: () => this.rateClock(),
+      send: (packet, entries) => {
+        if (!this.isCurrent()) return;
+        try {
+          this.options.socket.send(Buffer.from(packet));
+          const stats = this.options.audio;
+          stats.egressFrames += entries;
+          const sentAt = this.clock();
+          if (stats.egressSentLastAt !== null) stats.egressSentMaxGapMs = Math.max(stats.egressSentMaxGapMs, sentAt - stats.egressSentLastAt);
+          stats.egressSentFirstAt ??= sentAt;
+          stats.egressSentLastAt = sentAt;
+        } catch {
+          this.options.audio.downlinkBatchDroppedFrames += entries;
+        }
+      },
+      onStats: stats => {
+        const audio = this.options.audio;
+        audio.downlinkBatchMessages = stats.messages;
+        audio.downlinkBatchEntries = stats.entries;
+        audio.downlinkBatchMaxEntries = Math.max(audio.downlinkBatchMaxEntries, stats.maxEntries);
+        audio.downlinkBatchDroppedFrames = Math.max(audio.downlinkBatchDroppedFrames, stats.droppedFrames);
+        audio.downlinkBatchPeakQueueMs = Math.max(audio.downlinkBatchPeakQueueMs, stats.peakQueuedMs);
+        audio.downlinkBatchLateTicks = Math.max(audio.downlinkBatchLateTicks, stats.lateTicks);
+      },
+    });
   }
 
   private recordIngress(): void {
@@ -161,8 +209,9 @@ export class SessionAudioTransport {
     // misattribute the drop and raise a spurious client error in the browser.
     // Late TCP frames from before a WebRTC switch must not duplicate RTP audio.
     if (!this.options.isReady() || this.mediaPeer()) { stats.ingressDroppedFrames++; return; }
-    const legacyPcm = frame.length === AUDIO_FRAME_BYTES ? frame : null;
-    const taggedPcm = frame.length === TAGGED_PCM_FRAME_BYTES && frame[0] === PCM_FRAME_TAG ? frame.subarray(1) : null;
+    const legacyPcm = frame.length === AUDIO_FRAME_BYTES || frame.length === AUDIO_FRAME_BYTES_40 ? frame : null;
+    const taggedPcm = (frame.length === TAGGED_PCM_FRAME_BYTES || frame.length === TAGGED_PCM_FRAME_BYTES_40)
+      && frame[0] === PCM_FRAME_TAG ? frame.subarray(1) : null;
     const opus = frame.length > 1 && frame.length <= MAX_OPUS_FRAME_BYTES + 1 && frame[0] === OPUS_FRAME_TAG
       ? frame.subarray(1) : null;
     if (!legacyPcm && !taggedPcm && !opus) {
@@ -170,19 +219,24 @@ export class SessionAudioTransport {
       this.reportInvalidFrame(frame.length);
       return;
     }
+    // A 40 ms PCM frame carries two 20 ms TeamSpeak frames and therefore costs
+    // two tokens; otherwise a client could double its uplink rate by doubling
+    // the frame size.
+    const pcmFrames = legacyPcm ?? taggedPcm;
+    const frameCount = pcmFrames ? (pcmFrames.length === AUDIO_FRAME_BYTES_40 ? 2 : 1) : 1;
     const now = this.rateClock();
     if (this.pcmRefilledAt !== null) {
       this.pcmTokens = Math.min(PCM_BURST_FRAMES, this.pcmTokens + Math.max(0, now - this.pcmRefilledAt) * PCM_FRAMES_PER_MS);
     }
     this.pcmRefilledAt = Math.max(this.pcmRefilledAt ?? now, now);
-    if (this.pcmTokens < 1) {
+    if (this.pcmTokens < frameCount) {
       stats.ingressDroppedFrames++;
       if (this.shouldReportAudioIssue("AUDIO_RATE_EXCEEDED")) {
         this.logger?.warn({ code: "AUDIO_RATE_EXCEEDED", droppedFrames: stats.ingressDroppedFrames }, "Discarded browser audio above the real-time budget");
       }
       return;
     }
-    this.pcmTokens--;
+    this.pcmTokens -= frameCount;
     this.recordIngress();
     if (opus) {
       stats.ingressOpusFrames++;
@@ -192,21 +246,26 @@ export class SessionAudioTransport {
       else this.sendVoice(opus, 4);
       return;
     }
-    stats.ingressPcmFrames++;
-    const startedAt = this.clock();
-    let encoded: Buffer;
-    try {
-      if (!this.encoder) throw new Error("Encoder unavailable");
-      encoded = this.encoder.encode(taggedPcm ?? legacyPcm!);
-      stats.tsEncodeMaxMs = Math.max(stats.tsEncodeMaxMs, this.clock() - startedAt);
-    } catch {
-      stats.tsSendErrors++;
-      stats.ingressDroppedFrames++;
-      this.reportEncoderFailure();
-      return;
+    stats.ingressPcmFrames += frameCount;
+    const chunks = pcmFrames!.length === AUDIO_FRAME_BYTES_40
+      ? [pcmFrames!.subarray(0, AUDIO_FRAME_BYTES), pcmFrames!.subarray(AUDIO_FRAME_BYTES)]
+      : [pcmFrames!];
+    for (const chunk of chunks) {
+      const startedAt = this.clock();
+      let encoded: Buffer;
+      try {
+        if (!this.encoder) throw new Error("Encoder unavailable");
+        encoded = this.encoder.encode(chunk);
+        stats.tsEncodeMaxMs = Math.max(stats.tsEncodeMaxMs, this.clock() - startedAt);
+      } catch {
+        stats.tsSendErrors++;
+        stats.ingressDroppedFrames++;
+        this.reportEncoderFailure();
+        return;
+      }
+      this.pacer?.push(encoded, 4);
+      if (!this.pacer) this.sendVoice(encoded, 4);
     }
-    this.pacer?.push(encoded, 4);
-    if (!this.pacer) this.sendVoice(encoded, 4);
   }
 
   receiveWebRtc(data: Buffer, codec: number): void {
@@ -242,6 +301,14 @@ export class SessionAudioTransport {
     }
     const bufferedBytes = this.options.socket.bufferedAmount;
     stats.egressPeakBufferedBytes = Math.max(stats.egressPeakBufferedBytes, bufferedBytes);
+    if (this.downlinkBatcher) {
+      if (bufferedBytes > this.downlinkBufferedBytes) {
+        stats.downlinkBatchDroppedFrames++;
+        return;
+      }
+      if (!this.downlinkBatcher.push(data.codec, data.clientId, data.data)) stats.egressDroppedFrames++;
+      return;
+    }
     if (bufferedBytes > MAX_BUFFERED_BYTES) { stats.egressDroppedFrames++; return; }
     const packet = Buffer.allocUnsafe(3 + data.data.length);
     packet[0] = data.codec;
@@ -262,6 +329,8 @@ export class SessionAudioTransport {
     this.closed = true;
     this.reportedAt.clear();
     this.pacer?.close();
+    this.downlinkBatcher?.close();
+    this.downlinkBatcher = null;
     const encoder = this.encoder;
     this.encoder = null;
     try { encoder?.dispose(); } catch { /* other session resources must still be released */ }

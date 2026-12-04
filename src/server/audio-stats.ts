@@ -33,6 +33,12 @@ export interface AudioFlowStats extends WebRtcAudioStats {
   egressSentMaxGapMs: number;
   egressPeakBufferedBytes: number;
   egressFramesByClient: Record<string, number>;
+  downlinkBatchMessages: number;
+  downlinkBatchEntries: number;
+  downlinkBatchMaxEntries: number;
+  downlinkBatchDroppedFrames: number;
+  downlinkBatchPeakQueueMs: number;
+  downlinkBatchLateTicks: number;
 
 }
 
@@ -74,6 +80,12 @@ export function createAudioFlowStats(): AudioFlowStats {
     egressSentMaxGapMs: 0,
     egressPeakBufferedBytes: 0,
     egressFramesByClient: {},
+    downlinkBatchMessages: 0,
+    downlinkBatchEntries: 0,
+    downlinkBatchMaxEntries: 0,
+    downlinkBatchDroppedFrames: 0,
+    downlinkBatchPeakQueueMs: 0,
+    downlinkBatchLateTicks: 0,
     webrtcIngressRtpFrames: 0,
     webrtcIngressRtpFirstAt: null,
     webrtcIngressRtpLastAt: null,

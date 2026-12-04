@@ -79,12 +79,40 @@ test("legacy playback keeps the original 80 ms window and tears down on overflow
   const decoder = FakeDecoder.instances.at(-1)!;
   for (let index = 0; index < 4; index++) decoder.callbacks.output(decodedChunk());
   assert.deepEqual(FakeSource.instances.map(source => Math.round(source.startedAt * 1_000)), [0, 20, 40, 60]);
-  assert.deepEqual(playback.getStats(), { bufferTargetMs: 80, bufferResets: 0, maxBufferAheadMs: 80 });
+  assert.deepEqual(playback.getStats(), {
+    bufferTargetMs: 80,
+    bufferResets: 0,
+    maxBufferAheadMs: 80,
+    skippedFrames: 0,
+    concealedFrames: 0,
+    lateFrames: 0,
+  });
   const chunk = decodedChunk();
   decoder.callbacks.output(chunk);
   assert.equal(chunk.closed, 1);
   assert.equal(decoder.closed, 1);
   assert.equal(FakeSource.instances.length, 4);
+});
+
+test("a late sequence gap never schedules concealment in the past", async t => {
+  installFakes(t);
+  const context = new FakeContext();
+  const playback = createRemotePlayback({
+    getContext: () => context as unknown as AudioContext,
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+    mode: "adaptive",
+    maxBufferAheadMs: 80,
+  });
+  playback.play(7, 4, opusFrame, { audioStartMs: 0, seq: 1 });
+  FakeDecoder.instances.at(-1)!.callbacks.output(decodedChunk());
+  context.currentTime = 0.5;
+  playback.play(7, 4, opusFrame, { audioStartMs: 20, seq: 3 });
+  FakeDecoder.instances.at(-1)!.callbacks.output(decodedChunk());
+  const starts = FakeSource.instances.map(source => source.startedAt);
+  assert.ok(starts.slice(1).every(start => start >= 0.5), `concealment must not start in the past: ${starts.join(",")}`);
+  assert.ok(starts.some(start => start >= 0.52), "the concealed frame occupies a future slot");
 });
 
 test("adaptive playback resets its schedule without destroying the decoder", async t => {
@@ -98,11 +126,14 @@ test("adaptive playback resets its schedule without destroying the decoder", asy
     mode: "adaptive",
     maxBufferAheadMs: 80,
   });
-  playback.play(7, 4, opusFrame);
+  for (let index = 0; index < 5; index++) playback.play(7, 4, opusFrame);
   const decoder = FakeDecoder.instances.at(-1)!;
   for (let index = 0; index < 5; index++) decoder.callbacks.output(decodedChunk());
-  assert.deepEqual(FakeSource.instances.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140, 80]);
+  assert.deepEqual(FakeSource.instances.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140]);
   assert.equal(decoder.closed, 0);
-  assert.equal(FakeSource.instances.filter(source => source.stopped === 1).length, 4);
-  assert.deepEqual(playback.getStats(), { bufferTargetMs: 80, bufferResets: 1, maxBufferAheadMs: 160 });
+  assert.equal(FakeSource.instances.filter(source => source.stopped === 1).length, 0);
+  const stats = playback.getStats();
+  assert.equal(stats.bufferResets, 0);
+  assert.equal(stats.skippedFrames, 1, "a burst that would exceed the target drops its newest frame");
+  assert.equal(stats.maxBufferAheadMs, 160);
 });

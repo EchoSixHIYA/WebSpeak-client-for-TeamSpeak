@@ -22,6 +22,9 @@ export interface AdminSettingsInput {
   voiceTurnTtlSeconds?: number;
   voiceOpusWs?: boolean;
   voiceJitterMaxMs?: number;
+  voiceDownlinkFrameMs?: 20 | 40;
+  voiceAssumeCloudflare?: boolean;
+  voiceAutoRelayRetry?: boolean;
   relaySettingsAction?: "keep" | "replace" | "remove";
   relayEnabled?: boolean;
   relayName?: string;

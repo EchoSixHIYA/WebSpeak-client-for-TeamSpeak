@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
 import { computed, effectScope, nextTick, ref } from "vue";
+import { encodeVoiceBatch } from "../../src/shared/voice-audio.ts";
 
 // Exercise the actual composable and shared wire parser. Only browser/network
 // boundaries are simulated; these tests make no claim about real audio quality.
@@ -28,6 +29,12 @@ class TestTrack extends EventTarget {
   readyState = "live";
   stopped = 0;
   stop() { this.stopped++; this.readyState = "ended"; }
+  clone() {
+    const copy = new TestTrack();
+    copy.kind = this.kind;
+    copy.readyState = this.readyState;
+    return copy;
+  }
   getSettings() { return { displaySurface: "monitor", width: 1920, height: 1080, frameRate: 60 }; }
   async applyConstraints() {}
 }
@@ -63,10 +70,20 @@ class RecorderStub {
   state = "inactive";
   mimeType = "audio/webm";
   stops = 0;
+  finished = false;
   constructor(stream) { this.stream = stream; RecorderStub.instances.push(this); }
   start() { if (RecorderStub.failStart) throw new Error("Recorder start failed"); this.state = "recording"; }
   stop() { this.stops++; this.state = "inactive"; }
-  finish() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["audio"]) }); this.onstop?.(); }
+  finish() {
+    // A/B tests start two recorders; finishing simulates both stopping together.
+    for (const recorder of RecorderStub.instances) {
+      if (recorder.finished) continue;
+      recorder.finished = true;
+      recorder.state = "inactive";
+      recorder.ondataavailable?.({ data: new Blob(["audio"]) });
+      recorder.onstop?.();
+    }
+  }
 }
 function decodedChunk() {
   return { sampleRate: 48000, numberOfChannels: 1, numberOfFrames: 960, closed: 0, copyTo() {}, close() { this.closed++; } };
@@ -129,7 +146,18 @@ class AudioContextStub extends EventTarget {
 function microphoneStream() {
   const track = new TestTrack();
   track.kind = "audio";
-  return { track, getTracks: () => [track], getVideoTracks: () => [], getAudioTracks: () => [track] };
+  const stream = {
+    track,
+    getTracks: () => [track],
+    getVideoTracks: () => [],
+    getAudioTracks: () => [track],
+    clone() {
+      const copy = microphoneStream();
+      copy.track.kind = "audio";
+      return copy;
+    },
+  };
+  return stream;
 }
 
 function displayStream() {
@@ -1329,7 +1357,9 @@ test("failed initial WebRTC input allocation releases partial nodes and restores
   socket.receive({ type: "connected", tsClientId: 1, webrtcAvailable: true });
   await nextTurn();
   assert.equal(TestPeer.instances[0].connectionState, "closed");
-  assert.equal(AudioContextStub.destinations[1].stream.track.readyState, "ended");
+  const destinationStates = AudioContextStub.destinations.map(node => node.stream.track.readyState);
+  assert.ok(destinationStates.includes("ended"), "failed WebRTC mix destination is released");
+  assert.ok(destinationStates.filter(state => state === "live").length >= 2, "dry and processed capture taps stay live for PCM fallback");
   assert.ok(AudioContextStub.mediaSources[1].disconnects > 0);
   assert.equal(voice.state.microphoneErrorCode, "");
   assert.equal(voice.state.audioNoticeCode, "WEBRTC_FAILED");
@@ -1993,6 +2023,7 @@ test("session recovery resets compatibility diagnostics without mutating old sna
   assert.deepEqual(current.fallbackPlayback, {
     framesReceived: 0, framesDropped: 0, decodeErrors: 0,
     bufferTargetMs: 0, bufferResets: 0, maxBufferAheadMs: 0,
+    skippedFrames: 0, concealedFrames: 0, lateFrames: 0,
   });
   assert.equal(previous.fallbackPlayback.framesReceived, 2);
 });
@@ -2241,15 +2272,46 @@ test("adaptive profile from connected switches playback without requiring CFT tr
   const socket = await connect();
   socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive", audioJitterMaxMs: 300, audioUplinkCodecs: ["pcm"] });
   await nextTurn();
-  receiveAudio(socket);
+  for (let index = 0; index < 5; index++) receiveAudio(socket);
   const decoder = AudioDecoderStub.instances.at(-1);
   const initialGain = AudioContextStub.gains.at(-1);
   const chunks = Array.from({ length: 5 }, decodedChunk);
   for (const chunk of chunks) decoder.callbacks.output(chunk);
-  assert.deepEqual(AudioContextStub.sources.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140, 80]);
+  assert.deepEqual(AudioContextStub.sources.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140]);
   assert.equal(decoder.closed, 0);
   assert.equal(initialGain.disconnects, 0);
   assert.ok(chunks.every(chunk => chunk.closed === 1));
+});
+
+test("v3 negotiation sends audioCaps and plays one batched tunnel message", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300,
+  });
+  const caps = socket.messages.find(message => message?.type === "audioCaps");
+  assert.deepEqual(caps?.payload, { downlinkVersion: 3, maxFrameMs: 40, codecs: ["pcm"] });
+  socket.receive({ type: "audioConfig", downlinkVersion: 3, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  const decodersBefore = AudioDecoderStub.instances.length;
+  const packet = encodeVoiceBatch(1_000, [
+    { codec: 4, clientId: 7, seq: 1, data: new Uint8Array([1, 2, 3]) },
+    { codec: 4, clientId: 1, seq: 1, data: new Uint8Array([4, 5, 6]) },
+  ]);
+  assert.ok(packet);
+  socket.onmessage({ data: packet.buffer });
+  assert.equal(AudioDecoderStub.instances.length, decodersBefore + 1, "one batch creates one decoder for the remote speaker");
+});
+
+test("a 40 ms audioConfig changes the compatibility capture frame size", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive" });
+  await nextTurn();
+  socket.receive({ type: "audioConfig", downlinkVersion: 3, frameMs: 40, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  const sentBefore = socket.messages.length;
+  for (const processor of AudioContextStub.processors) {
+    processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(1_920).fill(0.2) } });
+  }
+  assert.ok(socket.messages.slice(sentBefore).some(message => message instanceof ArrayBuffer && message.byteLength === 3_840));
 });
 
 test("legacy playback stays within its 80 ms window and tears down the decoder on overflow", async () => {
@@ -2298,7 +2360,7 @@ test("a replacement microphone test stops the old recorder and ignores its late 
   const currentUrl = voice.testAudioUrl.value;
   old.finish();
   assert.equal(voice.testAudioUrl.value, currentUrl);
-  assert.equal(created.length, 1);
+  assert.equal(created.length, 2, "denoised and dry takes each produce one URL");
 });
 
 test("an old microphone test permission failure cannot stop a new recording", async () => {
@@ -2338,9 +2400,11 @@ test("a naturally finished microphone recording clears active state and standalo
   assert.equal(voice.microphoneTestActive.value, false);
   assert.equal(recorder.stream.track.readyState, "ended");
   assert.equal(voice.testAudioUrl.value, "blob:finished");
+  assert.equal(voice.testAudioDryUrl.value, "blob:finished");
   voice.disconnect();
-  assert.deepEqual(revoked, ["blob:finished"]);
+  assert.deepEqual(revoked, ["blob:finished", "blob:finished"]);
   assert.equal(voice.testAudioUrl.value, "");
+  assert.equal(voice.testAudioDryUrl.value, "");
 });
 
 test("recorder startup failure releases standalone microphone capture", async () => {
@@ -2358,10 +2422,13 @@ test("stopping a connected microphone test publishes its recording without stopp
   await nextTurn();
   await voice.startMicrophoneTest();
   const recorder = RecorderStub.instances.at(-1);
+  const liveTracks = AudioContextStub.mediaSources.map(node => node.stream.track);
+  assert.ok(liveTracks.length, "expected a live capture graph");
   voice.stopMicrophoneTest();
   recorder.finish();
   assert.equal(voice.testAudioUrl.value, "blob:connected");
-  assert.equal(recorder.stream.track.readyState, "live");
+  assert.equal(voice.testAudioDryUrl.value, "blob:connected");
+  assert.ok(liveTracks.every(track => track.readyState === "live"), "room capture must stay live");
   assert.equal(voice.state.connected, true);
 });
 
@@ -2547,8 +2614,36 @@ test("a failed noise suppression change restores its setting and preserves WebRT
   await voice.setNoiseSuppressionEnabled(false);
   assert.notEqual(peer.connectionState, "closed");
   assert.equal(voice.noiseSuppressionEnabled.value, true);
+  assert.equal(voice.noiseSuppressionMode.value, "gtcrn", "a failed change restores the committed engine");
   assert.equal(initial.track.readyState, "live");
   assert.notEqual(voice.state.microphoneErrorCode, "");
+});
+
+test("the default denoise mode reports a browser fallback when AudioWorklet is unavailable", async () => {
+  const getUserMedia = navigator.mediaDevices.getUserMedia;
+  let lastConstraints;
+  navigator.mediaDevices.getUserMedia = async constraints => { lastConstraints = constraints; return getUserMedia(constraints); };
+  await connectWebRtc();
+  assert.equal(voice.noiseSuppressionMode.value, "gtcrn");
+  assert.equal(voice.microphoneProcessing.requestedEngine, "gtcrn");
+  assert.equal(voice.microphoneProcessing.engine, "browser");
+  assert.equal(voice.microphoneProcessing.fallback, "no-worklet");
+  assert.equal(lastConstraints.audio.noiseSuppression, true, "the fallback must still ask for browser denoising");
+});
+
+test("browser and off modes request the matching native constraint without a model", async () => {
+  const getUserMedia = navigator.mediaDevices.getUserMedia;
+  let lastConstraints;
+  navigator.mediaDevices.getUserMedia = async constraints => { lastConstraints = constraints; return getUserMedia(constraints); };
+  await connectWebRtc();
+  await voice.setNoiseSuppressionMode("browser");
+  assert.equal(lastConstraints.audio.noiseSuppression, true);
+  assert.equal(voice.microphoneProcessing.engine, "browser");
+  assert.equal(voice.microphoneProcessing.fallback, null);
+  await voice.setNoiseSuppressionMode("off");
+  assert.equal(lastConstraints.audio.noiseSuppression, false);
+  assert.equal(voice.microphoneProcessing.engine, "off");
+  assert.equal(voice.noiseSuppressionEnabled.value, false);
 });
 
 test("changing processing during an input switch commits the device actually acquired", async () => {

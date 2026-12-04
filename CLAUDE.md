@@ -25,7 +25,8 @@ WebSpeak connects browser users to TeamSpeak 3 and TeamSpeak 6 through a self-ho
 | `web/src/voice/screen-share.ts` | Per-session screen capture, peer negotiation, cleanup and diagnostics |
 | `web/src/voice/remote-playback.ts` | Per-speaker compatibility decoding, bounded scheduling, volume and resource cleanup |
 | `web/src/voice/microphone-test.ts` | Cancellable recording tests, recorder deadline and playback URL ownership |
-| `web/src/voice/microphone-capture.ts` | Prepared microphone processing graphs, per-context worklet loading, optional RNNoise and independent PCM activation/cleanup |
+| `web/src/voice/microphone-capture.ts` | Prepared microphone processing graphs, per-context worklet loading, GTCRN/RNNoise engines, 80 Hz high-pass, preload-before-constraints fallback and independent PCM activation/cleanup |
+| `web/src/voice/noise-suppression.ts` | Noise-suppression modes, capability/fallback resolution and stored-preference migration |
 | `web/src/voice/audio-sink.ts` | Serialized device routing per audio endpoint, with stale-operation guards |
 | `web/src/voice/accompaniment.ts` | Generation-bound display-audio capture, immediate pending-capture cancellation, ended listeners and committed activity |
 | `web/src/voice/webrtc-input.ts` | Stable WebRTC sender output, microphone gain and transactional accompaniment-source attachment |
@@ -110,9 +111,11 @@ Preserve bounded audio buffering and stale-playback recovery. Audio counters sta
 
 Remote playback owns each speaker's decoder, gain and source nodes as one resource set. Member departure, decoder failure and session teardown release that set; queued callbacks must not touch its replacement. Preserve the 80 ms playback window and three-frame decoder queue threshold unless audio validation justifies changing them.
 
-Microphone recording tests own their recorder, timeout and object URL, while the capture layer owns the microphone stream. A normal stop may publish its final recording; replacement and session teardown discard late results and revoke the old URL. Stopping a test while connected must preserve room capture. Test cancellation and stale permission failures must not change a newer test's state.
+Microphone recording tests own both recorders (raw and denoised), their timeout and object URLs, while the capture layer owns the microphone stream. A normal stop may publish its final recordings; replacement and session teardown discard late results and revoke both old URLs. Stopping a test while connected must preserve room capture. Test cancellation and stale permission failures must not change a newer test's state.
 
 Device and noise-suppression changes share one configuration operation. Persist only the last successful settings; stale failures cannot roll back a newer choice. Acquiring a replacement microphone must preserve the current WebRTC peer and compatibility PCM capture until the replacement is ready. Capture callbacks are invalidated when their graph stops, separately from permission-request generations. Closing settings also releases standalone device-preview capture when no recording was started.
+
+Microphone denoising has four modes: off, browser, RNNoise and GTCRN. Model engines are exclusive with the browser noise suppressor; never request both. Preload the selected model before acquiring the microphone so a load failure can fall back to browser denoising without a second permission prompt, and report the active engine plus a visible fallback reason. Both neural engines require a 48 kHz context. An unrecognised stored mode migrates to GTCRN, and the legacy `noiseSuppressionLevel` mirror is written for older builds.
 
 Prepare microphone nodes and streams before replacing the live graph. A failed allocation or delayed worklet load must leave the old capture usable. Aborting preparation releases its candidate resources immediately; only activation enables PCM callbacks. Worklet module caches belong to their AudioContext. Device removal uses the normal input/output configuration transactions, including WebRTC restart and rollback on failed default-device selection. A committed graph becomes the fallback preference before subsequent device enumeration completes.
 
