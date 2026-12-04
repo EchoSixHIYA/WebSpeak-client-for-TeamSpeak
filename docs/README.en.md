@@ -39,7 +39,7 @@ Try the welcome page and voice workspace. Network conditions, load and availabil
 | Screen & audio sharing | Screen sharing between browsers and supported native TeamSpeak 6 clients, with quality, bitrate and statistics controls; desktop window or tab audio sharing. |
 | Identity & connections | Remembered identities, TS3 identity import/export, favorites and history, SRV and Nickname resolution, IPv4/IPv6 and invitation links. |
 | Instance administration | Fixed or open targets, access policy, invitations, sessions, logs, diagnostics, backups and optional TeamSpeak management connections. |
-| Skins & interface | Day, Night, ILLUSIA and KAAK, plus GitHub distribution of `.wskin` packages, five interface languages and responsive layouts. |
+| Skins & interface | Day, Night, ILLUSIA, KAAK and Classic, plus GitHub distribution of `.wskin` packages, five interface languages and responsive layouts. |
 | Distributed voice | Browsers connect directly to the selected relay voice gateway while the page stays on the ingress instance URL. |
 | Deployment | Docker amd64/arm64, Windows x64 and Linux x64/ARM64 server packages, plus Android preview APKs. |
 

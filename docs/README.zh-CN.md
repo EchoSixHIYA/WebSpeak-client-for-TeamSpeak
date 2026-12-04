@@ -39,7 +39,7 @@ WebSpeak 是可自行部署的 TeamSpeak 3 / TeamSpeak 6 网页客户端与语�
 | 屏幕与音频共享 | 浏览器之间及与受支持的 TeamSpeak 6 原生客户端共享屏幕；提供采集质量、码率和统计面板，桌面端还可分享窗口或标签页音频。 |
 | 身份与连接 | 身份保持、TS3 身份导入/导出、收藏和历史连接、SRV 与 Nickname 地址解析、IPv4/IPv6 及邀请链接。 |
 | 实例管理 | 固定或公开目标、访问策略、邀请、会话、日志、诊断、备份及可选的 TeamSpeak 管理连接。 |
-| 皮肤与界面 | 日间、夜间、ILLUSIA 和 KAAK；可通过 GitHub 皮肤商店管理 `.wskin` 包，支持五种语言和响应式布局。 |
+| 皮肤与界面 | 日间、夜间、ILLUSIA、KAAK 和 Classic；可通过 GitHub 皮肤商店管理 `.wskin` 包，支持五种语言和响应式布局。 |
 | 分布式语音 | 配置中继后，浏览器直接连接所选中继的语音网关，网页地址仍保留在入口实例。 |
 | 部署方式 | Docker amd64/arm64、Windows x64 与 Linux x64/ARM64 发布包；另有 Android 预览 APK。 |
 

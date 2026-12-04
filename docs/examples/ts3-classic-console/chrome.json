@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "visibleParts": [],
+  "hiddenParts": ["host.plugins.launcher"],
+  "slots": {
+    "host.recovery": {
+      "mode": "toolbar",
+      "appearance": "icon",
+      "anchor": [
+        "skin.home.ts3-home-console.part-ts-recovery-slot",
+        "skin.voice.ts3-voice-console.part-ts-recovery-slot"
+      ],
+      "align": "end"
+    }
+  }
+}

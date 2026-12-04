@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { importSkinPack, resolveSkinCssAssets, SkinPackError } from "./skin-pack.js";
 import { scopeBuiltinThemeForCustomSkin } from "./skin-cascade.js";
 import { BUILTIN_SKIN_CATALOG } from "./skin-catalog.js";
@@ -909,6 +910,40 @@ test("the distributable KAAK package provides full home and voice surfaces", asy
   assert.match(skin.css, /kaak-workspace"\]\[data-ws-plugin-surface="voice"\] \.dock-hover-panel \{[\s\S]*?background: #202126;/);
   assert.match(skin.css, /kaak-workspace\.identity-entry[\s\S]*?position: absolute;/);
   assert.ok(skin.css.includes("@media (max-width: 820px)"));
+});
+
+
+test("the bundled Classic package matches the published 4.1.16 release and keeps its chrome.json", async () => {
+  const archive = await readFile(new URL("../../../docs/examples/ts3-classic-console.wskin", import.meta.url));
+  const bundledArchive = await readFile(new URL("../../public/skins/ts3-classic-console.wskin", import.meta.url));
+  assert.deepEqual(archive, bundledArchive, "the downloadable example and bundled skin stay in sync");
+  assert.equal(createHash("sha256").update(archive).digest("hex"), "1e5b6ef0f41d7afc644f4f16938b439493ebb8c8bb076efd154157d42b635711");
+  const entries = unzipSync(new Uint8Array(archive));
+  assert.deepEqual(Object.keys(entries), ["manifest.json", "skin.css", "content.json", "components.json", "chrome.json"]);
+  for (const name of Object.keys(entries)) {
+    const source = await readFile(new URL(`../../../docs/examples/ts3-classic-console/${name}`, import.meta.url));
+    assert.deepEqual(Buffer.from(entries[name]), source, `${name} in the archive matches the example source`);
+  }
+  const skin = await importSkinPack(new File([archive], "ts3-classic-console.wskin", { type: "application/octet-stream" }));
+  assert.equal(skin.id, "community.ts3-classic-console");
+  assert.equal(skin.name, "Classic");
+  assert.equal(skin.version, "4.1.16");
+  assert.equal(skin.author, "WebSpeak Community");
+  assert.equal(skin.license, "CC-BY-4.0");
+  assert.equal(skin.minAppVersion, "0.3.3");
+  assert.equal(skin.schemaVersion, 3);
+  assert.equal(BUILTIN_SKIN_CATALOG.find((entry) => entry.id === skin.id)?.version, skin.version);
+  assert.deepEqual(skin.chromeData?.hiddenParts, ["host.plugins.launcher"]);
+  assert.deepEqual(skin.chromeData?.slots?.["host.recovery"], {
+    mode: "toolbar",
+    appearance: "icon",
+    anchor: [
+      "skin.home.ts3-home-console.part-ts-recovery-slot",
+      "skin.voice.ts3-voice-console.part-ts-recovery-slot",
+    ],
+    align: "end",
+    compact: false,
+  });
 });
 
 test("v4 skin packages validate Wasm entry ABI and cache it as application/wasm", async () => {

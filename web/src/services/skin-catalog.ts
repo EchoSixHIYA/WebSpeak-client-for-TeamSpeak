@@ -4,6 +4,7 @@ export type { SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
 
 export const BUILTIN_ILLUSIA_SKIN_ID = "community.illusia-voice";
 export const BUILTIN_KAAK_SKIN_ID = "community.kaak-voice";
+export const BUILTIN_CLASSIC_SKIN_ID = "community.ts3-classic-console";
 
 export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
   {
@@ -54,10 +55,22 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
     installedAt: 0,
     builtIn: true,
   },
+  {
+    id: BUILTIN_CLASSIC_SKIN_ID,
+    name: "Classic",
+    version: "4.1.16",
+    author: "WebSpeak Community",
+    license: "CC-BY-4.0",
+    description: "A community visual homage to the classic TeamSpeak 3 light desktop client for both the connection page and the voice workspace: a classic group-box connect window, a compact icon toolbar, a full-height server tree with members, a SERVER INFORMATION facts pane and a bottom SERVER LOG with chat.",
+    minAppVersion: "0.3.3",
+    installedAt: 0,
+    builtIn: true,
+  },
 ];
 
 const BUILTIN_ILLUSIA_PACKAGE_URL = "/skins/illusia-voice.wskin";
 const BUILTIN_KAAK_PACKAGE_URL = "/skins/kaak-voice.wskin";
+const BUILTIN_CLASSIC_PACKAGE_URL = "/skins/ts3-classic-console.wskin";
 let publicDirectoryLoaded = false;
 let publicEnabledSkinIds = new Set<string>(BUILTIN_SKIN_CATALOG.map((skin) => skin.id));
 let publicDefaultSkinId = "builtin.light";
@@ -75,6 +88,7 @@ export function isPublicSkinEnabled(id: string): boolean {
 export function getBundledSkinPackageUrl(id: string): string | null {
   if (id === BUILTIN_ILLUSIA_SKIN_ID) return BUILTIN_ILLUSIA_PACKAGE_URL;
   if (id === BUILTIN_KAAK_SKIN_ID) return BUILTIN_KAAK_PACKAGE_URL;
+  if (id === BUILTIN_CLASSIC_SKIN_ID) return BUILTIN_CLASSIC_PACKAGE_URL;
   return null;
 }
 
