@@ -276,6 +276,10 @@ const PUBLIC_PART_IDS = new Set<string>([
   "voice.header-actions",
   "voice.plugin-toolbar",
   "voice.plugin-launcher",
+  "voice.plugin-launcher.shortcut",
+  "voice.plugin-rail",
+  "voice.plugin-rail.app",
+  "voice.plugin-rail.list",
   "voice.plugin-drawer",
   "voice.plugin-drawer.app",
   "voice.member",
@@ -369,7 +373,7 @@ const ACTION_PART_IDS = new Set([
   "voice.favorite-servers.strip.server", "demo.voice-card", "home.identity-import.drop-zone",
   "voice.channel-group", "voice.member-row", "voice.server-switcher.trigger", "voice.server-switcher.item",
   "voice.channel-tree.expander", "voice.channel-tree.row", "demo.skin-switcher", "demo.language-switcher",
-  "skin.library", "home.footer.clear", "host.plugins.launcher", "voice.plugin-drawer.app",
+  "skin.library", "home.footer.clear", "host.plugins.launcher", "voice.plugin-drawer.app", "voice.plugin-rail.app", "voice.plugin-launcher.shortcut",
 ]);
 const INTERACTIVE_PART_IDS = new Set([
   "voice.invite.create", "voice.invite.copy",
@@ -390,7 +394,7 @@ const INTERACTIVE_PART_IDS = new Set([
   "voice.screen-player.exit", "voice.screen-player.fullscreen", "demo.voice-card",
   "home.identity-import.drop-zone", "voice.channel-group", "voice.member-row", "demo.skin-switcher",
   "demo.language-switcher",
-  "skin.library", "home.footer.clear", "host.plugins.launcher",
+  "skin.library", "home.footer.clear", "host.plugins.launcher", "voice.plugin-rail.app", "voice.plugin-launcher.shortcut",
 ]);
 const IDENTITY_PART_IDS = new Set([
   "home.identity", "home.identity-actions", "home.identity-export.button", "home.identity-import-dialog",
@@ -437,7 +441,7 @@ const COMPONENT_NAME_PARTS: Record<string, string> = {
   player: "Player", poke: "Poke", rail: "Rail", range: "Range", reconnect: "Reconnect", relay: "Relay", restore: "Restore",
   route: "Route", row: "Row", screen: "Screen", scroll: "Scrollable area", search: "Search", security: "Security",
   select: "Select", send: "Send", server: "Server", servers: "Servers", settings: "Settings", share: "Share",
-  shell: "Application shell", skin: "Skin", sonar: "Sonar effect", source: "Source", speaking: "Speaking status",
+  shell: "Application shell", shortcut: "Shortcut", skin: "Skin", sonar: "Sonar effect", source: "Source", speaking: "Speaking status",
   stage: "Stage", stats: "Statistics", status: "Status", stop: "Stop", strip: "Strip", submenu: "Submenu",
   submit: "Submit", switch: "Switch", switcher: "Switcher", tab: "Tab", tabs: "Tabs", target: "Target", textarea: "Text area",
   title: "Title", toast: "Notifications", toggle: "Toggle", tools: "Tools", tooltip: "Tooltip", trigger: "Trigger",

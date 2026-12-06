@@ -369,6 +369,7 @@
             </button>
           </div>
         </div>
+        <div id="webspeak-plugin-rail" ref="pluginRailTarget" class="webspeak-plugin-rail-host" data-ws-part="voice.plugin-rail"></div>
         <button
           type="button"
           class="favorite-server-add"
@@ -885,7 +886,7 @@
       <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.workspace.overlay"></div>
     </div>
 
-    <PluginPanel :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :presentation="skinPluginToolbar?.presentation ?? (OFFICIAL_SKIN_IDS.has(activeSkinId) ? 'drawer-below' : 'dialog')" />
+    <PluginPanel :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="skinPluginToolbar ? null : pluginRailTarget" :presentation="skinPluginToolbar?.presentation ?? (OFFICIAL_SKIN_IDS.has(activeSkinId) ? 'drawer-below' : 'dialog')" />
     <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" />
     <IdentityImportDialog
       v-if="identityImportOpen"
@@ -1191,6 +1192,7 @@ const skinPluginDocument = computed<SkinPluginDocument>(() => {
   return loadSkinPluginAuthoringDocument(skin.id, skin.version) ?? skin.pluginData ?? emptySkinPluginDocument;
 });
 const pluginToolbarTarget = ref<HTMLElement | null>(null);
+const pluginRailTarget = ref<HTMLElement | null>(null);
 const skinPluginToolbar = shallowRef<{ element: HTMLElement; presentation: NonNullable<SkinPluginWidgetOptions["pluginPresentation"]> } | null>(null);
 const skinPluginSurfaceActive = ref(false);
 const skinRuntimePluginSurfaceActive = ref(false);
