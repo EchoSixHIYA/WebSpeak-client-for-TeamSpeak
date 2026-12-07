@@ -69,6 +69,30 @@ test("component schema v2 can replace a public page and compose trusted host wid
   assert.throws(() => parseSkinPluginDocument({ ...document, schemaVersion: 1 }), { code: "SKIN_PLUGIN_SCHEMA_UNSUPPORTED" });
 });
 
+test("voice.plugin-rail is a placeable voice-only host widget", () => {
+  const document = validDocument();
+  document.schemaVersion = 3;
+  document.components[0].mode = "surface";
+  document.components[0].permissions = ["ui.surface.replace"];
+  document.components[0].actions = {};
+  document.components[0].root = {
+    tag: "main",
+    children: [
+      { widget: "voice.plugin-launcher", options: { pluginPresentation: "drawer-side" } },
+      { widget: "voice.plugin-rail", part: "plugin-rail" },
+    ],
+  };
+  const parsed = parseSkinPluginDocument(document);
+  assert.deepEqual(
+    parsed.components[0].root.children?.map((node) => node.widget),
+    ["voice.plugin-launcher", "voice.plugin-rail"],
+  );
+
+  document.components[0].page = "home";
+  document.components[0].root = { tag: "main", children: [{ widget: "voice.plugin-rail" }] };
+  errorCode(() => parseSkinPluginDocument(document), "SKIN_PLUGIN_WIDGET_INVALID");
+});
+
 test("page surfaces and stateful host widgets cannot be duplicated", () => {
   const document = validDocument();
   document.schemaVersion = 2;

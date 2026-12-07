@@ -223,15 +223,34 @@ components.json 顶层接受 schemaVersion 1、2 或 3 和 components 数组。s
 }
 ```
 
-当前可选宿主控件 ID：`home.connection-form`、`home.connection-status`、`home.visitor-count`、`home.server-announcement`、`home.social-links`、`home.identity-provider`、`app.skin-switcher`、`app.language-switcher`、`voice.channel-panel`、`voice.member-cards`、`voice.chat-panel`、`voice.audio-controls`、`voice.screen-share-player`、`voice.screen-share-start`、`voice.whisper-controls`、`voice.performance-panel`、`voice.connection-controls`、`voice.disconnect-control`、`voice.plugin-launcher`、`voice.server-header`、`voice.server-banner`、`voice.server-switcher`、`voice.channel-tree`。未知控件和同页重复控件会被拒绝；每个控件的状态和业务动作仍由 WebSpeak 内部处理。`home.identity-provider` 是通用身份提供方入口，需用 `options.identityProviderId` 和 `options.identityProviderLabel` 指定稳定提供方标识与显示名；宿主会把点击转交给应用代码的 `registerIdentityProviderAdapter` 分发接口，皮肤只能发起请求、不能注册适配器。当前没有 MyTS 适配器，所以 MyTS 入口仍提示开发中；这不代表已经实现登录认证。schema v3 会检查受保护控件所需权限：音频控件需 `audio.status.read`、`audio.microphone.control` 和 `audio.output.control`；聊天需 `chat.channel.read` 与 `chat.channel.send`；成员卡片始终需 `session.members.read` 和 `session.memberAvatars.read`；schema v3 可为成员卡片设置 `options.memberActions: true`，在非本人卡片上显示可信宿主成员操作入口（包含现有个人音量控件）；也可为 `voice.channel-tree` 设置该选项，在非本人频道树成员行上启用右键菜单；菜单仍由 WebSpeak 宿主处理，皮肤不获得额外动作或数据接口。频道树还可单独设置 `options.memberDragDrop: true`，将非本人成员拖到另一频道行时复用 WebSpeak 现有移动成员操作；悬停和拖入高亮由皮肤样式控制，此选项默认关闭且只适用于频道树。成员卡片或性能卡片可设置 `options.screenShare: false`，同时隐藏共享 UI/指标并免除成员卡片所需的屏幕共享权限；默认成员共享操作仍需屏幕共享读取/控制权限；头像只在可信宿主控件内显示，不暴露给皮肤代码；屏幕共享播放器需 `voice.screenShare.read` 与 `voice.screenShare.control`；悄悄话控件需对应状态读取和控制权限；断开/连接控件需 `voice.disconnect`。既有 v2 包维持旧校验行为，`voice.screen-share-start` 仍像此前一样要求 `voice.screenShare.control`。该控件仅能放在语音页；宿主按钮在可信点击处理器内直接启动屏幕采集，避免异步 Wasm 回调丢失浏览器瞬时用户激活。自定义 UI 可以完全用普通声明式节点搭建，不需要采用这些控件。只显示收藏时可用 `favorites.items` 和 `favorites.switch`；若要将收藏与最近连接放在同一自定义栏，可用 `servers.quickList` 数据与 `quickServers.switch` 动作。服务器目标始终使用本机生成的不透明令牌，不把地址、密码或身份材料交给组件。频道行也可把 `voice.joinChannel` 绑定到双击事件，切房继续走 TeamSpeak 原有权限和密码流程。v3 还提供经独立权限保护的麦克风/扬声器、输出音量、噪声抑制、伴奏、离开状态、悄悄话、断开连接和屏幕共享动作；噪声抑制使用 `audio.toggleNoiseSuppression` 与 `audio.microphone.control`，伴奏使用 `audio.toggleAccompaniment` 与 `audio.output.control`。它们只调用 WebSpeak 已有操作，屏幕采集仍由浏览器或操作系统询问用户。
+当前可选宿主控件 ID：`home.connection-form`、`home.connection-status`、`home.visitor-count`、`home.server-announcement`、`home.social-links`、`home.identity-provider`、`app.skin-switcher`、`app.language-switcher`、`voice.channel-panel`、`voice.member-cards`、`voice.chat-panel`、`voice.audio-controls`、`voice.screen-share-player`、`voice.screen-share-start`、`voice.whisper-controls`、`voice.performance-panel`、`voice.connection-controls`、`voice.disconnect-control`、`voice.plugin-launcher`、`voice.plugin-rail`、`voice.server-header`、`voice.server-banner`、`voice.server-switcher`、`voice.channel-tree`。未知控件和同页重复控件会被拒绝；每个控件的状态和业务动作仍由 WebSpeak 内部处理。`home.identity-provider` 是通用身份提供方入口，需用 `options.identityProviderId` 和 `options.identityProviderLabel` 指定稳定提供方标识与显示名；宿主会把点击转交给应用代码的 `registerIdentityProviderAdapter` 分发接口，皮肤只能发起请求、不能注册适配器。当前没有 MyTS 适配器，所以 MyTS 入口仍提示开发中；这不代表已经实现登录认证。schema v3 会检查受保护控件所需权限：音频控件需 `audio.status.read`、`audio.microphone.control` 和 `audio.output.control`；聊天需 `chat.channel.read` 与 `chat.channel.send`；成员卡片始终需 `session.members.read` 和 `session.memberAvatars.read`；schema v3 可为成员卡片设置 `options.memberActions: true`，在非本人卡片上显示可信宿主成员操作入口（包含现有个人音量控件）；也可为 `voice.channel-tree` 设置该选项，在非本人频道树成员行上启用右键菜单；菜单仍由 WebSpeak 宿主处理，皮肤不获得额外动作或数据接口。频道树还可单独设置 `options.memberDragDrop: true`，将非本人成员拖到另一频道行时复用 WebSpeak 现有移动成员操作；悬停和拖入高亮由皮肤样式控制，此选项默认关闭且只适用于频道树。成员卡片或性能卡片可设置 `options.screenShare: false`，同时隐藏共享 UI/指标并免除成员卡片所需的屏幕共享权限；默认成员共享操作仍需屏幕共享读取/控制权限；头像只在可信宿主控件内显示，不暴露给皮肤代码；屏幕共享播放器需 `voice.screenShare.read` 与 `voice.screenShare.control`；悄悄话控件需对应状态读取和控制权限；断开/连接控件需 `voice.disconnect`。既有 v2 包维持旧校验行为，`voice.screen-share-start` 仍像此前一样要求 `voice.screenShare.control`。该控件仅能放在语音页；宿主按钮在可信点击处理器内直接启动屏幕采集，避免异步 Wasm 回调丢失浏览器瞬时用户激活。自定义 UI 可以完全用普通声明式节点搭建，不需要采用这些控件。只显示收藏时可用 `favorites.items` 和 `favorites.switch`；若要将收藏与最近连接放在同一自定义栏，可用 `servers.quickList` 数据与 `quickServers.switch` 动作。服务器目标始终使用本机生成的不透明令牌，不把地址、密码或身份材料交给组件。频道行也可把 `voice.joinChannel` 绑定到双击事件，切房继续走 TeamSpeak 原有权限和密码流程。v3 还提供经独立权限保护的麦克风/扬声器、输出音量、噪声抑制、伴奏、离开状态、悄悄话、断开连接和屏幕共享动作；噪声抑制使用 `audio.toggleNoiseSuppression` 与 `audio.microphone.control`，伴奏使用 `audio.toggleAccompaniment` 与 `audio.output.control`。它们只调用 WebSpeak 已有操作，屏幕采集仍由浏览器或操作系统询问用户。
 
-从 WebSpeak 0.3.2 起，完整语音布局可以放置宿主小组件 `voice.plugin-launcher`。组件 schema v3 支持 `options.pluginPresentation`，省略时使用 `dialog`。可选 `drawer-below` 在按钮下方展开，或用 `drawer-side` 在侧栏内展开。在管理后台固定的应用会排在抽屉列表前面，并在默认左侧栏（`voice.plugin-rail` / `voice.plugin-rail.app`）或非 `drawer-side` 的皮肤顶栏入口（`voice.plugin-launcher.shortcut`）提供一键打开与最小化/恢复开关，未固定的可用应用仍可搜索。WebSpeak 管理插件授权、可用性与应用窗口，皮肤只声明入口的位置和呈现方式。
+从 WebSpeak 0.3.2 起，完整语音布局可以放置宿主小组件 `voice.plugin-launcher`。组件 schema v3 支持 `options.pluginPresentation`，省略时使用 `dialog`。可选 `drawer-below` 在按钮下方展开，或用 `drawer-side` 在侧栏内展开。在管理后台固定的应用会排在抽屉列表前面，并在默认左侧栏或皮肤自建轨道（见下）或非 `drawer-side` 的皮肤顶栏入口（`voice.plugin-launcher.shortcut`）提供一键打开与最小化/恢复开关，未固定的可用应用仍可搜索。WebSpeak 管理插件授权、可用性与应用窗口，皮肤只声明入口的位置和呈现方式。
 
 ```json
 { "widget": "voice.plugin-launcher", "part": "plugin-launcher", "options": { "pluginPresentation": "drawer-side" } }
 ```
 
-皮肤可用 `voice.plugin-launcher`、`voice.plugin-drawer` 和 `voice.plugin-drawer.app` 调整外观。没有放置此组件的完整语音布局会获得默认应用库入口。可为 `home.social-links` 设置 `options.communityLinks: false`，只保留管理控制台入口。
+换壳皮肤还可额外放置宿主小组件 `voice.plugin-rail`（仅语音页），在自己的布局里挂载官方侧栏固定插件轨道。宿主会把已固定应用的一键入口传送到该挂载点；样式部件为 `voice.plugin-rail`（挂载容器）、`voice.plugin-rail.list`（轨道列表）和 `voice.plugin-rail.app`（单个应用按钮）。若皮肤提供了轨道挂载点，宿主优先使用它；只有官方默认左侧收藏栏仍在显示、且皮肤没有自己的轨道挂载点时，才回退到默认 `#webspeak-plugin-rail`。放置 `voice.plugin-launcher` 本身不会清空轨道。藏掉 `host.plugins.launcher`，或通过 chrome 把应用库并进恢复入口，也不会再连带关掉轨道；有轨道时顶栏快捷（`voice.plugin-launcher.shortcut`）仍不重复显示。
+
+```json
+{
+  "tag": "aside",
+  "part": "app-rail",
+  "children": [
+    { "widget": "voice.plugin-rail", "part": "plugin-rail" },
+    { "widget": "voice.plugin-launcher", "part": "plugin-launcher", "options": { "pluginPresentation": "drawer-side" } }
+  ]
+}
+```
+
+```css
+[data-ws-part="voice.plugin-rail"] { display: flex; flex-direction: column; gap: 8px; }
+[data-ws-part="voice.plugin-rail.list"] { display: flex; flex-direction: column; gap: 6px; }
+[data-ws-part="voice.plugin-rail.app"] { width: 40px; height: 40px; border-radius: 10px; }
+```
+
+皮肤可用 `voice.plugin-launcher`、`voice.plugin-drawer`、`voice.plugin-drawer.app`、`voice.plugin-rail`、`voice.plugin-rail.list` 和 `voice.plugin-rail.app` 调整外观。没有放置应用库入口的完整语音布局会获得默认应用库入口。可为 `home.social-links` 设置 `options.communityLinks: false`，只保留管理控制台入口。
 
 
 首页访客统计使用公开宿主控件 `home.visitor-count`：它展示当前访客序号与累计访客数，文本跟随当前界面语言，并在统计数据尚不可用时隐藏；不需声明权限。该控件复用 WebSpeak 日间首页的同一结构与基础样式，皮肤通过包内 CSS 定位，不需要自建统计逻辑。组件节点可用稳定的 `part` 名称（例如 `visitor-stats`）控制位置；内部 `home.visitors`、`home.visitors.orbit`、`home.visitors.icon`、`home.visitors.label`、`home.visitors.divider`、`home.visitors.total` 和 `home.visitors.spark` 是稳定样式部件。控件只能放在 `home` 页面。
