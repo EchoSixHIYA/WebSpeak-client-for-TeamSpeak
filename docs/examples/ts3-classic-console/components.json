@@ -34,7 +34,9 @@
                     "widget": "home.social-links",
                     "part": "ts-tool-admin",
                     "className": "ts-tool-admin",
-                    "options": { "communityLinks": false }
+                    "options": {
+                      "communityLinks": false
+                    }
                   },
                   {
                     "tag": "span",
@@ -69,7 +71,9 @@
                     "tag": "span",
                     "part": "ts-recovery-slot",
                     "className": "ts-recovery-slot",
-                    "attributes": { "aria-hidden": "true" }
+                    "attributes": {
+                      "aria-hidden": "true"
+                    }
                   },
                   {
                     "widget": "app.language-switcher",
@@ -457,6 +461,18 @@
                         "widget": "voice.whisper-controls",
                         "part": "ts-tool-whisper",
                         "className": "ts-tool-whisper"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ts-tool-sep",
+                        "attributes": {
+                          "aria-hidden": "true"
+                        }
+                      },
+                      {
+                        "widget": "voice.plugin-rail",
+                        "part": "ts-plugin-rail",
+                        "className": "ts-plugin-rail"
                       }
                     ]
                   },
@@ -475,13 +491,17 @@
                         "tag": "span",
                         "part": "ts-recovery-slot",
                         "className": "ts-recovery-slot",
-                        "attributes": { "aria-hidden": "true" }
+                        "attributes": {
+                          "aria-hidden": "true"
+                        }
                       },
                       {
                         "widget": "home.social-links",
                         "part": "ts-tool-admin",
                         "className": "ts-tool-admin",
-                        "options": { "communityLinks": false }
+                        "options": {
+                          "communityLinks": false
+                        }
                       },
                       {
                         "widget": "app.language-switcher",
