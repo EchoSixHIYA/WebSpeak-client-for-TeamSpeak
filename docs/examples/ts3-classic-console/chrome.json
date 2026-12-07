@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "visibleParts": [],
-  "hiddenParts": ["host.plugins.launcher"],
+  "hiddenParts": [],
   "slots": {
-    "host.recovery": {
+    "host.recovery.built-in": {
       "mode": "toolbar",
       "appearance": "icon",
       "anchor": [
