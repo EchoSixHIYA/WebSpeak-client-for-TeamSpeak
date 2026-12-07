@@ -49,12 +49,13 @@
   --skin-recovery-font: Tahoma, "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --skin-recovery-size: small;
   /* 4.1.12: official Classic toolbar tokens for the host-owned recovery
-     buttons (mode: "toolbar", appearance: "icon"), aligned to the existing
-     microphone button. Every --skin-recovery-toolbar-* token is paired with an
-     equal --skin-host-toolbar-* fallback. `surface` is the opaque colour used
-     only for the contrast check; the Classic top bar is a #fcfcfc→#e9e9e9
-     gradient, so it is a near-flat #f3f3f3 rather than the example's #f4f7fb.
-     These tokens never shrink or repaint the full-text capsule fallback. */
+     button (mode: "toolbar", appearance: "icon", built-in skin only), aligned
+     to the existing microphone button. Every --skin-recovery-toolbar-* token
+     is paired with an equal --skin-host-toolbar-* fallback. `surface` is the
+     opaque colour used only for the contrast check; the Classic top bar is a
+     #fcfcfc→#e9e9e9 gradient, so it is a near-flat #f3f3f3 rather than the
+     example's #f4f7fb. These tokens never shrink or repaint the full-text
+     capsule fallback. */
   --skin-recovery-toolbar-background: transparent;
   --skin-host-toolbar-background: transparent;
   --skin-recovery-toolbar-foreground: #1a1a1a;
@@ -130,9 +131,10 @@
   gap: 4px;
   row-gap: 2px;
   flex: none;
-  /* 4.1.12: the recovery entry is now two host-owned 22px toolbar icons, so the
-     Classic top bar returns to its compact ~30px height instead of being
-     raised to fit a 44px capsule. flex-wrap stays on for narrow screens. */
+  /* 4.1.17: the recovery entry is now one host-owned 22px toolbar icon
+     (built-in skin only), so the Classic top bar returns to its compact
+     ~30px height instead of being raised to fit a 44px capsule. flex-wrap
+     stays on for narrow screens. */
   height: auto;
   min-height: 30px;
   padding: 2px 6px;
@@ -377,22 +379,24 @@
 :root .ts-tool-audio .mobile-voice-toggle > span { display: none; }
 :root .ts-tool-audio .mobile-voice-toggle.muted { color: var(--skin-red); }
 
-/* 4.1.12: non-interactive span reserving the geometry of the host-owned
-   toolbar recovery buttons (使用内置皮肤 / 应用库), declared with
-   mode: "toolbar" + appearance: "icon" and anchored per page.
+/* 4.1.17: non-interactive span reserving the geometry of the host-owned
+   built-in-skin recovery button (使用内置皮肤) only, declared with
+   mode: "toolbar" + appearance: "icon" and anchored per page. The plugin
+   library is no longer part of recovery: it is the official
+   host.plugins.launcher / voice.plugin-launcher styled below.
 
    This is a geometry guard, not a measured fit. appearance: "icon" makes the
-   host lay out two 24px buttons (width max(24px, icon-size + 8px)) with a 1px
-   gap and zero padding, so the slot reserves 24 + 1 + 24 plus a little slack
-   and stays 22px tall to share the microphone button's row. The host button
-   surface is transparent, so nothing is painted here. Narrow widths may still
-   wrap the whole bar, but the slot never claims a full row. */
+   host lay out one 24px button (width max(24px, icon-size + 8px)) with zero
+   padding, so the slot reserves ~28px (one 24px button plus slack) and stays
+   22px tall to share the microphone button's row. The host button surface is
+   transparent, so nothing is painted here. Narrow widths may still wrap the
+   whole bar, but the slot never claims a full row. */
 :root .ts-toolbar .ts-recovery-slot,
 :root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-recovery-slot"],
 :root .ts-toolbar [data-ws-part="skin.home.ts3-home-console.part-ts-recovery-slot"] {
   display: inline-block;
   flex: none;
-  width: 56px;
+  width: 28px;
   max-width: 100%;
   height: 22px;
   min-height: 22px;
@@ -408,6 +412,142 @@
 :root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-recovery-slot"] :is(a, button),
 :root .ts-toolbar [data-ws-part="skin.home.ts3-home-console.part-ts-recovery-slot"] :is(a, button) {
   pointer-events: auto;
+}
+
+/* 4.1.17: official plugin entry. The plugin library is the official
+   host.plugins.launcher (themed in isolated host-chrome rules below) and the
+   voice.plugin-launcher widget on the voice toolbar (skin part
+   ts-plugin-launcher). Style the skin-mounted widget like the other Classic
+   toolbar buttons; recovery stays built-in only and is never covered. */
+:root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-plugin-launcher"],
+:root .ts-toolbar .webspeak-plugin-toolbar-skin-slot,
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher"] {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+:root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-plugin-launcher"] :is(button, a),
+:root .ts-toolbar .webspeak-plugin-toolbar-skin-slot :is(button, a),
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher"] :is(button, a),
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher.shortcut"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #1a1a1a;
+  font-family: Tahoma, "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+:root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-plugin-launcher"] :is(button, a):hover,
+:root .ts-toolbar .webspeak-plugin-toolbar-skin-slot :is(button, a):hover,
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher"] :is(button, a):hover,
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher.shortcut"]:hover {
+  background: #eaf2fd;
+  border-color: #b8cfe8;
+}
+
+:root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-plugin-launcher"] svg,
+:root .ts-toolbar .webspeak-plugin-toolbar-skin-slot svg,
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher"] svg,
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher.shortcut"] svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Compact toolbar: icon-only trigger (drawer-side host label stays in title/aria). */
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher"][data-presentation="drawer-side"] > button.ws-plugin-toolbar-trigger > span {
+  display: none;
+}
+:root .ts-toolbar [data-ws-part="voice.plugin-launcher"][data-presentation="drawer-side"] > button.ws-plugin-toolbar-trigger {
+  width: 24px;
+  min-width: 24px;
+  padding: 0;
+}
+
+/* 4.1.17: official host plugin launcher. Host-chrome rules must start at
+   [data-ws-part="host.…"] and must not mix page or skin parts, or be
+   prefixed with :root / .ts-toolbar. The host part is the launcher button
+   itself, so button/hover/icon declarations apply to that part (and its
+   svg/label descendants), matching the Classic toolbar look. */
+[data-ws-part="host.plugins.launcher"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 3px;
+  height: 22px;
+  min-height: 22px;
+  width: 24px;
+  min-width: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #1a1a1a;
+  font-family: Tahoma, "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+[data-ws-part="host.plugins.launcher"]:hover {
+  background: #eaf2fd;
+  border-color: #b8cfe8;
+}
+
+[data-ws-part="host.plugins.launcher"] svg {
+  width: 16px;
+  height: 16px;
+}
+
+[data-ws-part="host.plugins.launcher"] > span:not([aria-hidden]) {
+  display: none;
+}
+
+
+/* 4.1.17: Classic light panel for the plugin drawer (drawer-side). */
+:root [data-ws-part="voice.plugin-drawer"] {
+  background: #f6f6f6;
+  border: 1px solid #808080;
+  border-radius: 2px;
+  color: #1a1a1a;
+  font-family: Tahoma, "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 11px;
+  box-shadow: 1px 1px 2px rgba(0, 0, 0, .18);
+}
+
+/* 4.1.17: host-owned plugin rail parts — theming only, never created here.
+   These appear only on hosts that expose the rail alongside the launcher. */
+:root [data-ws-part="voice.plugin-rail"],
+:root [data-ws-part="voice.plugin-rail.list"],
+:root [data-ws-part="voice.plugin-rail.app"] {
+  background: #f6f6f6;
+  border-color: #808080;
+  color: #1a1a1a;
+  font-family: Tahoma, "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+:root [data-ws-part="voice.plugin-rail.list"] {
+  border-left: 1px solid #808080;
+}
+
+:root [data-ws-part="voice.plugin-rail.app"] {
+  border: 1px solid #808080;
+  border-radius: 2px;
 }
 
 /* 4.1.14: official admin console entry via host home.social-links
@@ -2017,7 +2157,7 @@
     min-height: 100%;
     max-height: none;
     overflow: visible;
-    /* 4.1.6: WebSpeak's recovery pill (使用内置皮肤 / 应用库) floats over the
+    /* 4.1.6: WebSpeak's recovery pill (使用内置皮肤) floats over the
        bottom-left of the screen and cannot be moved; leave room after the
        content so the composer, status bar and metrics scroll above it. */
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
@@ -2051,9 +2191,9 @@
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
   }
-  /* 4.1.12: keep the compact Classic bar on phones too; the two 22px icon
-     buttons stay in normal toolbar flow, so no recovery slot needs its own
-     row (the bar may still wrap its ordinary groups). */
+  /* 4.1.17: keep the compact Classic bar on phones too; the built-in 22px
+     icon button stays in normal toolbar flow, so no recovery slot needs its
+     own row (the bar may still wrap its ordinary groups). */
   :root .ts-toolbar { flex-wrap: wrap; row-gap: 2px; height: auto; min-height: 30px; }
   /* The host gives the screen-share widget wrapper a 44px min-height; inside a
      wrapping (auto-height) toolbar that would stretch the bar. The visible
