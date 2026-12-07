@@ -913,11 +913,11 @@ test("the distributable KAAK package provides full home and voice surfaces", asy
 });
 
 
-test("the bundled Classic package matches the published 4.1.17 release and keeps its chrome.json", async () => {
+test("the bundled Classic package matches the published 4.1.16 release and keeps its chrome.json", async () => {
   const archive = await readFile(new URL("../../../docs/examples/ts3-classic-console.wskin", import.meta.url));
   const bundledArchive = await readFile(new URL("../../public/skins/ts3-classic-console.wskin", import.meta.url));
   assert.deepEqual(archive, bundledArchive, "the downloadable example and bundled skin stay in sync");
-  assert.equal(createHash("sha256").update(archive).digest("hex"), "72fd6e7e2bb74016bb74b94e6c1b09dd44acee956ad04f1937386feb979aacc4");
+  assert.equal(createHash("sha256").update(archive).digest("hex"), "1e5b6ef0f41d7afc644f4f16938b439493ebb8c8bb076efd154157d42b635711");
   const entries = unzipSync(new Uint8Array(archive));
   assert.deepEqual(Object.keys(entries), ["manifest.json", "skin.css", "content.json", "components.json", "chrome.json"]);
   for (const name of Object.keys(entries)) {
@@ -927,15 +927,14 @@ test("the bundled Classic package matches the published 4.1.17 release and keeps
   const skin = await importSkinPack(new File([archive], "ts3-classic-console.wskin", { type: "application/octet-stream" }));
   assert.equal(skin.id, "community.ts3-classic-console");
   assert.equal(skin.name, "Classic");
-  assert.equal(skin.version, "4.1.17");
+  assert.equal(skin.version, "4.1.16");
   assert.equal(skin.author, "WebSpeak Community");
   assert.equal(skin.license, "CC-BY-4.0");
   assert.equal(skin.minAppVersion, "0.3.3");
   assert.equal(skin.schemaVersion, 3);
   assert.equal(BUILTIN_SKIN_CATALOG.find((entry) => entry.id === skin.id)?.version, skin.version);
-  assert.deepEqual(skin.chromeData?.hiddenParts, []);
-  assert.equal(skin.chromeData?.slots?.["host.recovery"], undefined);
-  assert.deepEqual(skin.chromeData?.slots?.["host.recovery.built-in"], {
+  assert.deepEqual(skin.chromeData?.hiddenParts, ["host.plugins.launcher"]);
+  assert.deepEqual(skin.chromeData?.slots?.["host.recovery"], {
     mode: "toolbar",
     appearance: "icon",
     anchor: [

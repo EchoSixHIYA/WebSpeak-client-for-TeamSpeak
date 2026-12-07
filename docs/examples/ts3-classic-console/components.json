@@ -472,13 +472,6 @@
                     "className": "ts-toolgroup ts-toolgroup-end",
                     "children": [
                       {
-                        "widget": "voice.plugin-launcher",
-                        "part": "ts-plugin-launcher",
-                        "options": {
-                          "pluginPresentation": "drawer-side"
-                        }
-                      },
-                      {
                         "tag": "span",
                         "part": "ts-recovery-slot",
                         "className": "ts-recovery-slot",
