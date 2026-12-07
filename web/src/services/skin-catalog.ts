@@ -58,7 +58,7 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
   {
     id: BUILTIN_CLASSIC_SKIN_ID,
     name: "Classic",
-    version: "4.1.17",
+    version: "4.1.16",
     author: "WebSpeak Community",
     license: "CC-BY-4.0",
     description: "A community visual homage to the classic TeamSpeak 3 light desktop client for both the connection page and the voice workspace: a classic group-box connect window, a compact icon toolbar, a full-height server tree with members, a SERVER INFORMATION facts pane and a bottom SERVER LOG with chat.",

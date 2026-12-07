@@ -92,7 +92,7 @@ test("the bundled Classic skin is listed after KAAK and loads from its own bundl
   assert.equal(ids.indexOf(BUILTIN_CLASSIC_SKIN_ID), ids.indexOf("community.kaak-voice") + 1);
   const classic = BUILTIN_SKIN_CATALOG.find((skin) => skin.id === BUILTIN_CLASSIC_SKIN_ID);
   assert.equal(classic?.name, "Classic");
-  assert.equal(classic?.version, "4.1.17");
+  assert.equal(classic?.version, "4.1.16");
   assert.equal(classic?.author, "WebSpeak Community");
   assert.equal(classic?.license, "CC-BY-4.0");
   assert.equal(classic?.builtIn, true);
