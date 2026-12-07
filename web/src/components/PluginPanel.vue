@@ -5,7 +5,7 @@
         <svg viewBox="0 0 24 24" data-ws-icon-slot="host.plugins.launcher" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
         <span v-if="presentation === 'drawer-side'">{{ tr('title') }}</span>
       </button>
-      <template v-if="inlinePinnedApps.length && !isHostPartHidden('host.plugins.launcher') && !inlineLibraryEntry">
+      <template v-if="inlinePinnedApps.length">
         <button v-for="entry in inlinePinnedApps" :key="entry.manifest.id" type="button" class="header-action ws-plugin-toolbar-shortcut" :class="{ active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id) }" data-ws-part="voice.plugin-launcher.shortcut" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @click="toggleShortcut(entry.manifest.id)">
           <span class="ws-plugin-drawer-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</span>
           <span v-if="presentation === 'drawer-side'">{{ entry.manifest.name }}</span>
@@ -28,7 +28,7 @@
     </div>
   </Teleport>
   <Teleport v-if="railTarget" :to="railTarget">
-    <div v-if="thirdPartyAllowed && connected && sessionToken && pinnedApps.length && !isHostPartHidden('host.plugins.launcher')" class="ws-plugin-rail" data-ws-part="voice.plugin-rail.list" :data-theme="theme" role="group" :aria-label="tr('title')">
+    <div v-if="thirdPartyAllowed && connected && sessionToken && pinnedApps.length" class="ws-plugin-rail" data-ws-part="voice.plugin-rail.list" :data-theme="theme" role="group" :aria-label="tr('title')">
       <button v-for="entry in pinnedApps" :key="entry.manifest.id" type="button" class="ws-plugin-rail-app" :class="{ active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id) }" data-ws-part="voice.plugin-rail.app" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @click="toggleShortcut(entry.manifest.id)">
         <span class="ws-plugin-rail-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</span>
         <span v-if="isAppRunning(entry.manifest.id)" class="ws-plugin-rail-dot" aria-hidden="true" />

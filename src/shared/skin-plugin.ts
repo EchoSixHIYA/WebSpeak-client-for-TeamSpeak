@@ -68,6 +68,7 @@ export const SKIN_PLUGIN_HOST_WIDGETS = Object.freeze([
   "voice.connection-controls",
   "voice.disconnect-control",
   "voice.plugin-launcher",
+  "voice.plugin-rail",
 ] as const);
 export type SkinPluginHostWidget = typeof SKIN_PLUGIN_HOST_WIDGETS[number];
 export interface SkinPluginWidgetOptions {
@@ -483,6 +484,7 @@ export function parseSkinPluginDocument(input: unknown): SkinPluginDocument {
         if (page === "demo") fail("SKIN_PLUGIN_WIDGET_INVALID", "Host widgets are available only on the home and voice client pages.");
         if (rawNode.widget === "home.visitor-count" && page !== "home") fail("SKIN_PLUGIN_WIDGET_INVALID", "The visitor count widget is available only on the home page.");
         if (rawNode.widget === "voice.plugin-launcher" && page !== "voice") fail("SKIN_PLUGIN_WIDGET_INVALID", "The plugin launcher is available only on the voice page.");
+        if (rawNode.widget === "voice.plugin-rail" && page !== "voice") fail("SKIN_PLUGIN_WIDGET_INVALID", "The plugin rail is available only on the voice page.");
         if (rawNode.options !== undefined && inputSchemaVersion < 3) fail("SKIN_PLUGIN_SCHEMA_UNSUPPORTED", "Host widget options require components schema version 3.");
         // Preserve existing schema v2 packages; newly authored v3 widgets must declare every
         // permission needed by the trusted host UI they embed. Screen-share start was already gated.
