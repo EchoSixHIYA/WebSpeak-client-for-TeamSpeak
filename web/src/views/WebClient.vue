@@ -1061,10 +1061,9 @@ const {
   serverEvents,
   pokeNotifications,
   microphoneMuted,
-  backgroundCallEnabled,
+  backgroundCallAvailable,
   backgroundCallActive,
   backgroundCallInterrupted,
-  setBackgroundCallEnabled,
   noiseSuppressionEnabled,
   noiseSuppressionMode,
   inputVolume,
@@ -1335,10 +1334,8 @@ function reconnectMobile(): void {
 const { toggleMicrophone, stopWhisperTalk } = audioControls;
 const audioDockState = { microphoneMuted, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive, backgroundCallActive };
 const audioSettingsState = {
-  backgroundCallEnabled,
   backgroundCallActive,
   backgroundCallInterrupted,
-  setBackgroundCallEnabled,
   inputDevices,
   outputDevices,
   selectedInputDeviceId,
@@ -2222,7 +2219,7 @@ watch(shouldKeepScreenAwake, (keepAwake) => {
   if (keepAwake) screenWakeLockController.enable();
   else screenWakeLockController.disable();
 });
-watch([() => voiceState.connected, isMobileViewport, backgroundCallActive], () => mobileAwayController?.sync());
+watch([() => voiceState.connected, isMobileViewport, backgroundCallAvailable], () => mobileAwayController?.sync());
 watch(screenWakeLockState, (state, previous) => {
   if (!state.unavailable || previous.unavailable || !shouldKeepScreenAwake.value) return;
   showToast(t(state.supported ? "screenWakeLockUnavailable" : "screenWakeLockUnsupported"));
@@ -2237,7 +2234,7 @@ onMounted(() => {
     isMobileClient: () => isMobileViewport.value,
     isConnected: () => voiceState.connected,
     isAway: () => away.value,
-    keepOnline: () => backgroundCallActive.value,
+    keepOnline: () => backgroundCallAvailable.value,
     setAway: setAutomaticAway,
   });
   mobileAwayController.sync();

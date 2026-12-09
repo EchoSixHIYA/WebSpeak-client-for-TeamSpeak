@@ -353,16 +353,16 @@ Functional plugins are independent applications using standard browser capabilit
 
 **Highlights: lock-screen calls, tunnel voice improvements, and a more complete skin and plugin workspace.**
 
-- Added optional experimental lock-screen calls using native microphone tracks and WebRTC, with system media controls. Fixed automatic background away status causing TeamSpeak to discard outgoing voice. A user confirmed background listening and microphone transmission on a real phone against Shanghai. Off by default; enable in audio settings and reconnect. Strong denoising, software input gain, voice thresholds and accompaniment do not participate in this path.
+- Background and lock-screen calling is automatic, with no separate switch. Foreground denoising, input gain and accompaniment mixing are retained; backgrounding switches the same WebRTC sender to the raw microphone, and returning restores processing. Switching does not request another microphone or unmute the user; 0% input volume remains silent. Fixed automatic away status causing TeamSpeak to discard voice (#55), while preserving manual away.
 - Improved voice connections through Cloudflare Tunnel and restricted networks, with TURN configuration, automatic relay retry and transport tuning. Fixed fallback transitions, Opus channel/frame handling, buffering, pacing and error statistics.
 - Added GTCRN alongside RNNoise as a strong denoising option. Microphone tests compare raw and processed audio; fixed playback of both recorded test takes.
 - Pinned plugin shortcuts can dock in a sidebar and in skin-declared positions. Improved plugin-window dragging, host toolbars, recovery controls and small-screen layouts.
 - Bundled Classic 4.1.21 and improved compatibility across Classic, skin-store catalogs, plugin rails and recovery controls. Thanks to [OddTurtleHead](https://github.com/OddTurtleHead) and [yichen11818](https://github.com/yichen11818). Includes #63–#71 and follow-up maintenance fixes.
 - Audio exports now include capture state, background lifecycle events and actual uplink counters. Audio samples retain two minutes and lifecycle events twenty minutes; no recordings are included.
 
-**Using and upgrading:** mobile compatibility still depends on the browser and OS. APK background calling has not been independently validated. See the [lock-screen guide](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md). Supported official Linux x64 installs can update through the console. Stop managed services before replacing application files; pull and recreate Docker containers while preserving data and configuration.
+**Using and upgrading:** background microphone transmission requires WebRTC and remains browser/OS dependent. Raw background input temporarily bypasses strong denoising, software gain and accompaniment mixing; returning restores the foreground settings. APK background calling has not been independently validated. See the [calling guide](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md). Supported official Linux x64 installs can update through the console. Stop managed services before replacing files; pull and recreate Docker containers while preserving data and configuration.
 
-Validation: 1,269 automated tests, frontend/backend builds and Docker health checks passed. Two real TeamSpeak clients verified the background online policy and explicit away behavior.
+Validation: 1,279 automated tests, frontend/backend builds and Docker health checks passed. Two real TeamSpeak clients verified the background online policy and explicit away behavior.
 
 ### [v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3) · 2026-11-26
 
