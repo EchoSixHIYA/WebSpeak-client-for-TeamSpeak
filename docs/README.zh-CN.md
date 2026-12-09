@@ -370,6 +370,21 @@ relay.example.com {
 
 <a id="latest-release-notes"></a>
 
+### [v0.3.4](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.4) · 2026-12-09
+
+**本次重点：锁屏通话、隧道语音优化与更完整的皮肤和插件工作区。**
+
+- 新增可选的“锁屏通话（实验性）”：使用系统原生麦克风音轨和 WebRTC 收发，接入系统媒体控制，并修复后台自动设置 TeamSpeak“离开”导致语音被服务端丢弃的问题。上海节点已收到真实手机后台收听、收音成功反馈。默认关闭，在音频配置中开启后重新连接生效；强降噪、软件输入增益、语音阈值和伴奏不参与此路径。
+- 改进 Cloudflare Tunnel 与受限网络下的语音连接，提供 TURN 配置、自动中继重试和语音传输调节；修复回退切换、Opus 声道及帧处理问题，完善缓冲、发送节奏和错误统计。
+- 新增 GTCRN 降噪引擎，与 RNNoise 一起提供可选的强降噪；麦克风测试可比较原始和处理后的声音，修复两次测试录音不能同时播放的问题。
+- 固定插件快捷方式可进入侧栏，并由皮肤声明的位置承载；改进插件窗口拖动、宿主工具栏和恢复入口的布局与小屏兼容性。
+- 随包提供 Classic 4.1.21 皮肤，完善 Classic、皮肤商店目录、插件栏和恢复控件兼容性。感谢 [OddTurtleHead](https://github.com/OddTurtleHead) 和 [yichen11818](https://github.com/yichen11818) 的贡献；包含 #63–#71 及合并后的维护修复。
+- 音频诊断新增采集状态、后台事件和真实上行计数；音频样本保留两分钟、生命周期事件保留二十分钟，导出内容不包含录音。
+
+**使用与升级：** 锁屏通话的设备兼容性仍取决于浏览器和系统，APK 后台双向通话尚未独立验收。详见[锁屏通话说明](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md)。支持的官方 Linux x64 部署可从控制台更新；托管服务请停止服务后替换程序并重启，Docker 请拉取镜像并重建容器，保留数据与配置。
+
+验证：1269 项自动化测试、前后端构建及 Docker 健康检查通过；真实 TeamSpeak 双客户端验证了后台在线策略和手动离开行为。
+
 ### [v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3) · 2026-11-26
 
 **本次重点：管理员控制台新增正式版本检查与一键更新。**

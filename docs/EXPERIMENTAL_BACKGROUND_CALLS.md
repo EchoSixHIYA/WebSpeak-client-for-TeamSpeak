@@ -1,6 +1,6 @@
-# 锁屏通话实验 / Experimental lock-screen calls
+# 锁屏通话 / Lock-screen calls
 
-此功能目前只用于 dev 分支实验，默认关闭。它改善浏览器的音频路径，不能保证浏览器或操作系统允许锁屏后一直录音、联网或播放。尚未完成 Android/iOS 真机锁屏验收。
+此功能自 v0.3.4 起随正式版提供，仍为默认关闭的实验选项。2026-12-09，用户在上海真实 TeamSpeak 房间确认后台收听与收音正常。该反馈不等于所有 Android/iOS 设备均已验收；浏览器、系统和省电策略仍会影响结果。
 
 ## 使用
 
@@ -68,6 +68,10 @@
 
 回归测试覆盖切后台、页面生命周期、后台重连、模式切换和手动状态归属。修复后的策略使用同一台真实 TeamSpeak 服务端做收发验证；该验证不替代 Android/iPhone 真机锁屏验收。刷新上海预览站并确认 `0.3.4-dev.3`，重新进入房间后继续手机测试。
 
+## v0.3.4 发布验收
+
+2026-12-09，用户确认 `0.3.4-dev.3` 已能后台收音，锁屏通话相关改动据此合入正式版。1269 项自动化测试、前后端构建及容器健康检查通过；上海真实 TeamSpeak 双客户端已验证自动离开修复。未收集到完整的机型与浏览器版本矩阵，APK 后台双向通话仍需单独验收。
+
 ## References
 
 - [Media Session capture-state algorithm](https://www.w3.org/TR/mediasession/#dom-mediasession-setmicrophoneactive): activation can reject and may update microphone track mute state.
@@ -77,4 +81,4 @@
 - [Media Session API](https://web.dev/articles/media-session) and [Audio Session draft](https://www.w3.org/TR/audio-session/).
 - [Android foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types).
 
-The experiment is off by default and applies on the next connection. It uses native WebRTC microphone tracks and native remote playback, while keeping mute, hangup and compatibility fallback. Optional Web Audio processing and accompaniment are unavailable in the native route. OS playback controls never unmute the microphone implicitly. Browser/OS restrictions still apply; physical-device background calling and native Android foreground audio services remain unverified/unimplemented respectively.
+Available in v0.3.4, the experimental option is off by default and applies on the next connection. It uses native WebRTC microphone tracks and native remote playback, while keeping mute, hangup and compatibility fallback. Optional Web Audio processing and accompaniment are unavailable in the native route. OS playback controls never unmute the microphone implicitly. User testing on the Shanghai instance confirmed background listening and microphone transmission. Broader device compatibility and APK background calling still require separate validation; native Android foreground audio services remain unimplemented.

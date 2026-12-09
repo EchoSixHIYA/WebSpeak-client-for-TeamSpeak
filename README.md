@@ -19,9 +19,9 @@
   </p>
 </div>
 
-当前版本 / Current version: **[v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3)** · [更新内容 / Release notes](./docs/README.zh-CN.md#latest-release-notes)
+当前版本 / Current version: **[v0.3.4](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.4)** · [更新内容 / Release notes](./docs/README.zh-CN.md#latest-release-notes)
 
-dev 实验功能 / dev experiment: [锁屏通话 / Lock-screen calls](./docs/EXPERIMENTAL_BACKGROUND_CALLS.md)（默认关闭，尚未通过真机锁屏验收 / off by default; physical-device validation pending）。
+可选功能 / Optional feature: [锁屏通话 / Lock-screen calls](./docs/EXPERIMENTAL_BACKGROUND_CALLS.md)（默认关闭，已收到真实手机后台收听与收音成功反馈；兼容性取决于浏览器和系统 / off by default; background listening and microphone transmission confirmed by user testing; compatibility depends on the browser and OS）。
 
 ## 关于 WebSpeak · Overview
 
