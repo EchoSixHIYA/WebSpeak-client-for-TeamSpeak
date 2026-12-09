@@ -63,6 +63,8 @@ export class SessionAudioTransport {
   private readonly pacer: AudioPacer | null;
   private downlinkBatcher: DownlinkBatcher | null = null;
   private downlinkBufferedBytes = MAX_BUFFERED_BYTES;
+  private downlinkRejectedFrames = 0;
+  private downlinkBatchDroppedFrames = 0;
   private pcmTokens = PCM_BURST_FRAMES;
   private pcmRefilledAt: number | null = null;
 
@@ -111,7 +113,12 @@ export class SessionAudioTransport {
       frameMs,
       now: () => this.rateClock(),
       send: (packet, entries) => {
-        if (!this.isCurrent()) return;
+        // Enqueue and flush happen on different turns. Recheck the active
+        // route and backpressure so queued WS audio cannot outlive a switch.
+        const bufferedBytes = this.options.socket.bufferedAmount;
+        this.options.audio.egressPeakBufferedBytes = Math.max(this.options.audio.egressPeakBufferedBytes, bufferedBytes);
+        if (!this.isCurrent() || !this.options.isReady() || this.mediaPeer()
+          || bufferedBytes > this.downlinkBufferedBytes) return false;
         try {
           this.options.socket.send(Buffer.from(packet));
           const stats = this.options.audio;
@@ -121,7 +128,7 @@ export class SessionAudioTransport {
           stats.egressSentFirstAt ??= sentAt;
           stats.egressSentLastAt = sentAt;
         } catch {
-          this.options.audio.downlinkBatchDroppedFrames += entries;
+          return false;
         }
       },
       onStats: stats => {
@@ -129,7 +136,9 @@ export class SessionAudioTransport {
         audio.downlinkBatchMessages = stats.messages;
         audio.downlinkBatchEntries = stats.entries;
         audio.downlinkBatchMaxEntries = Math.max(audio.downlinkBatchMaxEntries, stats.maxEntries);
-        audio.downlinkBatchDroppedFrames = Math.max(audio.downlinkBatchDroppedFrames, stats.droppedFrames);
+        audio.egressDroppedFrames += stats.droppedFrames - this.downlinkBatchDroppedFrames;
+        this.downlinkBatchDroppedFrames = stats.droppedFrames;
+        audio.downlinkBatchDroppedFrames = this.downlinkRejectedFrames + stats.droppedFrames;
         audio.downlinkBatchPeakQueueMs = Math.max(audio.downlinkBatchPeakQueueMs, stats.peakQueuedMs);
         audio.downlinkBatchLateTicks = Math.max(audio.downlinkBatchLateTicks, stats.lateTicks);
       },
@@ -303,7 +312,9 @@ export class SessionAudioTransport {
     stats.egressPeakBufferedBytes = Math.max(stats.egressPeakBufferedBytes, bufferedBytes);
     if (this.downlinkBatcher) {
       if (bufferedBytes > this.downlinkBufferedBytes) {
+        this.downlinkRejectedFrames++;
         stats.downlinkBatchDroppedFrames++;
+        stats.egressDroppedFrames++;
         return;
       }
       if (!this.downlinkBatcher.push(data.codec, data.clientId, data.data)) stats.egressDroppedFrames++;

@@ -1,0 +1,2 @@
+# Package text must match its reproducible ZIP bytes on Windows and Linux.
+docs/examples/ts3-classic-console/* text eol=lf

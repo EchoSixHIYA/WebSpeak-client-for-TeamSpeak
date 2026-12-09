@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-ws-route="webclient" data-ws-page="voice">
+<head>
+<meta charset="utf-8" />
+<title>Plugin shortcuts lifecycle</title>
+<script>
+localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({ schemaVersion: 1, allowed: true }));
+</script>
+<style>html,body{margin:0}#skin-rail,#default-rail{position:relative;display:flex;height:40px}</style>
+</head>
+<body>
+<div class="ws-skin-root"><div id="skin-rail"></div><div id="default-rail"></div><div id="toolbar"></div><div id="app"></div></div>
+<pre id="result">pending</pre>
+<script type="module">
+import { createApp, computed, h, nextTick, ref, shallowRef } from "vue";
+import PluginPanel from "/src/components/PluginPanel.vue";
+import { setSkinHostChromeParts } from "/src/services/host-chrome.ts";
+import { parseSkinChromeDocument } from "../../../src/shared/skin-chrome.ts";
+import { resolvePluginRailTarget } from "/src/services/plugin-rail-target.ts";
+
+const result = document.querySelector("#result");
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const expect = (condition, message) => { if (!condition) throw new Error(message); };
+const shown = element => element && getComputedStyle(element).display !== "none";
+const manifest = { apiVersion: 2, id: "test.app", name: "Test app", version: "1.0.0", author: "Test", license: "MIT", description: "Fixture", scopes: ["instance"], client: { entry: "client/index.html" } };
+let opens = 0, cancels = 0;
+const realFetch = window.fetch.bind(window);
+window.fetch = (input, init) => {
+  const url = String(input);
+  if (!url.includes("/api/plugins")) return realFetch(input, init);
+  let value;
+  if (url.endsWith("/open")) {
+    opens++;
+    const id = "b".repeat(43);
+    value = { id, manifest, url: `${new URLSearchParams(location.search).get("appOrigin")}/apps/${id}/client/index.html` };
+  } else if (init?.method === "DELETE") { cancels++; value = { ok: true }; }
+  else value = { plugins: [{ manifest, scope: "instance", toolbarPinned: true, runtime: { state: "client" } }] };
+  return Promise.resolve(Response.json(value));
+};
+
+try {
+  setSkinHostChromeParts(parseSkinChromeDocument(JSON.stringify({ schemaVersion: 1, hiddenParts: ["host.plugins.launcher"] })));
+  const skin = shallowRef(document.querySelector("#skin-rail"));
+  const fallback = document.querySelector("#default-rail");
+  const target = computed(() => resolvePluginRailTarget(skin.value, fallback));
+  const connected = ref(true);
+  const app = createApp({ render: () => h(PluginPanel, {
+    connected: connected.value, sessionToken: "a".repeat(43), gatewayUrl: location.origin, language: "en",
+    toolbarTarget: document.querySelector("#toolbar"), railTarget: target.value, presentation: "dialog",
+  }) });
+  app.mount("#app");
+  await sleep(120);
+  const shortcut = () => document.querySelector('[data-ws-part="voice.plugin-rail.app"]');
+  expect(!document.querySelector('[data-ws-part="host.plugins.launcher"]'), "hidden launcher is still rendered");
+  expect(skin.value.contains(shortcut()), "skin rail did not receive the pinned shortcut");
+  shortcut().click();
+  await sleep(120);
+  const frame = document.querySelector(".ws-plugin-browser iframe");
+  const panel = document.querySelector(".ws-plugin-window");
+  expect(frame && shown(panel), "shortcut failed to launch the plugin");
+  shortcut().click();
+  await nextTick();
+  expect(!shown(panel), "shortcut failed to minimize");
+  expect(document.querySelector("iframe") === frame, "minimize discarded the running iframe");
+  shortcut().click();
+  await nextTick();
+  expect(shown(panel) && document.querySelector("iframe") === frame && opens === 1, "restore reloaded the plugin");
+
+  const title = document.querySelector(".ws-plugin-titlebar");
+  const before = panel.getBoundingClientRect();
+  title.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: before.left + 180, clientY: before.top + 20 }));
+  window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: -600, clientY: 2000 }));
+  window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
+  await nextTick();
+  const dragged = panel.getBoundingClientRect();
+  if (innerWidth > 600) {
+    expect(dragged.right >= 159 && dragged.top >= 0 && dragged.top + title.getBoundingClientRect().height <= innerHeight, "drag lost the titlebar grab area");
+  } else expect(Math.abs(before.left - dragged.left) < 1, "mobile viewport allowed desktop dragging");
+
+  skin.value.remove();
+  skin.value = null;
+  await nextTick();
+  expect(fallback.contains(shortcut()), "skin removal did not restore the default rail");
+  expect(document.querySelector("iframe") === frame, "rail relocation discarded the running iframe");
+  document.querySelector(".ws-plugin-close").click();
+  await nextTick();
+  expect(!document.querySelector("iframe") && shortcut(), "close removed the pinned shortcut or retained the iframe");
+  shortcut().click();
+  await sleep(80);
+  expect(opens === 2, "a closed plugin cannot be launched again");
+  connected.value = false;
+  await nextTick();
+  await sleep(30);
+  expect(!shortcut() && !document.querySelector("iframe") && cancels === 2, "disconnect did not retire the plugin session");
+  app.unmount();
+  result.textContent = JSON.stringify({ ok: true, opens, cancels });
+} catch (error) { result.textContent = JSON.stringify({ error: String(error?.stack || error) }); }
+</script>
+</body>
+</html>

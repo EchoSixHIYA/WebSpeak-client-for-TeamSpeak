@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createServer as createHttpServer } from "node:http";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -14,6 +15,27 @@ const CHROME = [process.env.WEBSPEAK_TEST_CHROME, "/usr/bin/google-chrome", "/us
   .find((candidate) => candidate && existsSync(candidate));
 
 const compileHostile = (css) => compileSkinCss(css, "community.hostile-fixture", {}, 3).css;
+
+test("pinned plugin shortcuts survive hidden launchers, minimization and skin rail removal", { skip: !CHROME && "google-chrome is not installed" }, async t => {
+  const apps = createHttpServer((_request, response) => response.end("<!doctype html><title>Separate-origin plugin</title><input value='state survives' />"));
+  await new Promise(resolve => apps.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => apps.close(resolve)));
+  const server = await createServer({ root: webRoot, configFile: path.join(webRoot, "vite.config.ts"), logLevel: "silent",
+    server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, ws: false } });
+  t.after(() => server.close());
+  await server.listen();
+  const port = server.httpServer.address().port;
+  const appOrigin = encodeURIComponent(`http://127.0.0.1:${apps.address().port}`);
+  for (const width of [1280, 480]) {
+    const dom = await dumpDom(`http://127.0.0.1:${port}/test/fixtures/plugin-shortcuts.html?appOrigin=${appOrigin}`,
+      ["--virtual-time-budget=10000", `--window-size=${width},800`]);
+    const match = dom.match(/<pre id="result"[^>]*>([\s\S]*?)<\/pre>/);
+    assert.ok(match, "plugin lifecycle fixture did not report");
+    const payload = JSON.parse(match[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+    assert.equal(payload.error, undefined, `${width}px: ${payload.error}`);
+    assert.equal(payload.ok, true);
+  }
+});
 
 /**
  * Hostile rules that the compiler still accepts (they are legitimate page /

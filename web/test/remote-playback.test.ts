@@ -47,8 +47,8 @@ class FakeContext {
   createBufferSource() { return new FakeSource(); }
 }
 
-function decodedChunk(closed = 0) {
-  return { sampleRate: 48_000, numberOfChannels: 1, numberOfFrames: 960, closed, copyTo() {}, close() { this.closed++; } };
+function decodedChunk(timestamp = 0) {
+  return { timestamp, sampleRate: 48_000, numberOfChannels: 1, numberOfFrames: 960, closed: 0, copyTo() {}, close() { this.closed++; } };
 }
 
 function installFakes(t: { after: (callback: () => void) => void }): void {
@@ -109,7 +109,7 @@ test("a late sequence gap never schedules concealment in the past", async t => {
   FakeDecoder.instances.at(-1)!.callbacks.output(decodedChunk());
   context.currentTime = 0.5;
   playback.play(7, 4, opusFrame, { audioStartMs: 20, seq: 3 });
-  FakeDecoder.instances.at(-1)!.callbacks.output(decodedChunk());
+  FakeDecoder.instances.at(-1)!.callbacks.output(decodedChunk(20_000));
   const starts = FakeSource.instances.map(source => source.startedAt);
   assert.ok(starts.slice(1).every(start => start >= 0.5), `concealment must not start in the past: ${starts.join(",")}`);
   assert.ok(starts.some(start => start >= 0.52), "the concealed frame occupies a future slot");
@@ -117,6 +117,7 @@ test("a late sequence gap never schedules concealment in the past", async t => {
 
 test("adaptive playback resets its schedule without destroying the decoder", async t => {
   installFakes(t);
+  t.mock.method(performance, "now", () => 1_000);
   const context = new FakeContext();
   const playback = createRemotePlayback({
     getContext: () => context as unknown as AudioContext,
@@ -128,7 +129,7 @@ test("adaptive playback resets its schedule without destroying the decoder", asy
   });
   for (let index = 0; index < 5; index++) playback.play(7, 4, opusFrame);
   const decoder = FakeDecoder.instances.at(-1)!;
-  for (let index = 0; index < 5; index++) decoder.callbacks.output(decodedChunk());
+  for (let index = 0; index < 5; index++) decoder.callbacks.output(decodedChunk(index * 20_000));
   assert.deepEqual(FakeSource.instances.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140]);
   assert.equal(decoder.closed, 0);
   assert.equal(FakeSource.instances.filter(source => source.stopped === 1).length, 0);
@@ -136,4 +137,27 @@ test("adaptive playback resets its schedule without destroying the decoder", asy
   assert.equal(stats.bufferResets, 0);
   assert.equal(stats.skippedFrames, 1, "a burst that would exceed the target drops its newest frame");
   assert.equal(stats.maxBufferAheadMs, 160);
+});
+
+test("a stale decoder output cannot consume a fresh slot after a sequence reset", t => {
+  installFakes(t);
+  const context = new FakeContext();
+  let dropped = 0;
+  const playback = createRemotePlayback({
+    getContext: () => context as unknown as AudioContext,
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() { dropped++; },
+    mode: "adaptive",
+  });
+  playback.play(7, 4, opusFrame, { audioStartMs: 0, seq: 1 });
+  playback.play(7, 4, opusFrame, { audioStartMs: 20, seq: 20 });
+  const decoder = FakeDecoder.instances.at(-1)!;
+  decoder.callbacks.output(decodedChunk(decoder.chunks[0]!.init.timestamp));
+  assert.equal(FakeSource.instances.length, 0, "discarded audio must stay discarded even if decoding finishes late");
+  decoder.callbacks.output(decodedChunk(decoder.chunks[1]!.init.timestamp));
+  assert.equal(FakeSource.instances.length, 1, "the replacement frame keeps its own playback slot");
+  assert.equal(dropped, 1);
+  assert.equal(decoder.closed, 0, "a schedule reset must preserve Opus decoder state");
+  playback.clearAll();
 });

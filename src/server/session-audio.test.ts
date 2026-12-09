@@ -300,6 +300,7 @@ test("a 40 ms PCM frame is split into two TeamSpeak frames and costs two rate to
 test("a v3 client gets one batched packet per audio tick instead of one message per speaker", t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const f = fixture();
+  t.after(() => f.transport.close());
   f.transport.setDownlinkBatch(20);
   f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([1, 2]) });
   f.transport.receiveTeamSpeak({ clientId: 3, codec: 5, data: Buffer.from([3]) });
@@ -317,6 +318,7 @@ test("a v3 client gets one batched packet per audio tick instead of one message 
 test("a 40 ms v3 negotiation holds a batch for two 20 ms frames", t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const f = fixture();
+  t.after(() => f.transport.close());
   f.transport.setDownlinkBatch(40);
   f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([1]) });
   f.state.now = 20;
@@ -326,4 +328,54 @@ test("a 40 ms v3 negotiation holds a batch for two 20 ms frames", t => {
   t.mock.timers.tick(20);
   assert.equal(f.packets.length, 1);
   assert.equal(f.audio.downlinkBatchEntries, 1);
+});
+
+for (const changedRoute of ["webrtc", "reconnecting", "backpressure"] as const) {
+  test(`queued compatibility audio is discarded if ${changedRoute} changes before the batch tick`, t => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const f = fixture();
+    t.after(() => f.transport.close());
+    f.transport.setDownlinkBatch(20);
+    f.transport.receiveTeamSpeak(f.remote());
+    if (changedRoute === "webrtc") f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
+    else if (changedRoute === "reconnecting") f.state.ready = false;
+    else f.socket.bufferedAmount = 64 * 1_024;
+    f.state.now = 20;
+    t.mock.timers.tick(20);
+    assert.equal(f.packets.length, 0, "do not forward obsolete or congested audio");
+    assert.equal(f.audio.egressFrames, 0);
+    assert.equal(f.audio.downlinkBatchMessages, 0);
+    assert.equal(f.audio.downlinkBatchDroppedFrames, 1);
+    assert.equal(f.audio.egressDroppedFrames, 1);
+    f.state.peer = null;
+    f.state.ready = true;
+    f.socket.bufferedAmount = 0;
+    f.transport.receiveTeamSpeak(f.remote());
+    f.state.now = 40;
+    t.mock.timers.tick(20);
+    assert.equal(f.packets.length, 1, "compatibility audio recovers at the next tick");
+    assert.equal(f.audio.downlinkBatchMessages, 1);
+  });
+}
+
+test("batch drops accumulate across enqueue congestion, flush congestion and socket errors", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  t.after(() => f.transport.close());
+  f.transport.setDownlinkBatch(20);
+  f.transport.receiveTeamSpeak(f.remote());
+  f.socket.bufferedAmount = 64 * 1_024;
+  f.transport.receiveTeamSpeak(f.remote());
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.audio.downlinkBatchDroppedFrames, 2);
+  f.socket.bufferedAmount = 0;
+  t.mock.method(f.socket, "send", () => { throw new Error("socket write failed"); });
+  f.transport.receiveTeamSpeak(f.remote());
+  f.state.now = 40;
+  t.mock.timers.tick(20);
+  assert.equal(f.audio.downlinkBatchDroppedFrames, 3);
+  assert.equal(f.audio.egressDroppedFrames, 3);
+  assert.equal(f.audio.downlinkBatchMessages, 0);
+  assert.equal(f.audio.downlinkBatchEntries, 0);
 });

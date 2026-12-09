@@ -2431,14 +2431,15 @@ test("remote playback preserves member volume through output mute and decoder ov
   assert.equal(AudioContextStub.gains[1].gain.value, 0.5);
 });
 
-test("adaptive profile from connected switches playback without requiring CFT transport", async () => {
+test("adaptive profile from connected switches playback without requiring CFT transport", async t => {
+  t.mock.method(performance, "now", () => 1_000);
   const socket = await connect();
   socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive", audioJitterMaxMs: 300, audioUplinkCodecs: ["pcm"] });
   await nextTurn();
   for (let index = 0; index < 5; index++) receiveAudio(socket);
   const decoder = AudioDecoderStub.instances.at(-1);
   const initialGain = AudioContextStub.gains.at(-1);
-  const chunks = Array.from({ length: 5 }, decodedChunk);
+  const chunks = Array.from({ length: 5 }, (_, index) => ({ ...decodedChunk(), timestamp: index * 20_000 }));
   for (const chunk of chunks) decoder.callbacks.output(chunk);
   assert.deepEqual(AudioContextStub.sources.map(source => Math.round(source.startedAt * 1_000)), [80, 100, 120, 140]);
   assert.equal(decoder.closed, 0);

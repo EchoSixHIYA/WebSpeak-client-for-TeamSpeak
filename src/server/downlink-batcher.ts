@@ -24,7 +24,8 @@ export interface DownlinkBatcherOptions {
   maxQueueMs?: number;
   maxQueueEntries?: number;
   now?: () => number;
-  send: (packet: Uint8Array, entries: number, sentAt: number) => void;
+  /** Return false when the route became unavailable before this tick. */
+  send: (packet: Uint8Array, entries: number, sentAt: number) => boolean | void;
   subscribe?: (intervalMs: number, subscriber: (tickAt: number) => void) => () => void;
   onStats?: (stats: DownlinkBatchStats) => void;
 }
@@ -134,10 +135,14 @@ export class DownlinkBatcher {
         if (!batch.length) return;
         const encoded = encodeVoiceBatch(stamp, batch);
         if (encoded) {
-          this.messages++;
-          this.entries += batch.length;
-          this.maxEntriesSeen = Math.max(this.maxEntriesSeen, batch.length);
-          try { this.send(encoded, batch.length, stamp); } catch { this.droppedFrames += batch.length; }
+          try {
+            if (this.send(encoded, batch.length, stamp) === false) this.droppedFrames += batch.length;
+            else {
+              this.messages++;
+              this.entries += batch.length;
+              this.maxEntriesSeen = Math.max(this.maxEntriesSeen, batch.length);
+            }
+          } catch { this.droppedFrames += batch.length; }
         } else {
           // Should be unreachable because push() bounds each frame and flush()
           // splits on the same limits; keep the queue honest if it happens.

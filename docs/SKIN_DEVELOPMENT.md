@@ -12,6 +12,8 @@
 
 可移植性由 WebSpeak 运行时与皮肤协议版本决定。清单的 `minAppVersion`、组件 schema、插件 `apiVersion` 必须对应实际使用的接口；兼容同一协议版本的 WebSpeak 实例应能导入并运行相同字节的 `.wskin`，无需单独部署该皮肤的前端代码。实例配置、公开服务器数据、屏幕尺寸和用户授权可以影响显示结果，但不改变包的实现。旧包继续遵循其声明的 schema 和宿主兼容规则。
 
+兼容版本：`voice.plugin-rail` 从 WebSpeak `0.3.4-dev.1` 开始提供。使用该控件的包必须声明不低于此版本的 `minAppVersion`；不能仅因为包使用 schema v3 就标注为兼容 `0.3.3`。随包 Classic `4.1.21` 展示了可放置的固定插件栏与工具栏式恢复入口；相比 `4.1.20`，本次只修正兼容声明和跨平台打包一致性，不改变美术或布局。其源码位于 `docs/examples/ts3-classic-console/`，可用 `npm run skin:classic:build` 重建，两份发行包必须保持相同字节。
+
 开发者 Skill：[WebSpeak Skin Development](../.agents/skills/webspeak-skin-development/SKILL.md)。它给 Agent 提供皮肤任务的决策和交付步骤；本文件是格式、接口与安全边界的事实来源。
 
 示例展示公开皮肤接口的用法，不代表未记录的运行时接口也可依赖；发现、活动、广告、商城和管理后台不属于语音皮肤范围。

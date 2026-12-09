@@ -39,7 +39,7 @@ interface SpeakerPlayback {
   anchorSet: boolean;
   anchorCtx: number;
   baseAudioMs: number;
-  pendingStarts: number[];
+  pendingStarts: Map<number, number>;
   lastSeq: number | null;
   lastPcm: Float32Array[] | null;
   lastFrameSamples: number;
@@ -103,7 +103,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
       source.disconnect();
     }
     stream.sources.clear();
-    stream.pendingStarts.length = 0;
+    stream.pendingStarts.clear();
     stream.gain.disconnect();
   }
 
@@ -117,7 +117,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
 
   function resetSchedule(stream: SpeakerPlayback, targetSeconds: number): void {
     stopSources(stream);
-    stream.pendingStarts.length = 0;
+    stream.pendingStarts.clear();
     stream.playTime = stream.context.currentTime + targetSeconds;
     stream.anchorSet = false;
     stream.resets++;
@@ -197,7 +197,11 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
 
   function outputAdaptive(stream: SpeakerPlayback, chunk: AudioData): void {
     const context = stream.context;
-    const start = stream.pendingStarts.shift();
+    // Decoder output is asynchronous: a reset can discard older reservations
+    // while their frames are still decoding. Match the frame's own timestamp
+    // rather than letting stale output consume the next fresh reservation.
+    const start = stream.pendingStarts.get(chunk.timestamp);
+    stream.pendingStarts.delete(chunk.timestamp);
     if (start === undefined) {
       // A schedule reset (or a decoder error) discarded this frame's slot.
       options.onDrop();
@@ -229,7 +233,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
     const stream: SpeakerPlayback = {
       mode: streamMode, codec, context, decoder: null, gain: context.createGain(), sources: new Set(),
       playTime: context.currentTime + (streamMode === "adaptive" ? 0.08 : 0), timestamp: 0,
-      jitter: new JitterEstimator(), anchorSet: false, anchorCtx: 0, baseAudioMs: 0, pendingStarts: [],
+      jitter: new JitterEstimator(), anchorSet: false, anchorCtx: 0, baseAudioMs: 0, pendingStarts: new Map(),
       lastSeq: null, lastPcm: null, lastFrameSamples: 960, lastPacketAt: 0, lastCorrectionAt: 0,
       resets: 0, skippedFrames: 0, concealedFrames: 0, lateFrames: 0, maxAheadMs: 0,
     };
@@ -300,7 +304,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
           // Too much missing audio to conceal; re-anchor rather than replay stale frames.
           stream.playTime = Math.max(desired, context.currentTime + target);
           stream.anchorSet = false;
-          stream.pendingStarts.length = 0;
+          stream.pendingStarts.clear();
         } else if (gap > 1) {
           const fillStart = Math.max(stream.playTime, desired, context.currentTime + 0.005);
           const filled = insertConcealment(stream, fillStart, Math.min(gap - 1, MAX_INSERT_FRAMES));
@@ -336,7 +340,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
 
     const startTime = Math.max(playTime, context.currentTime + 0.005);
     stream.playTime = startTime + duration;
-    stream.pendingStarts.push(startTime);
+    stream.pendingStarts.set(stream.timestamp, startTime);
     stream.maxAheadMs = Math.max(stream.maxAheadMs, (stream.playTime - context.currentTime) * 1_000);
     return { startTime, targetMs };
   }
@@ -370,7 +374,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
       if (queueSize >= MAX_DECODE_QUEUE_FRAMES_HARD) {
         // The decoder is deeply backlogged (for example a suspended context).
         // Drop the newest frame rather than destroying a healthy decoder.
-        stream.pendingStarts.pop();
+        stream.pendingStarts.delete(stream.timestamp);
         stream.playTime = Math.max(context.currentTime + 0.005, stream.playTime - duration / 1_000_000);
         options.onDrop();
         return;

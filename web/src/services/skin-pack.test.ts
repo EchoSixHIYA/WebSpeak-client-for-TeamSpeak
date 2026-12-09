@@ -7,6 +7,7 @@ import { importSkinPack, resolveSkinCssAssets, SkinPackError } from "./skin-pack
 import { scopeBuiltinThemeForCustomSkin } from "./skin-cascade.js";
 import { BUILTIN_SKIN_CATALOG } from "./skin-catalog.js";
 import { APP_VERSION } from "./app-version.js";
+import { compareSkinVersions } from "../../../src/shared/skin-store.js";
 import type { SkinPluginDocument, SkinPluginNode } from "../../../src/shared/skin-plugin.js";
 import { createSkinExtensionWasmPrefixByteImmediateProbe } from "../../test/skin-extension-wasm-fixture.js";
 
@@ -493,7 +494,7 @@ test("the distributable host chrome toolbar declares its first compatible runtim
   assert.equal(skin.id, "community.host-chrome-toolbar");
   assert.equal(skin.minAppVersion, "0.3.4-dev.0", "released WebSpeak 0.3.3 rejects the new toolbar slot fields");
   assert.equal(skin.version, "1.1.2");
-  assert.equal(APP_VERSION, skin.minAppVersion, "the running build must satisfy the example's declared minimum");
+  assert.ok(compareSkinVersions(APP_VERSION, skin.minAppVersion) >= 0, "the running build must satisfy the example's declared minimum");
   assert.equal(skin.schemaVersion, 3);
   assert.equal(skin.packageType, "open-skin");
   assert.deepEqual(skin.chromeData?.slots?.["host.recovery"], {
@@ -913,11 +914,11 @@ test("the distributable KAAK package provides full home and voice surfaces", asy
 });
 
 
-test("the bundled Classic package matches the published 4.1.20 release and keeps its chrome.json", async () => {
+test("the bundled Classic package is reproducible and declares the plugin rail runtime minimum", async () => {
   const archive = await readFile(new URL("../../../docs/examples/ts3-classic-console.wskin", import.meta.url));
   const bundledArchive = await readFile(new URL("../../public/skins/ts3-classic-console.wskin", import.meta.url));
   assert.deepEqual(archive, bundledArchive, "the downloadable example and bundled skin stay in sync");
-  assert.equal(createHash("sha256").update(archive).digest("hex"), "4bcbe091ce0ed1bab4bcc5f21e7b08a6905f801dd78f136eff8f233676607646");
+  assert.equal(createHash("sha256").update(archive).digest("hex"), "1685e11aa0a3d286f935fe1701269b740921f4ab2dd720c4eac3bc16dfae74e9");
   const entries = unzipSync(new Uint8Array(archive));
   assert.deepEqual(Object.keys(entries), ["manifest.json", "skin.css", "content.json", "components.json", "chrome.json"]);
   for (const name of Object.keys(entries)) {
@@ -927,12 +928,14 @@ test("the bundled Classic package matches the published 4.1.20 release and keeps
   const skin = await importSkinPack(new File([archive], "ts3-classic-console.wskin", { type: "application/octet-stream" }));
   assert.equal(skin.id, "community.ts3-classic-console");
   assert.equal(skin.name, "Classic");
-  assert.equal(skin.version, "4.1.20");
+  assert.equal(skin.version, "4.1.21");
   assert.equal(skin.author, "WebSpeak Community");
   assert.equal(skin.license, "CC-BY-4.0");
-  assert.equal(skin.minAppVersion, "0.3.3");
+  assert.equal(skin.minAppVersion, "0.3.4-dev.1", "toolbar slots and the placeable plugin rail require the new runtime");
+  assert.ok(compareSkinVersions(APP_VERSION, skin.minAppVersion) >= 0);
   assert.equal(skin.schemaVersion, 3);
   assert.equal(BUILTIN_SKIN_CATALOG.find((entry) => entry.id === skin.id)?.version, skin.version);
+  assert.equal(BUILTIN_SKIN_CATALOG.find((entry) => entry.id === skin.id)?.minAppVersion, skin.minAppVersion);
   assert.deepEqual(skin.chromeData?.hiddenParts, ["host.plugins.launcher"]);
   assert.deepEqual(skin.chromeData?.slots?.["host.recovery"], {
     mode: "toolbar",

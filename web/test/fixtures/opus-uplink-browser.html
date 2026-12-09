@@ -3,10 +3,23 @@
 import { createOpusUplink } from "/src/voice/opus-uplink.ts";
 const fallback = [];
 const sent = [];
+const decodedTimestamps = [];
+const submittedTimestamps = [];
+const decoder = new AudioDecoder({
+  output(data) { decodedTimestamps.push(data.timestamp); data.close(); },
+  error(error) { fallback.push(String(error)); },
+});
+decoder.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 1 });
 let encoder;
 const uplink = createOpusUplink({
   createEncoder(output, error) { encoder = new AudioEncoder({ output, error }); return encoder; },
-  send(frame) { sent.push(frame.length); return true; },
+  send(frame) {
+    sent.push(frame.length);
+    const timestamp = sent.length * 20_000;
+    submittedTimestamps.push(timestamp);
+    decoder.decode(new EncodedAudioChunk({ type: "key", timestamp, duration: 20_000, data: frame.subarray(1) }));
+    return true;
+  },
   onDrop() {},
   onFallback(reason) { fallback.push(reason); },
 });
@@ -18,10 +31,12 @@ try {
   uplink.resetStream();
   uplink.push(new Float32Array(960));
   await encoder.flush();
+  await decoder.flush();
   document.querySelector("#result").textContent = JSON.stringify({
     initialized, before, after: { active: uplink.active, frames: sent.length }, fallback,
+    submittedTimestamps, decodedTimestamps,
   });
 } catch (error) {
   document.querySelector("#result").textContent = JSON.stringify({ error: String(error) });
-} finally { uplink.close(); }
+} finally { uplink.close(); decoder.close(); }
 </script>
