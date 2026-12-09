@@ -8,7 +8,7 @@ import type { TSVoiceData } from "./ts-client.js";
 
 function fixture() {
   const state = { current: true, ready: true, now: 0, targets: null as number[] | null, disposed: 0,
-    peer: null as { pushTeamSpeakVoice(data: TSVoiceData): void } | null };
+    peer: null as { isConnected: boolean; pushTeamSpeakVoice(data: TSVoiceData): void } | null };
   const audio = createAudioFlowStats();
   const packets: Buffer[] = [];
   const encoded: Buffer[] = [];
@@ -34,7 +34,7 @@ function fixture() {
   const transport = new SessionAudioTransport({
     audio, socket, client, logger, isCurrent: () => state.current, isReady: () => state.ready,
     selfId: () => 1, peer: () => state.peer, whisperTargets: () => state.targets,
-    sendJson: message => { notices.push(message); },
+    sendJson: message => { notices.push(message); }, pacing: false,
   }, encoder, () => state.now, () => state.now);
   const remote = (clientId = 513) => ({ clientId, codec: 4, data: Buffer.from([11, 12, 13]) });
   return { transport, audio, state, socket, client, encoder, packets, encoded, forwarded, notices, warnings, remote };
@@ -117,8 +117,8 @@ test("repeated malformed frames are counted in full but reported once per window
   assert.equal(f.audio.ingressDroppedFrames, 4, "every discarded frame still reaches the flow counters");
   assert.equal(f.notices.length, 2, "the browser sees one error per window, not one per frame");
   assert.deepEqual(f.warnings, [
-    { code: "INVALID_AUDIO_FRAME", frameBytes: 1_919, expectedBytes: 1_920, droppedFrames: 1 },
-    { code: "INVALID_AUDIO_FRAME", frameBytes: 1_919, expectedBytes: 1_920, droppedFrames: 4 },
+    { code: "INVALID_AUDIO_FRAME", frameBytes: 1_919, expectedBytes: "1920 or tagged", droppedFrames: 1 },
+    { code: "INVALID_AUDIO_FRAME", frameBytes: 1_919, expectedBytes: "1920 or tagged", droppedFrames: 4 },
   ], "operators get the same rate-limited view through the logger");
 });
 
@@ -131,9 +131,22 @@ test("an encoder failure and a malformed frame do not suppress each other", t =>
   t.mock.restoreAll();
 });
 
+test("tagged PCM and pre-encoded Opus frames share the uplink without double encoding", () => {
+  const f = fixture();
+  f.transport.receivePcm(Buffer.concat([Buffer.from([1]), Buffer.alloc(1_920)]));
+  f.transport.receivePcm(Buffer.concat([Buffer.from([2]), Buffer.from([1, 2, 3])]));
+  assert.equal(f.encoded.length, 1);
+  assert.equal(f.audio.ingressPcmFrames, 1);
+  assert.equal(f.audio.ingressOpusFrames, 1);
+  assert.deepEqual(f.forwarded.map(({ data, codec }) => ({ data: [...data], codec })), [
+    { data: [9, 8, 7], codec: 4 },
+    { data: [1, 2, 3], codec: 4 },
+  ]);
+});
+
 test("WebRTC ingress excludes queued PCM and fallback re-enables PCM", () => {
   const f = fixture();
-  f.state.peer = { pushTeamSpeakVoice() {} };
+  f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
   f.transport.receivePcm(Buffer.alloc(1_920));
   const opus = Buffer.from([3, 2, 1]);
   f.transport.receiveWebRtc(opus, 5);
@@ -175,7 +188,7 @@ test("backpressure drops bursts above 4096 bytes and resumes without a retained 
 test("WebRTC downlink owns egress without a duplicate WebSocket packet", () => {
   const f = fixture();
   const received: TSVoiceData[] = [];
-  f.state.peer = { pushTeamSpeakVoice: data => { received.push(data); } };
+  f.state.peer = { isConnected: true, pushTeamSpeakVoice: data => { received.push(data); } };
   f.transport.receiveTeamSpeak(f.remote());
   assert.equal(received.length, 1);
   assert.equal(f.packets.length, 0);
@@ -183,6 +196,28 @@ test("WebRTC downlink owns egress without a duplicate WebSocket packet", () => {
   f.transport.receiveTeamSpeak(f.remote());
   assert.equal(received.length, 1);
   assert.equal(f.packets.length, 1);
+});
+
+test("negotiating WebRTC keeps both compatibility directions until the media path connects", () => {
+  const f = fixture();
+  const received: TSVoiceData[] = [];
+  f.state.peer = { isConnected: false, pushTeamSpeakVoice: data => received.push(data) };
+  f.transport.receivePcm(Buffer.alloc(1920));
+  f.transport.receiveTeamSpeak(f.remote());
+  assert.equal(f.forwarded.length, 1);
+  assert.equal(f.packets.length, 1);
+  assert.equal(received.length, 0);
+  f.state.peer.isConnected = true;
+  f.transport.receivePcm(Buffer.alloc(1920));
+  f.transport.receiveTeamSpeak(f.remote());
+  assert.equal(f.forwarded.length, 1);
+  assert.equal(f.packets.length, 1);
+  assert.equal(received.length, 1);
+  f.state.peer.isConnected = false;
+  f.transport.receivePcm(Buffer.alloc(1920));
+  f.transport.receiveTeamSpeak(f.remote());
+  assert.equal(f.forwarded.length, 2);
+  assert.equal(f.packets.length, 2);
 });
 
 test("encoding failures are counted and reported at most once per five seconds", t => {
@@ -207,7 +242,7 @@ test("SDK and downlink failures cannot escape the audio callbacks", t => {
   assert.equal(f.notices.length, 0, "SDK failure must not be reported as an encoder failure");
   t.mock.method(f.socket, "send", () => { throw new Error("Socket closed"); });
   f.transport.receiveTeamSpeak(f.remote());
-  f.state.peer = { pushTeamSpeakVoice() { throw new Error("Peer closed"); } };
+  f.state.peer = { isConnected: true, pushTeamSpeakVoice() { throw new Error("Peer closed"); } };
   f.transport.receiveTeamSpeak(f.remote());
   assert.equal(f.audio.egressDroppedFrames, 2);
 });
@@ -249,4 +284,46 @@ test("invalid SDK speaker IDs and codecs cannot throw while packing the header",
   for (const codec of [-1, 256, NaN]) f.transport.receiveTeamSpeak({ ...f.remote(), codec });
   assert.equal(f.audio.egressDroppedFrames, 6);
   assert.equal(f.packets.length, 0);
+});
+
+test("a 40 ms PCM frame is split into two TeamSpeak frames and costs two rate tokens", () => {
+  const f = fixture();
+  f.transport.receivePcm(Buffer.alloc(3_840));
+  assert.equal(f.encoded.length, 2);
+  assert.deepEqual(f.forwarded.map(entry => entry.codec), [4, 4]);
+  assert.equal(f.audio.ingressPcmFrames, 2);
+  for (let index = 0; index < 24; index++) f.state.now = 20 + index * 20;
+  for (let index = 0; index < 24; index++) f.transport.receivePcm(Buffer.alloc(3_840));
+  assert.equal(f.audio.ingressDroppedFrames, 0, "40 ms frames consume their two tokens without exceeding the budget");
+});
+
+test("a v3 client gets one batched packet per audio tick instead of one message per speaker", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  f.transport.setDownlinkBatch(20);
+  f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([1, 2]) });
+  f.transport.receiveTeamSpeak({ clientId: 3, codec: 5, data: Buffer.from([3]) });
+  f.transport.receiveTeamSpeak({ clientId: 4, codec: 4, data: Buffer.from([4]) });
+  assert.equal(f.packets.length, 0, "no immediate small messages after negotiation");
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 1);
+  assert.equal(f.packets[0]![0], 0xf3);
+  assert.equal(f.audio.egressFrames, 3, "flow counters still count frames, not batches");
+  assert.equal(f.audio.downlinkBatchMessages, 1);
+  assert.equal(f.audio.downlinkBatchEntries, 3);
+});
+
+test("a 40 ms v3 negotiation holds a batch for two 20 ms frames", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  f.transport.setDownlinkBatch(40);
+  f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([1]) });
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 0);
+  f.state.now = 40;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 1);
+  assert.equal(f.audio.downlinkBatchEntries, 1);
 });

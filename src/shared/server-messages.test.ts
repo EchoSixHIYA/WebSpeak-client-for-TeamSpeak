@@ -24,6 +24,7 @@ const samples: Record<ServerMessage["type"], ServerMessage> = {
   serverEvent: { type: "serverEvent", event },
   channelSwitched: { type: "channelSwitched", channelId: "1" },
   audioStats: { type: "audioStats", sequence: "probe", stats: parseVoiceAudioBridgeStats({})! },
+  audioConfig: { type: "audioConfig", downlinkVersion: 3, frameMs: 20, uplinkCodecs: ["pcm", "opus"], jitterMaxMs: 300 },
   latencyPong: { type: "latencyPong", sequence: "legacy", teamSpeakLatencyMs: null, teamSpeakReachable: false, teamSpeakErrorCode: "TIMEOUT" },
   disconnected: { type: "disconnected", recoverable: false },
   reconnecting: { type: "reconnecting", attempt: 2, delayMs: 1_000 },
@@ -60,12 +61,21 @@ test("every current gateway message survives JSON transport and shared validatio
   }
 });
 
+test("voice profile is optional and invalid values are rejected", () => {
+  const adaptive = parseServerMessage({ type: "connected", tsClientId: 1, voiceProfile: "adaptive" });
+  assert.equal(adaptive?.type === "connected" ? adaptive.voiceProfile : undefined, "adaptive");
+  const legacy = parseServerMessage({ type: "connected", tsClientId: 1, voiceProfile: "legacy" });
+  assert.equal(legacy?.type === "connected" ? legacy.voiceProfile : undefined, "legacy");
+  assert.equal(parseServerMessage({ type: "connected", tsClientId: 1, voiceProfile: "future" }), null);
+});
+
 test("malformed nested directory and event data is rejected before client state changes", () => {
   for (const message of [
     null, [], {}, { type: "toString" }, { type: "futureMessage" },
     { type: "connected", tsClientId: 1, members: [null] },
     { type: "connected", tsClientId: 1, members: [{ id: "1", nickname: "bad id" }] },
     { type: "connected", tsClientId: 1, serverEventLog: [{ id: "incomplete" }] },
+    { type: "connected", tsClientId: 1, voiceProfile: "future" },
     { type: "serverInfo", name: "TeamSpeak", icon: "https://example.com/icon.png" },
     { type: "serverInfo", name: "TeamSpeak", bannerUrl: "javascript:alert(1)" },
     { type: "serverInfo", name: "TeamSpeak", welcomeMessage: "x".repeat(4_097) },

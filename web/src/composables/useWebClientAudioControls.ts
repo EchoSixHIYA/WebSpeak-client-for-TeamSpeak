@@ -1,11 +1,10 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
-import type { LocalPreferences } from "../services/local-persistence.js";
-type NoiseSuppressionLevel = NonNullable<LocalPreferences["noiseSuppressionLevel"]>;
+import type { NoiseSuppressionMode } from "../voice/noise-suppression.js";
 
 interface UseWebClientAudioControlsOptions {
   settingsOpen: Ref<boolean>;
   microphoneMuted: Readonly<Ref<boolean>>;
-  noiseSuppressionLevel: Readonly<Ref<NoiseSuppressionLevel>>;
+  noiseSuppressionMode: Readonly<Ref<NoiseSuppressionMode>>;
   inputVolume: Readonly<Ref<number>>;
   voxThreshold: Readonly<Ref<number>>;
   notificationVolume: Readonly<Ref<number>>;
@@ -16,7 +15,7 @@ interface UseWebClientAudioControlsOptions {
   whisperTargetIds: Set<number>;
   prepareInputDevices: () => Promise<void>;
   setInputVolume: (value: number) => void;
-  setNoiseSuppressionLevel: (level: NoiseSuppressionLevel) => Promise<void>;
+  setNoiseSuppressionMode: (mode: NoiseSuppressionMode) => Promise<void>;
   setOutputVolume: (value: number) => void;
   setVoxThreshold: (value: number) => void;
   setNotificationVolume: (value: number) => void;
@@ -36,7 +35,7 @@ interface UseWebClientAudioControlsOptions {
 export function useWebClientAudioControls({
   settingsOpen,
   microphoneMuted,
-  noiseSuppressionLevel,
+  noiseSuppressionMode,
   inputVolume,
   voxThreshold,
   notificationVolume,
@@ -47,7 +46,7 @@ export function useWebClientAudioControls({
   whisperTargetIds,
   prepareInputDevices,
   setInputVolume,
-  setNoiseSuppressionLevel,
+  setNoiseSuppressionMode,
   setOutputVolume,
   setVoxThreshold,
   setNotificationVolume,
@@ -95,12 +94,12 @@ export function useWebClientAudioControls({
   }
 
   function onNoiseSuppressionChange(event: Event): void {
-    const level = (event.target as HTMLSelectElement).value;
-    if (level === "off" || level === "standard" || level === "strong") void setNoiseSuppressionLevel(level);
+    const mode = (event.target as HTMLSelectElement).value;
+    if (mode === "off" || mode === "browser" || mode === "rnnoise" || mode === "gtcrn") void setNoiseSuppressionMode(mode);
   }
 
   function toggleNoiseSuppression(): void {
-    void setNoiseSuppressionLevel(noiseSuppressionLevel.value === "off" ? "strong" : "off");
+    void setNoiseSuppressionMode(noiseSuppressionMode.value === "off" ? "gtcrn" : "off");
   }
 
   function onOutputVolume(event: Event): void {

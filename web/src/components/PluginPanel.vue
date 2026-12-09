@@ -1,10 +1,16 @@
 <template>
   <Teleport :to="toolbarTarget ?? 'body'">
     <div v-if="thirdPartyAllowed && connected && sessionToken" ref="toolbar" class="ws-plugin-toolbar" :class="{ 'ws-plugin-toolbar-fallback': !toolbarTarget }" :data-ws-float="toolbarTarget ? undefined : fallbackPosition" data-ws-part="voice.plugin-launcher" :data-presentation="presentation" :data-theme="theme" @keydown.esc="dismissDrawer">
-      <button v-if="!isHostPartHidden('host.plugins.launcher')" ref="launcher" class="header-action ws-plugin-toolbar-trigger" data-ws-part="host.plugins.launcher" type="button" :title="tr('title')" :aria-label="tr('title')" :aria-expanded="presentation === 'dialog' ? visible : drawerOpen" :aria-controls="drawerOpen ? drawerId : undefined" @click="toggle">
+      <button v-if="!isHostPartHidden('host.plugins.launcher') && !inlineLibraryEntry" ref="launcher" class="header-action ws-plugin-toolbar-trigger" data-ws-part="host.plugins.launcher" type="button" :title="tr('title')" :aria-label="tr('title')" :aria-expanded="presentation === 'dialog' ? visible : drawerOpen" :aria-controls="drawerOpen ? drawerId : undefined" @click="toggle">
         <svg viewBox="0 0 24 24" data-ws-icon-slot="host.plugins.launcher" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
         <span v-if="presentation === 'drawer-side'">{{ tr('title') }}</span>
       </button>
+      <template v-if="inlinePinnedApps.length">
+        <button v-for="entry in inlinePinnedApps" :key="entry.manifest.id" type="button" class="header-action ws-plugin-toolbar-shortcut" :class="{ active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id) }" data-ws-part="voice.plugin-launcher.shortcut" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @click="toggleShortcut(entry.manifest.id)">
+          <span class="ws-plugin-drawer-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</span>
+          <span v-if="presentation === 'drawer-side'">{{ entry.manifest.name }}</span>
+        </button>
+      </template>
       <section v-if="drawerOpen" :id="drawerId" ref="drawer" class="ws-plugin-drawer" data-ws-part="voice.plugin-drawer" :aria-label="tr('title')">
         <input ref="drawerSearch" v-model="search" class="ws-plugin-drawer-search" type="search" :placeholder="ui.search" :aria-label="ui.search" />
         <p v-if="error" role="alert">{{ error }}</p>
@@ -21,10 +27,19 @@
       </section>
     </div>
   </Teleport>
+  <Teleport v-if="railTarget" :to="railTarget">
+    <div v-if="thirdPartyAllowed && connected && sessionToken && pinnedApps.length" class="ws-plugin-rail" data-ws-part="voice.plugin-rail.list" :data-theme="theme" role="group" :aria-label="tr('title')">
+      <button v-for="entry in pinnedApps" :key="entry.manifest.id" type="button" class="ws-plugin-rail-app" :class="{ active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id) }" data-ws-part="voice.plugin-rail.app" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @click="toggleShortcut(entry.manifest.id)">
+        <span class="ws-plugin-rail-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</span>
+        <span v-if="isAppRunning(entry.manifest.id)" class="ws-plugin-rail-dot" aria-hidden="true" />
+        <span class="ws-plugin-rail-tooltip" aria-hidden="true"><strong>{{ entry.manifest.name }}</strong></span>
+      </button>
+    </div>
+  </Teleport>
   <Teleport to="body">
     <div v-if="thirdPartyAllowed && connected && sessionToken" class="ws-plugin-overlay" :data-plugin-theme="theme">
       <section v-show="visible" ref="windowElement" class="ws-plugin-window" data-ws-part="host.plugins.overlay" :class="{ 'is-maximized': maximized, 'is-dragging': dragging }" :style="position" role="dialog" :aria-label="current && appView ? current.manifest.name : tr('title')" tabindex="-1" @keydown.esc.stop="minimize">
-        <header class="ws-plugin-titlebar" @pointerdown="startDrag" @lostpointercapture="endDrag" @dblclick="toggleMaximize">
+        <header ref="titlebarElement" class="ws-plugin-titlebar" :title="maximized ? undefined : ui.move" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" @lostpointercapture="endDrag" @dblclick="toggleMaximize">
           <span class="ws-plugin-mark" aria-hidden="true">◈</span>
           <div class="ws-plugin-window-title"><strong>{{ current && appView ? current.manifest.name : tr('title') }}</strong><small>WebSpeak</small></div>
           <div class="ws-plugin-window-controls" @pointerdown.stop @dblclick.stop>
@@ -68,15 +83,19 @@ import { pluginTranslations, type PluginTextKey } from '../i18n/plugins.js';
 import { pluginWindowTranslations } from '../i18n/plugin-window.js';
 import type { SiteLanguage } from '../../../src/site-copy.js';
 import { thirdPartyAllowed } from '../services/instance-authorization.js';
-import { isHostPartHidden, isHostPartVisuallyReachable, pluginLibraryRequests } from '../services/host-chrome.js';
+import { isHostPartHidden, isHostPartVisuallyReachable, isInlineLibraryEntryVisible, pluginLibraryRequests } from '../services/host-chrome.js';
 import type { SkinPluginWidgetOptions } from '../../../src/shared/skin-plugin.js';
 import { bindFloatingAvoidance, type FloatingAvoidance, type FloatingPosition } from '../services/host-floating-placement.js';
-const props = defineProps<{ sessionToken: string; gatewayUrl: string; connected: boolean; language: SiteLanguage; toolbarTarget: HTMLElement | null; presentation: NonNullable<SkinPluginWidgetOptions['pluginPresentation']> }>();
+import { clampDraggedPluginWindowPosition, clampInitialPluginWindowPosition } from '../services/plugin-window-geometry.js';
+const props = defineProps<{ sessionToken: string; gatewayUrl: string; connected: boolean; language: SiteLanguage; toolbarTarget: HTMLElement | null; railTarget?: HTMLElement | null; presentation: NonNullable<SkinPluginWidgetOptions['pluginPresentation']> }>();
 const tr = (key: PluginTextKey) => pluginTranslations[props.language][key];
 const ui = computed(() => pluginWindowTranslations[props.language]);
-const windowElement = ref<HTMLElement | null>(null), launcher = ref<HTMLButtonElement | null>(null), frame = ref<HTMLIFrameElement | null>(null);
+const windowElement = ref<HTMLElement | null>(null), titlebarElement = ref<HTMLElement | null>(null), launcher = ref<HTMLButtonElement | null>(null), frame = ref<HTMLIFrameElement | null>(null);
 const available = shallowRef<AvailablePluginApp[]>([]), current = shallowRef<PluginAppLaunch | null>(null);
 const toolbar = ref<HTMLElement | null>(null);
+// A toolbar-mode recovery slot already renders the host-owned application
+// library button; do not render a second launcher on the same page.
+const inlineLibraryEntry = computed(() => isInlineLibraryEntryVisible());
 // The fallback toolbar floats in a viewport corner the skin knows nothing
 // about; move it off any skin control it would cover (runtime only).
 const fallbackPosition = ref<FloatingPosition>('bottom-right');
@@ -92,9 +111,12 @@ const position = ref<Record<string, string>>({});
 const filtered = computed(() => available.value
   .filter(entry => `${entry.manifest.name} ${entry.manifest.description}`.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))
   .sort((a, b) => Number(b.toolbarPinned) - Number(a.toolbarPinned)));
+const pinnedApps = computed(() => available.value.filter(entry => entry.toolbarPinned));
+const inlinePinnedApps = computed(() => (props.railTarget || props.presentation === 'drawer-side' ? [] : pinnedApps.value));
 let epoch = 0, pending: AbortController | undefined, opening: { client: PluginAppClient; key: string } | undefined, observer: MutationObserver | undefined;
 let drag: { id: number; x: number; y: number; left: number; top: number; handle: HTMLElement; moved: boolean } | undefined;
 let resizeObserver: ResizeObserver | undefined;
+let hasCustomPosition = false;
 const browserFeatures = computed(() => {
   const policy = (document as Document & { featurePolicy?: { features(): string[] } }).featurePolicy;
   const features = policy?.features() ?? ['fullscreen', 'autoplay', 'camera', 'microphone', 'display-capture', 'clipboard-read', 'clipboard-write', 'geolocation', 'screen-wake-lock'];
@@ -158,8 +180,41 @@ function fitDrawer() {
   const delta = Math.max(8 - box.left, Math.min(0, document.documentElement.clientWidth - 8 - box.right));
   if (delta) element.style.translate = `${delta}px 0`;
 }
-function minimize() { endDrag(); visible.value = false; launcher.value?.focus(); }
-function close() { drawerOpen.value = false; stop(); error.value = ''; available.value = []; search.value = ''; minimize(); }
+function isAppRunning(id: string) { return current.value?.manifest.id === id; }
+function isAppOpen(id: string) { return isAppRunning(id) && visible.value && appView.value; }
+function toggleShortcut(id: string) {
+  if (!thirdPartyAllowed.value || !props.connected || !props.sessionToken || busy.value) return;
+  if (isAppOpen(id)) { minimize(); return; }
+  if (isAppRunning(id)) {
+    drawerOpen.value = false;
+    dialogLibrary.value = false;
+    detectTheme();
+    visible.value = true;
+    appView.value = true;
+    focusAppWindow();
+    return;
+  }
+  dialogLibrary.value = false;
+  void launch(id);
+}
+function minimize() {
+  endDrag();
+  visible.value = false;
+  if (launcher.value && isHostPartVisuallyReachable('host.plugins.launcher')) launcher.value.focus();
+}
+function close() {
+  drawerOpen.value = false;
+  stop();
+  error.value = '';
+  search.value = '';
+  hasCustomPosition = false;
+  position.value = {};
+  minimize();
+}
+function resetSession() {
+  close();
+  available.value = [];
+}
 function stop() {
   ++epoch; pending?.abort(); pending = undefined; const old = opening; opening = undefined; current.value = null; appView.value = false; busy.value = false;
   if (old) void old.client.cancelOpen(old.key).catch(() => undefined);
@@ -190,38 +245,53 @@ function message(event: MessageEvent) {
   if (event.data.type === 'webspeak-app-closed' && event.data.id === current.value.id) { stop(); error.value = tr('context'); }
 }
 function appearance() { if (current.value && opening) void opening.client.appearance(current.value.id, theme.value, props.language).catch(() => undefined); }
+function isNarrowViewport() { return matchMedia('(max-width: 600px)').matches; }
+function titlebarReachHeight() {
+  const height = titlebarElement.value?.getBoundingClientRect().height;
+  return height && Number.isFinite(height) && height > 0 ? height : 62;
+}
 function fitWindow() {
-  if (!visible.value || maximized.value || !windowElement.value) return;
+  if (!visible.value || maximized.value || !windowElement.value || isNarrowViewport()) return;
   const box = windowElement.value.getBoundingClientRect();
-  position.value = { left: `${Math.max(8, Math.min(box.left, innerWidth - box.width - 8))}px`, top: `${Math.max(8, Math.min(box.top, innerHeight - box.height - 8))}px`, transform: 'none' };
+  if (box.width <= 0 || box.height <= 0) return;
+  const next = hasCustomPosition
+    ? clampDraggedPluginWindowPosition(box.left, box.top, { width: box.width, height: box.height }, { width: innerWidth, height: innerHeight }, { titlebarHeight: titlebarReachHeight() })
+    : clampInitialPluginWindowPosition(box, { width: innerWidth, height: innerHeight });
+  position.value = { left: `${next.left}px`, top: `${next.top}px`, transform: 'none' };
 }
 function toggleMaximize() { endDrag(); maximized.value = !maximized.value; if (!maximized.value) void nextTick(fitWindow); }
 function startDrag(event: PointerEvent) {
-  if (event.button !== 0 || maximized.value || (event.target as HTMLElement).closest('button')) return;
+  if (event.button !== 0 || maximized.value || isNarrowViewport() || (event.target as HTMLElement).closest('button')) return;
   const box = windowElement.value?.getBoundingClientRect(); if (!box) return;
   event.preventDefault(); const handle = event.currentTarget as HTMLElement;
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: box.left, top: box.top, handle, moved: false }; dragging.value = true;
-  handle.setPointerCapture(event.pointerId);
+  try { handle.setPointerCapture(event.pointerId); } catch {}
 }
 function moveDrag(event: PointerEvent) {
   if (!drag || drag.id !== event.pointerId) return;
   const target = windowElement.value; if (!target) return;
-  if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5 && !drag.moved) return;
-  drag.moved = true; const box = target.getBoundingClientRect();
-  const next = { left: `${Math.max(8, Math.min(drag.left + event.clientX - drag.x, innerWidth - box.width - 8))}px`, top: `${Math.max(8, Math.min(drag.top + event.clientY - drag.y, innerHeight - box.height - 8))}px`, transform: 'none' };
-  position.value = next;
+  if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 3 && !drag.moved) return;
+  drag.moved = true; hasCustomPosition = true; const box = target.getBoundingClientRect();
+  const next = clampDraggedPluginWindowPosition(
+    drag.left + event.clientX - drag.x,
+    drag.top + event.clientY - drag.y,
+    { width: box.width, height: box.height },
+    { width: innerWidth, height: innerHeight },
+    { titlebarHeight: titlebarReachHeight() },
+  );
+  position.value = { left: `${next.left}px`, top: `${next.top}px`, transform: 'none' };
 }
 function endDrag() {
   const old = drag; drag = undefined; dragging.value = false;
-  if (old?.handle.hasPointerCapture(old.id)) old.handle.releasePointerCapture(old.id);
+  try { if (old?.handle.hasPointerCapture(old.id)) old.handle.releasePointerCapture(old.id); } catch {}
 }
 watch(windowElement, element => { resizeObserver?.disconnect(); if (element) { resizeObserver = new ResizeObserver(fitWindow); resizeObserver.observe(element); } });
 watch(() => [props.sessionToken, props.gatewayUrl, props.connected] as const, () => {
-  close();
+  resetSession();
   if (props.connected && thirdPartyAllowed.value) void refresh();
 });
 watch(thirdPartyAllowed, allowed => {
-  if (!allowed) close();
+  if (!allowed) resetSession();
   else if (props.connected) void refresh();
 }, { flush: 'sync' });
 watch(() => props.language, appearance); watch(theme, appearance);

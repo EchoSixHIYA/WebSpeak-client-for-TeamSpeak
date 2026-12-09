@@ -4648,6 +4648,40 @@
   margin-top: 11px;
 }
 
+:deep(.noise-suppression-status) {
+  margin: 2px 0 12px;
+}
+
+:deep(.mic-test-compare) {
+  margin-top: 11px;
+}
+
+:deep(.mic-test-tabs) {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+:deep(.mic-test-tabs button) {
+  padding: 6px 10px;
+  color: #006a64;
+  background: #eef7f5;
+  border: 1px solid #d5e7e2;
+  border-radius: 6px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+:deep(.mic-test-tabs button.active) {
+  color: #fff;
+  background: #006a64;
+  border-color: #006a64;
+}
+
+:deep(.mic-test-compare .test-audio) {
+  margin-top: 0;
+}
+
 /* Shared interaction/layout rules; appearance is supplied by a built-in skin package. */
 
 .join-page .join-card {

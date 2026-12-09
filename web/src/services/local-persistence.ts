@@ -147,6 +147,7 @@ export interface LocalPreferences {
   microphoneMuted?: boolean;
   backgroundCallEnabled?: boolean;
   noiseSuppressionEnabled?: boolean;
+  noiseSuppressionMode?: "off" | "browser" | "rnnoise" | "gtcrn";
   noiseSuppressionLevel?: "off" | "standard" | "strong";
   voxThreshold?: number;
   language?: "zh" | "en" | "de" | "ru" | "ja";

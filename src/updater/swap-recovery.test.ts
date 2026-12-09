@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import test, { type TestContext } from "node:test";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { UpdateService } from "./update-service.js";
-import { CODE_ENTRIES } from "./code-swap.js";
+import { CODE_ENTRIES, swapCode } from "./code-swap.js";
+import { acquireUpdateLock, updateLockIsHeld } from "./update-state.js";
 
 const SOURCE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SOURCE_DIR, "..", "..");
@@ -16,6 +17,71 @@ const RUNNER_SOURCE = path.join(SOURCE_DIR, "restart-runner.ts");
 const TASK_ID = "upd_sigkill_window";
 
 const logger = { debug() {}, info() {}, warn() {}, error() {}, child() { return this; } };
+
+for (const lockKind of ["live", "unreadable"] as const) {
+  test(`launcher preserves a target while the update lock is ${lockKind}`, { timeout: 15_000, skip: process.platform !== "linux" }, async t => {
+    const fixture = buildFixture(t, await availablePort());
+    swapCode(fixture.rootDir, fixture.stagedRoot, fixture.backupDir);
+    const lockPath = path.join(fixture.dataDir, "updates", "update.lock");
+    if (lockKind === "live") {
+      const release = acquireUpdateLock(lockPath, TASK_ID);
+      t.after(release);
+      assert.equal(updateLockIsHeld(lockPath, TASK_ID), true);
+    } else {
+      writeFileSync(lockPath, "{invalid");
+    }
+    const before = readFileSync(lockPath, "utf8");
+    const app = spawn(path.join(fixture.rootDir, "start-webspeak.sh"), [], {
+      cwd: fixture.rootDir, env: { ...process.env, WEBSPEAK_DATA_DIR: fixture.dataDir }, stdio: "ignore",
+    });
+    t.after(() => stop(app));
+    await waitFor(() => app.exitCode !== null, "launcher did not refuse the held update lock", 5_000);
+    assert.equal(app.exitCode, 75);
+    assert.equal(readFileSync(lockPath, "utf8"), before);
+    assert.equal(JSON.parse(readFileSync(path.join(fixture.rootDir, "package.json"), "utf8")).version, "0.4.0");
+    assert.equal(JSON.parse(readFileSync(path.join(fixture.backupDir, "package.json"), "utf8")).version, "0.3.2");
+  });
+}
+
+test("concurrent launchers cannot restore the same interrupted tree together", { timeout: 20_000, skip: process.platform !== "linux" }, async t => {
+  const port = await availablePort();
+  const fixture = buildFixture(t, port);
+  swapCode(fixture.rootDir, fixture.stagedRoot, fixture.backupDir);
+  const bin = path.join(fixture.directory, "bin");
+  mkdirSync(bin);
+  // Pause the first real restore at mv, without adding a production test hook.
+  writeFileSync(path.join(bin, "mv"), `#!/bin/sh
+printf '%s' "$$" > "$RECOVERY_TEST_BARRIER/entered"
+attempt=0
+while [ ! -f "$RECOVERY_TEST_BARRIER/resume" ] && [ "$attempt" -lt 200 ]; do
+  sleep 0.05
+  attempt=$((attempt + 1))
+done
+exec /bin/mv "$@"
+`, { mode: 0o755 });
+  const env = { ...process.env, WEBSPEAK_DATA_DIR: fixture.dataDir,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`, RECOVERY_TEST_BARRIER: fixture.barrierDir };
+  const first = spawn(path.join(fixture.rootDir, "start-webspeak.sh"), [], { cwd: fixture.rootDir, env, stdio: "ignore" });
+  let second: ChildProcess | undefined;
+  try {
+    await waitFor(() => existsSync(path.join(fixture.barrierDir, "entered")), "first launcher did not start restoring");
+    const lockPath = path.join(fixture.dataDir, "updates", "update.lock");
+    assert.equal(updateLockIsHeld(lockPath), true);
+    const owner = readFileSync(lockPath, "utf8");
+    second = spawn(path.join(fixture.rootDir, "start-webspeak.sh"), [], { cwd: fixture.rootDir, env, stdio: "ignore" });
+    await waitFor(() => second!.exitCode !== null, "second launcher did not refuse concurrent recovery", 5_000);
+    assert.equal(second.exitCode, 75);
+    assert.equal(readFileSync(lockPath, "utf8"), owner);
+    writeFileSync(path.join(fixture.barrierDir, "resume"), "");
+    await waitFor(() => healthVersion(port).then(version => version === "0.3.2"), "first launcher did not finish recovery");
+    assert.equal(existsSync(lockPath), false);
+  } finally {
+    // Stop children before buildFixture's after hook removes their files.
+    writeFileSync(path.join(fixture.barrierDir, "resume"), "");
+    stop(first); stop(second);
+    await waitFor(() => !processAlive(first.pid) && !processAlive(second?.pid), "recovery processes did not stop", 5_000);
+  }
+});
 
 // Exercise a kill after every old entry's rename, before the manifest is
 // updated. In particular the backup is still partial for the first entries.
@@ -79,6 +145,11 @@ async function healthVersion(port: number): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+function startedVersion(fixture: Fixture): string | null {
+  const { startedFile } = JSON.parse(readFileSync(fixture.markerFiles.config, "utf8")) as { startedFile: string };
+  return existsSync(startedFile) ? readFileSync(startedFile, "utf8") : null;
 }
 
 function processAlive(pid: number | undefined): boolean {
@@ -306,6 +377,83 @@ test(
     assert.equal(status.task?.status, "failed");
     assert.equal(status.task?.errorCode, "UPDATE_INTERRUPTED");
     assert.equal(status.task?.rolledBack, true);
+  },
+);
+
+test(
+  "launcher resumes a partial current backup instead of installing a stale complete backup",
+  { timeout: 20_000 },
+  async t => {
+    const port = await availablePort();
+    const fixture = buildFixture(t, port, true);
+    const staleDir = path.join(fixture.dataDir, "updates", "backups", "aaa_stale_backup");
+    mkdirSync(fixture.backupDir, { recursive: true });
+    renameSync(path.join(fixture.rootDir, "dist"), path.join(fixture.backupDir, "dist"));
+    writeFileSync(path.join(fixture.backupDir, ".webspeak-swap.json"), JSON.stringify({ schemaVersion: 1, entries: ["dist"] }));
+    let app: ChildProcess | undefined;
+    t.after(() => stop(app));
+
+    app = spawn(path.join(fixture.rootDir, "start-webspeak.sh"), [], {
+      cwd: fixture.rootDir,
+      env: { ...process.env, WEBSPEAK_DATA_DIR: fixture.dataDir },
+      stdio: "ignore",
+    });
+    await waitFor(() => startedVersion(fixture) !== null, "launcher did not resume the partial current backup");
+    assert.equal(startedVersion(fixture), "0.3.2");
+    assert.equal(JSON.parse(readFileSync(path.join(fixture.rootDir, "package.json"), "utf8")).version, "0.3.2");
+    assert.equal(JSON.parse(readFileSync(path.join(staleDir, "package.json"), "utf8")).version, "0.1.0");
+    assert.equal(existsSync(path.join(staleDir, "dist", "index.js")), true);
+  },
+);
+
+test(
+  "launcher resumes a rollback that already consumed part of the current backup",
+  { timeout: 20_000 },
+  async t => {
+    const port = await availablePort();
+    const fixture = buildFixture(t, port);
+    swapCode(fixture.rootDir, fixture.stagedRoot, fixture.backupDir);
+    for (const entry of ["runtime", "package.json"]) {
+      rmSync(path.join(fixture.rootDir, entry), { recursive: true, force: true });
+      renameSync(path.join(fixture.backupDir, entry), path.join(fixture.rootDir, entry));
+    }
+    mkdirSync(path.join(fixture.backupDir, "rejected"), { recursive: true });
+    renameSync(path.join(fixture.rootDir, "dist"), path.join(fixture.backupDir, "rejected", "dist"));
+    let app: ChildProcess | undefined;
+    t.after(() => stop(app));
+
+    app = spawn(path.join(fixture.rootDir, "start-webspeak.sh"), [], {
+      cwd: fixture.rootDir,
+      env: { ...process.env, WEBSPEAK_DATA_DIR: fixture.dataDir },
+      stdio: "ignore",
+    });
+    await waitFor(() => startedVersion(fixture) !== null, "launcher did not resume the interrupted rollback");
+    assert.equal(startedVersion(fixture), "0.3.2");
+    assert.equal(existsSync(path.join(fixture.rootDir, "dist", "index.js")), true);
+  },
+);
+
+test(
+  "launcher rolls back an active fully swapped tree before starting the target",
+  { timeout: 20_000 },
+  async t => {
+    const port = await availablePort();
+    const fixture = buildFixture(t, port);
+    writeFileSync(path.join(fixture.stagedRoot, "dist", "index.js"), appScript());
+    copyFileSync(process.execPath, path.join(fixture.stagedRoot, "runtime", "node"));
+    chmodSync(path.join(fixture.stagedRoot, "runtime", "node"), 0o755);
+    swapCode(fixture.rootDir, fixture.stagedRoot, fixture.backupDir);
+    let app: ChildProcess | undefined;
+    t.after(() => stop(app));
+
+    app = spawn(path.join(fixture.rootDir, "start-webspeak.sh"), [], {
+      cwd: fixture.rootDir,
+      env: { ...process.env, WEBSPEAK_DATA_DIR: fixture.dataDir },
+      stdio: "ignore",
+    });
+    await waitFor(() => startedVersion(fixture) !== null, "launcher did not resolve the active swapped tree");
+    assert.equal(startedVersion(fixture), "0.3.2");
+    assert.equal(JSON.parse(readFileSync(path.join(fixture.rootDir, "package.json"), "utf8")).version, "0.3.2");
   },
 );
 

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
+  BUILTIN_CLASSIC_SKIN_ID,
   BUILTIN_SKIN_CATALOG,
+  getBundledSkinPackageUrl,
   getPublicDefaultSkinId,
   isPublicSkinEnabled,
   listPublicSkins,
@@ -42,6 +44,7 @@ test("skin catalog always includes protected built-ins and exposes only enabled 
       { id: "disabled-skin", name: "Disabled", version: "1.0.0", author: "Test", license: "MIT", minAppVersion: "0.2.6", installedAt: 2, enabled: false },
       { id: "community.illusia-voice", name: "Spoofed", version: "9.9.9", author: "Other", license: "MIT", minAppVersion: "0.0.1", installedAt: 3 },
       { id: "community.kaak-voice", name: "Spoofed KAAK", version: "9.9.9", author: "Other", license: "MIT", minAppVersion: "0.0.1", installedAt: 4 },
+      { id: "community.ts3-classic-console", name: "Spoofed Classic", version: "9.9.9", author: "Other", license: "MIT", minAppVersion: "0.0.1", installedAt: 5 },
     ],
   }), { status: 200, headers: { "content-type": "application/json" } });
 
@@ -52,14 +55,17 @@ test("skin catalog always includes protected built-ins and exposes only enabled 
       "builtin.dark",
       "community.illusia-voice",
       "community.kaak-voice",
+      "community.ts3-classic-console",
       "sample-skin",
     ]);
-    assert.deepEqual(BUILTIN_SKIN_CATALOG.map((skin) => skin.id), skins.slice(0, 4).map((skin) => skin.id));
+    assert.deepEqual(BUILTIN_SKIN_CATALOG.map((skin) => skin.id), skins.slice(0, 5).map((skin) => skin.id));
     assert.equal(getPublicDefaultSkinId(), "sample-skin");
     assert.equal(isPublicSkinEnabled("sample-skin"), true);
     assert.equal(isPublicSkinEnabled("disabled-skin"), false);
     assert.equal(isPublicSkinEnabled("community.illusia-voice"), true);
     assert.equal(isPublicSkinEnabled("community.kaak-voice"), true);
+    assert.equal(isPublicSkinEnabled("community.ts3-classic-console"), true);
+    assert.equal(skins.find((skin) => skin.id === "community.ts3-classic-console")?.name, "Classic");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -74,9 +80,23 @@ test("invalid or disabled instance defaults safely fall back to the protected da
 
   try {
     const skins = await listPublicSkins();
-    assert.equal(skins.length, 4);
+    assert.equal(skins.length, 5);
     assert.equal(getPublicDefaultSkinId(), "builtin.light");
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("the bundled Classic skin is listed after KAAK and loads from its own bundled package", () => {
+  const ids = BUILTIN_SKIN_CATALOG.map((skin) => skin.id);
+  assert.equal(ids.indexOf(BUILTIN_CLASSIC_SKIN_ID), ids.indexOf("community.kaak-voice") + 1);
+  const classic = BUILTIN_SKIN_CATALOG.find((skin) => skin.id === BUILTIN_CLASSIC_SKIN_ID);
+  assert.equal(classic?.name, "Classic");
+  assert.equal(classic?.version, "4.1.20");
+  assert.equal(classic?.author, "WebSpeak Community");
+  assert.equal(classic?.license, "CC-BY-4.0");
+  assert.equal(classic?.builtIn, true);
+  assert.equal(classic?.previewUrl, undefined, "Classic ships without a preview image");
+  assert.equal(getBundledSkinPackageUrl(BUILTIN_CLASSIC_SKIN_ID), "/skins/ts3-classic-console.wskin");
+  assert.equal(getBundledSkinPackageUrl("community.kaak-voice"), "/skins/kaak-voice.wskin");
 });

@@ -5,8 +5,10 @@ import { DatabaseSync } from "node:sqlite";
 import type { AdminCredential } from "../security/admin-password.js";
 import type { TeamSpeakProtocol } from "../server/teamspeak-adapter.js";
 import { DEFAULT_WEBRTC_UDP_PORT_RANGE } from "../server/webrtc-config.js";
+import type { VoiceProfileSetting } from "../shared/voice-profile.js";
 
 export const DATABASE_SCHEMA_VERSION = 13;
+const VOICE_SETTINGS_META_KEY = "voice_settings_v1";
 export type AccessMode = "fixed" | "open";
 
 export interface PersistedSettings {
@@ -31,6 +33,16 @@ export interface PersistedSettings {
   webRtcStunServer: string;
   webRtcUdpStart: number;
   webRtcUdpEnd: number;
+  /** Console-owned overrides; null inherits the environment baseline. */
+  voiceProfile: VoiceProfileSetting | null;
+  voiceTurnUrls: string | null;
+  voiceTurnSecretEncrypted: string | null;
+  voiceTurnTtlSeconds: number | null;
+  voiceOpusWs: boolean | null;
+  voiceJitterMaxMs: number | null;
+  voiceDownlinkFrameMs: 20 | 40 | null;
+  voiceAssumeCloudflare: boolean | null;
+  voiceAutoRelayRetry: boolean | null;
   relayConfigured: boolean;
   relayEnabled: boolean;
   relayName: string;
@@ -58,6 +70,15 @@ export interface SettingsUpdate {
   webRtcStunServer?: string;
   webRtcUdpStart?: number;
   webRtcUdpEnd?: number;
+  voiceProfile?: VoiceProfileSetting | null;
+  voiceTurnUrls?: string | null;
+  voiceTurnSecretEncrypted?: string | null;
+  voiceTurnTtlSeconds?: number | null;
+  voiceOpusWs?: boolean | null;
+  voiceJitterMaxMs?: number | null;
+  voiceDownlinkFrameMs?: 20 | 40 | null;
+  voiceAssumeCloudflare?: boolean | null;
+  voiceAutoRelayRetry?: boolean | null;
   relayConfigured: boolean;
   relayEnabled: boolean;
   relayName: string;
@@ -247,6 +268,7 @@ export class WebSpeakDatabase {
 
   getSettings(): PersistedSettings {
     const row = this.database.prepare("SELECT * FROM settings WHERE id = 1").get() as SettingsRow;
+    const voice = this.readVoiceSettings();
     return {
       siteName: row.site_name,
       welcomeText: row.welcome_text,
@@ -269,6 +291,7 @@ export class WebSpeakDatabase {
       webRtcStunServer: row.webrtc_stun_server,
       webRtcUdpStart: row.webrtc_udp_start,
       webRtcUdpEnd: row.webrtc_udp_end,
+      ...voice,
       relayConfigured: row.relay_configured === 1,
       relayEnabled: row.relay_enabled === 1,
       relayName: row.relay_name,
@@ -757,6 +780,30 @@ export class WebSpeakDatabase {
     }
   }
 
+  /** Optional settings must survive a code-only rollback to the 0.3.3 schema. */
+  private readVoiceSettings(): Pick<PersistedSettings, "voiceProfile" | "voiceTurnUrls" | "voiceTurnSecretEncrypted" | "voiceTurnTtlSeconds" | "voiceOpusWs" | "voiceJitterMaxMs" | "voiceDownlinkFrameMs" | "voiceAssumeCloudflare" | "voiceAutoRelayRetry"> {
+    let value: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = JSON.parse(this.getMeta(VOICE_SETTINGS_META_KEY) ?? "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) value = parsed as Record<string, unknown>;
+    } catch { /* A malformed optional value inherits the deployment defaults. */ }
+    return {
+      voiceProfile: value.voiceProfile === "legacy" || value.voiceProfile === "adaptive" || value.voiceProfile === "auto"
+        ? value.voiceProfile : null,
+      voiceTurnUrls: typeof value.voiceTurnUrls === "string" ? value.voiceTurnUrls : null,
+      voiceTurnSecretEncrypted: typeof value.voiceTurnSecretEncrypted === "string" ? value.voiceTurnSecretEncrypted : null,
+      voiceTurnTtlSeconds: Number.isInteger(value.voiceTurnTtlSeconds) && Number(value.voiceTurnTtlSeconds) >= 300 && Number(value.voiceTurnTtlSeconds) <= 86400
+        ? Number(value.voiceTurnTtlSeconds) : null,
+      voiceOpusWs: typeof value.voiceOpusWs === "boolean" ? value.voiceOpusWs : null,
+      voiceJitterMaxMs: Number.isInteger(value.voiceJitterMaxMs) && Number(value.voiceJitterMaxMs) >= 80 && Number(value.voiceJitterMaxMs) <= 500
+        ? Number(value.voiceJitterMaxMs) : null,
+      voiceDownlinkFrameMs: value.voiceDownlinkFrameMs === 20 || value.voiceDownlinkFrameMs === 40
+        ? value.voiceDownlinkFrameMs : null,
+      voiceAssumeCloudflare: typeof value.voiceAssumeCloudflare === "boolean" ? value.voiceAssumeCloudflare : null,
+      voiceAutoRelayRetry: typeof value.voiceAutoRelayRetry === "boolean" ? value.voiceAutoRelayRetry : null,
+    };
+  }
+
   private writeSettings(settings: SettingsUpdate, now: string): void {
     this.database.prepare(
       `UPDATE settings SET
@@ -791,6 +838,12 @@ export class WebSpeakDatabase {
       settings.relayTokenEncrypted,
       now,
     );
+    // writeSettings is called within the caller's settings transaction. Older
+    // binaries ignore this key and keep it intact when updating other fields.
+    this.setMeta(VOICE_SETTINGS_META_KEY, JSON.stringify({
+      ...this.readVoiceSettings(),
+      ...Object.fromEntries(Object.entries(settings).filter(([key, value]) => key.startsWith("voice") && value !== undefined)),
+    }));
   }
 
   private insertAudit(event: string, details: Record<string, unknown>, now: string): void {

@@ -217,7 +217,7 @@ async function waitForVersion(plan: RestartPlan, version: string, timeoutMs: num
     if (last?.status === "ok" && last.version === version) return last;
     await sleep(plan.pollIntervalMs);
   }
-  return last?.version === version ? last : null;
+  return null;
 }
 
 function startApp(plan: RestartPlan): ChildProcess {
@@ -273,8 +273,6 @@ export async function runRestartPlan(planPath: string): Promise<number> {
   const state = new StateWriter(plan);
   let swapped = false;
   let newApp: ChildProcess | undefined;
-  state.status("restarting");
-  state.step("restart", "running");
   // Take over the update lock before doing anything else. The parent process
   // is about to exit and its lock would otherwise have a dead pid, letting a
   // second instance starting in this window roll the healthy code back.
@@ -285,6 +283,8 @@ export async function runRestartPlan(planPath: string): Promise<number> {
     } catch (error) {
       throw new RunnerError("UPDATE_LOCK_FAILED", error instanceof Error ? error.message : "The update lock could not be taken over.");
     }
+    state.status("restarting");
+    state.step("restart", "running");
     await waitForParent(plan.waitForPid, plan.parentTimeoutMs);
     state.step("swap", "running");
     swapCode(plan.rootDir, plan.stagedRoot, plan.backupDir);
@@ -303,12 +303,21 @@ export async function runRestartPlan(planPath: string): Promise<number> {
     try { rmSync(plan.stagedRoot, { recursive: true, force: true }); } catch { /* Best effort. */ }
     return 0;
   } catch (error) {
+    // A recovery process or another update owns the tree. Without ownership
+    // this runner must not rewrite its state or start an app during recovery.
+    if (!releaseLock) return 1;
     await stopApp(newApp);
     const code = error instanceof RunnerError || error instanceof CodeSwapError
       ? error.code
       : "UPDATE_RESTART_FAILED";
     const message = error instanceof Error ? error.message : "The update could not be completed.";
     state.step("restart", "failed", message);
+    if (!swapped && code === "UPDATE_ROLLBACK_FAILED") {
+      state.rolledBack(false);
+      state.status("failed", { code, message });
+      releaseLock?.();
+      return 1;
+    }
     let rolledBack = !swapped;
     if (swapped) {
       state.step("rollback", "running");

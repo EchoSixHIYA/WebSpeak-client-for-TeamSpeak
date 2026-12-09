@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { Writable } from "node:stream";
 import test, { type TestContext } from "node:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Logger } from "../logger.js";
 import { CHECKSUM_ASSET_NAME, OFFICIAL_REPOSITORY } from "./releases.js";
+import { swapCode } from "./code-swap.js";
 import { UpdateError, UpdateService, type UpdateErrorCode, type UpdateServiceOptions } from "./update-service.js";
 import { createPackageFiles, createTarGz, sha256Hex, type TarFixtureEntry } from "./test-support.js";
 import { acquireUpdateLock, readUpdateState, writeUpdateState } from "./update-state.js";
@@ -67,6 +71,7 @@ function packageArchive(version: string, extra: TarFixtureEntry[] = []): Buffer 
     { name: "webspeak/web/dist/index.html", data: "<!doctype html>\n" },
     { name: "webspeak/node_modules/.keep", data: "" },
     { name: "webspeak/runtime/node", data: "#!/bin/sh\nexit 0\n", mode: 0o755 },
+    { name: "webspeak/start-webspeak.sh", data: "#!/bin/sh\nexit 0\n", mode: 0o755 },
     ...extra,
   ]);
 }
@@ -269,6 +274,142 @@ test("unsafe archives are refused before any code is staged", async t => {
   assert.equal(state.task?.errorCode, "UPDATE_ARCHIVE_UNSAFE");
 });
 
+test("an asynchronous download write failure rejects the update without crashing the process", async t => {
+  const archive = packageArchive("0.4.0");
+  const checksums = Buffer.from(checksumText(ASSET_NAME, archive));
+  const release = releaseJson({
+    version: "0.4.0",
+    assets: [
+      { name: ASSET_NAME, data: archive },
+      { name: CHECKSUM_ASSET_NAME, data: checksums },
+    ],
+  });
+  const originalCreateWriteStream = fs.createWriteStream;
+  t.after(() => {
+    fs.createWriteStream = originalCreateWriteStream;
+    syncBuiltinESMExports();
+  });
+  fs.createWriteStream = (() => new Writable({
+    write(_chunk, _encoding, callback) {
+      setImmediate(() => callback(new Error("simulated ENOSPC")));
+    },
+  })) as unknown as typeof fs.createWriteStream;
+  syncBuiltinESMExports();
+  const cancelled = new Set<string>();
+  const responses: Response[] = [];
+  const signals: AbortSignal[] = [];
+  const stalledBody = (url: string) => new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([1, 2, 3])); },
+    pull() { return new Promise(() => {}); },
+    cancel() { cancelled.add(url); },
+  });
+  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input) === RELEASE_LIST_URL) return new Response(JSON.stringify([release]), { status: 200 });
+    signals.push(init!.signal!);
+    const response = new Response(stalledBody(String(input)), { status: 200 });
+    responses.push(response);
+    return response;
+  }) as typeof globalThis.fetch;
+  const { service, launched } = createService(t, [], new Map(), { fetch });
+
+  await assert.rejects(service.applyUpdate("0.4.0", "0.4.0"), updateErrorCode("UPDATE_DOWNLOAD_FAILED"));
+  assert.equal(launched.length, 0);
+  assert.equal(cancelled.size, 2);
+  assert.ok(signals.every(signal => signal.aborted));
+  assert.ok(responses.every(response => !response.body!.locked));
+});
+
+test("a rejected asset aborts its stalled sibling before update cleanup returns", { timeout: 5_000 }, async t => {
+  const archive = packageArchive("0.4.0");
+  const checksums = Buffer.from(checksumText(ASSET_NAME, archive));
+  const release = releaseJson({ version: "0.4.0", assets: [{ name: ASSET_NAME, data: archive }, { name: CHECKSUM_ASSET_NAME, data: checksums }] });
+  const responses: Response[] = [], signals: AbortSignal[] = [];
+  let cancelled = 0;
+  const { service, dataDir } = createService(t, [], new Map(), { fetch: (async (input, init) => {
+    const url = String(input);
+    if (url === RELEASE_LIST_URL) return new Response(JSON.stringify([release]));
+    signals.push(init!.signal!);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(new Uint8Array([1])); },
+      pull() { return new Promise(() => {}); },
+      cancel() { cancelled++; },
+    });
+    const response = new Response(body, { headers: url.endsWith(ASSET_NAME) ? { "content-length": String(513 * 1024 * 1024) } : {} });
+    responses.push(response);
+    return response;
+  }) as typeof fetch });
+  await assert.rejects(service.applyUpdate("0.4.0", "0.4.0"), updateErrorCode("UPDATE_DOWNLOAD_TOO_LARGE"));
+  assert.equal(cancelled, 2);
+  assert.ok(signals.every(signal => signal.aborted));
+  assert.ok(responses.every(response => !response.body!.locked));
+  assert.equal(existsSync(path.join(dataDir, "updates", "update.lock")), false);
+});
+
+test("download rejection cancels its body and releases the reader, including unread responses", async t => {
+  for (const declaredSize of [false, true]) {
+    let cancelled = false;
+    let signal: AbortSignal | null | undefined;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(new Uint8Array([1, 2, 3])); },
+      cancel() { cancelled = true; },
+    });
+    const { service } = createService(t, [], new Map(), { fetch: (async (_input, init) => {
+      signal = init?.signal;
+      return new Response(body, { headers: declaredSize ? { "content-length": "3" } : {} });
+    }) as typeof fetch });
+    const target = path.join(workspace(t), "asset");
+    // A small injected byte limit exercises the production rejection path
+    // without allocating or writing a 512 MiB package in a regression test.
+    const download = service as unknown as { downloadAsset(asset: { name: string; url: string; size: number; digest: null }, destination: string, limit: number): Promise<unknown> };
+    await assert.rejects(download.downloadAsset({ name: ASSET_NAME,
+      url: `https://github.com/${OFFICIAL_REPOSITORY}/releases/download/v0.4.0/${ASSET_NAME}`, size: 3, digest: null }, target, 1),
+    updateErrorCode("UPDATE_DOWNLOAD_TOO_LARGE"));
+    assert.equal(cancelled, true);
+    assert.equal(body.locked, false);
+    assert.equal(signal?.aborted, true);
+    assert.equal(existsSync(target), false);
+    assert.equal(existsSync(`${target}.${process.pid}.tmp`), false);
+  }
+});
+
+test("a successful download releases its reader without aborting the request", async t => {
+  let signal: AbortSignal | null | undefined;
+  const response = new Response(new Uint8Array([1, 2, 3]));
+  const { service } = createService(t, [], new Map(), { fetch: (async (_input, init) => {
+    signal = init?.signal; return response;
+  }) as typeof fetch });
+  const target = path.join(workspace(t), "asset");
+  const download = service as unknown as { downloadAsset(asset: { name: string; url: string; size: number; digest: null }, destination: string, limit: number): Promise<unknown> };
+  await download.downloadAsset({ name: ASSET_NAME,
+    url: `https://github.com/${OFFICIAL_REPOSITORY}/releases/download/v0.4.0/${ASSET_NAME}`, size: 3, digest: null }, target, 4);
+  assert.deepEqual(readFileSync(target), Buffer.from([1, 2, 3]));
+  assert.equal(response.body!.locked, false);
+  assert.equal(signal?.aborted, false);
+});
+
+test("a download redirected outside GitHub is refused before it is written", async t => {
+  const archive = packageArchive("0.4.0");
+  const checksums = Buffer.from(checksumText(ASSET_NAME, archive));
+  const release = releaseJson({
+    version: "0.4.0",
+    assets: [
+      { name: ASSET_NAME, data: archive },
+      { name: CHECKSUM_ASSET_NAME, data: checksums },
+    ],
+  });
+  const fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url === RELEASE_LIST_URL) return new Response(JSON.stringify([release]), { status: 200 });
+    const response = new Response(url.endsWith(ASSET_NAME) ? new Uint8Array(archive) : new Uint8Array(checksums), { status: 200 });
+    if (url.endsWith(ASSET_NAME)) Object.defineProperty(response, "url", { value: "https://example.invalid/package.tar.gz" });
+    return response;
+  }) as typeof globalThis.fetch;
+  const { service, launched } = createService(t, [], new Map(), { fetch });
+
+  await assert.rejects(service.applyUpdate("0.4.0", "0.4.0"), updateErrorCode("UPDATE_RELEASE_UNAVAILABLE"));
+  assert.equal(launched.length, 0);
+});
+
 test("a verified package is staged, persisted and handed to the restart runner", async t => {
   const archive = packageArchive("0.4.0");
   const checksums = Buffer.from(checksumText(ASSET_NAME, archive));
@@ -400,7 +541,7 @@ test("initialization restores the previous code from an interrupted swap backup"
   writeFileSync(lockPath, JSON.stringify({ pid: 0, taskId, createdAt: "2026-01-01T00:00:00.000Z" }));
 
   const restarted = new UpdateService({
-    rootDir: fixture.rootDir, dataDir: fixture.dataDir, currentVersion: "0.4.0", logger,
+    rootDir: fixture.rootDir, dataDir: fixture.dataDir, currentVersion: "0.3.2", logger,
     platform: "linux", architecture: "x64", env: {}, isDocker: false, fetch: fakeFetch([], new Map()),
     now: () => new Date("2026-01-01T00:10:00.000Z"),
   });
@@ -412,6 +553,39 @@ test("initialization restores the previous code from an interrupted swap backup"
   assert.equal(status.task?.status, "failed");
   assert.equal(status.task?.rolledBack, true);
   assert.equal(status.task?.errorCode, "UPDATE_INTERRUPTED");
+  assert.equal(existsSync(lockPath), false);
+});
+
+test("initialization keeps a complete target tree consistent with the running target version", t => {
+  const fixture = createService(t, [], new Map());
+  const taskId = "upd_complete_target";
+  const statePath = path.join(fixture.dataDir, "updates", "state.json");
+  const lockPath = path.join(fixture.dataDir, "updates", "update.lock");
+  const backupDir = path.join(fixture.dataDir, "updates", "backups", taskId);
+  const stagedRoot = path.join(fixture.dataDir, "updates", "tasks", taskId, "staged");
+  createPackageFiles(stagedRoot, "0.4.0", { "dist/index.js": "// complete target code\n" });
+  swapCode(fixture.rootDir, stagedRoot, backupDir);
+  writeUpdateState(statePath, {
+    schemaVersion: 1,
+    task: {
+      id: taskId, status: "restarting", fromVersion: "0.3.2", targetVersion: "0.4.0",
+      startedAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", finishedAt: null,
+      errorCode: null, errorMessage: null, rolledBack: false, steps: [],
+    },
+  });
+  writeFileSync(lockPath, JSON.stringify({ pid: 0, taskId, createdAt: "2026-01-01T00:00:00.000Z" }));
+
+  const restarted = new UpdateService({
+    rootDir: fixture.rootDir, dataDir: fixture.dataDir, currentVersion: "0.4.0", logger,
+    platform: "linux", architecture: "x64", env: {}, isDocker: false, fetch: fakeFetch([], new Map()),
+    now: () => new Date("2026-01-01T00:10:00.000Z"),
+  });
+  restarted.initialize();
+
+  assert.equal(readFileSync(path.join(fixture.rootDir, "dist", "index.js"), "utf8"), "// complete target code\n");
+  assert.equal(JSON.parse(readFileSync(path.join(fixture.rootDir, "package.json"), "utf8")).version, "0.4.0");
+  assert.equal(restarted.getStatus().task?.status, "succeeded");
+  assert.equal(restarted.getStatus().task?.rolledBack, false);
   assert.equal(existsSync(lockPath), false);
 });
 
@@ -442,6 +616,30 @@ test("initialization keeps a live task but reconciles it once its process is gon
   restarted.initialize();
   assert.equal(restarted.getStatus().task?.status, "failed");
   assert.equal(restarted.getStatus().task?.errorCode, "UPDATE_INTERRUPTED");
+});
+
+test("initialization preserves an interrupted tree while a launcher recovery owns the lock", t => {
+  const fixture = createService(t, [], new Map());
+  const taskId = "upd_launcher_recovery";
+  const updates = path.join(fixture.dataDir, "updates");
+  const staged = path.join(updates, "tasks", taskId, "staged");
+  createPackageFiles(staged, "0.4.0");
+  const backup = path.join(updates, "backups", taskId);
+  swapCode(fixture.rootDir, staged, backup);
+  writeUpdateState(path.join(updates, "state.json"), { schemaVersion: 1, task: {
+    id: taskId, status: "restarting", fromVersion: "0.3.2", targetVersion: "0.4.0",
+    startedAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", finishedAt: null,
+    errorCode: null, errorMessage: null, rolledBack: false, steps: [],
+  } });
+  const lockPath = path.join(updates, "update.lock");
+  const release = acquireUpdateLock(lockPath, "recovery_other_launcher");
+  t.after(release);
+  const owner = readFileSync(lockPath, "utf8");
+  fixture.service.initialize();
+  assert.equal(readFileSync(lockPath, "utf8"), owner);
+  assert.equal(fixture.service.getStatus().task?.status, "restarting");
+  assert.equal(JSON.parse(readFileSync(path.join(fixture.rootDir, "package.json"), "utf8")).version, "0.4.0");
+  assert.equal(JSON.parse(readFileSync(path.join(backup, "package.json"), "utf8")).version, "0.3.2");
 });
 
 test("a replacement app can update again after the runner finishes its cached task", async t => {

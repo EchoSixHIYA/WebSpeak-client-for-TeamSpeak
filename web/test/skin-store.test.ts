@@ -102,6 +102,32 @@ test("store rejects unsafe repositories, malformed/duplicate indexes and isolate
   assert.equal(result.entries[0].metadata, null);
   assert.equal(result.entries[0].error, "SKIN_STORE_UNAVAILABLE");
 });
+
+test("store skips index entries for skins bundled with the client and keeps the other skins", async () => {
+  const f = fixture();
+  f.index.skins.unshift({ id: "community.ts3-classic-console", repository });
+  f.index.skins.push({ id: "community.kaak-voice", repository }, { id: "builtin.future-pack", repository: "not a repository" });
+  const result = await new SkinStore("0.3.4-dev.0", f.fetcher).list();
+  assert.deepEqual(result.entries.map(entry => entry.id), [manifest.id], "bundled and builtin.-prefixed entries are dropped, other skins stay");
+  assert.equal(result.entries[0].error, null);
+  assert.ok(!f.calls.some(url => url.includes("classic") || url.includes("kaak") || url.includes("future-pack")), "skipped entries are never downloaded");
+});
+test("store still rejects malformed, duplicate or unsafe index entries after skipping bundled skins", async () => {
+  const cases: unknown[] = [
+    { schemaVersion: 2, skins: [{ id: manifest.id, repository }] },
+    { schemaVersion: 1, skins: "community.store-test" },
+    { schemaVersion: 1, skins: [{ id: "Bad Id", repository }] },
+    { schemaVersion: 1, skins: [{ id: manifest.id, repository }, { id: manifest.id, repository }] },
+    { schemaVersion: 1, skins: [{ id: "community.ts3-classic-console", repository }, { id: "community.ts3-classic-console", repository }] },
+    { schemaVersion: 1, skins: [{ id: "community.ts3-classic-console", repository }, { id: manifest.id, repository: "https://example.com/skin" }] },
+    { schemaVersion: 1, skins: [null] },
+  ];
+  for (const index of cases) {
+    const f = fixture();
+    f.overrides.set(SKIN_STORE_INDEX_URL, () => Response.json(index));
+    await assert.rejects(new SkinStore("0.3.4-dev.0", f.fetcher).list(), errorCode("SKIN_STORE_INVALID"), JSON.stringify(index));
+  }
+});
 test("store bounds downloads and validates checksum, package identity and metadata before saving", async t => {
   const f = fixture(), store = new SkinStore("0.2.8", f.fetcher), skins = await registry(t);
   const entry = (await store.list()).entries[0], input = { id: entry.id, revision: entry.revision, installedVersion: null };
