@@ -11,15 +11,16 @@ class TestVisibility extends EventTarget implements MobileAwayVisibilitySource {
   }
 }
 
-function createHarness({ mobile = true, connected = true, away = false } = {}) {
+function createHarness({ mobile = true, connected = true, away = false, keepOnline = false } = {}) {
   const visibility = new TestVisibility();
   const pageLifecycle = new EventTarget();
   const calls: boolean[] = [];
-  const state = { mobile, connected, away };
+  const state = { mobile, connected, away, keepOnline };
   const controller = createMobileAwayController(visibility, pageLifecycle, {
     isMobileClient: () => state.mobile,
     isConnected: () => state.connected,
     isAway: () => state.away,
+    keepOnline: () => state.keepOnline,
     setAway(value) {
       calls.push(value);
       state.away = value;
@@ -105,6 +106,54 @@ test("manual status changes relinquish automatic restore ownership", () => {
   controller.preserveManualStatus();
   visibility.setVisibility("visible");
 
+  assert.deepEqual(calls, [true]);
+  assert.equal(state.away, true);
+  controller.dispose();
+});
+
+test("an active background call stays online across visibility and page lifecycle changes", () => {
+  const { controller, visibility, pageLifecycle, calls, state } = createHarness({ keepOnline: true });
+  visibility.setVisibility("hidden");
+  pageLifecycle.dispatchEvent(new Event("pagehide"));
+  state.connected = false;
+  controller.sync();
+  state.connected = true;
+  controller.sync();
+  visibility.setVisibility("visible");
+  pageLifecycle.dispatchEvent(new Event("pageshow"));
+  assert.deepEqual(calls, [], "TeamSpeak away would discard the call's outgoing voice");
+  assert.equal(state.away, false);
+  controller.dispose();
+});
+
+test("starting a background call restores only an automatically owned away state", () => {
+  const { controller, visibility, calls, state } = createHarness();
+  visibility.setVisibility("hidden");
+  assert.equal(state.away, true);
+  state.keepOnline = true;
+  controller.sync();
+  assert.deepEqual(calls, [true, false]);
+  state.keepOnline = false;
+  controller.sync();
+  assert.deepEqual(calls, [true, false, true], "fallback restores the normal mobile-away policy");
+  controller.dispose();
+});
+
+test("background calling never clears a manual away choice", () => {
+  const { controller, visibility, calls, state } = createHarness({ away: true, keepOnline: true });
+  visibility.setVisibility("hidden");
+  visibility.setVisibility("visible");
+  assert.deepEqual(calls, []);
+  assert.equal(state.away, true);
+  controller.dispose();
+});
+
+test("a manual status change remains owned by the user when background calling starts", () => {
+  const { controller, visibility, calls, state } = createHarness();
+  visibility.setVisibility("hidden");
+  controller.preserveManualStatus();
+  state.keepOnline = true;
+  controller.sync();
   assert.deepEqual(calls, [true]);
   assert.equal(state.away, true);
   controller.dispose();

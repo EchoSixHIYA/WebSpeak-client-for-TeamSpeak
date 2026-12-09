@@ -1697,6 +1697,7 @@ export function useVoiceWebSocket() {
   }
 
   function setAway(away: boolean, message = ""): void {
+    sessionTrace.record("teamspeak.away.request", { away });
     sendCmd("setAway", { away, message: message.trim().slice(0, 200) });
   }
 

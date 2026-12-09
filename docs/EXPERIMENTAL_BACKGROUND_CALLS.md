@@ -48,6 +48,26 @@
 
 本轮只完成可复现的初始化时序/异步状态修复与诊断增强，后台持续收音的最终结果以 Android/iPhone 真机测试为准。
 
+### 0.3.4-dev.3：后台自动离开阻断语音
+
+2026-12-09 收到 Edge/158 的真实通话诊断，确认原生模式在两次后台区间均继续采集和发送：
+
+| 后台区间（UTC） | 时长 | RTP 包增量 | 采集时长增量 | 采集能量增量 |
+| --- | --- | --- | --- | --- |
+| 14:35:56.817–14:36:08.927 | 12.11 秒 | 605 | 12.10 秒 | 非零 |
+| 14:36:13.629–14:36:34.454 | 20.83 秒 | 1043 | 20.86 秒 | 非零 |
+
+期间音轨保持 `live`、`enabled=true`、`muted=false`，网关向 TeamSpeak 发送计数持续增长，转发错误为零。这份记录不支持将此次故障归因为系统停止麦克风。
+
+实际阻断来自移动端自动离开：页面切后台会发送 `client_away=1`。上海 TeamSpeak 6 beta14 的双客户端实测中，在线、离开、恢复在线各发送 40 个 Opus 包，另一客户端分别收到 40、0、40 个。包仍送到 TeamSpeak 不代表其他成员能收到。
+
+- 原生锁屏通话启用期间保持在线，不因 `visibilitychange` 或 `pagehide` 自动设置 TeamSpeak 离开。
+- 如果原生模式接替已有的自动离开状态，只撤销由自动策略设置的离开。用户手动离开的状态保留。
+- 普通模式及回退后的移动端自动离开行为保留；连接和原生路径变化时重新同步策略。
+- 诊断补充 `teamspeak.away.request`，记录请求的离开状态，不记录离开消息。
+
+回归测试覆盖切后台、页面生命周期、后台重连、模式切换和手动状态归属。修复后的策略使用同一台真实 TeamSpeak 服务端做收发验证；该验证不替代 Android/iPhone 真机锁屏验收。刷新上海预览站并确认 `0.3.4-dev.3`，重新进入房间后继续手机测试。
+
 ## References
 
 - [Media Session capture-state algorithm](https://www.w3.org/TR/mediasession/#dom-mediasession-setmicrophoneactive): activation can reject and may update microphone track mute state.

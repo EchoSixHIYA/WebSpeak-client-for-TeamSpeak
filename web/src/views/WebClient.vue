@@ -2222,7 +2222,7 @@ watch(shouldKeepScreenAwake, (keepAwake) => {
   if (keepAwake) screenWakeLockController.enable();
   else screenWakeLockController.disable();
 });
-watch([() => voiceState.connected, isMobileViewport], () => mobileAwayController?.sync());
+watch([() => voiceState.connected, isMobileViewport, backgroundCallActive], () => mobileAwayController?.sync());
 watch(screenWakeLockState, (state, previous) => {
   if (!state.unavailable || previous.unavailable || !shouldKeepScreenAwake.value) return;
   showToast(t(state.supported ? "screenWakeLockUnavailable" : "screenWakeLockUnsupported"));
@@ -2237,6 +2237,7 @@ onMounted(() => {
     isMobileClient: () => isMobileViewport.value,
     isConnected: () => voiceState.connected,
     isAway: () => away.value,
+    keepOnline: () => backgroundCallActive.value,
     setAway: setAutomaticAway,
   });
   mobileAwayController.sync();
