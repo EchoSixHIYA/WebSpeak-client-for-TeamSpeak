@@ -345,6 +345,21 @@ Funktionale Plugins sind unabhängige Anwendungen mit Browserfunktionen und opti
 
 <a id="latest-release-notes"></a>
 
+### [v0.3.4](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.4) · 2026-12-09
+
+**Schwerpunkte: Telefonieren bei gesperrtem Bildschirm, Tunnel-Audio sowie Skin- und Plugin-Arbeitsbereiche.**
+
+- Hintergrundgespräche funktionieren automatisch, ohne eigenen Schalter. Rauschunterdrückung, Eingangsverstärkung und Begleitmischung bleiben im Vordergrund erhalten. Im Hintergrund nutzt derselbe WebRTC-Sender die rohe Mikrofonspur und stellt bei Rückkehr die Verarbeitung wieder her. Keine erneute Mikrofonfreigabe oder automatische Aufhebung der Stummschaltung; 0 % bleibt stumm. Automatisches „Abwesend“ unterdrückt Sprache nicht mehr (#55); manuelles „Abwesend“ bleibt erhalten.
+- Verbesserte Verbindungen über Cloudflare Tunnel und eingeschränkte Netze mit TURN-Konfiguration, automatischem Relay-Neuversuch und Übertragungsoptionen. Korrigierte Fallback-Wechsel, Opus-Kanäle und -Frames, Pufferung, Taktung und Fehlerstatistik.
+- GTCRN ergänzt RNNoise als starke Rauschunterdrückung. Mikrofontests vergleichen Original und verarbeitetes Audio; beide Testaufnahmen lassen sich wieder abspielen.
+- Angeheftete Plugin-Verknüpfungen können in der Seitenleiste und an vom Skin deklarierten Positionen erscheinen. Verbesserte Fensterbewegung, Host-Werkzeugleisten, Wiederherstellung und kleine Bildschirmgrößen.
+- Classic 4.1.21 ist enthalten; Kompatibilität von Skin-Katalog, Plugin-Leiste und Wiederherstellung wurde verbessert. Danke an [OddTurtleHead](https://github.com/OddTurtleHead) und [yichen11818](https://github.com/yichen11818). Enthält #63–#71 und anschließende Korrekturen.
+- Audio-Diagnosen enthalten Aufnahmezustand, Hintergrundereignisse und echte Uplink-Zähler. Audiomesswerte bleiben zwei Minuten, Lebenszyklusereignisse zwanzig Minuten erhalten; keine Tonaufnahmen werden exportiert.
+
+**Verwendung und Upgrade:** Hintergrundaufnahme benötigt WebRTC und bleibt von Browser und Betriebssystem abhängig. Starke Rauschunterdrückung, Software-Verstärkung und Begleitmischung werden im Hintergrund vorübergehend umgangen und im Vordergrund wiederhergestellt. APK-Hintergrundgespräche sind nicht separat geprüft; siehe [Anleitung](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md). Unterstützte offizielle Linux-x64-Installationen können über die Konsole aktualisieren. Verwaltete Dienste vor dem Dateiaustausch stoppen; Docker mit neuem Image unter Beibehaltung von Daten und Einstellungen neu erstellen.
+
+Prüfung: 1279 automatisierte Tests, Frontend-/Backend-Builds und Docker-Gesundheitsprüfung bestanden. Zwei echte TeamSpeak-Clients bestätigten die Online-Strategie im Hintergrund und manuelles „Abwesend“. Der Nutzertest am Shanghai-Knoten bestätigte Vordergrund-Audio, Mikrofonübertragung im Hintergrund und die Wiederherstellung nach dem Entsperren.
+
 ### [v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3) · 2026-11-26
 
 **Schwerpunkt: stabile Versionen prüfen und Updates direkt in der Verwaltung installieren.**

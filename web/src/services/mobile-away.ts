@@ -14,6 +14,8 @@ export interface MobileAwayOptions {
   isMobileClient: () => boolean;
   isConnected: () => boolean;
   isAway: () => boolean;
+  /** TeamSpeak suppresses outgoing voice while away; active calls must stay online. */
+  keepOnline?: () => boolean;
   setAway: (away: boolean) => void;
 }
 
@@ -31,7 +33,7 @@ export function createMobileAwayController(
   const reconcile = (connectionRestored = false): void => {
     if (disposed || !options.isMobileClient() || !options.isConnected()) return;
 
-    const hidden = pageHidden || visibility.visibilityState !== "visible";
+    const hidden = (pageHidden || visibility.visibilityState !== "visible") && !options.keepOnline?.();
     if (hidden) {
       if ((!autoAwayApplied || connectionRestored) && !options.isAway()) {
         autoAwayApplied = true;

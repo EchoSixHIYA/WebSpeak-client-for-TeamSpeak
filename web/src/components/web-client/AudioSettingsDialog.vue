@@ -26,13 +26,11 @@
         ><div class="settings-content">
           <div class="settings-audio-card">
           <section class="settings-section">
-            <label class="settings-form-row background-call-setting">
+            <div class="settings-form-row background-call-setting">
               <span><strong>{{ t("backgroundCallTitle") }}</strong><small>{{ t("backgroundCallHint") }}</small></span>
-              <input type="checkbox" :checked="backgroundCallEnabled" @change="onBackgroundCallChange" />
-            </label>
+            </div>
             <p v-if="backgroundCallActive" class="settings-hint background-call-note">{{ t("backgroundCallProcessingHint") }}</p>
-            <p v-if="backgroundCallActive && backgroundCallInterrupted" class="settings-error background-call-note">{{ t("backgroundCallInterrupted") }}</p>
-            <p v-else-if="!backgroundCallActive && backgroundCallEnabled" class="settings-hint background-call-note">{{ t("backgroundCallPending") }}</p>
+            <p v-if="backgroundCallInterrupted" class="settings-error background-call-note">{{ t("backgroundCallInterrupted") }}</p>
           </section>
           <section class="settings-section"
             ><h3
@@ -283,10 +281,8 @@ import type { useVoiceWebSocket } from "../../composables/useVoiceWebSocket.js";
 import type { useWebClientAudioControls } from "../../composables/useWebClientAudioControls.js";
 
 type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
-  | "backgroundCallEnabled"
   | "backgroundCallActive"
   | "backgroundCallInterrupted"
-  | "setBackgroundCallEnabled"
   | "inputDevices"
   | "outputDevices"
   | "selectedInputDeviceId"
@@ -334,10 +330,8 @@ const { onDialogKeydown } = useDialogFocus(dialog, () => emit("close"));
 
 // The page owns the stable voice refs and audio controller; this dialog only presents them.
 const {
-  backgroundCallEnabled,
   backgroundCallActive,
   backgroundCallInterrupted,
-  setBackgroundCallEnabled,
   inputDevices,
   outputDevices,
   selectedInputDeviceId,
@@ -371,10 +365,6 @@ const {
   meterBarHeight,
   toggleMicrophone,
 } = props.controls;
-
-function onBackgroundCallChange(event: Event): void {
-  setBackgroundCallEnabled((event.target as HTMLInputElement).checked);
-}
 
 const inputDeviceOptions = computed(() => [
   { value: "", label: props.t("defaultMicrophone") },
@@ -426,6 +416,5 @@ const processingStatus = computed(() => {
 .background-call-setting span { flex: 1; min-width: 0; }
 .background-call-setting strong, .background-call-setting small { display: block; }
 .background-call-setting small { margin-top: 6px; font-size: 12px; line-height: 1.65; color: var(--text-muted); }
-.background-call-setting input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
 .background-call-note { font-size: 12px; line-height: 1.65; }
 </style>

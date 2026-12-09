@@ -25,6 +25,12 @@ const shown = element => element && getComputedStyle(element).display !== "none"
 const manifest = { apiVersion: 2, id: "test.app", name: "Test app", version: "1.0.0", author: "Test", license: "MIT", description: "Fixture", scopes: ["instance"], client: { entry: "client/index.html" } };
 let opens = 0, cancels = 0;
 const realFetch = window.fetch.bind(window);
+async function publish(value) {
+  const body = JSON.stringify(value);
+  result.textContent = body;
+  const id = new URLSearchParams(location.search).get("report");
+  if (id) await realFetch(`/__plugin_shortcut_result?id=${encodeURIComponent(id)}`, { method: "POST", body });
+}
 window.fetch = (input, init) => {
   const url = String(input);
   if (!url.includes("/api/plugins")) return realFetch(input, init);
@@ -93,8 +99,8 @@ try {
   await sleep(30);
   expect(!shortcut() && !document.querySelector("iframe") && cancels === 2, "disconnect did not retire the plugin session");
   app.unmount();
-  result.textContent = JSON.stringify({ ok: true, opens, cancels });
-} catch (error) { result.textContent = JSON.stringify({ error: String(error?.stack || error) }); }
+  await publish({ ok: true, opens, cancels });
+} catch (error) { await publish({ error: String(error?.stack || error) }); }
 </script>
 </body>
 </html>

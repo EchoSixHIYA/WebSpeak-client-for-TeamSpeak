@@ -145,7 +145,6 @@ export interface LocalPreferences {
   theme?: "system" | "light" | "dark";
   skinId?: string;
   microphoneMuted?: boolean;
-  backgroundCallEnabled?: boolean;
   noiseSuppressionEnabled?: boolean;
   noiseSuppressionMode?: "off" | "browser" | "rnnoise" | "gtcrn";
   noiseSuppressionLevel?: "off" | "standard" | "strong";
