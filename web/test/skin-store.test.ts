@@ -20,7 +20,9 @@ const raw = "https://raw.githubusercontent.com/example/skin";
 const manifest = { schemaVersion: 1, id: "community.store-test", name: "Store fixture", version: "1.0.0", author: "Fixture", license: "MIT", minAppVersion: "0.2.8", entry: "skin.css" };
 function fixture() {
   let version = "1.0.0";
-  const archive = () => Buffer.from(zipSync({ "manifest.json": strToU8(JSON.stringify({ ...manifest, version })), "skin.css": strToU8('[data-ws-part="voice.member"] { color: teal; }') }));
+  // Metadata and download must describe identical bytes even across ZIP's
+  // two-second clock boundary or when CI schedules concurrent requests late.
+  const archive = () => Buffer.from(zipSync({ "manifest.json": strToU8(JSON.stringify({ ...manifest, version })), "skin.css": strToU8('[data-ws-part="voice.member"] { color: teal; }') }, { mtime: new Date(2026, 0, 1) }));
   const metadata = () => ({ ...manifest, version, description: "Fixture description", package: { ref: `v${version}`, path: "skin.wskin", sha256: createHash("sha256").update(archive()).digest("hex") } });
   const index = { schemaVersion: 1, skins: [{ id: manifest.id, repository }] };
   const overrides = new Map<string, () => Response>();
@@ -48,6 +50,7 @@ async function registry(t: test.TestContext) {
   return new SkinRegistry(directory);
 }
 test("store installs exact verified packages and preserves enabled/default state on update", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 9).getTime() });
   const f = fixture(), store = new SkinStore("0.2.8", f.fetcher), skins = await registry(t);
   f.overrides.set(`${raw}/HEAD/skin.json`, () => Response.json({
     ...f.metadata(), name: "Catalog display name", author: "Catalog author", license: "MIT (code)",
@@ -55,6 +58,7 @@ test("store installs exact verified packages and preserves enabled/default state
   const entry = (await store.list()).entries[0];
   assert.equal(entry.compatible, true);
   const input = { id: entry.id, revision: entry.revision, installedVersion: null };
+  t.mock.timers.tick(2_100);
   await store.install(skins, input);
   assert.deepEqual(await skins.readArchive(entry.id), f.archive());
   const [installed] = await skins.list();
@@ -189,7 +193,8 @@ test("actual admin HTTP endpoints enforce authentication/CSRF and serialize comp
     assert.equal(response.status, 403);
   }
   const outcomes = await Promise.allSettled([api.installStoreSkin(input), api.installStoreSkin(input)]);
-  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1,
+    JSON.stringify(outcomes.map(result => result.status === "rejected" ? String(result.reason) : result.status)));
   assert.equal(outcomes.filter(result => result.status === "rejected").length, 1);
   assert.equal((await api.skins()).skins[0].id, entry.id);
   await api.setSkinEnabled(entry.id, false);
