@@ -293,7 +293,7 @@ relay.example.com {
 
 **利用と更新：** バックグラウンド収音には WebRTC が必要で、対応はブラウザーと OS に依存します。背景では強いノイズ抑制、ソフトウェアゲイン、伴奏ミックスを一時的に経由せず、前面で元の設定を復元します。APK の背景通話は個別には未検証です。[通話ガイド](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md)を参照してください。対応する公式 Linux x64 はコンソールから更新できます。サービス管理下では停止後に交換し、Docker はデータと設定を保持してコンテナーを再作成してください。
 
-検証：1279 件の自動テスト、フロントエンド・バックエンドのビルド、Docker ヘルスチェックを通過しました。2つの実際の TeamSpeak クライアントでバックグラウンドのオンライン維持と手動離席を確認しました。
+検証：1279 件の自動テスト、フロントエンド・バックエンドのビルド、Docker ヘルスチェックを通過しました。2つの実際の TeamSpeak クライアントでバックグラウンドのオンライン維持と手動離席を確認しました。 上海ノードでのユーザー実機テストで、前面の音声、背景のマイク送信、ロック解除後の復元を確認しました。
 
 ### [v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3) · 2026-11-26
 

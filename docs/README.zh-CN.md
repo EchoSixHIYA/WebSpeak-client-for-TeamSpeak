@@ -383,7 +383,7 @@ relay.example.com {
 
 **使用与升级：** 后台收音需要 WebRTC，兼容性仍取决于浏览器和系统；后台原始音轨暂不经过强降噪、软件增益或伴奏混音，前台处理恢复后重新使用原有设置。APK 后台双向通话尚未独立验收，详见[通话说明](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md)。支持的官方 Linux x64 部署可从控制台更新；托管服务请停止后替换程序并重启，Docker 请拉取镜像并重建容器，保留数据与配置。
 
-验证：1279 项自动化测试、前后端构建及 Docker 健康检查通过；真实 TeamSpeak 双客户端验证了后台在线策略和手动离开行为。
+验证：1279 项自动化测试、前后端构建及 Docker 健康检查通过；真实 TeamSpeak 双客户端验证了后台在线策略和手动离开行为。 用户在上海真实手机复测确认前台、后台收音和解锁恢复正常。
 
 ### [v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3) · 2026-11-26
 

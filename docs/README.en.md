@@ -362,7 +362,7 @@ Functional plugins are independent applications using standard browser capabilit
 
 **Using and upgrading:** background microphone transmission requires WebRTC and remains browser/OS dependent. Raw background input temporarily bypasses strong denoising, software gain and accompaniment mixing; returning restores the foreground settings. APK background calling has not been independently validated. See the [calling guide](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md). Supported official Linux x64 installs can update through the console. Stop managed services before replacing files; pull and recreate Docker containers while preserving data and configuration.
 
-Validation: 1,279 automated tests, frontend/backend builds and Docker health checks passed. Two real TeamSpeak clients verified the background online policy and explicit away behavior.
+Validation: 1,279 automated tests, frontend/backend builds and Docker health checks passed. Two real TeamSpeak clients verified the background online policy and explicit away behavior. User testing on Shanghai confirmed foreground audio, background microphone transmission and restoration after unlocking.
 
 ### [v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3) · 2026-11-26
 

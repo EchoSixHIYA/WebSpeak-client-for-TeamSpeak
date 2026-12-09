@@ -34,7 +34,7 @@ Media Session 是系统控制接口，不是后台录音权限。PWA、Service W
 
 实际阻断来自后台自动发送 client_away=1。上海 TeamSpeak 6 beta14 双客户端在线、离开、恢复在线各发送 40 包，另一客户端收到 40、0、40 包。修复后的在线策略收到 40/40 包，并保留手动离开的抑制行为。
 
-用户随后确认 0.3.4-dev.3 的后台收听与收音成功。该版本采用整场通话原生路径；随后按用户要求移除开关，改为前台保留处理、后台自动切原始音轨。先前反馈不替代自动切换路径或所有 Android/iOS 设备的真机验收。
+用户随后确认 0.3.4-dev.3 的后台收听与收音成功。该版本采用整场通话原生路径；随后按用户要求移除开关，改为前台保留处理、后台自动切原始音轨。随后用户在上海 0.3.4 候选版复测，确认前台、后台收音及解锁恢复均正常。该反馈不等于所有 Android/iOS 设备均已验收。
 
 自动化回归覆盖同一麦克风及连接的前后台切换、增益与静音、伴奏保留和恢复、快速切换、延迟的 AudioContext 恢复、替换失败、旧会话隔离、WebRTC 失败回退、系统控制和诊断保留。桌面模拟移动视口或单元测试不代表手机锁屏验收。
 
@@ -47,4 +47,4 @@ Media Session 是系统控制接口，不是后台录音权限。PWA、Service W
 - [RTCRtpSender.replaceTrack](https://www.w3.org/TR/webrtc/#dom-rtcrtpsender-replacetrack).
 - HollyMusic [useAudioPlayer.ts](https://github.com/redcatH/HollyMusic/blob/abbae61d4ee7a7ac53a417c4da6802ff70b10717/hooks/useAudioPlayer.ts) and [audio-analysis.ts](https://github.com/redcatH/HollyMusic/blob/abbae61d4ee7a7ac53a417c4da6802ff70b10717/lib/client/audio-analysis.ts): native playback separated from optional Web Audio processing. The original experiment used the same architectural idea; no HollyMusic source was copied.
 
-Background calling is automatic in v0.3.4. Foreground denoising, input gain and accompaniment remain available; the existing WebRTC sender uses the raw microphone while hidden and restores the retained processing graph once the foreground AudioContext is running. Visibility changes neither reacquire the microphone nor unmute it. The original all-native experiment received successful phone feedback; automatic transitions and APK behavior need their own device validation. Browser/OS restrictions still apply.
+Background calling is automatic in v0.3.4. Foreground denoising, input gain and accompaniment remain available; the existing WebRTC sender uses the raw microphone while hidden and restores the retained processing graph once the foreground AudioContext is running. Visibility changes neither reacquire the microphone nor unmute it. User testing on Shanghai confirmed both the original all-native route and the final automatic foreground/background transitions, including foreground audio, background microphone transmission and restoration after unlocking. Broader device compatibility and APK behavior still need independent validation. Browser/OS restrictions still apply.

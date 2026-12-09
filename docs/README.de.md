@@ -358,7 +358,7 @@ Funktionale Plugins sind unabhängige Anwendungen mit Browserfunktionen und opti
 
 **Verwendung und Upgrade:** Hintergrundaufnahme benötigt WebRTC und bleibt von Browser und Betriebssystem abhängig. Starke Rauschunterdrückung, Software-Verstärkung und Begleitmischung werden im Hintergrund vorübergehend umgangen und im Vordergrund wiederhergestellt. APK-Hintergrundgespräche sind nicht separat geprüft; siehe [Anleitung](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/v0.3.4/docs/EXPERIMENTAL_BACKGROUND_CALLS.md). Unterstützte offizielle Linux-x64-Installationen können über die Konsole aktualisieren. Verwaltete Dienste vor dem Dateiaustausch stoppen; Docker mit neuem Image unter Beibehaltung von Daten und Einstellungen neu erstellen.
 
-Prüfung: 1279 automatisierte Tests, Frontend-/Backend-Builds und Docker-Gesundheitsprüfung bestanden. Zwei echte TeamSpeak-Clients bestätigten die Online-Strategie im Hintergrund und manuelles „Abwesend“.
+Prüfung: 1279 automatisierte Tests, Frontend-/Backend-Builds und Docker-Gesundheitsprüfung bestanden. Zwei echte TeamSpeak-Clients bestätigten die Online-Strategie im Hintergrund und manuelles „Abwesend“. Der Nutzertest am Shanghai-Knoten bestätigte Vordergrund-Audio, Mikrofonübertragung im Hintergrund und die Wiederherstellung nach dem Entsperren.
 
 ### [v0.3.3](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.3) · 2026-11-26
 
