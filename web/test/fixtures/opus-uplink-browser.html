@@ -1,6 +1,13 @@
 <!doctype html><meta charset="utf-8"><pre id="result">pending</pre>
 <script type="module">
 import { createOpusUplink } from "/src/voice/opus-uplink.ts";
+async function publish(result) {
+  const body = JSON.stringify(result);
+  document.querySelector("#result").textContent = body;
+  if (new URLSearchParams(location.search).has("report")) {
+    await fetch("/__opus_test_result", { method: "POST", headers: { "content-type": "application/json" }, body });
+  }
+}
 const fallback = [];
 const sent = [];
 const decodedTimestamps = [];
@@ -32,11 +39,11 @@ try {
   uplink.push(new Float32Array(960));
   await encoder.flush();
   await decoder.flush();
-  document.querySelector("#result").textContent = JSON.stringify({
+  await publish({
     initialized, before, after: { active: uplink.active, frames: sent.length }, fallback,
     submittedTimestamps, decodedTimestamps,
   });
 } catch (error) {
-  document.querySelector("#result").textContent = JSON.stringify({ error: String(error) });
+  await publish({ error: String(error) });
 } finally { uplink.close(); decoder.close(); }
 </script>
