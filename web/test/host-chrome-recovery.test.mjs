@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer as createHttpServer } from "node:http";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -20,22 +21,76 @@ test("pinned plugin shortcuts survive hidden launchers, minimization and skin ra
   const apps = createHttpServer((_request, response) => response.end("<!doctype html><title>Separate-origin plugin</title><input value='state survives' />"));
   await new Promise(resolve => apps.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise(resolve => apps.close(resolve)));
+  const reports = new Map();
   const server = await createServer({ root: webRoot, configFile: path.join(webRoot, "vite.config.ts"), logLevel: "silent",
+    plugins: [{ name: "plugin-shortcut-report", configureServer(server) {
+      server.middlewares.use("/__plugin_shortcut_result", (request, response) => {
+        if (request.method !== "POST") { response.statusCode = 405; response.end(); return; }
+        const id = new URL(request.url, "http://localhost").searchParams.get("id");
+        let body = "";
+        request.setEncoding("utf8");
+        request.on("error", () => {});
+        response.on("error", () => {});
+        request.on("data", chunk => { body += chunk; if (body.length > 16384) request.destroy(); });
+        request.on("end", () => {
+          try {
+            const payload = JSON.parse(body);
+            response.once("finish", () => reports.get(id)?.(payload));
+            response.end("ok");
+          } catch { response.statusCode = 400; response.end(); }
+        });
+      });
+    } }],
     server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, ws: false } });
   t.after(() => server.close());
   await server.listen();
   const port = server.httpServer.address().port;
   const appOrigin = encodeURIComponent(`http://127.0.0.1:${apps.address().port}`);
   for (const width of [1280, 480]) {
-    const dom = await dumpDom(`http://127.0.0.1:${port}/test/fixtures/plugin-shortcuts.html?appOrigin=${appOrigin}`,
-      ["--virtual-time-budget=10000", `--window-size=${width},800`]);
-    const match = dom.match(/<pre id="result"[^>]*>([\s\S]*?)<\/pre>/);
-    assert.ok(match, "plugin lifecycle fixture did not report");
-    const payload = JSON.parse(match[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+    const id = String(width);
+    const reported = new Promise(resolve => reports.set(id, resolve));
+    const payload = await waitForPluginReport(t,
+      `http://127.0.0.1:${port}/test/fixtures/plugin-shortcuts.html?appOrigin=${appOrigin}&report=${id}`,
+      width, reported);
+    reports.delete(id);
     assert.equal(payload.error, undefined, `${width}px: ${payload.error}`);
     assert.equal(payload.ok, true);
   }
 });
+
+async function waitForPluginReport(t, url, width, reported) {
+  const profile = await mkdtemp(path.join(tmpdir(), "webspeak-plugin-browser-"));
+  t.after(async () => {
+    assert.equal(path.dirname(profile), path.resolve(tmpdir()));
+    assert.ok(path.basename(profile).startsWith("webspeak-plugin-browser-"));
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+  // Cross-origin iframe loading is not governed by Chrome's virtual clock.
+  // Keep the browser alive until the actual fixture reports its final result.
+  return new Promise((resolve, reject) => {
+    const child = spawn(CHROME, ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
+      "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars",
+      "--remote-debugging-pipe", `--user-data-dir=${profile}`, `--window-size=${width},800`, url],
+    { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+    let stderr = "", outcome;
+    child.stderr.on("error", () => {});
+    child.stderr.on("data", data => { stderr = (stderr + data).slice(-4000); });
+    child.stdio[3].on("error", () => child.kill());
+    child.stdio[4].on("error", () => {});
+    child.stdio[4].resume();
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`Plugin fixture timed out: ${stderr}`)); }, 30000);
+    child.on("error", error => { clearTimeout(timer); reject(error); });
+    child.on("exit", () => {
+      clearTimeout(timer);
+      outcome ? resolve(outcome) : reject(new Error(`Plugin fixture exited before reporting: ${stderr}`));
+    });
+    reported.then(value => {
+      if (child.exitCode !== null || child.killed) return;
+      outcome = value;
+      child.stdio[3].write(JSON.stringify({ id: 1, method: "Browser.close" }) + "\0");
+    });
+  });
+}
 
 /**
  * Hostile rules that the compiler still accepts (they are legitimate page /
