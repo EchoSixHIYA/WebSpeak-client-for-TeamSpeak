@@ -429,6 +429,8 @@ export function useVoiceWebSocket() {
       clearAudioNotice("WEBRTC_RETRYING");
       sessionTrace.record("webrtc.media", { state: "active" });
       syncWebRtcMemberVolumes();
+      syncCallMediaSession();
+      recordBackgroundCapture("webrtc-ready");
     },
     onConnectionState(stateName) { sessionTrace.record("webrtc.connection", { state: stateName }); },
     onIceCandidateError(errorCode, url) {
@@ -486,7 +488,7 @@ export function useVoiceWebSocket() {
       setAudioNotice("WEBRTC_FAILED", webRtcFailureMessage(code));
     },
     playback: {
-      context: () => audioCtx,
+      context: () => backgroundCallActive.value ? null : audioCtx,
       volume: effectiveOutputVolume,
       onEndpoint(output) {
         if (!selectedOutputDeviceId.value || !output.setSinkId) return;
@@ -517,15 +519,54 @@ export function useVoiceWebSocket() {
     },
     toggleMicrophone: () => setMicrophoneMuted(!microphoneMuted.value),
     hangup: () => disconnect(),
+    onEvent: (event, data) => sessionTrace.record(event, data),
   });
   function syncCallMediaSession(): void {
+    const track = microphoneNative ? micStream?.getAudioTracks()[0] : null;
+    if (backgroundCallActive.value) backgroundCallInterrupted.value = Boolean(track
+      && !microphoneMuted.value && inputVolume.value > 0 && (track.muted || track.readyState !== "live"));
     callMediaSession.sync({ active: state.connected && backgroundCallActive.value,
-      muted: microphoneMuted.value, outputMuted: outputMuted.value, title: serverInfo.value?.name || "WebSpeak" });
+      muted: microphoneMuted.value || inputVolume.value === 0,
+      microphoneReady: track?.readyState === "live",
+      outputMuted: outputMuted.value, title: serverInfo.value?.name || "WebSpeak" });
   }
-  watch([() => state.connected, backgroundCallActive, microphoneMuted, outputMuted, serverInfo], syncCallMediaSession);
+  watch([() => state.connected, backgroundCallActive, microphoneMuted, inputVolume, outputMuted, serverInfo], syncCallMediaSession);
+  function recordBackgroundCapture(reason: string): void {
+    if (!state.connected || !backgroundCallActive.value) return;
+    const track = micStream?.getAudioTracks()[0];
+    const visibility = document.visibilityState ?? "unknown";
+    const peer = webrtc.peer;
+    const owner = voiceConnection.generation;
+    const requestedAtMs = Date.now();
+    sessionTrace.record("call.capture", { reason, visibility, userMuted: microphoneMuted.value,
+      enabled: track?.enabled ?? false, muted: track?.muted ?? false, track: track?.readyState ?? "missing",
+      native: microphoneNative, peer: peer?.connectionState ?? "missing" });
+    if (!peer?.getStats) return;
+    let sample: Promise<RTCStatsReport>;
+    try { sample = peer.getStats(); } catch { return; }
+    void sample.then(report => {
+      if (owner !== voiceConnection.generation || webrtc.peer !== peer || !backgroundCallActive.value) return;
+      report.forEach(raw => {
+        const stat = raw as unknown as Record<string, unknown>;
+        if ((stat.kind ?? stat.mediaType) !== "audio" || !["outbound-rtp", "media-source"].includes(String(stat.type))) return;
+        const number = (key: string) => typeof stat[key] === "number" && Number.isFinite(stat[key]) ? stat[key] as number : null;
+        sessionTrace.record("call.uplink", { reason, visibility, source: String(stat.type),
+          requestedAtMs, sampleTimestampMs: number("timestamp"),
+          packets: number("packetsSent"), bytes: number("bytesSent"),
+          levelPermille: number("audioLevel") === null ? null : number("audioLevel")! * 1000,
+          energyMicro: number("totalAudioEnergy") === null ? null : number("totalAudioEnergy")! * 1_000_000,
+          samplesDuration: number("totalSamplesDuration") });
+      });
+    }).catch(() => undefined);
+  }
   const resumeVisibleCall = () => {
-    if (!state.connected || !backgroundCallActive.value || document.visibilityState !== "visible") return;
-    webrtc.resumePlayback();
+    if (!state.connected || !backgroundCallActive.value) return;
+    recordBackgroundCapture("visibility");
+    if (document.visibilityState === "visible") {
+      syncCallMediaSession();
+      callMediaSession.refresh();
+      webrtc.resumePlayback();
+    }
   };
   document.addEventListener("visibilitychange", resumeVisibleCall);
   window.addEventListener("pageshow", resumeVisibleCall);
@@ -892,6 +933,7 @@ export function useVoiceWebSocket() {
     const controller = new AbortController();
     pendingMicrophoneCapture = controller;
     const native = backgroundCallActive.value;
+    if (native) syncCallMediaSession();
     const ctx = native ? null : getAudioCtx();
     const assertCurrent = (): void => {
       if (generation !== microphoneGeneration || (ctx && audioCtx !== ctx) || controller.signal.aborted) throw new CancelledMediaOperation();
@@ -946,8 +988,12 @@ export function useVoiceWebSocket() {
       const microphoneTrack = nextStream.getAudioTracks()[0];
       if (microphoneTrack) {
         const recordTrack = (stateName: string) => {
-          sessionTrace.record("microphone.track", { state: stateName, muted: microphoneTrack.muted });
-          if (micStream === nextStream && native) backgroundCallInterrupted.value = microphoneTrack.muted || microphoneTrack.readyState !== "live";
+          if (micStream !== nextStream) return;
+          sessionTrace.record("microphone.track", { state: stateName, muted: microphoneTrack.muted, enabled: microphoneTrack.enabled });
+          if (native) {
+            syncCallMediaSession();
+            recordBackgroundCapture(stateName);
+          }
         };
         recordTrack(microphoneTrack.readyState);
         microphoneTrack.addEventListener("mute", () => recordTrack("mute"));
@@ -967,6 +1013,7 @@ export function useVoiceWebSocket() {
       // if device enumeration or WebRTC negotiation is still in progress.
       committedInputDeviceId = selectedInputDeviceId.value;
       committedNoiseSuppressionMode = requestedMode;
+      syncCallMediaSession();
       clearMicrophoneError();
     } catch (error) {
       nextCapture?.dispose();

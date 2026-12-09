@@ -822,6 +822,64 @@ test("experimental calls send the native mic without creating a Web Audio graph 
   assert.equal(voice.backgroundCallActive.value, false);
 });
 
+test("native capture selects play-and-record before permission and announces capture after permission", async () => {
+  const permission = deferred();
+  const intents = [];
+  navigator.audioSession = { type: "auto" };
+  navigator.mediaSession = { metadata: null, playbackState: "none", setActionHandler() {},
+    setMicrophoneActive(value) { intents.push(value); } };
+  navigator.mediaDevices.getUserMedia = () => {
+    assert.equal(navigator.audioSession.type, "play-and-record");
+    return permission.promise;
+  };
+  voice.setBackgroundCallEnabled(true);
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1, webrtcAvailable: true });
+  await nextTurn();
+  assert.ok(!intents.includes(true), "do not announce a microphone that is still waiting on permission");
+  permission.resolve(microphoneStream());
+  await nextTurn();
+  assert.ok(intents.includes(true), "successful acquisition must synchronize the OS microphone state");
+});
+
+test("native background snapshots preserve mute and report real uplink counters", async () => {
+  voice.setBackgroundCallEnabled(true);
+  const { peer } = await connectWebRtc();
+  peer.getStats = async () => new Map([
+    ["audio", { type: "outbound-rtp", kind: "audio", packetsSent: 123, bytesSent: 4567 }],
+    ["source", { type: "media-source", kind: "audio", audioLevel: 0.003, totalAudioEnergy: 0.0004, totalSamplesDuration: 3 }],
+  ]);
+  document.visibilityState = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  let trace = voice.sessionTrace.snapshot();
+  assert.ok(trace.some(event => event.event === "call.capture" && event.data.visibility === "hidden" && event.data.enabled));
+  assert.ok(trace.some(event => event.event === "call.uplink" && event.data.packets === 123));
+  assert.ok(trace.some(event => event.event === "call.uplink" && event.data.levelPermille === 3 && event.data.energyMicro === 400));
+  assert.equal(voice.microphoneMuted.value, false);
+  voice.setMicrophoneMuted(true);
+  document.visibilityState = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  assert.equal(voice.microphoneMuted.value, true);
+  assert.equal(peer.sender.track.enabled, false, "visibility recovery cannot unmute the user");
+});
+
+test("background lifecycle evidence survives a five-minute screen-off interval within a bounded trace", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 9).getTime() });
+  voice.sessionTrace.record("call.capture", { visibility: "hidden", track: "live" });
+  voice.sessionTrace.record("audio.sample", { uplinkPackets: 100 });
+  t.mock.timers.tick(5 * 60_000);
+  voice.sessionTrace.record("call.capture", { visibility: "visible", track: "live" });
+  let trace = voice.sessionTrace.snapshot();
+  assert.ok(trace.some(event => event.event === "call.capture" && event.data.visibility === "hidden"));
+  assert.ok(!trace.some(event => event.event === "audio.sample"));
+  for (let index = 0; index < 300; index++) voice.sessionTrace.record("audio.sample", { uplinkPackets: index });
+  trace = voice.sessionTrace.snapshot();
+  assert.ok(trace.length <= 240);
+  assert.ok(trace.some(event => event.event === "call.capture" && event.data.visibility === "hidden"));
+});
+
 test("changing the experiment applies only to the next connection", async () => {
   await connectWebRtc();
   voice.setBackgroundCallEnabled(true);
@@ -861,6 +919,18 @@ test("native system microphone interruption is reported without changing user mu
   assert.equal(voice.backgroundCallInterrupted.value, false);
   assert.equal(voice.microphoneMuted.value, true);
   assert.equal(track.enabled, false);
+});
+
+test("OS acknowledgement of a user mute is not reported as a background capture interruption", async () => {
+  voice.setBackgroundCallEnabled(true);
+  const { peer } = await connectWebRtc();
+  voice.setMicrophoneMuted(true);
+  peer.sender.track.muted = true;
+  peer.sender.track.dispatchEvent(new Event("mute"));
+  assert.equal(voice.backgroundCallInterrupted.value, false);
+  voice.setMicrophoneMuted(false);
+  await nextTurn();
+  assert.equal(voice.backgroundCallInterrupted.value, true, "a still-muted source after unmute remains visible as an interruption");
 });
 
 test("an experimental connection replaces a processing preview still waiting on permission", async () => {

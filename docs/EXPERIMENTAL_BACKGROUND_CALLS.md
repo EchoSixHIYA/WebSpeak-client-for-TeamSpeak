@@ -34,7 +34,24 @@
 
 桌面模拟移动视口、无头浏览器和单元测试不代表通过真机锁屏验收。
 
+### 0.3.4-dev.2：网页端第二轮实验
+
+2026-12-09 用户反馈：Android 与 iPhone 均可在息屏/后台收听，但后台麦克风上行仍有中断。该反馈不代表下面的新版本已经通过手机验收。
+
+- 在请求麦克风之前同步声明 `play-and-record`，采集建立后及 WebRTC 可用时再同步系统麦克风状态。权限尚未完成时不声明麦克风已启用。
+- 串行处理可返回 Promise 的 `setMicrophoneActive()`，容纳平台拒绝，并取消过期会话的待处理状态。该 API 可能改变页面内所有麦克风音轨的静音状态，结束旧会话时不再用它进行页面级静音；实际采集仍由本会话的 track teardown 释放。
+- 原生通话的接收播放不再恢复可选的 Web Audio 图；进入前台时重新确认通话音频类别和当前用户的静音意图，不重新申请麦克风、不自动取消用户静音。
+- 诊断导出新增 `audio.session`、`media.action`、`media.microphone`、`call.capture`、`call.uplink`，区分系统中断、应用主动静音、采集音轨暂停/结束和 RTP 上行停滞。声音电平和累计能量来自浏览器统计，不保存声音内容。
+- 高频音频样本保留两分钟，生命周期事件保留二十分钟，总记录仍限制为 240 条，并优先保留生命周期事件，供息屏 1/5/15 分钟后导出分析。记录仅在当前页面内存中，点击导出后才生成本地 JSON。
+
+手机实测：刷新上海预览站并确认 `0.3.4-dev.2`，开启实验选项后重新进入房间。用另一客户端监听，息屏一分钟后返回前台，打开语音状态面板导出诊断。先确认接入为 WebRTC，再分别测试静音、开麦、锁屏和切应用。共享网页代码会进入 APK；WebView 的系统后台策略仍需要独立验证。
+
+本轮只完成可复现的初始化时序/异步状态修复与诊断增强，后台持续收音的最终结果以 Android/iPhone 真机测试为准。
+
 ## References
+
+- [Media Session capture-state algorithm](https://www.w3.org/TR/mediasession/#dom-mediasession-setmicrophoneactive): activation can reject and may update microphone track mute state.
+- [Audio Session proactive play-and-record example](https://www.w3.org/TR/audio-session/#proactive-play-and-record-example).
 
 - HollyMusic [`useAudioPlayer.ts`](https://github.com/redcatH/HollyMusic/blob/abbae61d4ee7a7ac53a417c4da6802ff70b10717/hooks/useAudioPlayer.ts) and [`audio-analysis.ts`](https://github.com/redcatH/HollyMusic/blob/abbae61d4ee7a7ac53a417c4da6802ff70b10717/lib/client/audio-analysis.ts): native playback separated from optional Web Audio processing. This implementation uses the same architectural idea; no HollyMusic source was copied.
 - [Media Session API](https://web.dev/articles/media-session) and [Audio Session draft](https://www.w3.org/TR/audio-session/).

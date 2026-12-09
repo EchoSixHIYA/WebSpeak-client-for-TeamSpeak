@@ -7,11 +7,14 @@ export interface VoiceTraceEvent {
 }
 
 const TRACE_WINDOW_MS = 120_000;
+const LIFECYCLE_WINDOW_MS = 20 * 60_000;
 const TRACE_MAX_EVENTS = 240;
 
 /** Keeps a short, local-only trace. Callers must pass state and counters, never user content. */
 export function createVoiceSessionTrace() {
   const events = shallowRef<VoiceTraceEvent[]>([]);
+  const recent = (item: VoiceTraceEvent, now: number) => now - Date.parse(item.at)
+    <= (item.event === "audio.sample" ? TRACE_WINDOW_MS : LIFECYCLE_WINDOW_MS);
   function record(event: string, data: Record<string, string | number | boolean | null> = {}): void {
     const safeEvent = event.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
     if (!safeEvent) return;
@@ -24,9 +27,14 @@ export function createVoiceSessionTrace() {
       else if (typeof value === "string") safeData[key] = value.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 80);
     }
     const now = Date.now();
-    events.value = [...events.value.filter(item => now - Date.parse(item.at) <= TRACE_WINDOW_MS), {
+    const next = [...events.value.filter(item => recent(item, now)), {
       at: new Date(now).toISOString(), event: safeEvent, data: safeData,
-    }].slice(-TRACE_MAX_EVENTS);
+    }];
+    while (next.length > TRACE_MAX_EVENTS) {
+      const sample = next.findIndex(item => item.event === "audio.sample");
+      next.splice(sample < 0 ? 0 : sample, 1);
+    }
+    events.value = next;
   }
 
   const visibility = () => record("page.visibility", { state: document.visibilityState });
@@ -42,7 +50,7 @@ export function createVoiceSessionTrace() {
     events,
     record,
     snapshot: () => events.value
-      .filter(item => Date.now() - Date.parse(item.at) <= TRACE_WINDOW_MS)
+      .filter(item => recent(item, Date.now()))
       .map(item => ({ ...item, data: { ...item.data } })),
     dispose() {
       document.removeEventListener("visibilitychange", visibility);
