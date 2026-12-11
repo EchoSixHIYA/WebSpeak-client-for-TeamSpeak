@@ -1052,6 +1052,11 @@ import { loadSkinPluginAuthoringDocument } from "../services/skin-plugin-authori
 import type { SkinPluginDocument, SkinPluginWidgetOptions } from "../../../src/shared/skin-plugin.js";
 import { combineTeamSpeakTarget, DEFAULT_TEAM_SPEAK_PORT, isValidTeamSpeakPort, splitTeamSpeakTarget } from "../services/teamspeak-target.js";
 
+// Platform profile shared by the voice composable and the settings UI, so both sides
+// agree on desktop vs mobile/shell (external review I3). Declared before the composable
+// because the composable receives it as a lazy accessor rather than a frozen value; the
+// server's `mobile` flag is folded in below, once the public config has been loaded.
+const platformProfile = shallowRef<PlatformProfile>(resolvePlatform(readPlatformSignals()));
 const {
   state: voiceState,
   serverInfo: voiceServerInfo,
@@ -1144,7 +1149,7 @@ const {
   createInvite,
   measureVoiceAudioStatus,
   sessionTrace,
-} = useVoiceWebSocket();
+} = useVoiceWebSocket({ platform: () => platformProfile.value });
 const performance = useWebClientPerformance(computed(() => voiceState.connected), measureVoiceAudioStatus, sessionTrace);
 const { panelOpen: performancePanelOpen } = performance;
 
@@ -1259,12 +1264,12 @@ const {
   localizedWelcomeText,
   loadPublicConfig,
 } = useWebClientPublicConfig({ serverHost, serverPort, accelerationRelayId, language, t });
-// Platform profile is resolved from browser signals plus the server's mobile flag.
-// Memoized in a shallowRef: the only reactive input is mobileMode, so re-running
-// resolvePlatform on every read is wasted work. Both inputs fail safe to "mobile".
-const platformSignals = () => readPlatformSignals({ publicConfigMobile: mobileMode.value });
-const platformProfile = shallowRef<PlatformProfile>(resolvePlatform(platformSignals()));
-watch(mobileMode, () => { platformProfile.value = resolvePlatform(platformSignals()); });
+// Fold the server's `mobile` flag into the same profile the voice path reads. This is
+// the one signal the browser cannot supply by itself, and it only exists after the
+// public config loads, so the update has to land in the shared ref (external review I3).
+watch(mobileMode, () => {
+  platformProfile.value = resolvePlatform(readPlatformSignals({ publicConfigMobile: mobileMode.value }));
+});
 const themeMode = ref<ThemeMode>(getStoredTheme());
 applyTheme(themeMode.value);
 const publicSkin = usePublicSkin({ activeSkin, themeMode, appVersion: () => appVersion.value });

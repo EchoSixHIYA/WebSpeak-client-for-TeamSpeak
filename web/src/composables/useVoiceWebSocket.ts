@@ -214,11 +214,21 @@ class CancelledMediaOperation extends Error {
   constructor() { super("媒体操作已取消"); this.name = "AbortError"; }
 }
 
-export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
+export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() => PlatformProfile) }) {
   const sessionTrace = createVoiceSessionTrace();
-  // Platform is resolved once per composable; an explicit injection is kept for
-  // tests (see IMPLEMENTATION_CONTRACT §5).
-  const platform: PlatformProfile = options?.platform ?? resolvePlatform(readPlatformSignals());
+  // An explicit injection is kept for tests (see IMPLEMENTATION_CONTRACT §5) and, from
+  // WebClient, for the shared platform profile: the settings UI and the voice path must
+  // agree on desktop vs mobile/shell, while the server's `mobile` flag can only arrive
+  // after this composable exists. An injected accessor therefore has to be read at each
+  // use instead of being frozen here (external review I3). Without an injection the
+  // browser signals decide, resolved once on first use.
+  const injectedPlatform = options?.platform;
+  let browserPlatform: PlatformProfile | null = null;
+  const platform = (): PlatformProfile => {
+    if (typeof injectedPlatform === "function") return injectedPlatform();
+    if (injectedPlatform) return injectedPlatform;
+    return browserPlatform ??= resolvePlatform(readPlatformSignals());
+  };
   const ws = shallowRef<WebSocket | null>(null);
   const serverInfo = shallowRef<VoiceServerInfo | null>(null);
   const state = reactive<VoiceState>({ connected: false, connecting: false, reconnecting: false, reconnectAttempt: 0, reconnectFailed: false, tsClientId: 0, error: "", errorCode: "", microphoneError: "", microphoneErrorCode: "", audioNotice: "", audioNoticeCode: "", webrtcReconnecting: false, channelSwitchedChannelId: "" });
@@ -286,6 +296,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
   let forceLegacyInput = false;
   let backgroundBaseline: { rtp: MediaCounters; atMs: number } | null = null;
   let backgroundStallNoticeShown = false;
+  // Set when a degraded desktop call heals on the foreground sample: the remainder of
+  // that visible cycle must not re-degrade, or the input route would flap processed/raw
+  // inside one foreground period. Cleared on the next hide.
+  let backgroundDegradeSuppressed = false;
   // Exposed to partition C's settings dialog. Default false = stop sending
   // accompaniment while the page is hidden on desktop.
   const accompanimentWhileHidden = ref(false);
@@ -418,7 +432,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
     muted: () => microphoneMuted.value,
     inputVolume: () => inputVolume.value,
     accompanimentActive: () => accompanimentActive.value && !backgroundCallActive.value,
-    backgrounded: () => (platform === "desktop" ? false : document.visibilityState !== "visible"),
+    backgrounded: () => (platform() === "desktop" ? false : document.visibilityState !== "visible"),
     onInputRoute(native) {
       const changed = backgroundCallActive.value !== native;
       backgroundCallActive.value = native;
@@ -599,7 +613,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
     backgroundBaseline = { rtp: summarizeStats(entries), atMs: Date.now() };
   }
 
-  async function evaluateForegroundHealth(): Promise<void> {
+  async function evaluateForegroundHealth(options: { allowDegrade?: boolean } = {}): Promise<void> {
+    if (platform() !== "desktop") return;
     const peer = webrtc.peer;
     if (!peer) return;
     let report: RTCStatsReport;
@@ -630,13 +645,27 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
       contextState: audioCtx?.state ?? null,
     });
     if (health.degrade) {
-      forceLegacyInput = true;
-      if (!backgroundStallNoticeShown) {
-        backgroundStallNoticeShown = true;
-        setAudioNotice("BACKGROUND_PROCESSING_STALLED", "后台音频处理未运行，已切回系统原始输入");
+      // Degrade only on the first stall of a visible cycle. The sender switches to the
+      // raw microphone right now, so the notice below ("已切回系统原始输入") describes what
+      // already happened instead of waiting for the next hide (external review I1).
+      if (options.allowDegrade !== false && !backgroundDegradeSuppressed && !forceLegacyInput) {
+        forceLegacyInput = true;
+        void webrtc.setBackgrounded(true);
+        if (!backgroundStallNoticeShown) {
+          backgroundStallNoticeShown = true;
+          setAudioNotice("BACKGROUND_PROCESSING_STALLED", "后台音频处理未运行，已切回系统原始输入");
+        }
       }
-    } else if (health.reason === "healthy") {
+    } else if (health.reason === "healthy" && forceLegacyInput) {
+      // Contract §5 self-heal, now reachable: a recovered chain returns to the processed
+      // track on the foreground pass instead of staying raw until the call ends. One
+      // healthy sample is enough to clear the override, and the rest of this visible
+      // cycle will not degrade again (external review I2).
       forceLegacyInput = false;
+      backgroundDegradeSuppressed = true;
+      backgroundStallNoticeShown = false;
+      clearAudioNotice("BACKGROUND_PROCESSING_STALLED");
+      void webrtc.setBackgrounded(false);
     }
     accompaniment.setMixing(true);
   }
@@ -644,10 +673,28 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
   function syncAutomaticCallInput(hidden = document.visibilityState !== "visible"): void {
     // Pre-guard: unchanged from the original routing.
     if (!state.connected || !backgroundCallAvailable.value || !webrtc.peer) return;
+    const currentPlatform = platform();
     // Mobile/shell or an active legacy override: the original background-input
     // branch runs verbatim — calls, arguments and timing are untouched.
-    if (platform !== "desktop" || forceLegacyInput) {
-      if (hidden) { void webrtc.setBackgrounded(true); return; }
+    if (currentPlatform !== "desktop" || forceLegacyInput) {
+      if (hidden) {
+        void webrtc.setBackgrounded(true);
+        // A degraded desktop call keeps sampling while hidden, so the heal check below
+        // compares against a fresh baseline instead of a stale one (external review I2).
+        if (currentPlatform === "desktop") {
+          backgroundDegradeSuppressed = false;
+          backgroundBaseline = null;
+          void captureBackgroundBaseline();
+        }
+        return;
+      }
+      if (currentPlatform === "desktop" && forceLegacyInput) {
+        // Sample health here instead of trusting context.state alone: the legacy branch
+        // used to skip the foreground check entirely, so a degraded call could never
+        // reach the contract §5 self-heal (external review I2).
+        void evaluateForegroundHealth({ allowDegrade: false });
+        return;
+      }
       const peer = webrtc.peer, context = audioCtx, owner = voiceConnection.generation;
       const restore = () => {
         if (owner === voiceConnection.generation && webrtc.peer === peer && state.connected
@@ -665,6 +712,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
     // processing chain alive and records a stats baseline; visible re-checks
     // background health before restoring accompaniment mixing.
     if (hidden) {
+      backgroundDegradeSuppressed = false;
       backgroundBaseline = null;
       void captureBackgroundBaseline();
       if (!accompanimentWhileHidden.value) {
@@ -1482,6 +1530,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
     forceLegacyInput = false;
     backgroundBaseline = null;
     backgroundStallNoticeShown = false;
+    backgroundDegradeSuppressed = false;
     callMediaSession.dispose();
     remotePlayback.clearAll();
     webRtcAvailable = false;

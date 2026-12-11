@@ -212,6 +212,8 @@ let useWebClientI18n;
 let useWebClientChat;
 let useWebClientChannels;
 let webClientTranslations;
+let resolvePlatform;
+let readPlatformSignals;
 let voice;
 let voiceScope;
 const savedGlobals = new Map();
@@ -252,6 +254,17 @@ function createVoiceWithPlatform(profile) {
   applyPlatformSignals(profile);
 }
 
+// Mirrors WebClient: the platform arrives as an accessor over a shared profile, so the
+// composable must read it at use time instead of capturing it when it is created.
+function createVoiceWithAccessor(getter) {
+  testPlatform = undefined;
+  voice?.stopMicrophoneTest();
+  voice?.disconnect();
+  voiceScope?.stop();
+  voiceScope = effectScope();
+  voice = voiceScope.run(() => useVoiceWebSocket({ platform: getter }));
+}
+
 before(async () => {
   // The noise-suppression library declares a worklet subclass at import time.
   replaceGlobal("AudioWorkletNode", class {});
@@ -268,6 +281,7 @@ before(async () => {
   ({ useWebClientChat } = await vite.ssrLoadModule("/src/composables/useWebClientChat.ts"));
   ({ useWebClientChannels } = await vite.ssrLoadModule("/src/composables/useWebClientChannels.ts"));
   ({ webClientTranslations } = await vite.ssrLoadModule("/src/i18n/web-client.ts"));
+  ({ resolvePlatform, readPlatformSignals } = await vite.ssrLoadModule("/src/services/platform-profile.ts"));
 });
 
 beforeEach(() => {
@@ -1184,9 +1198,12 @@ function statsReport(packetsSent, bytesSent, samplesDuration, audioEnergy) {
   ]);
 }
 
-test("desktop context-or-track degrades once, then falls back to the raw mic on later hide", async () => {
+test("desktop context-or-track switches to the raw mic on the same foreground pass", async () => {
   createVoiceWithPlatform("desktop");
+  const mic = microphoneStream();
+  navigator.mediaDevices.getUserMedia = async () => mic;
   const { peer } = await connectWebRtc();
+  const processed = peer.sender.track;
   peer.getStats = async () => statsReport(123, 4567, 3, 0.0004);
 
   // Hidden records the baseline; suspend the context before returning to foreground.
@@ -1200,13 +1217,18 @@ test("desktop context-or-track degrades once, then falls back to the raw mic on 
   document.dispatchEvent(new Event("visibilitychange"));
   await nextTurn();
 
-  let trace = voice.sessionTrace.snapshot();
-  let health = trace.filter(event => event.event === "call.health").at(-1);
+  const trace = voice.sessionTrace.snapshot();
+  const health = trace.filter(event => event.event === "call.health").at(-1);
   assert.equal(health.data.reason, "context-or-track");
   assert.equal(health.data.degrade, true);
   assert.equal(voice.state.audioNoticeCode, "BACKGROUND_PROCESSING_STALLED");
+  // The notice claims "已切回系统原始输入", so the sender must already carry the raw mic
+  // on this pass instead of waiting for a later hide.
+  assert.notEqual(peer.sender.track, processed);
+  assert.equal(peer.sender.track, mic.track);
+  assert.equal(voice.backgroundCallActive.value, true);
 
-  // A second degraded cycle must not fire the stall notice a second time.
+  // A still-stalled chain neither repeats the notice nor drifts off the raw mic.
   document.visibilityState = "hidden";
   document.dispatchEvent(new Event("visibilitychange"));
   await nextTurn();
@@ -1214,11 +1236,96 @@ test("desktop context-or-track degrades once, then falls back to the raw mic on 
   document.dispatchEvent(new Event("visibilitychange"));
   await nextTurn();
   assert.equal(voice.state.audioNoticeCode, "BACKGROUND_PROCESSING_STALLED");
+  assert.equal(peer.sender.track, mic.track);
+});
 
-  // Once degraded, the legacy input branch takes over: a later hide swaps to raw mic.
+test("desktop degraded call heals back to the processed track once the chain reports healthy", async () => {
+  createVoiceWithPlatform("desktop");
+  const mic = microphoneStream();
+  navigator.mediaDevices.getUserMedia = async () => mic;
+  const { peer } = await connectWebRtc();
+  const processed = peer.sender.track;
+  let packets = 100;
+  let samples = 10;
+  peer.getStats = async () => statsReport(packets, 4000, samples, 0.0004);
+
+  // Degrade: hidden baseline, suspended context, foreground sample.
   document.visibilityState = "hidden";
   document.dispatchEvent(new Event("visibilitychange"));
   await nextTurn();
+  const context = AudioContextStub.instances.at(-1);
+  context.state = "suspended";
+  document.visibilityState = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  assert.equal(peer.sender.track, mic.track);
+  assert.equal(voice.state.audioNoticeCode, "BACKGROUND_PROCESSING_STALLED");
+
+  // The chain recovers: the next foreground pass samples health inside the legacy
+  // branch and returns to the processed track instead of staying raw for the session.
+  context.state = "running";
+  packets = 150;
+  samples = 15;
+  document.visibilityState = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  packets = 200;
+  samples = 20;
+  document.visibilityState = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+
+  const trace = voice.sessionTrace.snapshot();
+  const health = trace.filter(event => event.event === "call.health").at(-1);
+  assert.equal(health.data.reason, "healthy");
+  assert.equal(peer.sender.track, processed, "self-heal restores the processed track");
+  assert.equal(voice.backgroundCallActive.value, false);
+  assert.equal(voice.state.audioNoticeCode, "", "the stall notice clears with the heal");
+
+  // Within the same visible cycle the restored chain is not degraded again...
+  context.state = "suspended";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  assert.equal(peer.sender.track, processed, "one visible cycle must not flap back to raw");
+  assert.equal(voice.state.audioNoticeCode, "");
+
+  // ...while a new hidden period re-arms the check, so the next stall degrades again.
+  context.state = "running";
+  document.visibilityState = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  context.state = "suspended";
+  document.visibilityState = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  assert.equal(peer.sender.track, mic.track);
+  assert.equal(voice.state.audioNoticeCode, "BACKGROUND_PROCESSING_STALLED");
+});
+
+test("the voice path reads the shared platform accessor, so a late mobile flag becomes shell", async () => {
+  applyPlatformSignals("desktop");
+  let profile = resolvePlatform(readPlatformSignals({ publicConfigMobile: false }));
+  assert.equal(profile, "desktop");
+  const shell = resolvePlatform(readPlatformSignals({ publicConfigMobile: true }));
+  assert.equal(shell, "shell", "publicConfig.mobile must win over a desktop UA");
+  createVoiceWithAccessor(() => profile);
+  const mic = microphoneStream();
+  navigator.mediaDevices.getUserMedia = async () => mic;
+  const { peer } = await connectWebRtc();
+  const processed = peer.sender.track;
+
+  // Browser signals alone say desktop, so hiding keeps the processed chain.
+  document.visibilityState = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  assert.equal(peer.sender.track, processed);
+
+  // The server's mobile flag lands after the call started: the voice side must read the
+  // same "shell" the settings UI does and hand the call back to the official path.
+  profile = shell;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await nextTurn();
+  assert.equal(peer.sender.track, mic.track);
   assert.equal(voice.backgroundCallActive.value, true);
 });
 
