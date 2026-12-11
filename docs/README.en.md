@@ -381,7 +381,7 @@ Validation: 1,102 automated tests, frontend/backend builds and the Docker startu
 ### [v0.3.2](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.2) · 2026-11-14
 
 - Third-party skins can style host decorations. The host manages recovery and authorization so users can switch back to a built-in skin. Thanks to ph1gros for the TS3 detection and compatibility work (#46), and OddTurtleHead for host theming and skin recovery (#57).
-- Day, Night and ILLUSIA open the app library from the top toolbar. KAAK 3.1.134 puts it in the leftmost icon rail and aligns its button with neighboring controls. Pinned apps appear first.
+- Day, Night, ILLUSIA and Classic open the app library from the top toolbar. KAAK 3.1.134 puts it in the leftmost icon rail and aligns its button with neighboring controls. Pinned apps appear first.
 - The plugin console adds a field editor, forms for P2P File Transfer, Watch Together and TSMusicBot, and links to plugin repositories.
 - Skin and plugin stores accept differences in display metadata while checking SHA-256, package format, and fields required for installation or execution.
 - Updated the skin and plugin development guides and Agent Skills for launcher layouts, configuration fields, and the separate HTTPS origin required for public plugin hosting.
@@ -406,7 +406,7 @@ Validation: 1,102 automated tests, frontend/backend builds and the Docker startu
 #### Skins and authorization
 
 - Ask once on first entry for this instance’s third-party skins and plugins together, excluding connection credentials. The final Authorization item in the skin menu allows changes at any time.
-- Without consent, offer only Day, Night and ILLUSIA; hide KAAK, other third-party skins and plugin access. Revocation restores a built-in skin, cancels pending loads and stops related components and application pages.
+- Without consent, offer only Day, Night, ILLUSIA and Classic; hide KAAK, other third-party skins and plugin access. Revocation stops third-party skin components and application pages and returns to a built-in skin only when the current skin is no longer allowed.
 - Retain manifest permissions, data projection, package digests and host action checks. Administrator application review and trust remain independent.
 
 #### Fixes and upgrades

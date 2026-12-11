@@ -6,6 +6,20 @@ export const BUILTIN_ILLUSIA_SKIN_ID = "community.illusia-voice";
 export const BUILTIN_KAAK_SKIN_ID = "community.kaak-voice";
 export const BUILTIN_CLASSIC_SKIN_ID = "community.ts3-classic-console";
 
+/**
+ * Skins that keep the host's default voice workspace, so the host plugin
+ * launcher lives in its header and the application library opens as a drawer
+ * below it. Full-surface skins (KAAK, Classic) either declare their own
+ * launcher presentation or fall back to the centred dialog. This is a
+ * presentation rule only; it is deliberately independent of the instance
+ * authorization allowlist.
+ */
+export const HOST_DEFAULT_TOOLBAR_SKIN_IDS: ReadonlySet<string> = new Set([
+  "builtin.light",
+  "builtin.dark",
+  BUILTIN_ILLUSIA_SKIN_ID,
+]);
+
 export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
   {
     id: "builtin.light",

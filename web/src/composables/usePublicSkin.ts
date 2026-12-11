@@ -136,6 +136,11 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     if (disposed) return;
     if (allowed) { void initialize(); return; }
     cancel();
+    // Revocation retires third-party work, but official skins (Day/Night,
+    // ILLUSIA, Classic) stay applied. Only a skin that no longer passes
+    // canUseSkin falls back to the built-in palette.
+    if (skinLoadError.value && !canUseSkin(skinLoadError.value.skinId)) skinLoadError.value = null;
+    if (canUseSkin(activeSkinId.value)) return;
     activeSkin.value = null;
     skinLoadError.value = null;
     clearCustomSkinStyle();

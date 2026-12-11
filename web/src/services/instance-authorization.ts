@@ -2,7 +2,10 @@ import { computed, readonly, ref } from 'vue';
 import type { SiteLanguage } from '../../../src/site-copy.js';
 
 export const INSTANCE_AUTHORIZATION_KEY = 'webspeak:instance-authorization:v1';
-export const OFFICIAL_SKIN_IDS = new Set(['builtin.light', 'builtin.dark', 'community.illusia-voice']);
+// First-party skins bundled with WebSpeak. Classic ships no executable plugin
+// code, so it is official like Day/Night/ILLUSIA; KAAK remains third-party and
+// still requires the instance decision.
+export const OFFICIAL_SKIN_IDS = new Set(['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console']);
 type AuthorizationStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** A decision belongs to this browser origin, never to a skin package or a TS account. */

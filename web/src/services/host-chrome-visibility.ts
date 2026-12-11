@@ -76,6 +76,8 @@ export interface RecoveryVisibilityInput {
  * back. Official/built-in skins (Day, Night, ILLUSIA, KAAK) never grow it
  * automatically: for them it remains a fallback that only appears when the
  * normal launcher is declared or observed unavailable while connected.
+ * Classic is official for authorization but still declares a chrome.json
+ * toolbar slot, so it follows the chrome classification above instead.
  */
 export function shouldShowRecovery(input: RecoveryVisibilityInput): boolean {
   if (!input.thirdPartyAllowed) return false;

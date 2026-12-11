@@ -6,6 +6,7 @@ import {
   BUILTIN_SKIN_CATALOG,
   getBundledSkinPackageUrl,
   getPublicDefaultSkinId,
+  HOST_DEFAULT_TOOLBAR_SKIN_IDS,
   isPublicSkinEnabled,
   listPublicSkins,
 } from "./skin-catalog.js";
@@ -99,4 +100,13 @@ test("the bundled Classic skin is listed after KAAK and loads from its own bundl
   assert.equal(classic?.previewUrl, undefined, "Classic ships without a preview image");
   assert.equal(getBundledSkinPackageUrl(BUILTIN_CLASSIC_SKIN_ID), "/skins/ts3-classic-console.wskin");
   assert.equal(getBundledSkinPackageUrl("community.kaak-voice"), "/skins/kaak-voice.wskin");
+});
+
+test("the plugin drawer fallback is a presentation rule, not an authorization rule", () => {
+  for (const id of ["builtin.light", "builtin.dark", "community.illusia-voice"]) {
+    assert.equal(HOST_DEFAULT_TOOLBAR_SKIN_IDS.has(id), true, id);
+  }
+  for (const id of ["community.kaak-voice", BUILTIN_CLASSIC_SKIN_ID, "community.discord-voice"]) {
+    assert.equal(HOST_DEFAULT_TOOLBAR_SKIN_IDS.has(id), false, id);
+  }
 });
