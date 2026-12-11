@@ -958,6 +958,7 @@
       :model="audioSettingsState"
       :controls="audioControls"
       :microphone-error="voiceState.microphoneError"
+      :platform="platformProfile"
       :t="t"
       :localized-message="localizedMessage"
       :range-style="rangeStyle"
@@ -1044,6 +1045,7 @@ import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN } from "../services/skin-runtime.
 import { applyTheme, getStoredTheme, type ThemeMode } from "../services/theme.js";
 import { createScreenWakeLockController, getScreenWakeLockApi, type ScreenWakeLockController, type ScreenWakeLockSnapshot } from "../services/screen-wake-lock.js";
 import { createMobileAwayController, type MobileAwayController } from "../services/mobile-away.js";
+import { resolvePlatform, readPlatformSignals, type PlatformProfile } from "../services/platform-profile.js";
 import { createSkinPluginQuickServerProjection, safeSkinServerDisplayName } from "../services/skin-plugin-context.js";
 import { resolveSkinMessages } from "../services/skin-content.js";
 import { loadSkinPluginAuthoringDocument } from "../services/skin-plugin-authoring.js";
@@ -1118,6 +1120,7 @@ const {
   setMicrophoneMuted,
   accompanimentActive,
   accompanimentErrorCode,
+  accompanimentWhileHidden,
   screenShareStreams,
   screenShareActive,
   screenShareStarting,
@@ -1256,6 +1259,12 @@ const {
   localizedWelcomeText,
   loadPublicConfig,
 } = useWebClientPublicConfig({ serverHost, serverPort, accelerationRelayId, language, t });
+// Platform profile is resolved from browser signals plus the server's mobile flag.
+// Memoized in a shallowRef: the only reactive input is mobileMode, so re-running
+// resolvePlatform on every read is wasted work. Both inputs fail safe to "mobile".
+const platformSignals = () => readPlatformSignals({ publicConfigMobile: mobileMode.value });
+const platformProfile = shallowRef<PlatformProfile>(resolvePlatform(platformSignals()));
+watch(mobileMode, () => { platformProfile.value = resolvePlatform(platformSignals()); });
 const themeMode = ref<ThemeMode>(getStoredTheme());
 applyTheme(themeMode.value);
 const publicSkin = usePublicSkin({ activeSkin, themeMode, appVersion: () => appVersion.value });
@@ -1354,6 +1363,7 @@ const audioSettingsState = {
   microphoneTestActive,
   testAudioUrl,
   testAudioDryUrl,
+  accompanimentWhileHidden,
 };
 
 

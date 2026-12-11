@@ -274,6 +274,12 @@ function localizedAudioNotice(code: string, message: string) {
       ru: `Не удалось кодировать звук микрофона (код ошибки: ${normalizedCode}). Другие участники могут вас не слышать`,
       ja: `マイク音声をエンコードできませんでした（エラーコード: ${normalizedCode}）。他のメンバーに音声が届かない可能性があります`,
     },
+    BACKGROUND_PROCESSING_STALLED: {
+      en: "Background audio processing stopped while this tab was hidden, so the raw microphone is being sent again. Return to this tab before switching away again",
+      de: "Die Audioverarbeitung im Hintergrund wurde angehalten, während dieser Tab verborgen war; daher wird wieder das rohe Mikrofon gesendet. Kehre vor dem nächsten Wechsel zu diesem Tab zurück",
+      ru: "Обработка звука в фоне остановилась, пока вкладка была скрыта, поэтому снова отправляется исходный микрофон. Вернитесь на эту вкладку перед следующим переключением",
+      ja: "タブが非表示の間にバックグラウンド音声処理が停止したため、元のマイク音声を送信しています。次に切り替える前にこのタブへ戻ってください",
+    },
   };
   const locale = language.value === "de" ? "de" : language.value === "ru" ? "ru" : language.value === "ja" ? "ja" : "en";
   return messages[code]?.[locale] ?? localizedMessage(message);

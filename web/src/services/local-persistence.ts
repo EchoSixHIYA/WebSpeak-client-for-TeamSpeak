@@ -155,6 +155,8 @@ export interface LocalPreferences {
   inputGain?: number;
   outputVolume?: number;
   notificationVolume?: number;
+  /** Desktop only: keep sending accompaniment while minimized. Undefined = false. */
+  accompanimentWhileHidden?: boolean;
   lastNickname?: string;
   /** Successful voice connection history, independent of the selected skin. */
   hasConnected?: boolean;

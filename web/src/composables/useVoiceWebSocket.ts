@@ -28,6 +28,8 @@ import type { VoiceIceServer, VoiceIceTransportPolicy } from "../../../src/share
 import { hasVoiceTurnServer } from "../../../src/shared/voice-ice.js";
 import { createOpusUplink } from "../voice/opus-uplink.js";
 import { requestMediaBeforeAudioResume } from "../services/microphone-start.js";
+import { resolvePlatform, readPlatformSignals, type PlatformProfile } from "../services/platform-profile.js";
+import { evaluateBackgroundHealth, summarizeStats, type MediaCounters } from "../voice/background-health.js";
 export type { ScreenShareOutputSettings, ScreenShareCaptureStats, ScreenSharePeerStats, ScreenShareWebRtcStats } from "../voice/screen-share.js";
 import { parseServerMessage } from "../../../src/shared/server-messages.js";
 import { decodeVoiceBatch, VOICE_BATCH_TAG } from "../../../src/shared/voice-audio.js";
@@ -212,8 +214,11 @@ class CancelledMediaOperation extends Error {
   constructor() { super("媒体操作已取消"); this.name = "AbortError"; }
 }
 
-export function useVoiceWebSocket() {
+export function useVoiceWebSocket(options?: { platform?: PlatformProfile }) {
   const sessionTrace = createVoiceSessionTrace();
+  // Platform is resolved once per composable; an explicit injection is kept for
+  // tests (see IMPLEMENTATION_CONTRACT §5).
+  const platform: PlatformProfile = options?.platform ?? resolvePlatform(readPlatformSignals());
   const ws = shallowRef<WebSocket | null>(null);
   const serverInfo = shallowRef<VoiceServerInfo | null>(null);
   const state = reactive<VoiceState>({ connected: false, connecting: false, reconnecting: false, reconnectAttempt: 0, reconnectFailed: false, tsClientId: 0, error: "", errorCode: "", microphoneError: "", microphoneErrorCode: "", audioNotice: "", audioNoticeCode: "", webrtcReconnecting: false, channelSwitchedChannelId: "" });
@@ -276,6 +281,14 @@ export function useVoiceWebSocket() {
   const backgroundCallActive = ref(false);
   const backgroundCallInterrupted = ref(false);
   let backgroundInputFailed = false;
+  // Session-level desktop background health state. Pure memory: never persisted
+  // (IMPLEMENTATION_CONTRACT §1.3, §5).
+  let forceLegacyInput = false;
+  let backgroundBaseline: { rtp: MediaCounters; atMs: number } | null = null;
+  let backgroundStallNoticeShown = false;
+  // Exposed to partition C's settings dialog. Default false = stop sending
+  // accompaniment while the page is hidden on desktop.
+  const accompanimentWhileHidden = ref(false);
   let pendingMicrophoneCapture: AbortController | null = null;
   const accompanimentActive = ref(false);
   const accompanimentSupported = ref(typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia));
@@ -405,7 +418,7 @@ export function useVoiceWebSocket() {
     muted: () => microphoneMuted.value,
     inputVolume: () => inputVolume.value,
     accompanimentActive: () => accompanimentActive.value && !backgroundCallActive.value,
-    backgrounded: () => document.visibilityState !== "visible",
+    backgrounded: () => (platform === "desktop" ? false : document.visibilityState !== "visible"),
     onInputRoute(native) {
       const changed = backgroundCallActive.value !== native;
       backgroundCallActive.value = native;
@@ -571,20 +584,96 @@ export function useVoiceWebSocket() {
       });
     }).catch(() => undefined);
   }
-  function syncAutomaticCallInput(hidden = document.visibilityState !== "visible"): void {
-    if (!state.connected || !backgroundCallAvailable.value || !webrtc.peer) return;
-    if (hidden) { void webrtc.setBackgrounded(true); return; }
-    const peer = webrtc.peer, context = audioCtx, owner = voiceConnection.generation;
-    const restore = () => {
-      if (owner === voiceConnection.generation && webrtc.peer === peer && state.connected
-        && backgroundCallAvailable.value && document.visibilityState === "visible"
-        && context === audioCtx && context?.state === "running") void webrtc.setBackgrounded(false);
-    };
-    if (context?.state === "running") restore();
-    else if (context && context.state !== "closed") {
-      void webrtc.setBackgrounded(true);
-      try { void context.resume().then(restore).catch(() => undefined); } catch { /* keep native audio until a later gesture */ }
+  const EMPTY_COUNTERS: MediaCounters = {
+    packetsSent: null, bytesSent: null, totalSamplesDuration: null, totalAudioEnergy: null,
+  };
+
+  async function captureBackgroundBaseline(): Promise<void> {
+    const peer = webrtc.peer;
+    if (!peer) return;
+    let report: RTCStatsReport;
+    try { report = await peer.getStats(); } catch { return; }
+    if (!state.connected || webrtc.peer !== peer) return;
+    const entries: Record<string, unknown>[] = [];
+    report.forEach(raw => { entries.push(raw as unknown as Record<string, unknown>); });
+    backgroundBaseline = { rtp: summarizeStats(entries), atMs: Date.now() };
+  }
+
+  async function evaluateForegroundHealth(): Promise<void> {
+    const peer = webrtc.peer;
+    if (!peer) return;
+    let report: RTCStatsReport;
+    try { report = await peer.getStats(); } catch { return; }
+    if (!state.connected || !backgroundCallAvailable.value || webrtc.peer !== peer) return;
+    const entries: Record<string, unknown>[] = [];
+    report.forEach(raw => { entries.push(raw as unknown as Record<string, unknown>); });
+    const after = summarizeStats(entries);
+    const track = micStream?.getAudioTracks()[0];
+    const wallMs = backgroundBaseline ? Date.now() - backgroundBaseline.atMs : null;
+    const health = evaluateBackgroundHealth({
+      before: backgroundBaseline?.rtp ?? EMPTY_COUNTERS,
+      after,
+      contextState: audioCtx?.state ?? null,
+      trackState: track?.readyState ?? null,
+      trackMuted: track?.muted ?? null,
+      wallMs,
+    });
+    sessionTrace.record("call.health", {
+      reason: health.reason,
+      degrade: health.degrade,
+      networkSuspect: health.networkSuspect,
+      packetsSent: health.delta.packetsSent,
+      bytesSent: health.delta.bytesSent,
+      samplesDuration: health.delta.totalSamplesDuration,
+      audioEnergy: health.delta.totalAudioEnergy,
+      wallMs: health.wallMs,
+      contextState: audioCtx?.state ?? null,
+    });
+    if (health.degrade) {
+      forceLegacyInput = true;
+      if (!backgroundStallNoticeShown) {
+        backgroundStallNoticeShown = true;
+        setAudioNotice("BACKGROUND_PROCESSING_STALLED", "后台音频处理未运行，已切回系统原始输入");
+      }
+    } else if (health.reason === "healthy") {
+      forceLegacyInput = false;
     }
+    accompaniment.setMixing(true);
+  }
+
+  function syncAutomaticCallInput(hidden = document.visibilityState !== "visible"): void {
+    // Pre-guard: unchanged from the original routing.
+    if (!state.connected || !backgroundCallAvailable.value || !webrtc.peer) return;
+    // Mobile/shell or an active legacy override: the original background-input
+    // branch runs verbatim — calls, arguments and timing are untouched.
+    if (platform !== "desktop" || forceLegacyInput) {
+      if (hidden) { void webrtc.setBackgrounded(true); return; }
+      const peer = webrtc.peer, context = audioCtx, owner = voiceConnection.generation;
+      const restore = () => {
+        if (owner === voiceConnection.generation && webrtc.peer === peer && state.connected
+          && backgroundCallAvailable.value && document.visibilityState === "visible"
+          && context === audioCtx && context?.state === "running") void webrtc.setBackgrounded(false);
+      };
+      if (context?.state === "running") restore();
+      else if (context && context.state !== "closed") {
+        void webrtc.setBackgrounded(true);
+        try { void context.resume().then(restore).catch(() => undefined); } catch { /* keep native audio until a later gesture */ }
+      }
+      return;
+    }
+    // Desktop, not degraded: never touch setBackgrounded. Hidden keeps the
+    // processing chain alive and records a stats baseline; visible re-checks
+    // background health before restoring accompaniment mixing.
+    if (hidden) {
+      backgroundBaseline = null;
+      void captureBackgroundBaseline();
+      if (!accompanimentWhileHidden.value) {
+        accompaniment.setMixing(false);
+        if (webrtc.active) sendCmd("setAccompanimentActive", { active: false });
+      }
+      return;
+    }
+    void evaluateForegroundHealth();
   }
   const resumeVisibleCall = () => {
     if (!state.connected || !backgroundCallAvailable.value) return;
@@ -658,6 +747,7 @@ export function useVoiceWebSocket() {
       notificationVolume: notificationVolume.value,
       preferredOutputDeviceId: committedOutputDeviceId,
       volumesByUid: { ...storedVolumesByUid },
+      accompanimentWhileHidden: accompanimentWhileHidden.value,
     });
   }
 
@@ -692,6 +782,9 @@ export function useVoiceWebSocket() {
     }
     if (typeof preferences.notificationVolume === "number") notificationVolume.value = clamp(preferences.notificationVolume, 0, 1);
     Object.assign(storedVolumesByUid, preferences.volumesByUid ?? {});
+    if (typeof preferences.accompanimentWhileHidden === "boolean") {
+      accompanimentWhileHidden.value = preferences.accompanimentWhileHidden;
+    }
     syncKnownMemberVolumes();
   });
 
@@ -1386,6 +1479,9 @@ export function useVoiceWebSocket() {
     backgroundCallAvailable.value = false;
     backgroundCallActive.value = false;
     backgroundInputFailed = false;
+    forceLegacyInput = false;
+    backgroundBaseline = null;
+    backgroundStallNoticeShown = false;
     callMediaSession.dispose();
     remotePlayback.clearAll();
     webRtcAvailable = false;
@@ -1963,6 +2059,7 @@ export function useVoiceWebSocket() {
     accompanimentActive,
     accompanimentSupported,
     accompanimentErrorCode,
+    accompanimentWhileHidden,
     setVolume,
     setInputVolume,
     setNoiseSuppressionMode,
