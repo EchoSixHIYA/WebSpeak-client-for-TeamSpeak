@@ -513,7 +513,6 @@ test("the notification master switch keeps the volume across toggles", async () 
 });
 
 test("the notification master switch leaves voice capture and accompaniment alone", async () => {
-  createVoiceWithPlatform("desktop");
   const { peer } = await connectWebRtc();
   const processed = peer.sender.track;
   voice.setNotificationSoundsEnabled(false);
