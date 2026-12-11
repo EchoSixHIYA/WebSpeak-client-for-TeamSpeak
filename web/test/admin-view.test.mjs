@@ -631,15 +631,27 @@ test("leaving TS management discards a late response and logout clears saved cre
 });
 
 test("prompt sounds load three slots and reset through the admin API", async () => {
+  const version = "a".repeat(64);
+  const bundled = defaults("/sounds").sounds;
+  const uploaded = { ...bundled[0], custom: true, name: "enter.wav", mime: "audio/wav",
+    size: 1024, updatedAt: "2026-12-11T00:00:00Z", version,
+    url: `/api/channel-sounds/channel-enter?v=${version}` };
+  let resets = 0;
+  handler = (path, init) => {
+    if (path === "/sounds" && init.method === "GET") return Promise.resolve(json({ sounds: [uploaded, bundled[1], bundled[2]] }));
+    if (path === "/sounds/channel-enter" && init.method === "DELETE") {
+      resets++;
+      return Promise.resolve(json({ ok: true, sound: { slot: "channel-enter", custom: false, url: "/sounds/ts3-zh/channel-enter.wav" } }));
+    }
+    return Promise.resolve(json(defaults(path)));
+  };
   await mount("/admin/sounds");
   const model = reactive(state.adminSounds);
   assert.deepEqual(model.sounds.map(sound => sound.slot), ["channel-enter", "channel-exit", "channel-disconnect"]);
-  let resets = 0;
-  handler = (path, init) => path === "/sounds/channel-enter" && init.method === "DELETE"
-    ? (++resets, Promise.resolve(json({ ok: true, sound: { slot: "channel-enter", custom: false, url: "/sounds/ts3-zh/channel-enter.wav" } })))
-    : Promise.resolve(json(defaults(path)));
+  assert.equal(model.sounds.find(sound => sound.slot === "channel-enter").custom, true);
   await model.resetSlot("channel-enter");
   assert.equal(resets, 1);
+  assert.equal(model.sounds.length, 3);
   assert.equal(model.sounds.find(sound => sound.slot === "channel-enter").custom, false);
   assert.ok(model.notice);
 });

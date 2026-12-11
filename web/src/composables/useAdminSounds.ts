@@ -162,9 +162,9 @@ export function useAdminSounds(options: Options) {
     errors[slot] = "";
     notice.value = "";
     try {
-      const sound = await options.api.resetChannelSound(slot, request.signal);
+      const result = await options.api.resetChannelSound(slot, request.signal);
       if (!request.isCurrent()) return;
-      replace(sound);
+      replace(result.sound);
       notice.value = options.tr("soundsResetDone");
     } catch (error) {
       if (request.isCurrent() && !isAdminRequestCancelled(error)) errors[slot] = failure(error, "soundsResetFailed");
