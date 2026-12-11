@@ -914,11 +914,11 @@ test("the distributable KAAK package provides full home and voice surfaces", asy
 });
 
 
-test("the bundled Classic package is reproducible and declares the plugin rail runtime minimum", async () => {
+test("the bundled Classic package is reproducible and declares its plugin panel runtime minimum", async () => {
   const archive = await readFile(new URL("../../../docs/examples/ts3-classic-console.wskin", import.meta.url));
   const bundledArchive = await readFile(new URL("../../public/skins/ts3-classic-console.wskin", import.meta.url));
   assert.deepEqual(archive, bundledArchive, "the downloadable example and bundled skin stay in sync");
-  assert.equal(createHash("sha256").update(archive).digest("hex"), "1685e11aa0a3d286f935fe1701269b740921f4ab2dd720c4eac3bc16dfae74e9");
+  assert.equal(createHash("sha256").update(archive).digest("hex"), "e42ce7e66bf04cf8725173a090c15140d65b63dee929cea3478040a327b470e2");
   const entries = unzipSync(new Uint8Array(archive));
   assert.deepEqual(Object.keys(entries), ["manifest.json", "skin.css", "content.json", "components.json", "chrome.json"]);
   for (const name of Object.keys(entries)) {
@@ -928,7 +928,7 @@ test("the bundled Classic package is reproducible and declares the plugin rail r
   const skin = await importSkinPack(new File([archive], "ts3-classic-console.wskin", { type: "application/octet-stream" }));
   assert.equal(skin.id, "community.ts3-classic-console");
   assert.equal(skin.name, "Classic");
-  assert.equal(skin.version, "4.1.21");
+  assert.equal(skin.version, "4.1.22");
   assert.equal(skin.author, "WebSpeak Community");
   assert.equal(skin.license, "CC-BY-4.0");
   assert.equal(skin.minAppVersion, "0.3.4-dev.1", "toolbar slots and the placeable plugin rail require the new runtime");
@@ -936,8 +936,8 @@ test("the bundled Classic package is reproducible and declares the plugin rail r
   assert.equal(skin.schemaVersion, 3);
   assert.equal(BUILTIN_SKIN_CATALOG.find((entry) => entry.id === skin.id)?.version, skin.version);
   assert.equal(BUILTIN_SKIN_CATALOG.find((entry) => entry.id === skin.id)?.minAppVersion, skin.minAppVersion);
-  assert.deepEqual(skin.chromeData?.hiddenParts, ["host.plugins.launcher"]);
-  assert.deepEqual(skin.chromeData?.slots?.["host.recovery"], {
+  assert.deepEqual(skin.chromeData?.hiddenParts, []);
+  assert.deepEqual(skin.chromeData?.slots?.["host.recovery.built-in"], {
     mode: "toolbar",
     appearance: "icon",
     anchor: [
@@ -947,6 +947,10 @@ test("the bundled Classic package is reproducible and declares the plugin rail r
     align: "end",
     compact: false,
   });
+  const voice = skin.pluginData?.components.find((component) => component.page === "voice");
+  assert.match(JSON.stringify(voice?.root), /"widget":"voice\.plugin-launcher".*?"pluginPresentation":"drawer-below"/);
+  assert.match(JSON.stringify(voice?.root), /"widget":"voice\.plugin-rail"/);
+  assert.match(skin.css, /\.ws-plugin-drawer\s*\{[^}]*border: 1px solid #7f9db9;/);
 });
 
 test("v4 skin packages validate Wasm entry ABI and cache it as application/wasm", async () => {

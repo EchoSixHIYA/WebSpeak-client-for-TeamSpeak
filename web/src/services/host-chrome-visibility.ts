@@ -73,11 +73,12 @@ export interface RecoveryVisibilityInput {
 /**
  * The recovery entry is a small, persistent host-owned affordance while a
  * third-party skin is active, so a hostile skin can never remove the only way
- * back. Official/built-in skins (Day, Night, ILLUSIA, KAAK) never grow it
- * automatically: for them it remains a fallback that only appears when the
- * normal launcher is declared or observed unavailable while connected.
- * Classic is official for authorization but still declares a chrome.json
- * toolbar slot, so it follows the chrome classification above instead.
+ * back. Official skins (Day, Night, ILLUSIA) never grow it automatically: for
+ * them it remains a fallback that only appears when the normal launcher is
+ * declared or observed unavailable while connected. KAAK stays third-party and
+ * does grow it. Classic is official for authorization but declares a
+ * built-in-only chrome.json toolbar slot, so it follows the chrome
+ * classification above instead.
  */
 export function shouldShowRecovery(input: RecoveryVisibilityInput): boolean {
   if (!input.thirdPartyAllowed) return false;

@@ -130,9 +130,11 @@
   gap: 4px;
   row-gap: 2px;
   flex: none;
-  /* 4.1.12: the recovery entry is now two host-owned 22px toolbar icons, so the
+  /* 4.1.12: the recovery entry is now host-owned 22px toolbar icons, so the
      Classic top bar returns to its compact ~30px height instead of being
-     raised to fit a 44px capsule. flex-wrap stays on for narrow screens. */
+     raised to fit a 44px capsule. 4.1.22 keeps one built-in-skin icon here;
+     the application library moved to the skin's own launcher. flex-wrap stays
+     on for narrow screens. */
   height: auto;
   min-height: 30px;
   padding: 2px 6px;
@@ -392,7 +394,7 @@
 :root .ts-toolbar [data-ws-part="skin.home.ts3-home-console.part-ts-recovery-slot"] {
   display: inline-block;
   flex: none;
-  width: 56px;
+  width: 24px;
   max-width: 100%;
   height: 22px;
   min-height: 22px;
@@ -523,9 +525,103 @@
   background: #ffffff;
 }
 
-/* 4.1.20: voice.plugin-rail on the compact voice toolbar icon row (PR #70
-   placeable rail). Chrome stays 4.1.16 (hidden host.plugins.launcher + merged
-   host.recovery). No voice.plugin-launcher. Horizontal Classic toolbar icons. */
+/* 4.1.22: Classic owns the application-library entry through
+   voice.plugin-launcher with the host's drawer-below presentation, styled as a
+   compact Classic toolbar control. The placeable plugin rail stays. The host
+   recovery dock now carries only the built-in-skin action, so the page keeps
+   exactly one library entry. */
+:root .ts-toolbar .ts-plugin-launcher,
+:root .ts-toolbar .webspeak-plugin-toolbar-skin-slot,
+:root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-plugin-launcher"] {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:root .ts-toolbar .webspeak-plugin-toolbar-skin-slot:empty {
+  display: none;
+}
+:root .ts-toolbar .ws-plugin-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  max-width: none;
+  overflow: visible;
+}
+:root .ts-toolbar .ws-plugin-toolbar-trigger {
+  width: 22px;
+  min-width: 22px;
+  padding: 0;
+}
+:root .ts-toolbar .ws-plugin-drawer {
+  top: calc(100% + 3px);
+  right: 0;
+  z-index: 70;
+  width: min(288px, calc(100vw - 24px));
+  max-height: min(360px, 60dvh);
+  padding: 3px;
+  color: #111111;
+  background: #f4f7fb;
+  border: 1px solid #7f9db9;
+  border-radius: 0;
+  box-shadow: 2px 3px 7px rgba(31, 58, 95, .28);
+  font: 11px/1.35 var(--skin-font);
+}
+:root .ts-toolbar .ws-plugin-drawer-search {
+  box-sizing: border-box;
+  height: 20px;
+  padding: 1px 4px;
+  color: #111111;
+  background: #ffffff;
+  border: 1px solid #7f9db9;
+  border-radius: 0;
+  box-shadow: inset 1px 1px 1px rgba(0, 0, 0, .12);
+  font: 11px/1.2 var(--skin-font);
+}
+:root .ts-toolbar .ws-plugin-drawer-search:focus {
+  outline: 1px solid var(--skin-blue);
+  outline-offset: -1px;
+}
+:root .ts-toolbar .ws-plugin-drawer ul {
+  gap: 0;
+  margin: 3px 0 0;
+}
+:root .ts-toolbar .ws-plugin-drawer p {
+  margin: 4px 2px;
+  color: #555555;
+}
+:root .ts-toolbar .ws-plugin-drawer-app {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 2px 3px;
+  border-radius: 0;
+  color: #111111;
+  font: 11px/1.3 var(--skin-font);
+}
+:root .ts-toolbar .ws-plugin-drawer-app:hover,
+:root .ts-toolbar .ws-plugin-drawer-app:focus-visible {
+  color: var(--skin-selected-text);
+  background: var(--skin-selected);
+}
+:root .ts-toolbar .ws-plugin-drawer-mark {
+  height: 18px;
+  color: #1b3357;
+  background: linear-gradient(180deg, #ffffff, #e4eefb);
+  border: 1px solid #9db8d8;
+  border-radius: 0;
+  font-size: 9px;
+  font-weight: 700;
+}
+:root .ts-toolbar .ws-plugin-drawer-app:hover .ws-plugin-drawer-mark,
+:root .ts-toolbar .ws-plugin-drawer-app:focus-visible .ws-plugin-drawer-mark {
+  color: #ffffff;
+  background: transparent;
+  border-color: #ffffff;
+}
 :root .ts-toolbar .ts-plugin-rail,
 :root .ts-toolbar .webspeak-plugin-rail-skin-slot,
 :root .ts-toolbar [data-ws-part="skin.voice.ts3-voice-console.part-ts-plugin-rail"],

@@ -220,7 +220,7 @@ import {
   resolveHostRecoveryPresentation,
 } from "../services/host-recovery-presentation.js";
 
-const props = withDefaults(defineProps<{ language: SiteLanguage; connected?: boolean; pluginLibraryAvailable?: boolean }>(), { connected: false });
+const props = withDefaults(defineProps<{ language: SiteLanguage; connected?: boolean; pluginLibraryAvailable?: boolean; skinLauncherAvailable?: boolean }>(), { connected: false, skinLauncherAvailable: false });
 const copy = computed(() => hostChromeCopy[props.language] ?? hostChromeCopy.en);
 
 // Styles live inside the closed shadow root: the component's scoped stylesheet
@@ -433,6 +433,7 @@ const presentation = computed(() => resolveHostRecoveryPresentation({
   visible: recoveryVisible.value,
   shortcutOpen: shortcutOpen.value,
   libraryAvailable: Boolean(props.pluginLibraryAvailable),
+  skinLauncherAvailable: Boolean(props.skinLauncherAvailable),
   builtIn: builtInActionState.value,
   library: libraryActionState.value,
 }));

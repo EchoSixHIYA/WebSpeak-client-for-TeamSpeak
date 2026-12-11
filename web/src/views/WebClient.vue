@@ -887,7 +887,7 @@
     </div>
 
     <PluginPanel :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="resolvedPluginRailTarget" :presentation="skinPluginToolbar?.presentation ?? (HOST_DEFAULT_TOOLBAR_SKIN_IDS.has(activeSkinId) ? 'drawer-below' : 'dialog')" />
-    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" />
+    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-available="Boolean(skinPluginToolbar)" />
     <IdentityImportDialog
       v-if="identityImportOpen"
       v-model="identityImportText"
