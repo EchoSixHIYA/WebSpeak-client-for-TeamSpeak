@@ -49,7 +49,7 @@ const defaults = path => ({
   "/update": { currentVersion: "test", deployment: { mode: "source", platform: "test", architecture: "test", applyAllowed: false, reasonCode: "DEPLOYMENT_SOURCE", upgradePath: "source" }, task: null },
   "/logs?limit=100": { available: false, entries: [], sessions: [] }, "/audit?limit=50": { events: [] },
   "/skins": { skins: [], defaultSkinId: "builtin.light" },
-  "/sounds": { sounds: [
+  "/sounds": { defaultLanguage: "zh", sounds: [
     { slot: "channel-enter", custom: false, url: "/sounds/ts3-zh/channel-enter.wav" },
     { slot: "channel-exit", custom: false, url: "/sounds/ts3-zh/channel-exit.wav" },
     { slot: "channel-disconnect", custom: false, url: "/sounds/ts3-zh/channel-disconnect.wav" },
@@ -638,7 +638,9 @@ test("prompt sounds load three slots and reset through the admin API", async () 
     url: `/api/channel-sounds/channel-enter?v=${version}` };
   let resets = 0;
   handler = (path, init) => {
-    if (path === "/sounds" && init.method === "GET") return Promise.resolve(json({ sounds: [uploaded, bundled[1], bundled[2]] }));
+    if (path === "/sounds" && init.method === "GET") {
+      return Promise.resolve(json({ defaultLanguage: "zh", sounds: [uploaded, bundled[1], bundled[2]] }));
+    }
     if (path === "/sounds/channel-enter" && init.method === "DELETE") {
       resets++;
       return Promise.resolve(json({ ok: true, sound: { slot: "channel-enter", custom: false, url: "/sounds/ts3-zh/channel-enter.wav" } }));
@@ -653,6 +655,30 @@ test("prompt sounds load three slots and reset through the admin API", async () 
   assert.equal(resets, 1);
   assert.equal(model.sounds.length, 3);
   assert.equal(model.sounds.find(sound => sound.slot === "channel-enter").custom, false);
+  assert.ok(model.notice);
+});
+
+test("prompt sound language switches the bundled defaults through the admin API", async () => {
+  let submitted = null;
+  handler = (path, init) => {
+    if (path === "/sounds" && init.method === "GET") return Promise.resolve(json(defaults("/sounds")));
+    if (path === "/sounds/language" && init.method === "PUT") {
+      submitted = JSON.parse(init.body);
+      return Promise.resolve(json({ ok: true, defaultLanguage: "en" }));
+    }
+    return Promise.resolve(json(defaults(path)));
+  };
+  await mount("/admin/sounds");
+  const model = reactive(state.adminSounds);
+  assert.equal(model.defaultLanguage, "zh");
+  await model.setLanguage("en");
+  assert.deepEqual(submitted, { language: "en" });
+  assert.equal(model.defaultLanguage, "en");
+  assert.deepEqual(model.sounds.map(sound => sound.url), [
+    "/sounds/ts3-en/channel-enter.wav",
+    "/sounds/ts3-en/channel-exit.wav",
+    "/sounds/ts3-en/channel-disconnect.wav",
+  ]);
   assert.ok(model.notice);
 });
 

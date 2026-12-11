@@ -4115,6 +4115,28 @@
 /* Channel prompt sounds: instance-wide files administered from /admin/sounds. */
 :deep(.sounds-page) { display: flex; flex-direction: column; gap: 18px; }
 :deep(.sounds-page .sounds-format-hint) { margin: 0; }
+:deep(.sound-language) {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 16px 18px;
+}
+:deep(.sound-language-copy) { display: flex; align-items: flex-start; gap: 12px; }
+:deep(.sound-language-copy h3) { margin: 0; font-size: 15px; }
+:deep(.sound-language-copy p) { margin: 4px 0 0; color: var(--admin-muted); font-size: 12px; line-height: 1.55; }
+:deep(.sound-language-options) {
+  display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto;
+  padding: 3px; border: 1px solid var(--admin-border); border-radius: 999px;
+  background: var(--admin-surface-muted, rgba(127, 127, 127, .06));
+}
+:deep(.sound-language-option) {
+  border: 0; border-radius: 999px; padding: 6px 13px;
+  color: var(--admin-muted); background: transparent;
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+:deep(.sound-language-option.active) { color: #fff; background: var(--admin-accent); }
+:deep(.sound-language-option:disabled) { cursor: default; opacity: .6; }
+@media (max-width: 620px) {
+  :deep(.sound-language) { align-items: flex-start; flex-direction: column; }
+}
 :deep(.sounds-grid) { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 :deep(.sound-card) { display: flex; flex-direction: column; gap: 16px; }
 :deep(.sound-card-heading) { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 0; }

@@ -111,6 +111,25 @@ test("channel entry and exit events stay scoped to the session's own channel", t
   assert.match(f.events[6]?.message ?? "", /Member 4.*Den.*退出服务器/);
 });
 
+test("moving out of the current channel without disconnecting still announces an exit", t => {
+  const f = fixture(t);
+  f.client.emit("directorySnapshot", {
+    channels: [channel(1n, "Lobby"), channel(2n, "Room")],
+    clients: [member(1), member(2, 1n)],
+  });
+  f.coordinator.syncSelf();
+  f.phase.published = true;
+  f.events.length = 0;
+
+  f.client.emit("clientMoved", { id: 2, targetChannelID: 2n });
+
+  assert.equal(f.state.members.has(2), true);
+  assert.equal(f.events.length, 1);
+  assert.equal(f.events[0]?.kind, "channelExit");
+  assert.equal(f.events[0]?.cause, "switch");
+  assert.match(f.events[0]?.message ?? "", /Member 2.*Lobby/);
+});
+
 test("channel changes preserve large identifiers and publish only actual create, rename and delete events", t => {
   const f = fixture(t);
   f.client.emit("directorySnapshot", snapshot(member(1)));

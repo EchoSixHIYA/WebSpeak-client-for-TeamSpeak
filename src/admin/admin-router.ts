@@ -10,8 +10,7 @@ import { SkinRegistry, SkinRegistryError } from "./skin-registry.js";
 import { SkinStore } from "./skin-store.js";
 import { ChannelSoundStore, ChannelSoundStoreError } from "./channel-sound-store.js";
 import {
-  CHANNEL_SOUND_DEFAULT_URLS, CHANNEL_SOUND_SLOTS, channelSoundPublicUrl, isChannelSoundSlot,
-  type ChannelSoundInfo, type ChannelSoundSummary,
+  CHANNEL_SOUND_SLOTS, channelSoundSummary, isChannelSoundLanguage, isChannelSoundSlot,
 } from "../shared/channel-sounds.js";
 import { createPluginAdminRouter } from "../plugins/admin-router.js";
 import type { PluginRegistry } from "../plugins/registry.js";
@@ -168,10 +167,26 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
 
   router.get("/sounds", async (_request, response) => {
     try {
+      const defaultLanguage = options.channelSoundStore
+        ? await options.channelSoundStore.defaultLanguage()
+        : "zh";
       const sounds = options.channelSoundStore
         ? await options.channelSoundStore.list()
         : CHANNEL_SOUND_SLOTS.map(slot => ({ slot, custom: false as const }));
-      response.json({ sounds: sounds.map(channelSoundSummary) });
+      response.json({ sounds: sounds.map(sound => channelSoundSummary(sound, defaultLanguage)), defaultLanguage });
+    } catch (error: unknown) {
+      sendChannelSoundError(response, error);
+    }
+  });
+
+  router.put("/sounds/language", requireSameOrigin, requireCsrf(options.sessions), async (request, response) => {
+    try {
+      if (!options.channelSoundStore) throw new ChannelSoundStoreError("SOUND_STORAGE_UNAVAILABLE", "Sound storage is unavailable.");
+      const language = asRecord(request.body).language;
+      if (!isChannelSoundLanguage(language)) throw new ChannelSoundStoreError("SOUND_LANGUAGE_INVALID", "Unknown channel sound language.");
+      await options.channelSoundStore.setDefaultLanguage(language);
+      options.service.database.addAudit("ADMIN_CHANNEL_SOUND_LANGUAGE_UPDATED", { language });
+      response.json({ ok: true, defaultLanguage: language });
     } catch (error: unknown) {
       sendChannelSoundError(response, error);
     }
@@ -187,7 +202,7 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
       options.service.database.addAudit("ADMIN_CHANNEL_SOUND_UPDATED", {
         slot, name: sound.name ?? "", size: sound.size ?? 0, version: sound.version ?? "",
       });
-      response.status(201).json({ ok: true, sound: channelSoundSummary(sound) });
+      response.status(201).json({ ok: true, sound: channelSoundSummary(sound, await options.channelSoundStore.defaultLanguage()) });
     } catch (error: unknown) {
       sendChannelSoundError(response, error);
     }
@@ -200,7 +215,10 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
       if (!options.channelSoundStore) throw new ChannelSoundStoreError("SOUND_STORAGE_UNAVAILABLE", "Sound storage is unavailable.");
       await options.channelSoundStore.remove(slot);
       options.service.database.addAudit("ADMIN_CHANNEL_SOUND_RESET", { slot });
-      response.json({ ok: true, sound: channelSoundSummary(await options.channelSoundStore.info(slot)) });
+      response.json({
+        ok: true,
+        sound: channelSoundSummary(await options.channelSoundStore.info(slot), await options.channelSoundStore.defaultLanguage()),
+      });
     } catch (error: unknown) {
       sendChannelSoundError(response, error);
     }
@@ -922,15 +940,6 @@ function logLevelName(level: unknown): string {
   if (level === 50) return "ERROR";
   if (level === 60) return "FATAL";
   return typeof level === "string" ? level.toUpperCase() : "INFO";
-}
-
-function channelSoundSummary(sound: ChannelSoundInfo): ChannelSoundSummary {
-  return {
-    ...sound,
-    url: sound.custom && sound.version
-      ? channelSoundPublicUrl(sound.slot, sound.version)
-      : CHANNEL_SOUND_DEFAULT_URLS[sound.slot],
-  };
 }
 
 /** The file name is display-only; the store strips paths and control characters. */

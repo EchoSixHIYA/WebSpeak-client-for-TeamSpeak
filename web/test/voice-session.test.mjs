@@ -463,6 +463,21 @@ test("custom channel prompts override the bundled defaults per slot", async () =
   assert.equal(Object.keys(manifest).length, 1);
 });
 
+test("channel prompt manifest can select the bundled English defaults", async () => {
+  const manifest = await loadChannelSoundManifest(async () => new Response(JSON.stringify({
+    defaultLanguage: "en",
+    sounds: {
+      "channel-enter": { url: "/sounds/ts3-en/channel-enter.wav" },
+      "channel-exit": { url: "/sounds/ts3-en/channel-exit.wav" },
+      "channel-disconnect": { url: "https://evil.example/disconnect.wav" },
+    },
+  }), { status: 200, headers: { "content-type": "application/json" } }));
+  assert.equal(channelSoundUrlFor("channel-enter", manifest), "/sounds/ts3-en/channel-enter.wav");
+  assert.equal(channelSoundUrlFor("channel-exit", manifest), "/sounds/ts3-en/channel-exit.wav");
+  assert.equal(channelSoundUrlFor("channel-disconnect", manifest), "/sounds/ts3-zh/channel-disconnect.wav");
+  assert.equal(Object.keys(manifest).length, 2);
+});
+
 test("channel prompt manifest failures keep every default", async () => {
   assert.deepEqual(await loadChannelSoundManifest(async () => new Response("", { status: 503 })), {});
   assert.deepEqual(await loadChannelSoundManifest(async () => { throw new Error("offline"); }), {});

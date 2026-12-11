@@ -82,6 +82,7 @@ const skinStore = object({
   repository: text, appVersion: text, fetchedAt: number,
   entries: array(object({ id: text, repository: text, metadata: nullable(storeMetadata), revision: text, compatible: boolean, error: nullable(text) })),
 });
+const channelSoundLanguage = choice("zh", "en");
 const channelSound = object({
   slot: choice("channel-enter", "channel-exit", "channel-disconnect"),
   custom: boolean,
@@ -92,7 +93,8 @@ const channelSound = object({
   updatedAt: optional(text),
   version: optional(text),
 });
-const channelSounds = object({ sounds: array(channelSound) });
+const channelSounds = object({ sounds: array(channelSound), defaultLanguage: channelSoundLanguage });
+const savedChannelSoundLanguage = object({ ok: choice(true), defaultLanguage: channelSoundLanguage });
 const tsAdminSettings = object({
   configurationRevision: text,
   fixedMode: boolean, enabled: boolean, queryPort: number, username: text,
@@ -184,6 +186,7 @@ export const adminResponses = {
   skinStore,
   channelSounds,
   savedChannelSound: object({ ok: choice(true), sound: channelSound }),
+  savedChannelSoundLanguage,
   tsAdminSettings,
   savedTsAdminSettings,
   tsAdminOverview,

@@ -18,7 +18,10 @@ import type { ConfiguredAccelerationRelay } from "./acceleration-relay.js";
 import { parseDelegatedVoiceSession, createVoiceGatewayAuthHeaders, type DelegatedVoiceSession } from "./voice-gateway-auth.js";
 import type { SkinRegistry } from "../admin/skin-registry.js";
 import type { ChannelSoundStore } from "../admin/channel-sound-store.js";
-import { channelSoundPublicUrl, isChannelSoundSlot } from "../shared/channel-sounds.js";
+import {
+  CHANNEL_SOUND_SLOTS, channelSoundDefaultUrl, channelSoundSummary, isChannelSoundSlot,
+  type ChannelSoundLanguage,
+} from "../shared/channel-sounds.js";
 import { resolveVisitorTotal } from "./visitor-count.js";
 import type { PluginRegistry } from "../plugins/registry.js";
 import { PluginRuntime } from "../plugins/runtime.js";
@@ -171,20 +174,26 @@ export function createWebServer(options: WebServerOptions): WebServer {
     response.send(preview.bytes);
   });
 
-  // Only uploaded slots are listed. The client keeps its bundled prompt for
-  // every absent slot, so resetting an upload takes effect on the next connect.
+  // All three URLs are published so a client follows the instance language
+  // without having to know which bundled pack is active. Uploaded slots win.
   app.get("/api/channel-sounds", async (_request, response) => {
     response.setHeader("Cache-Control", "no-store");
+    let defaultLanguage: ChannelSoundLanguage = "zh";
     let sounds: Record<string, { url: string }> = {};
     try {
       const stored = await options.channelSoundStore?.list() ?? [];
-      sounds = Object.fromEntries(stored
-        .filter(sound => sound.custom && sound.version)
-        .map(sound => [sound.slot, { url: channelSoundPublicUrl(sound.slot, sound.version!) }]));
+      if (options.channelSoundStore) defaultLanguage = await options.channelSoundStore.defaultLanguage();
+      const bySlot = new Map(stored.map(sound => [sound.slot, sound]));
+      sounds = Object.fromEntries(CHANNEL_SOUND_SLOTS.map(slot => {
+        const sound = bySlot.get(slot) ?? { slot, custom: false as const };
+        return [slot, { url: channelSoundSummary(sound, defaultLanguage).url }];
+      }));
     } catch (error: unknown) {
       logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Channel sound manifest could not be read");
+      defaultLanguage = "zh";
+      sounds = Object.fromEntries(CHANNEL_SOUND_SLOTS.map(slot => [slot, { url: channelSoundDefaultUrl("zh", slot) }]));
     }
-    response.json({ sounds });
+    response.json({ defaultLanguage, sounds });
   });
 
   app.get("/api/channel-sounds/:slot", async (request, response) => {

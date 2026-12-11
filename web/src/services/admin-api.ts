@@ -2,6 +2,7 @@ import { adminResponses, type AdminResponseReader } from "../../../src/shared/ad
 import type { AdminSettingsInput, ManagedInviteInput, TsAdminSettingsInput, TsAdminActionRequest } from "../../../src/shared/admin-inputs.js";
 import type { SkinStoreInstallInput } from "../../../src/shared/skin-store.js";
 import type { UpdateApplyInput } from "../../../src/shared/update.js";
+import type { ChannelSoundLanguage } from "../../../src/shared/channel-sounds.js";
 import { pluginResponses, type PluginPackage, type PluginSettingsInput } from "../../../src/shared/plugins.js";
 
 export class AdminApiError extends Error {
@@ -150,6 +151,7 @@ export function createAdminApi(options: AdminApiOptions) {
       });
     },
     resetChannelSound: (slot: string, signal?: AbortSignal) => request(`/sounds/${encodeURIComponent(slot)}`, adminResponses.savedChannelSound, "DELETE", {}, true, signal),
+    setChannelSoundLanguage: (language: ChannelSoundLanguage, signal?: AbortSignal) => request("/sounds/language", adminResponses.savedChannelSoundLanguage, "PUT", { language }, true, signal),
     skinStore: (refresh = false, signal?: AbortSignal) => request(refresh ? "/skin-store/refresh" : "/skin-store", adminResponses.skinStore, refresh ? "POST" : "GET", refresh ? {} : undefined, true, signal),
     installStoreSkin: (body: SkinStoreInstallInput, signal?: AbortSignal) => request("/skin-store/install", adminResponses.uploadedSkin, "POST", body, true, signal),
     setDefaultSkin: (id: string, signal?: AbortSignal) => request("/skins/default", adminResponses.defaultSkin, "PUT", { id }, true, signal),

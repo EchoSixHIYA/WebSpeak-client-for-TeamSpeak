@@ -27,6 +27,7 @@ const eventLabels: Record<string, AdminTranslationKey> = {
   ADMIN_SKIN_INSTALLED: "skinInstalledEvent", ADMIN_SKIN_REMOVED: "skinRemovedEvent",
   ADMIN_SKIN_ENABLED: "skinEnabledEvent", ADMIN_SKIN_DISABLED: "skinDisabledEvent",
   ADMIN_CHANNEL_SOUND_UPDATED: "channelSoundUpdatedEvent", ADMIN_CHANNEL_SOUND_RESET: "channelSoundResetEvent",
+  ADMIN_CHANNEL_SOUND_LANGUAGE_UPDATED: "channelSoundLanguageUpdatedEvent",
   INVITE_CREATED: "inviteCreatedEvent", INVITE_REVOKED: "inviteRevokedEvent", INVITE_CONSUMED: "inviteConsumedEvent",
   ADMIN_UPDATE_STARTED: "updateStartedEvent",
   TS_ADMIN_SETTINGS_UPDATED: "tsAdminSaved",
@@ -70,7 +71,8 @@ const errorLabels: Record<string, AdminTranslationKey> = {
   UPDATE_NOT_SUPPORTED: "updateErrorGeneric", UPDATE_RELEASE_UNAVAILABLE: "updateErrorGeneric", UPDATE_ASSET_UNAVAILABLE: "updateErrorGeneric",
   UPDATE_CONFIRMATION_REQUIRED: "updateErrorGeneric", UPDATE_VERSION_INVALID: "updateErrorGeneric", UPDATE_VERSION_NOT_NEWER: "updateErrorGeneric",
   UPDATE_VERSION_NOT_FOUND: "updateErrorGeneric", UPDATE_RUNNER_MISSING: "updateErrorGeneric", UPDATE_RUNNER_FAILED: "updateErrorGeneric",
-  SOUND_SLOT_INVALID: "soundsSlotInvalid", SOUND_EMPTY: "soundsEmptyFile", SOUND_TOO_LARGE: "soundsTooLarge",
+  SOUND_SLOT_INVALID: "soundsSlotInvalid", SOUND_LANGUAGE_INVALID: "soundsLanguageInvalid",
+  SOUND_EMPTY: "soundsEmptyFile", SOUND_TOO_LARGE: "soundsTooLarge",
   SOUND_TYPE_UNSUPPORTED: "soundsUnsupported", SOUND_TOO_LONG: "soundsTooLong",
   SOUND_STORAGE_UNAVAILABLE: "soundsStorageUnavailable", SOUND_NOT_FOUND: "soundsNotFound",
 };

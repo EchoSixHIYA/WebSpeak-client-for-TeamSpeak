@@ -3,10 +3,11 @@ import type { copy } from "../i18n/admin.js";
 import { AdminApiError, isAdminRequestCancelled, type AdminApi } from "../services/admin-api.js";
 import { createAdminRequests } from "../services/admin-requests.js";
 import {
-  CHANNEL_SOUND_DEFAULT_URLS,
   CHANNEL_SOUND_MAX_BYTES,
   CHANNEL_SOUND_MAX_SECONDS,
   CHANNEL_SOUND_SLOTS,
+  channelSoundDefaultUrl,
+  type ChannelSoundLanguage,
   type ChannelSoundSlot,
   type ChannelSoundSummary,
 } from "../../../src/shared/channel-sounds.js";
@@ -60,10 +61,12 @@ function isSupportedFile(file: File): boolean {
 export function useAdminSounds(options: Options) {
   const requests = createAdminRequests();
   const sounds = ref<ChannelSoundSummary[]>([]);
+  const defaultLanguage = ref<ChannelSoundLanguage>("zh");
   const loading = ref(false);
   const loaded = ref(false);
   const loadError = ref("");
   const notice = ref("");
+  const languageBusy = ref(false);
   const busy = reactive(emptyBusy());
   const errors = reactive(emptyErrors());
   /** Invalidates work that was still validating a local file when the page left. */
@@ -73,12 +76,14 @@ export function useAdminSounds(options: Options) {
     pageGeneration++;
     requests.reset();
     loading.value = false;
+    languageBusy.value = false;
     for (const slot of CHANNEL_SOUND_SLOTS) busy[slot] = false;
   }
 
   function reset() {
     cancelRequests();
     sounds.value = [];
+    defaultLanguage.value = "zh";
     loaded.value = false;
     loadError.value = "";
     notice.value = "";
@@ -98,10 +103,10 @@ export function useAdminSounds(options: Options) {
     sounds.value = next.sort((left, right) => (SLOT_ORDER.get(left.slot) ?? 99) - (SLOT_ORDER.get(right.slot) ?? 99));
   }
 
-  function normalize(list: ChannelSoundSummary[]): ChannelSoundSummary[] {
+  function normalize(list: ChannelSoundSummary[], language: ChannelSoundLanguage): ChannelSoundSummary[] {
     const bySlot = new Map(list.map(sound => [sound.slot, sound]));
     return CHANNEL_SOUND_SLOTS.map(slot => bySlot.get(slot) ?? {
-      slot, custom: false, url: CHANNEL_SOUND_DEFAULT_URLS[slot],
+      slot, custom: false, url: channelSoundDefaultUrl(language, slot),
     });
   }
 
@@ -113,12 +118,35 @@ export function useAdminSounds(options: Options) {
     try {
       const result = await options.api.channelSounds(request.signal);
       if (!request.isCurrent()) return;
-      sounds.value = normalize(result.sounds);
+      defaultLanguage.value = result.defaultLanguage;
+      sounds.value = normalize(result.sounds, result.defaultLanguage);
       loaded.value = true;
     } catch (error) {
       if (request.isCurrent() && !isAdminRequestCancelled(error)) loadError.value = failure(error, "soundsLoadFailed");
     } finally {
       if (request.isCurrent()) loading.value = false;
+      request.finish();
+    }
+  }
+
+  async function setLanguage(language: ChannelSoundLanguage): Promise<void> {
+    if (languageBusy.value || language === defaultLanguage.value) return;
+    const request = requests.begin("language");
+    languageBusy.value = true;
+    loadError.value = "";
+    notice.value = "";
+    try {
+      const result = await options.api.setChannelSoundLanguage(language, request.signal);
+      if (!request.isCurrent()) return;
+      defaultLanguage.value = result.defaultLanguage;
+      sounds.value = sounds.value.map(sound => sound.custom
+        ? sound
+        : { ...sound, url: channelSoundDefaultUrl(result.defaultLanguage, sound.slot) });
+      notice.value = options.tr("soundsLanguageSaved");
+    } catch (error) {
+      if (request.isCurrent() && !isAdminRequestCancelled(error)) loadError.value = failure(error, "soundsLanguageSaveFailed");
+    } finally {
+      if (request.isCurrent()) languageBusy.value = false;
       request.finish();
     }
   }
@@ -174,12 +202,16 @@ export function useAdminSounds(options: Options) {
     }
   }
 
-  return { sounds, loading, loaded, loadError, notice, busy, errors, load, upload, resetSlot, cancelRequests, reset };
+  return {
+    sounds, defaultLanguage, loading, loaded, loadError, notice, languageBusy,
+    busy, errors, load, setLanguage, upload, resetSlot, cancelRequests, reset,
+  };
 }
 
 function mapError(code: string): TranslationKey {
   const labels: Record<string, TranslationKey> = {
     SOUND_SLOT_INVALID: "soundsSlotInvalid",
+    SOUND_LANGUAGE_INVALID: "soundsLanguageInvalid",
     SOUND_EMPTY: "soundsEmptyFile",
     SOUND_TOO_LARGE: "soundsTooLarge",
     SOUND_TYPE_UNSUPPORTED: "soundsUnsupported",

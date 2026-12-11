@@ -30,7 +30,7 @@ async function availablePort(): Promise<number> {
   return address.port;
 }
 
-test("public channel sound routes expose only uploaded slots with safe caching", async (t: TestContext) => {
+test("public channel sound routes expose the selected language and safe caching", async (t: TestContext) => {
   const directory = await mkdtemp(path.join(tmpdir(), "webspeak-sound-routes-"));
   const port = await availablePort(), origin = `http://127.0.0.1:${port}`;
   const store = new ChannelSoundStore(path.join(directory, "sounds"));
@@ -49,15 +49,38 @@ test("public channel sound routes expose only uploaded slots with safe caching",
   const empty = await fetch(`${origin}/api/channel-sounds`);
   assert.equal(empty.status, 200);
   assert.equal(empty.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await empty.json(), { sounds: {} });
+  assert.deepEqual(await empty.json(), {
+    defaultLanguage: "zh",
+    sounds: {
+      "channel-enter": { url: "/sounds/ts3-zh/channel-enter.wav" },
+      "channel-exit": { url: "/sounds/ts3-zh/channel-exit.wav" },
+      "channel-disconnect": { url: "/sounds/ts3-zh/channel-disconnect.wav" },
+    },
+  });
+
+  await store.setDefaultLanguage("en");
+  const english = await (await fetch(`${origin}/api/channel-sounds`)).json() as {
+    defaultLanguage: string; sounds: Record<string, { url: string }>;
+  };
+  assert.equal(english.defaultLanguage, "en");
+  assert.equal(english.sounds["channel-exit"].url, "/sounds/ts3-en/channel-exit.wav");
 
   assert.equal((await fetch(`${origin}/api/channel-sounds/channel-enter`)).status, 404);
   assert.equal((await fetch(`${origin}/api/channel-sounds/%2e%2e%2f%2e%2e%2fetc%2fpasswd`)).status, 404);
 
   const saved = await store.save("channel-enter", wav(1), "enter.wav");
   assert.ok(saved.version);
-  const manifest = await (await fetch(`${origin}/api/channel-sounds`)).json() as { sounds: Record<string, { url: string }> };
-  assert.deepEqual(manifest, { sounds: { "channel-enter": { url: `/api/channel-sounds/channel-enter?v=${saved.version}` } } });
+  const manifest = await (await fetch(`${origin}/api/channel-sounds`)).json() as {
+    defaultLanguage: string; sounds: Record<string, { url: string }>;
+  };
+  assert.deepEqual(manifest, {
+    defaultLanguage: "en",
+    sounds: {
+      "channel-enter": { url: `/api/channel-sounds/channel-enter?v=${saved.version}` },
+      "channel-exit": { url: "/sounds/ts3-en/channel-exit.wav" },
+      "channel-disconnect": { url: "/sounds/ts3-en/channel-disconnect.wav" },
+    },
+  });
 
   const audio = await fetch(`${origin}${manifest.sounds["channel-enter"].url}`);
   assert.equal(audio.status, 200);

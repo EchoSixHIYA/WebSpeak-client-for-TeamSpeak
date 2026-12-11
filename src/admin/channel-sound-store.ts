@@ -5,13 +5,16 @@ import {
   CHANNEL_SOUND_MAX_BYTES,
   CHANNEL_SOUND_MAX_SECONDS,
   CHANNEL_SOUND_SLOTS,
+  isChannelSoundLanguage,
   isChannelSoundSlot,
   type ChannelSoundInfo,
+  type ChannelSoundLanguage,
   type ChannelSoundSlot,
 } from "../shared/channel-sounds.js";
 
 export type ChannelSoundStoreErrorCode =
   | "SOUND_SLOT_INVALID"
+  | "SOUND_LANGUAGE_INVALID"
   | "SOUND_EMPTY"
   | "SOUND_TOO_LARGE"
   | "SOUND_TYPE_UNSUPPORTED"
@@ -34,6 +37,11 @@ interface StoredSoundMetadata {
   size: number;
   sha256: string;
   updatedAt: string;
+}
+
+interface StoredSoundConfig {
+  schemaVersion: 1;
+  defaultLanguage: ChannelSoundLanguage;
 }
 
 interface AudioFormat {
@@ -60,6 +68,7 @@ const MIME_BY_EXTENSION = new Map(AUDIO_FORMATS.map(format => [format.extension,
 const AUDIO_FILE = /^(channel-enter|channel-exit|channel-disconnect)\.(wav|mp3|ogg|m4a|flac)$/;
 const VERSION = /^[a-f0-9]{64}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONFIG_FILE = "config.json";
 
 const fail = (code: ChannelSoundStoreErrorCode, message?: string): never => {
   throw new ChannelSoundStoreError(code, message);
@@ -142,6 +151,10 @@ export class ChannelSoundStore {
     return path.join(this.directory, `${slot}.json`);
   }
 
+  private configPath(): string {
+    return path.join(this.directory, CONFIG_FILE);
+  }
+
   private mutate<T>(run: () => Promise<T>): Promise<T> {
     const next = this.mutation.then(run, run);
     this.mutation = next.catch(() => undefined);
@@ -164,6 +177,35 @@ export class ChannelSoundStore {
     } catch {
       return null;
     }
+  }
+
+  async defaultLanguage(): Promise<ChannelSoundLanguage> {
+    try {
+      const parsed: unknown = JSON.parse(await readFile(this.configPath(), "utf8"));
+      if (isRecord(parsed) && parsed.schemaVersion === 1 && isChannelSoundLanguage(parsed.defaultLanguage)) {
+        return parsed.defaultLanguage;
+      }
+    } catch {
+      // Missing or damaged configuration keeps the bundled Chinese default.
+    }
+    return "zh";
+  }
+
+  async setDefaultLanguage(language: ChannelSoundLanguage): Promise<ChannelSoundLanguage> {
+    if (!isChannelSoundLanguage(language)) return fail("SOUND_LANGUAGE_INVALID");
+    return this.mutate(async () => {
+      const temporary = path.join(this.directory, `.config-${randomUUID()}.json.tmp`);
+      const config: StoredSoundConfig = { schemaVersion: 1, defaultLanguage: language };
+      try {
+        await mkdir(this.directory, { recursive: true });
+        await writeFile(temporary, JSON.stringify(config), { mode: 0o600 });
+        await rename(temporary, this.configPath());
+      } catch {
+        await removeIfPresent(temporary);
+        fail("SOUND_STORAGE_UNAVAILABLE", "The sound language could not be stored.");
+      }
+      return language;
+    });
   }
 
   async info(slot: ChannelSoundSlot): Promise<ChannelSoundInfo> {

@@ -70,6 +70,22 @@ test("uploads, reads, replaces and resets a prompt", async () => {
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test("default language persists and invalid configuration falls back", async () => {
+  const dir = await directory();
+  try {
+    const store = new ChannelSoundStore(dir);
+    assert.equal(await store.defaultLanguage(), "zh");
+    assert.equal(await store.setDefaultLanguage("en"), "en");
+    assert.equal(await store.defaultLanguage(), "en");
+    assert.equal(await new ChannelSoundStore(dir).defaultLanguage(), "en");
+
+    await writeFile(path.join(dir, "config.json"), "{not json", "utf8");
+    assert.equal(await store.defaultLanguage(), "zh");
+    await assert.rejects(store.setDefaultLanguage("fr" as never),
+      error => error instanceof ChannelSoundStoreError && error.code === "SOUND_LANGUAGE_INVALID");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test("rejects invalid uploads before touching storage", async () => {
   const dir = await directory();
   try {

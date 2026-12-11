@@ -12,6 +12,29 @@
       <span>{{ tr("soundsFormatHint") }} {{ tr("soundsUploadHint") }}</span>
     </div>
 
+    <div v-if="loaded" class="sound-language settings-card">
+      <div class="sound-language-copy">
+        <span class="sound-card-icon"><Icon name="volume" :size="20" /></span>
+        <div>
+          <h3>{{ tr("soundsLanguage") }}</h3>
+          <p>{{ tr("soundsLanguageHint") }}</p>
+        </div>
+      </div>
+      <div class="sound-language-options" role="group" :aria-label="tr('soundsLanguage')">
+        <span v-if="languageBusy" class="spinner small"></span>
+        <button
+          v-for="language in LANGUAGES"
+          :key="language.id"
+          class="sound-language-option"
+          :class="{ active: defaultLanguage === language.id }"
+          type="button"
+          :aria-pressed="defaultLanguage === language.id"
+          :disabled="languageBusy || loading"
+          @click="selectLanguage(language.id)"
+        >{{ tr(language.label) }}</button>
+      </div>
+    </div>
+
     <div v-if="loadError" class="alert error" role="alert">{{ loadError }}</div>
     <div v-if="notice" class="alert success" role="status">{{ notice }}</div>
 
@@ -63,7 +86,7 @@
           <button
             class="secondary-button"
             type="button"
-            :disabled="busy[slot.id]"
+            :disabled="busy[slot.id] || languageBusy"
             @click="chooseFile(slot.id)"
           >
             <span v-if="busy[slot.id]" class="spinner small"></span>
@@ -74,7 +97,7 @@
             v-if="soundFor(slot.id)?.custom"
             class="secondary-button"
             type="button"
-            :disabled="busy[slot.id]"
+            :disabled="busy[slot.id] || languageBusy"
             @click="restore(slot.id)"
           >
             <Icon name="refresh" :size="16" />
@@ -115,7 +138,12 @@ const SLOTS = [
   { id: "channel-disconnect", title: "soundsDisconnectTitle", lead: "soundsDisconnectLead", icon: "volume-off" },
 ] as const satisfies readonly { id: ChannelSoundSlot; title: "soundsEnterTitle" | "soundsExitTitle" | "soundsDisconnectTitle"; lead: "soundsEnterLead" | "soundsExitLead" | "soundsDisconnectLead"; icon: string }[];
 
-const { sounds, loading, loaded, loadError, notice, busy, errors, upload, resetSlot } = props.model;
+const LANGUAGES = [
+  { id: "zh", label: "soundsLanguageZh" },
+  { id: "en", label: "soundsLanguageEn" },
+] as const;
+
+const { sounds, defaultLanguage, loading, loaded, loadError, notice, languageBusy, busy, errors, setLanguage, upload, resetSlot } = props.model;
 const { tr, formatDate } = props.i18n;
 const fileInput = ref<HTMLInputElement | null>(null);
 const pendingSlot = ref<ChannelSoundSlot | null>(null);
@@ -130,9 +158,13 @@ function formatSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 function chooseFile(slot: ChannelSoundSlot): void {
-  if (busy[slot]) return;
+  if (busy[slot] || languageBusy.value) return;
   pendingSlot.value = slot;
   fileInput.value?.click();
+}
+function selectLanguage(language: (typeof LANGUAGES)[number]["id"]): void {
+  if (languageBusy.value || language === defaultLanguage.value) return;
+  void setLanguage(language);
 }
 async function onFileChanged(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
@@ -143,7 +175,7 @@ async function onFileChanged(event: Event): Promise<void> {
   if (file && slot) await upload(slot, file);
 }
 function restore(slot: ChannelSoundSlot): void {
-  if (busy[slot] || !window.confirm(tr("soundsResetConfirm"))) return;
+  if (busy[slot] || languageBusy.value || !window.confirm(tr("soundsResetConfirm"))) return;
   void resetSlot(slot);
 }
 </script>
