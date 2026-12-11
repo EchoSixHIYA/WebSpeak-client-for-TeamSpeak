@@ -701,6 +701,16 @@
   opacity: .5;
   cursor: default;
 }
+/* The host's left-hand active bar (plugin-overlay.css) is sized for the vertical
+   44px rail: left:-10px drops it into the neighbouring button once Classic puts the
+   same element in a horizontal toolbar of 24x22 buttons, where it covers a corner of
+   the app to its left. Classic already marks the active app with a blue fill and a
+   #9db8d8 border, so the bar is redundant here. */
+:root .ts-toolbar [data-ws-part="voice.plugin-rail.app"]::before,
+:root .ts-toolbar .ws-plugin-rail-app::before {
+  content: none;
+  display: none;
+}
 :root .ts-toolbar .ws-plugin-rail-mark {
   display: inline-flex;
   align-items: center;

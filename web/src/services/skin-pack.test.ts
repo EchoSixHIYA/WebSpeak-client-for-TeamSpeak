@@ -918,7 +918,7 @@ test("the bundled Classic package is reproducible and declares its plugin panel 
   const archive = await readFile(new URL("../../../docs/examples/ts3-classic-console.wskin", import.meta.url));
   const bundledArchive = await readFile(new URL("../../public/skins/ts3-classic-console.wskin", import.meta.url));
   assert.deepEqual(archive, bundledArchive, "the downloadable example and bundled skin stay in sync");
-  assert.equal(createHash("sha256").update(archive).digest("hex"), "e42ce7e66bf04cf8725173a090c15140d65b63dee929cea3478040a327b470e2");
+  assert.equal(createHash("sha256").update(archive).digest("hex"), "e2b9d5e8d5802648ace2fd230ff3200b3ed837fd8afabb15fc4b13c4430b7785");
   const entries = unzipSync(new Uint8Array(archive));
   assert.deepEqual(Object.keys(entries), ["manifest.json", "skin.css", "content.json", "components.json", "chrome.json"]);
   for (const name of Object.keys(entries)) {
