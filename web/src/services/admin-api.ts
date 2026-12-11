@@ -135,6 +135,21 @@ export function createAdminApi(options: AdminApiOptions) {
     logs: (signal?: AbortSignal) => request("/logs?limit=100", adminResponses.logs, "GET", undefined, true, signal),
     audit: (signal?: AbortSignal) => request("/audit?limit=50", adminResponses.audit, "GET", undefined, true, signal),
     skins: (signal?: AbortSignal) => request("/skins", adminResponses.skins, "GET", undefined, true, signal),
+    channelSounds: (signal?: AbortSignal) => request("/sounds", adminResponses.channelSounds, "GET", undefined, true, signal),
+    uploadChannelSound(slot: string, file: File, signal?: AbortSignal) {
+      return execute(signal, async context => {
+        const response = await transport(context, `/sounds/${encodeURIComponent(slot)}`, {
+          method: "PUT",
+          headers: {
+            "content-type": "application/octet-stream",
+            "x-sound-name": encodeURIComponent(file.name),
+          },
+          body: file,
+        });
+        return (await decode(response, adminResponses.savedChannelSound)).sound;
+      });
+    },
+    resetChannelSound: (slot: string, signal?: AbortSignal) => request(`/sounds/${encodeURIComponent(slot)}`, adminResponses.savedChannelSound, "DELETE", {}, true, signal),
     skinStore: (refresh = false, signal?: AbortSignal) => request(refresh ? "/skin-store/refresh" : "/skin-store", adminResponses.skinStore, refresh ? "POST" : "GET", refresh ? {} : undefined, true, signal),
     installStoreSkin: (body: SkinStoreInstallInput, signal?: AbortSignal) => request("/skin-store/install", adminResponses.uploadedSkin, "POST", body, true, signal),
     setDefaultSkin: (id: string, signal?: AbortSignal) => request("/skins/default", adminResponses.defaultSkin, "PUT", { id }, true, signal),

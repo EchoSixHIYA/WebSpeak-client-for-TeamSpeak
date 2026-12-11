@@ -1,12 +1,14 @@
 import { adminOrganizationCopy } from "./admin-organization.js";
 import { tsAdminCopy } from "./ts-admin.js";
 import { skinStoreCopy } from "./skin-store.js";
+import { adminSoundsCopy } from "./admin-sounds.js";
 
 export const copy = {
   zh: {
     ...tsAdminCopy.zh,
     ...adminOrganizationCopy.zh,
     ...skinStoreCopy.zh,
+    ...adminSoundsCopy.zh,
     uptimeText: "已运行 {{hours}} 小时 {{minutes}} 分钟",
     ageSeconds: "{{seconds}} 秒",
     ageMinutes: "{{minutes}} 分钟",
@@ -390,6 +392,7 @@ export const copy = {
     ...tsAdminCopy.en,
     ...adminOrganizationCopy.en,
   ...skinStoreCopy.en,
+    ...adminSoundsCopy.en,
     uptimeText: "Up {{hours}}h {{minutes}}m",
     ageSeconds: "{{seconds}}s",
     ageMinutes: "{{minutes}}m",
@@ -1153,6 +1156,7 @@ export const germanCopy = {
   ...tsAdminCopy.de,
     ...adminOrganizationCopy.de,
   ...skinStoreCopy.de,
+  ...adminSoundsCopy.de,
 } as const satisfies Record<AdminTranslationKey, string>;
 
 export const russianCopy = {
@@ -1537,6 +1541,7 @@ export const russianCopy = {
   ...tsAdminCopy.ru,
     ...adminOrganizationCopy.ru,
   ...skinStoreCopy.ru,
+  ...adminSoundsCopy.ru,
 } as const satisfies Record<AdminTranslationKey, string>;
 
 export const japaneseCopy = {
@@ -1921,6 +1926,7 @@ export const japaneseCopy = {
   ...tsAdminCopy.ja,
     ...adminOrganizationCopy.ja,
   ...skinStoreCopy.ja,
+  ...adminSoundsCopy.ja,
 } as const satisfies Record<AdminTranslationKey, string>;
 
 export type AdminTranslationKey = keyof typeof copy.zh;

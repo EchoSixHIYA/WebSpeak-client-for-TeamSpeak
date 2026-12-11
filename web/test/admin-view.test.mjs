@@ -49,6 +49,11 @@ const defaults = path => ({
   "/update": { currentVersion: "test", deployment: { mode: "source", platform: "test", architecture: "test", applyAllowed: false, reasonCode: "DEPLOYMENT_SOURCE", upgradePath: "source" }, task: null },
   "/logs?limit=100": { available: false, entries: [], sessions: [] }, "/audit?limit=50": { events: [] },
   "/skins": { skins: [], defaultSkinId: "builtin.light" },
+  "/sounds": { sounds: [
+    { slot: "channel-enter", custom: false, url: "/sounds/ts3-zh/channel-enter.wav" },
+    { slot: "channel-exit", custom: false, url: "/sounds/ts3-zh/channel-exit.wav" },
+    { slot: "channel-disconnect", custom: false, url: "/sounds/ts3-zh/channel-disconnect.wav" },
+  ] },
   "/ts-admin/settings": tsSettings(), "/ts-admin/overview": tsOverview(),
 })[path];
 
@@ -625,6 +630,20 @@ test("leaving TS management discards a late response and logout clears saved cre
   assert.equal(model.form.apiKey, ""); assert.equal(model.form.password, ""); assert.equal(model.settings.hasApiKey, false);
 });
 
+test("prompt sounds load three slots and reset through the admin API", async () => {
+  await mount("/admin/sounds");
+  const model = reactive(state.adminSounds);
+  assert.deepEqual(model.sounds.map(sound => sound.slot), ["channel-enter", "channel-exit", "channel-disconnect"]);
+  let resets = 0;
+  handler = (path, init) => path === "/sounds/channel-enter" && init.method === "DELETE"
+    ? (++resets, Promise.resolve(json({ ok: true, sound: { slot: "channel-enter", custom: false, url: "/sounds/ts3-zh/channel-enter.wav" } })))
+    : Promise.resolve(json(defaults(path)));
+  await model.resetSlot("channel-enter");
+  assert.equal(resets, 1);
+  assert.equal(model.sounds.find(sound => sound.slot === "channel-enter").custom, false);
+  assert.ok(model.notice);
+});
+
 test("TS administration actually renders transport forms, operations and all five translations", async () => {
   const { createSSRApp } = await import("vue");
   const { renderToString } = await import("vue/server-renderer");
@@ -683,13 +702,13 @@ test("WebSpeak routes work in open and fixed modes without any TS management req
       return Promise.resolve(json(path === "/server" ? init.method === "PUT" ? { ok: true, settings: settings({ accessMode }) } : settings({ accessMode }) : defaults(path)));
     };
     await mount("/admin");
-    for (const route of ["/admin/server", "/admin/operations", "/admin/skins", "/admin"]) {
+    for (const route of ["/admin/server", "/admin/operations", "/admin/skins", "/admin/sounds", "/admin"]) {
       await router.push(route); await nextTurn();
     }
     serverModel.serverForm.siteName = "Saved without Query";
     await serverModel.saveServerSettings();
     assert.equal(state.errorMessage, "");
-    assert.ok(paths.includes("/sessions")); assert.ok(paths.includes("/skins"));
+    assert.ok(paths.includes("/sessions")); assert.ok(paths.includes("/skins")); assert.ok(paths.includes("/sounds"));
     app.unmount(); app = null;
   }
 });

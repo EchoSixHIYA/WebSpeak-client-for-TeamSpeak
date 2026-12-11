@@ -8,6 +8,11 @@ import { TeamSpeakProbeError } from "../server/teamspeak-probe.js";
 import type { AdminSessionSummary } from "../server/voice-bridge.js";
 import { SkinRegistry, SkinRegistryError } from "./skin-registry.js";
 import { SkinStore } from "./skin-store.js";
+import { ChannelSoundStore, ChannelSoundStoreError } from "./channel-sound-store.js";
+import {
+  CHANNEL_SOUND_DEFAULT_URLS, CHANNEL_SOUND_SLOTS, channelSoundPublicUrl, isChannelSoundSlot,
+  type ChannelSoundInfo, type ChannelSoundSummary,
+} from "../shared/channel-sounds.js";
 import { createPluginAdminRouter } from "../plugins/admin-router.js";
 import type { PluginRegistry } from "../plugins/registry.js";
 import type { PluginStore } from "../plugins/store.js";
@@ -43,6 +48,7 @@ export interface AdminRouterOptions {
   logFile?: string;
   skinRegistry?: SkinRegistry;
   skinStore?: SkinStore;
+  channelSoundStore?: ChannelSoundStore;
   pluginRegistry?: PluginRegistry;
   pluginStore?: PluginStore;
   pluginRuntime?: PluginRuntime;
@@ -158,6 +164,46 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
 
   router.get("/server", (_request, response) => {
     response.json(options.service.getAdminSettings());
+  });
+
+  router.get("/sounds", async (_request, response) => {
+    try {
+      const sounds = options.channelSoundStore
+        ? await options.channelSoundStore.list()
+        : CHANNEL_SOUND_SLOTS.map(slot => ({ slot, custom: false as const }));
+      response.json({ sounds: sounds.map(channelSoundSummary) });
+    } catch (error: unknown) {
+      sendChannelSoundError(response, error);
+    }
+  });
+
+  router.put("/sounds/:slot", requireSameOriginBinary, requireCsrf(options.sessions), expressRaw({ type: "application/octet-stream", limit: "3mb" }), async (request, response) => {
+    try {
+      const slot = request.params.slot;
+      if (!isChannelSoundSlot(slot)) throw new ChannelSoundStoreError("SOUND_SLOT_INVALID", "Unknown channel sound slot.");
+      if (!options.channelSoundStore) throw new ChannelSoundStoreError("SOUND_STORAGE_UNAVAILABLE", "Sound storage is unavailable.");
+      if (!Buffer.isBuffer(request.body)) throw new ChannelSoundStoreError("SOUND_EMPTY", "The uploaded sound is empty.");
+      const sound = await options.channelSoundStore.save(slot, request.body, readSoundFilename(request.header("x-sound-name")));
+      options.service.database.addAudit("ADMIN_CHANNEL_SOUND_UPDATED", {
+        slot, name: sound.name ?? "", size: sound.size ?? 0, version: sound.version ?? "",
+      });
+      response.status(201).json({ ok: true, sound: channelSoundSummary(sound) });
+    } catch (error: unknown) {
+      sendChannelSoundError(response, error);
+    }
+  });
+
+  router.delete("/sounds/:slot", requireSameOrigin, requireCsrf(options.sessions), async (request, response) => {
+    try {
+      const slot = request.params.slot;
+      if (!isChannelSoundSlot(slot)) throw new ChannelSoundStoreError("SOUND_SLOT_INVALID", "Unknown channel sound slot.");
+      if (!options.channelSoundStore) throw new ChannelSoundStoreError("SOUND_STORAGE_UNAVAILABLE", "Sound storage is unavailable.");
+      await options.channelSoundStore.remove(slot);
+      options.service.database.addAudit("ADMIN_CHANNEL_SOUND_RESET", { slot });
+      response.json({ ok: true, sound: channelSoundSummary(await options.channelSoundStore.info(slot)) });
+    } catch (error: unknown) {
+      sendChannelSoundError(response, error);
+    }
   });
 
   router.get("/ts-admin/settings", (_request, response) => {
@@ -876,6 +922,31 @@ function logLevelName(level: unknown): string {
   if (level === 50) return "ERROR";
   if (level === 60) return "FATAL";
   return typeof level === "string" ? level.toUpperCase() : "INFO";
+}
+
+function channelSoundSummary(sound: ChannelSoundInfo): ChannelSoundSummary {
+  return {
+    ...sound,
+    url: sound.custom && sound.version
+      ? channelSoundPublicUrl(sound.slot, sound.version)
+      : CHANNEL_SOUND_DEFAULT_URLS[sound.slot],
+  };
+}
+
+/** The file name is display-only; the store strips paths and control characters. */
+function readSoundFilename(value: string | undefined): string {
+  if (!value) return "";
+  try { return decodeURIComponent(value).slice(0, 240); }
+  catch { return ""; }
+}
+
+function sendChannelSoundError(response: Response, error: unknown): void {
+  if (error instanceof ChannelSoundStoreError) {
+    response.status(error.code === "SOUND_STORAGE_UNAVAILABLE" ? 503 : 400)
+      .json({ ok: false, code: error.code, message: error.message });
+    return;
+  }
+  sendAdminError(response, error);
 }
 
 function sendAdminError(response: Response, error: unknown): void {

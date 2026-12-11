@@ -61,6 +61,12 @@ test("every current gateway message survives JSON transport and shared validatio
   }
 });
 
+test("channel event causes survive transport and unknown causes are rejected", () => {
+  const withCause = { ...event, kind: "channelEnter", cause: "connection" };
+  assert.deepEqual(parseServerMessage({ type: "serverEvent", event: withCause }), { type: "serverEvent", event: withCause });
+  assert.equal(parseServerMessage({ type: "serverEvent", event: { ...event, cause: "kick" } }), null);
+});
+
 test("voice profile is optional and invalid values are rejected", () => {
   const adaptive = parseServerMessage({ type: "connected", tsClientId: 1, voiceProfile: "adaptive" });
   assert.equal(adaptive?.type === "connected" ? adaptive.voiceProfile : undefined, "adaptive");

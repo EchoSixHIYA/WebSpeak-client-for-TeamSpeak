@@ -4111,3 +4111,31 @@
 
 .admin-root :deep(.operation-card header > strong) { color: var(--admin-accent); }
 :deep(.ts-admin-credentials > summary .state-pill) { color: var(--admin-accent); background: var(--admin-accent-soft); }
+
+/* Channel prompt sounds: instance-wide files administered from /admin/sounds. */
+:deep(.sounds-page) { display: flex; flex-direction: column; gap: 18px; }
+:deep(.sounds-page .sounds-format-hint) { margin: 0; }
+:deep(.sounds-grid) { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+:deep(.sound-card) { display: flex; flex-direction: column; gap: 16px; }
+:deep(.sound-card-heading) { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 0; }
+:deep(.sound-card-title) { display: flex; gap: 12px; align-items: flex-start; }
+:deep(.sound-card-icon) {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 38px; height: 38px; border-radius: 12px;
+  color: var(--admin-accent); background: var(--admin-accent-soft);
+}
+:deep(.sound-card-title p) { margin: 4px 0 0; color: var(--admin-muted); font-size: 12px; line-height: 1.55; }
+:deep(.sound-state) {
+  flex: 0 0 auto; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--admin-border); color: var(--admin-muted);
+  font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+:deep(.sound-state.custom) { color: var(--admin-accent); background: var(--admin-accent-soft); border-color: transparent; }
+:deep(.sound-preview) { width: 100%; height: 40px; }
+:deep(.sound-meta) { display: grid; gap: 8px; margin: 0; }
+:deep(.sound-meta>div) { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+:deep(.sound-meta dt) { color: var(--admin-muted); font-size: 12px; }
+:deep(.sound-meta dd) { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+:deep(.sound-actions) { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; }
+:deep(.sound-file-input) { display: none; }
+:deep(.sounds-page .field-error) { margin: 0; color: #c04444; font-size: 12px; }

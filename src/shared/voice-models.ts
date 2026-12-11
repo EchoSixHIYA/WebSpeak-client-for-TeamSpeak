@@ -48,11 +48,15 @@ export interface ChatMessage {
   isHistory?: boolean;
 }
 
+/** Why a member entered or left the session channel. */
+export type ChannelEventCause = "connection" | "switch";
+
 export interface ServerEvent {
   id: string;
   kind: string;
   message: string;
   timestamp: number;
+  cause?: ChannelEventCause;
 }
 
 export interface VoiceAudioBridgeStats {

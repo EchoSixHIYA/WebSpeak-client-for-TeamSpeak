@@ -82,7 +82,8 @@ function channel(value: unknown): value is ChannelInfo {
 }
 
 function event(value: unknown): value is ServerEvent {
-  return isRecord(value) && text(value.id) && text(value.kind) && text(value.message) && finite(value.timestamp);
+  return isRecord(value) && text(value.id) && text(value.kind) && text(value.message) && finite(value.timestamp)
+    && optional(value.cause, cause => cause === "connection" || cause === "switch");
 }
 
 export function parseVoiceAudioBridgeStats(value: unknown): VoiceAudioBridgeStats | null {
