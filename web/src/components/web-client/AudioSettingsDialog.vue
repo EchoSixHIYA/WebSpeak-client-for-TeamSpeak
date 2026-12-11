@@ -218,6 +218,17 @@
                   @input="onOutputVolume"
                 /></div
             ></div
+          ><div class="settings-form-row background-call-setting">
+            <span><strong>{{ t("notificationSounds") }}</strong><small>{{ t("notificationSoundsHint") }}</small></span>
+            <label class="settings-toggle">
+              <input
+                type="checkbox"
+                :checked="notificationSoundsEnabled"
+                :aria-label="t('notificationSounds')"
+                @change="onNotificationSoundsChange"
+              />
+            </label>
+          </div
           ><div class="settings-form-row settings-range-form-row"
             ><label class="settings-label">{{ t("notificationVolume") }}</label
             ><div class="settings-form-control"
@@ -231,6 +242,7 @@
                 :value="notificationVolume * 100"
                 :style="rangeStyle(notificationVolume, 1)"
                 :aria-label="t('notificationVolume')"
+                :disabled="!notificationSoundsEnabled"
                 @input="onNotificationVolume"
               /></div
           ></div
@@ -297,6 +309,7 @@ type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
   | "outputVolume"
   | "voxThreshold"
   | "notificationVolume"
+  | "notificationSoundsEnabled"
   | "micLevel"
   | "microphoneTestActive"
   | "testAudioUrl"
@@ -309,6 +322,7 @@ type AudioSettingsControls = Pick<ReturnType<typeof useWebClientAudioControls>,
   | "onOutputVolume"
   | "onVoxThreshold"
   | "onNotificationVolume"
+  | "onNotificationSoundsChange"
   | "onInputDeviceChange"
   | "onOutputDeviceChange"
   | "toggleMicTest"
@@ -346,6 +360,7 @@ const {
   outputVolume,
   voxThreshold,
   notificationVolume,
+  notificationSoundsEnabled,
   micLevel,
   microphoneTestActive,
   testAudioUrl,
@@ -358,6 +373,7 @@ const {
   onOutputVolume,
   onVoxThreshold,
   onNotificationVolume,
+  onNotificationSoundsChange,
   onInputDeviceChange,
   onOutputDeviceChange,
   toggleMicTest,
@@ -417,4 +433,8 @@ const processingStatus = computed(() => {
 .background-call-setting strong, .background-call-setting small { display: block; }
 .background-call-setting small { margin-top: 6px; font-size: 12px; line-height: 1.65; color: var(--text-muted); }
 .background-call-note { font-size: 12px; line-height: 1.65; }
+.settings-toggle { display: inline-flex; align-items: center; }
+.settings-toggle input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+/* Prompts off: the level stays where it was, only the slider greys out. */
+.settings-range:disabled { opacity: .45; cursor: default; }
 </style>

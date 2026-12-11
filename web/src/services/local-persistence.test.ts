@@ -120,6 +120,33 @@ test("storage read success still returns its original data after transaction com
   tx.read({ schemaVersion: 1, skinId: "builtin.dark" }); tx.commit();
   assert.deepEqual(await pending, { schemaVersion: 1, skinId: "builtin.dark", volumesByUid: {} });
 });
+test("the notification master switch survives a preference round trip", async () => {
+  const write = saveLocalPreferences({ schemaVersion: 1, notificationSoundsEnabled: false });
+  await nextTurn(); const tx = transactions[0]!;
+  tx.read({ schemaVersion: 1, notificationVolume: 0.4 });
+  assert.deepEqual(tx.written, {
+    id: "singleton",
+    schemaVersion: 1,
+    notificationVolume: 0.4,
+    notificationSoundsEnabled: false,
+    volumesByUid: {},
+  });
+  tx.writtenSuccessfully(); tx.commit(); await write;
+
+  const read = loadLocalPreferences();
+  await nextTurn(); const readTx = transactions[1]!;
+  readTx.read(tx.written); readTx.commit();
+  assert.equal((await read).notificationSoundsEnabled, false);
+});
+
+test("a profile without the notification switch keeps its prompts on", async () => {
+  const read = loadLocalPreferences();
+  await nextTurn(); const tx = transactions[0]!;
+  tx.read({ schemaVersion: 1, notificationVolume: 0.4 }); tx.commit();
+  const preferences = await read;
+  assert.equal(preferences.notificationSoundsEnabled, undefined, "an older profile has no key, so the caller defaults to on");
+  assert.equal(preferences.notificationVolume, 0.4);
+});
 test("noise suppression mode is stored beside the legacy level for older builds", async () => {
   const pending = saveLocalPreferences({
     schemaVersion: 1,

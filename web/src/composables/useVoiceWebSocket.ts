@@ -352,6 +352,9 @@ export function useVoiceWebSocket() {
   const outputVolume = ref(1);
   const outputMuted = ref(false);
   const notificationVolume = ref(0.5);
+  // Master switch for non-voice prompts (channel enter/exit, connection, poke, private).
+  // Voice, accompaniment and the microphone self-test never consult it.
+  const notificationSoundsEnabled = ref(true);
   const voxThreshold = ref(0.008);
   let voxAttack = 0;
   let voxRelease = 0;
@@ -660,6 +663,7 @@ export function useVoiceWebSocket() {
       inputGain: inputVolume.value,
       outputVolume: outputVolume.value,
       notificationVolume: notificationVolume.value,
+      notificationSoundsEnabled: notificationSoundsEnabled.value,
       preferredOutputDeviceId: committedOutputDeviceId,
       volumesByUid: { ...storedVolumesByUid },
     });
@@ -695,6 +699,10 @@ export function useVoiceWebSocket() {
       committedOutputDeviceId = selectedOutputDeviceId.value;
     }
     if (typeof preferences.notificationVolume === "number") notificationVolume.value = clamp(preferences.notificationVolume, 0, 1);
+    // Absent key (older profiles) means "on": nobody loses their prompts after upgrading.
+    if (typeof preferences.notificationSoundsEnabled === "boolean") {
+      notificationSoundsEnabled.value = preferences.notificationSoundsEnabled;
+    }
     Object.assign(storedVolumesByUid, preferences.volumesByUid ?? {});
     syncKnownMemberVolumes();
   });
@@ -1239,8 +1247,11 @@ export function useVoiceWebSocket() {
   let channelPromptGeneration = 0;
   let channelManifestGeneration = 0;
 
+  // Single door for every non-voice prompt: the master switch, the notification volume and
+  // the output state all have to agree. Voice, accompaniment and the mic self-test do not
+  // come through here.
   function notificationAudible(): boolean {
-    return notificationVolume.value > 0 && !outputMuted.value && effectiveOutputVolume() > 0;
+    return notificationSoundsEnabled.value && notificationVolume.value > 0 && !outputMuted.value && effectiveOutputVolume() > 0;
   }
 
   function loadChannelPrompt(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
@@ -1272,6 +1283,8 @@ export function useVoiceWebSocket() {
    */
   function preloadChannelSounds(): void {
     if (typeof window === "undefined") return;
+    // Nothing to warm while prompts are switched off: no manifest, no wav downloads.
+    if (!notificationSoundsEnabled.value) return;
     const ctx = getAudioCtx();
     const generation = ++channelManifestGeneration;
     channelSoundManifest = {};
@@ -1297,6 +1310,9 @@ export function useVoiceWebSocket() {
   }
 
   function playChannelPrompt(kind: "channelEnter" | "channelExit", cause?: ChannelEventCause): void {
+    // Checked before the context and before any load: a client with prompts switched off
+    // must not fetch a buffer it will never play, let alone allocate a source node.
+    if (!notificationSoundsEnabled.value) return;
     const ctx = getAudioCtx();
     const slot = channelSoundSlotFor(kind, cause);
     const generation = ++channelPromptGeneration;
@@ -2021,6 +2037,18 @@ export function useVoiceWebSocket() {
     void saveAudioPreferences();
   }
 
+  /**
+   * Master switch for non-voice prompts. The volume is deliberately untouched, so turning
+   * the switch back on restores exactly the level the user had before.
+   */
+  function setNotificationSoundsEnabled(enabled: boolean): void {
+    if (notificationSoundsEnabled.value === enabled) return;
+    notificationSoundsEnabled.value = enabled;
+    if (enabled) preloadChannelSounds();
+    else stopChannelPrompt();
+    void saveAudioPreferences();
+  }
+
   onScopeDispose(() => { disconnect(); sessionTrace.dispose(); });
 
   return {
@@ -2048,6 +2076,7 @@ export function useVoiceWebSocket() {
     outputVolume,
     outputMuted,
     notificationVolume,
+    notificationSoundsEnabled,
     voxThreshold,
     inputDevices,
     outputDevices,
@@ -2078,6 +2107,7 @@ export function useVoiceWebSocket() {
     toggleOutputMute,
     setVoxThreshold,
     setNotificationVolume,
+    setNotificationSoundsEnabled,
     prepareInputDevices,
     refreshAudioDevices,
     setInputDevice,

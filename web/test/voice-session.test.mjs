@@ -484,6 +484,49 @@ test("channel prompt manifest failures keep every default", async () => {
   assert.deepEqual(await loadChannelSoundManifest(async () => new Response("{}", { status: 200 })), {});
 });
 
+// The notification master switch is the single door for every non-voice prompt.
+test("the notification master switch cancels channel prompts before any fetch or source", async () => {
+  const requests = [];
+  replaceGlobal("fetch", async url => { requests.push(String(url)); throw new Error("offline"); });
+  voice.setNotificationVolume(0.8);
+  assert.equal(voice.notificationSoundsEnabled.value, true, "prompts stay on unless the profile says otherwise");
+
+  voice.setNotificationSoundsEnabled(false);
+  voice.playNotification("channelEnter", "switch");
+  await nextTurn();
+  assert.deepEqual(requests, [], "a client with prompts off must not fetch a prompt buffer");
+  assert.equal(AudioContextStub.sources.length, 0, "and must not allocate a prompt source");
+
+  voice.setNotificationSoundsEnabled(true);
+  voice.playNotification("channelEnter", "switch");
+  await nextTurn();
+  assert.ok(requests.some(url => url.includes("channel-enter")), "the prompt loads again once the switch is back on");
+});
+
+test("the notification master switch keeps the volume across toggles", async () => {
+  voice.setNotificationVolume(0.35);
+  voice.setNotificationSoundsEnabled(false);
+  assert.equal(voice.notificationVolume.value, 0.35, "switching prompts off must not zero the level");
+  assert.equal(voice.notificationSoundsEnabled.value, false);
+  voice.setNotificationSoundsEnabled(true);
+  assert.equal(voice.notificationVolume.value, 0.35, "switching back on restores the same level, not a fixed default");
+});
+
+test("the notification master switch leaves voice capture and accompaniment alone", async () => {
+  createVoiceWithPlatform("desktop");
+  const { peer } = await connectWebRtc();
+  const processed = peer.sender.track;
+  voice.setNotificationSoundsEnabled(false);
+  assert.equal(peer.sender.track, processed, "the processing track keeps feeding the call");
+  assert.equal(voice.outputMuted.value, false);
+  assert.equal(voice.outputVolume.value, 1);
+  const source = microphoneStream();
+  navigator.mediaDevices.getDisplayMedia = async () => source;
+  await voice.startAccompaniment();
+  assert.equal(voice.accompanimentActive.value, true, "accompaniment is not a notification");
+  await voice.stopAccompaniment();
+});
+
 test("a recovered session replaces its directory even when the gateway omits members", async () => {
   const socket = await connect();
   socket.receive({ type: "connected", tsClientId: 1, members: [{ id: 7, uid: "old-user", nickname: "Previous" }] });
