@@ -13,6 +13,8 @@
  *    toolbar, so the same page never shows two copies of an action;
  *  - the shortcut forces every action back into the capsule (and hides the
  *    toolbar) so one keystroke still summons the complete recovery entry;
+ *  - when the skin provides its own launcher, the capsule does not offer the
+ *    library action, so the skin launcher remains the only library entry;
  *  - a toolbar-mode application-library action suppresses the ordinary
  *    `host.plugins.launcher`, because the host button is now the only library
  *    entry on that page (docked or floating, the capsule still offers it).
@@ -34,6 +36,8 @@ export interface HostRecoveryPresentationInput {
   shortcutOpen: boolean;
   /** The application library is usable (connected with a plugin session). */
   libraryAvailable: boolean;
+  /** A skin-owned launcher already provides the library entry on this page. */
+  skinLauncherAvailable?: boolean;
   builtIn: HostRecoveryToolbarActionState;
   library: HostRecoveryToolbarActionState;
 }
@@ -66,7 +70,9 @@ export function resolveHostRecoveryPresentation(
 
   const capsuleActions: HostRecoveryAction[] = [];
   if (input.visible && !docked.builtIn) capsuleActions.push("built-in");
-  if (input.visible && input.libraryAvailable && !docked.library) capsuleActions.push("library");
+  if (input.visible && input.libraryAvailable && !docked.library && !input.skinLauncherAvailable) {
+    capsuleActions.push("library");
+  }
 
   return {
     toolbar: {

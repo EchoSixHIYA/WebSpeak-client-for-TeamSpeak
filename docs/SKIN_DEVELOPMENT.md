@@ -12,7 +12,7 @@
 
 可移植性由 WebSpeak 运行时与皮肤协议版本决定。清单的 `minAppVersion`、组件 schema、插件 `apiVersion` 必须对应实际使用的接口；兼容同一协议版本的 WebSpeak 实例应能导入并运行相同字节的 `.wskin`，无需单独部署该皮肤的前端代码。实例配置、公开服务器数据、屏幕尺寸和用户授权可以影响显示结果，但不改变包的实现。旧包继续遵循其声明的 schema 和宿主兼容规则。
 
-兼容版本：`voice.plugin-rail` 从 WebSpeak `0.3.4-dev.1` 开始提供。使用该控件的包必须声明不低于此版本的 `minAppVersion`；不能仅因为包使用 schema v3 就标注为兼容 `0.3.3`。随包 Classic `4.1.21` 展示了可放置的固定插件栏与工具栏式恢复入口；相比 `4.1.20`，本次只修正兼容声明和跨平台打包一致性，不改变美术或布局。其源码位于 `docs/examples/ts3-classic-console/`，可用 `npm run skin:classic:build` 重建，两份发行包必须保持相同字节。
+兼容版本：`voice.plugin-rail` 从 WebSpeak `0.3.4-dev.1` 开始提供。使用该控件的包必须声明不低于此版本的 `minAppVersion`；不能仅因为包使用 schema v3 就标注为兼容 `0.3.3`。随包 Classic `4.1.22` 展示了可放置的固定插件栏、皮肤自有的 `voice.plugin-launcher`（`drawer-below`）应用库抽屉，以及仅保留「使用内置皮肤」的工具栏式恢复入口；相比 `4.1.21`，插件面板改为与官方皮肤一致的工具栏下抽屉，同时保留 Classic 的经典浅色样式。其源码位于 `docs/examples/ts3-classic-console/`，可用 `npm run skin:classic:build` 重建，两份发行包必须保持相同字节。
 
 开发者 Skill：[WebSpeak Skin Development](../.agents/skills/webspeak-skin-development/SKILL.md)。它给 Agent 提供皮肤任务的决策和交付步骤；本文件是格式、接口与安全边界的事实来源。
 
@@ -482,7 +482,7 @@ Wasm 每轮最多读取一次输入并提交一个 UI 输出；首版宿主动�
 2. **顶层（top layer）**：恢复入口是 `popover="manual"`，授权对话框是 `<dialog>` + `showModal()`。顶层绘制高于所有普通层叠上下文，包括皮肤把某个公开部件写成 `position: fixed; inset: 0; z-index: 2147483647` 的全屏层。
 3. **不依赖可主题化浮层**：恢复面板的「使用内置皮肤」直接重置到内置 Day/Night 皮肤，不经过 `host.plugins.overlay`；即使皮肤把该浮层写成 `display: none !important` 或 `pointer-events: none`，重置仍然生效。「应用库」按钮只是一条便利路径，会走常规应用库浮层，因此不是兜底路径。
 
-**显示规则**：只要当前是第三方（非内置/非官方）皮肤，恢复入口就作为小型常驻胶囊显示在左下角（皮肤可通过下文的 `chrome.json#slots` 申请停靠到自己的锚点，或用 `mode: "toolbar"` 改成宿主顶栏按钮）；它不是水印或装饰条，官方 Day、Night、ILLUSIA 与 KAAK 皮肤不会自动出现它。对内置/官方皮肤，它只在 `host.plugins.launcher` 被实例配置或 `chrome.json` 声明隐藏、或宿主在已连接状态下检测到启动器被 CSS 隐藏/移出视口/不可点击时作为兜底出现。
+**显示规则**：只要当前是第三方（非内置/非官方）皮肤，恢复入口就作为小型常驻胶囊显示在左下角（皮肤可通过下文的 `chrome.json#slots` 申请停靠到自己的锚点，或用 `mode: "toolbar"` 改成宿主顶栏按钮）；它不是水印或装饰条，官方 Day、Night、ILLUSIA 不会自动出现它，KAAK 作为第三方皮肤会出现；Classic 是例外，它通过 `chrome.json` 把「使用内置皮肤」恢复按钮停靠在顶栏图标位，应用库则由皮肤自己的 `voice.plugin-launcher` 提供。对内置/官方皮肤，它只在 `host.plugins.launcher` 被实例配置或 `chrome.json` 声明隐藏、或宿主在已连接状态下检测到启动器被 CSS 隐藏/移出视口/不可点击时作为兜底出现。
 
 **键盘快捷键**：第三方皮肤被允许时，`Ctrl+Alt+Shift+R`（macOS 为 `⌘+⌥+⇧+R`）随时把同一宿主层恢复入口召唤到顶层并聚焦第一个按钮；无论胶囊是停靠、浮动还是被 `mode: "toolbar"` 替换，快捷键都会临时隐藏工具栏并显示完整胶囊。macOS 上 ⌥ 会把字母键变成派生字符（美式为 `®`），宿主同时按物理键码 `KeyR` 判定，所以该组合键仍然生效。它不与 WebSpeak 现有快捷键或浏览器常用快捷键冲突。监听器运行在捕获阶段，皮肤或插件脚本提前调用 `preventDefault()` 不会吞掉该组合键。
 
@@ -492,7 +492,7 @@ Wasm 每轮最多读取一次输入并提交一个 UI 输出；首版宿主动�
 
 #### 将恢复入口停靠到皮肤布局（`chrome.json#slots`）
 
-第三方皮肤可以在 `chrome.json` 中用 `slots` 声明一个自己已经拥有的布局锚点，让恢复入口停靠在皮肤界面里，而不是固定盖在左下角。默认仍是带胶囊壳的恢复胶囊；显式写 `mode: "toolbar"` 时改为无胶囊壳的宿主按钮，可直接并入皮肤顶栏。两种形态都是宿主控件：皮肤只提供锚点部件名和视觉令牌，无法取得它们的 DOM、点击处理或 CSS 选择器；未知的 `data-ws-*` 属性仍由生成界面拒绝。内置/官方皮肤没有 `chrome.json`，行为完全不变。
+第三方皮肤可以在 `chrome.json` 中用 `slots` 声明一个自己已经拥有的布局锚点，让恢复入口停靠在皮肤界面里，而不是固定盖在左下角。默认仍是带胶囊壳的恢复胶囊；显式写 `mode: "toolbar"` 时改为无胶囊壳的宿主按钮，可直接并入皮肤顶栏。两种形态都是宿主控件：皮肤只提供锚点部件名和视觉令牌，无法取得它们的 DOM、点击处理或 CSS 选择器；未知的 `data-ws-*` 属性仍由生成界面拒绝。内置/官方皮肤通常没有 `chrome.json`，行为完全不变；Classic 例外，它用 `chrome.json` 把「使用内置皮肤」恢复按钮停靠到顶栏。
 
 ```json
 "slots": {
@@ -701,7 +701,7 @@ Wasm 每轮最多读取一次输入并提交一个 UI 输出；首版宿主动�
 
 `Ctrl+Alt+Shift+R`（macOS 为 `⌘+⌥+⇧+R`）和「使用内置皮肤」的重置路径完全不受令牌影响。旧皮肤继续写 `--skin-recovery-*` 也能工作；新皮肤建议优先使用全局 `--skin-host-*`，只在需要区分具体控件时写每部件覆盖。
 
-`host.watermark`、`host.hint` 与 `host.voice-status-decoration` 属于默认隐藏的装饰：官方/内置皮肤（Day、Night、ILLUSIA、KAAK）不会渲染它们，外观与生产版一致。主题化宿主外壳的皮肤需在 `chrome.json` 中用 `visibleParts` 明确开启；`chrome.json` 的 `hiddenParts` 仍然优先。
+`host.watermark`、`host.hint` 与 `host.voice-status-decoration` 属于默认隐藏的装饰：官方/内置皮肤（Day、Night、ILLUSIA、KAAK、Classic）不会渲染它们，外观与生产版一致。主题化宿主外壳的皮肤需在 `chrome.json` 中用 `visibleParts` 明确开启；`chrome.json` 的 `hiddenParts` 仍然优先。
 
 示例（v3 `skin.css`）：
 
@@ -911,6 +911,6 @@ CSS 被限定在 `.ws-skin-root` 内，管理员页面不会继承皮肤。删�
 
 用户首次访问公开页面时，由宿主统一询问是否允许当前实例的第三方皮肤和功能插件使用已公开的频道/成员/聊天等上下文；不包含连接凭据。不再逐个皮肤弹窗确认。选择按浏览器源（协议、域名、端口）保存，旧版本的逐包授权记录不会自动替代这次选择。管理员对应用的审核与信任仍单独保留。
 
-未作选择或拒绝时，仅可使用固定三款官方皮肤：`builtin.light`、`builtin.dark`、`community.illusia-voice`；KAAK 和 Classic 即使随包分发也不在免授权名单中，其他第三方皮肤及功能插件入口隐藏。缓存、直接激活、进行中的加载也必须经过同一授权检查，不能仅过滤菜单。皮肤菜单末尾的“授权”可以随时修改选择。撤回时立即退回内置皮肤、停止第三方皮肤组件/worker，并关闭与撤销当前功能应用会话；服务端由管理员启用的后台应用不因此停机。
+未作选择或拒绝时，仅可使用固定四款官方皮肤：`builtin.light`、`builtin.dark`、`community.illusia-voice`、`community.ts3-classic-console`；KAAK 即使随包分发也不在免授权名单中，其他第三方皮肤及功能插件入口隐藏。缓存、直接激活、进行中的加载也必须经过同一授权检查，不能仅过滤菜单。皮肤菜单末尾的“授权”可以随时修改选择。撤回时立即停止第三方皮肤组件/worker，并关闭与撤销当前功能应用会话；当前皮肤已不在免授权名单中时退回内置皮肤，Classic 等官方皮肤保持不动。服务端由管理员启用的后台应用不因此停机。
 
 清单权限、数据投影、宿主动作校验和 Wasm 文件摘要校验继续保留，统一授权不是扩大皮肤 API 的理由。作者不应再自行增加重复授权弹窗。原文中的逐包授权记录与 SHA-256 绑定描述指内部校验记录，其创建必须在实例授权允许之后（或固定官方皮肤之内）。

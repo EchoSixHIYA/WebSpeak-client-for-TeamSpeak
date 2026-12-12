@@ -16,7 +16,9 @@ const activeSkin = ref<string | undefined>(undefined);
 /**
  * Skins bundled with WebSpeak. They are never treated as "third-party" for the
  * recovery affordance, so official Day/Night/ILLUSIA/KAAK stay decoration-free
- * and gain no extra host chrome.
+ * and gain no extra host chrome. Classic is official for instance authorization
+ * but ships chrome.json, so it stays outside this set and keeps its docked
+ * toolbar entry.
  */
 const BUNDLED_SKIN_IDS: ReadonlySet<string> = new Set([
   "builtin.light",

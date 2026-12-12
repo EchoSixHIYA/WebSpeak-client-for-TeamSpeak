@@ -89,7 +89,7 @@ test('without instance consent, cached third-party packages are never read or in
   assert.equal(reads, 0);
   assert.equal(view.activeSkinId.value, 'builtin.light');
   assert.equal(view.activeSkin.value, null);
-  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice']);
+  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console']);
   assert.equal(view.skinLoadError.value, null, 'declining is not a skin loading error');
 });
 
@@ -106,6 +106,30 @@ test('revoking consent cancels an in-flight custom load and removes an already a
   assert.equal(view.activeSkinId.value, 'builtin.light');
   assert.equal(elements.has('webspeak-active-custom-skin'), false);
   assert.equal(elements.has('webspeak-active-custom-skin-base'), false);
+});
+
+test('revoking consent keeps the official Classic skin applied', async () => {
+  authorization.setInstanceAuthorization(true);
+  installed.set('community.ts3-classic-console', skin('community.ts3-classic-console'));
+  const view = page({ timeoutMs: 3000 });
+  await view.select('community.ts3-classic-console');
+  assert.equal(view.activeSkinId.value, 'community.ts3-classic-console');
+  assert.equal(elements.has('webspeak-active-custom-skin'), true);
+  authorization.setInstanceAuthorization(false);
+  await nextTurn();
+  assert.equal(view.activeSkinId.value, 'community.ts3-classic-console');
+  assert.equal(elements.has('webspeak-active-custom-skin'), true);
+  assert.equal(view.skinLoadError.value, null);
+});
+
+test('an instance default of Classic loads without instance consent', async () => {
+  authorization.setInstanceAuthorization(false);
+  installed.set('community.ts3-classic-console', skin('community.ts3-classic-console'));
+  handler = async () => json({ skins: [], defaultSkinId: 'community.ts3-classic-console' });
+  const view = page({ timeoutMs: 3000 });
+  await view.initialize();
+  assert.equal(view.activeSkinId.value, 'community.ts3-classic-console');
+  assert.equal(elements.has('webspeak-active-custom-skin'), true);
 });
 
 test("a late custom activation cannot replace a newer built-in choice", async () => {

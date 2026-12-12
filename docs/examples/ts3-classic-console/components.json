@@ -470,6 +470,14 @@
                         }
                       },
                       {
+                        "widget": "voice.plugin-launcher",
+                        "part": "ts-plugin-launcher",
+                        "className": "ts-plugin-launcher",
+                        "options": {
+                          "pluginPresentation": "drawer-below"
+                        }
+                      },
+                      {
                         "widget": "voice.plugin-rail",
                         "part": "ts-plugin-rail",
                         "className": "ts-plugin-rail"
