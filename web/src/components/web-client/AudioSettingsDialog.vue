@@ -32,6 +32,19 @@
             <p v-if="backgroundCallActive" class="settings-hint background-call-note">{{ t("backgroundCallProcessingHint") }}</p>
             <p v-if="backgroundCallInterrupted" class="settings-error background-call-note">{{ t("backgroundCallInterrupted") }}</p>
           </section>
+          <section v-if="platform === 'desktop'" class="settings-section">
+            <div class="settings-form-row background-call-setting">
+              <span><strong>{{ t("accompanimentWhileHidden") }}</strong><small>{{ t("accompanimentWhileHiddenHint") }}</small></span>
+              <label class="settings-toggle">
+                <input
+                  type="checkbox"
+                  :checked="accompanimentWhileHidden"
+                  :aria-label="t('accompanimentWhileHidden')"
+                  @change="onAccompanimentWhileHiddenChange"
+                />
+              </label>
+            </div>
+          </section>
           <section class="settings-section"
             ><h3
               ><Icon
@@ -291,6 +304,7 @@ import AudioDeviceSelect from "./AudioDeviceSelect.vue";
 import { useDialogFocus } from "../../composables/useDialogFocus.js";
 import type { useVoiceWebSocket } from "../../composables/useVoiceWebSocket.js";
 import type { useWebClientAudioControls } from "../../composables/useWebClientAudioControls.js";
+import type { PlatformProfile } from "../../services/platform-profile.js";
 
 type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
   | "backgroundCallActive"
@@ -314,6 +328,7 @@ type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
   | "microphoneTestActive"
   | "testAudioUrl"
   | "testAudioDryUrl"
+  | "accompanimentWhileHidden"
 >;
 type AudioSettingsControls = Pick<ReturnType<typeof useWebClientAudioControls>,
   | "settingsError"
@@ -330,14 +345,15 @@ type AudioSettingsControls = Pick<ReturnType<typeof useWebClientAudioControls>,
   | "meterBarHeight"
   | "toggleMicrophone"
 >;
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   model: AudioSettingsState;
   controls: AudioSettingsControls;
   microphoneError: string;
+  platform?: PlatformProfile;
   t: (key: string, variables?: Record<string, string | number>) => string;
   localizedMessage: (message: string) => string;
   rangeStyle: (value: number, max: number) => CSSProperties;
-}>();
+}>(), { platform: "mobile" });
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLElement | null>(null);
 const { onDialogKeydown } = useDialogFocus(dialog, () => emit("close"));
@@ -365,6 +381,7 @@ const {
   microphoneTestActive,
   testAudioUrl,
   testAudioDryUrl,
+  accompanimentWhileHidden,
 } = props.model;
 const {
   settingsError: audioSettingsError,
@@ -381,6 +398,10 @@ const {
   meterBarHeight,
   toggleMicrophone,
 } = props.controls;
+
+function onAccompanimentWhileHiddenChange(event: Event): void {
+  accompanimentWhileHidden.value = (event.target as HTMLInputElement).checked;
+}
 
 const inputDeviceOptions = computed(() => [
   { value: "", label: props.t("defaultMicrophone") },

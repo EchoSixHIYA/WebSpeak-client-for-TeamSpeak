@@ -121,5 +121,25 @@ export function createAccompaniment(options: AccompanimentOptions) {
     }
   }
 
-  return { start, stop };
+  // Toggle accompaniment on the live Web Audio graph without touching the
+  // active flag. A false return means the call was a no-op: no capture, a
+  // disposed capture, a missing target, or a native input that rejects
+  // accompaniment. The closure never hands the capture (or its stream) out.
+  function setMixing(enabled: boolean): boolean {
+    const capture = current;
+    if (!capture || capture.disposed) return false;
+    const target = options.getTarget();
+    if (!target) return false;
+    try {
+      target.setAccompaniment(enabled ? capture.stream : null);
+    } catch (error) {
+      // Native (non-WebRTC) inputs reject an accompaniment source: surface as
+      // inactive instead of throwing. Other failures keep their original path.
+      if (error instanceof DOMException && error.name === "NotSupportedError") return false;
+      throw error;
+    }
+    return true;
+  }
+
+  return { start, stop, setMixing };
 }

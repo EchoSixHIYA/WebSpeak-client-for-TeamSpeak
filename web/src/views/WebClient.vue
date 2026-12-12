@@ -958,6 +958,7 @@
       :model="audioSettingsState"
       :controls="audioControls"
       :microphone-error="voiceState.microphoneError"
+      :platform="platformProfile"
       :t="t"
       :localized-message="localizedMessage"
       :range-style="rangeStyle"
@@ -1043,12 +1044,18 @@ import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN } from "../services/skin-runtime.
 import { applyTheme, getStoredTheme, type ThemeMode } from "../services/theme.js";
 import { createScreenWakeLockController, getScreenWakeLockApi, type ScreenWakeLockController, type ScreenWakeLockSnapshot } from "../services/screen-wake-lock.js";
 import { createMobileAwayController, type MobileAwayController } from "../services/mobile-away.js";
+import { resolvePlatform, readPlatformSignals, type PlatformProfile } from "../services/platform-profile.js";
 import { createSkinPluginQuickServerProjection, safeSkinServerDisplayName } from "../services/skin-plugin-context.js";
 import { resolveSkinMessages } from "../services/skin-content.js";
 import { loadSkinPluginAuthoringDocument } from "../services/skin-plugin-authoring.js";
 import type { SkinPluginDocument, SkinPluginWidgetOptions } from "../../../src/shared/skin-plugin.js";
 import { combineTeamSpeakTarget, DEFAULT_TEAM_SPEAK_PORT, isValidTeamSpeakPort, splitTeamSpeakTarget } from "../services/teamspeak-target.js";
 
+// Platform profile shared by the voice composable and the settings UI, so both sides
+// agree on desktop vs mobile/shell (external review I3). Declared before the composable
+// because the composable receives it as a lazy accessor rather than a frozen value; the
+// server's `mobile` flag is folded in below, once the public config has been loaded.
+const platformProfile = shallowRef<PlatformProfile>(resolvePlatform(readPlatformSignals()));
 const {
   state: voiceState,
   serverInfo: voiceServerInfo,
@@ -1121,6 +1128,7 @@ const {
   setMicrophoneMuted,
   accompanimentActive,
   accompanimentErrorCode,
+  accompanimentWhileHidden,
   screenShareStreams,
   screenShareActive,
   screenShareStarting,
@@ -1144,7 +1152,7 @@ const {
   createInvite,
   measureVoiceAudioStatus,
   sessionTrace,
-} = useVoiceWebSocket();
+} = useVoiceWebSocket({ platform: () => platformProfile.value });
 const performance = useWebClientPerformance(computed(() => voiceState.connected), measureVoiceAudioStatus, sessionTrace);
 const { panelOpen: performancePanelOpen } = performance;
 
@@ -1259,6 +1267,12 @@ const {
   localizedWelcomeText,
   loadPublicConfig,
 } = useWebClientPublicConfig({ serverHost, serverPort, accelerationRelayId, language, t });
+// Fold the server's `mobile` flag into the same profile the voice path reads. This is
+// the one signal the browser cannot supply by itself, and it only exists after the
+// public config loads, so the update has to land in the shared ref (external review I3).
+watch(mobileMode, () => {
+  platformProfile.value = resolvePlatform(readPlatformSignals({ publicConfigMobile: mobileMode.value }));
+});
 const themeMode = ref<ThemeMode>(getStoredTheme());
 applyTheme(themeMode.value);
 const publicSkin = usePublicSkin({ activeSkin, themeMode, appVersion: () => appVersion.value });
@@ -1359,6 +1373,7 @@ const audioSettingsState = {
   microphoneTestActive,
   testAudioUrl,
   testAudioDryUrl,
+  accompanimentWhileHidden,
 };
 
 
