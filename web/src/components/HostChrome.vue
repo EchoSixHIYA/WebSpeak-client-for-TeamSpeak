@@ -193,7 +193,6 @@ import {
   isHostPartHidden,
   isHostPartVisuallyReachable,
   isRecoveryShortcut,
-  isThirdPartySkinActive,
   openPluginLibrary,
   requestBuiltInSkin,
   setInlineLibraryEntryVisible,
@@ -220,7 +219,7 @@ import {
   resolveHostRecoveryPresentation,
 } from "../services/host-recovery-presentation.js";
 
-const props = withDefaults(defineProps<{ language: SiteLanguage; connected?: boolean; pluginLibraryAvailable?: boolean; skinLauncherAvailable?: boolean }>(), { connected: false, skinLauncherAvailable: false });
+const props = withDefaults(defineProps<{ language: SiteLanguage; connected?: boolean; pluginLibraryAvailable?: boolean; skinLauncherMounted?: boolean; skinSurfaceActive?: boolean }>(), { connected: false, skinLauncherMounted: false, skinSurfaceActive: false });
 const copy = computed(() => hostChromeCopy[props.language] ?? hostChromeCopy.en);
 
 // Styles live inside the closed shadow root: the component's scoped stylesheet
@@ -357,15 +356,13 @@ const RECOVERY_LAYER_CSS = `
 const layer: HostOwnedLayer | null = createHostOwnedLayer("recovery", RECOVERY_LAYER_CSS);
 
 // CSS-only hiding is invisible to `isHostPartHidden`, so sample the launcher's
-// live geometry. A one-second interval is enough for a recovery fallback and
-// stays cheaper than a MutationObserver on the whole document. While a
-// third-party skin is active the entry is persistent and this sample only
-// matters for the official-skin fallback.
+// live geometry for both controls used by the recovery fallback.
 const launcherReachable = ref(true);
+const skinSwitcherReachable = ref(true);
 const showRecovery = computed(() => shouldShowRecovery({
   connected: props.connected && Boolean(props.pluginLibraryAvailable),
   thirdPartyAllowed: thirdPartyAllowed.value,
-  thirdPartySkinActive: isThirdPartySkinActive(),
+  skinNeedsRecovery: props.skinSurfaceActive || !skinSwitcherReachable.value || Boolean(slotConfig.value || builtInSlotConfig.value || librarySlotConfig.value),
   launcherHiddenByConfig: isHostPartHidden("host.plugins.launcher"),
   launcherReachable: launcherReachable.value,
 }));
@@ -382,8 +379,7 @@ const libraryToolbarElement = ref<HTMLElement | null>(null);
 const recoveryVisible = computed(() => showRecovery.value || (shortcutOpen.value && thirdPartyAllowed.value));
 
 /**
- * Optional anchor from the active skin's chrome.json. Only third-party skins
- * can declare it; the host still owns the controls and the module falls back
+ * Optional anchors from the active skin's chrome.json. The host falls back
  * to the default corner whenever an anchor stops being usable.
  */
 const slotConfig = computed(() => activeHostSlot("host.recovery"));
@@ -433,7 +429,7 @@ const presentation = computed(() => resolveHostRecoveryPresentation({
   visible: recoveryVisible.value,
   shortcutOpen: shortcutOpen.value,
   libraryAvailable: Boolean(props.pluginLibraryAvailable),
-  skinLauncherAvailable: Boolean(props.skinLauncherAvailable),
+  skinLauncherReachable: props.skinLauncherMounted && !isHostPartHidden("host.plugins.launcher") && launcherReachable.value,
   builtIn: builtInActionState.value,
   library: libraryActionState.value,
 }));
@@ -715,6 +711,7 @@ function onKeydown(event: KeyboardEvent) {
 let reachabilityTimer: ReturnType<typeof setInterval> | undefined;
 function refreshLauncherReachability() {
   launcherReachable.value = isHostPartVisuallyReachable("host.plugins.launcher");
+  skinSwitcherReachable.value = isHostPartVisuallyReachable("skin.trigger");
 }
 
 watch(

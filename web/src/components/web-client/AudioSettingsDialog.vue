@@ -354,7 +354,7 @@ const props = withDefaults(defineProps<{
   localizedMessage: (message: string) => string;
   rangeStyle: (value: number, max: number) => CSSProperties;
 }>(), { platform: "mobile" });
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; "update:accompanimentWhileHidden": [enabled: boolean] }>();
 const dialog = ref<HTMLElement | null>(null);
 const { onDialogKeydown } = useDialogFocus(dialog, () => emit("close"));
 
@@ -400,7 +400,7 @@ const {
 } = props.controls;
 
 function onAccompanimentWhileHiddenChange(event: Event): void {
-  accompanimentWhileHidden.value = (event.target as HTMLInputElement).checked;
+  emit("update:accompanimentWhileHidden", (event.target as HTMLInputElement).checked);
 }
 
 const inputDeviceOptions = computed(() => [

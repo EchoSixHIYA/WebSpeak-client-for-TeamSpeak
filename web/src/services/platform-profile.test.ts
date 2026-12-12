@@ -30,7 +30,6 @@ const base: PlatformSignals = {
   userAgent: DESKTOP_WIN_UA,
   platform: "Win32",
   maxTouchPoints: 0,
-  locationHost: "gateway.example",
   capacitorNative: null,
   publicConfigMobile: null,
   userAgentDataMobile: null,
@@ -41,27 +40,10 @@ function signals(overrides: Partial<PlatformSignals>): PlatformSignals {
 }
 
 // §3 row 1: shell signals take priority over UA text.
-test("shell gateway host 127.0.0.1:3040 resolves to shell before the UA text", () => {
-  assert.equal(resolvePlatform(signals({ locationHost: "127.0.0.1:3040" })), "shell");
-  // A mobile UA cannot override the shell host marker.
-  assert.equal(
-    resolvePlatform(signals({ locationHost: "127.0.0.1:3040", userAgent: ANDROID_UA })),
-    "shell",
-  );
-});
-
-test("127.0.0.1 without the 3040 port is not a shell gateway", () => {
-  assert.notEqual(resolvePlatform(signals({ locationHost: "127.0.0.1" })), "shell");
-  assert.notEqual(resolvePlatform(signals({ locationHost: "127.0.0.1:8080" })), "shell");
-});
-
-test("shell host is recognized even when carried in a full URL", () => {
-  assert.equal(resolvePlatform(signals({ locationHost: "http://127.0.0.1:3040/voice" })), "shell");
-});
-
 test("Capacitor native, public mobile flag and webview UA marker all resolve to shell", () => {
   assert.equal(resolvePlatform(signals({ capacitorNative: true })), "shell");
   assert.equal(resolvePlatform(signals({ publicConfigMobile: true })), "shell");
+  assert.equal(resolvePlatform(signals({ standalone: true })), "shell");
   assert.equal(resolvePlatform(signals({ userAgent: "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/158.0.0.0 Mobile Safari/537.36" })), "shell");
 });
 
@@ -120,7 +102,7 @@ for (const userAgent of [DESKTOP_WIN_UA, DESKTOP_LINUX_UA, DESKTOP_LINUX_I686_UA
 test("missing or unknown signals fall back to mobile", () => {
   assert.equal(resolvePlatform({}), "mobile");
   assert.equal(
-    resolvePlatform({ userAgent: null, platform: null, maxTouchPoints: null, locationHost: null, capacitorNative: null, publicConfigMobile: null, userAgentDataMobile: null }),
+    resolvePlatform({ userAgent: null, platform: null, maxTouchPoints: null, capacitorNative: null, publicConfigMobile: null, userAgentDataMobile: null }),
     "mobile",
   );
   // A generic UA without a desktop fingerprint and no platform signal is not proven desktop.
@@ -156,7 +138,7 @@ function stubGlobals(values: Record<string, unknown>): void {
   }
 }
 
-test("readPlatformSignals reads navigator and location fields", () => {
+test("a desktop browser on the local gateway stays desktop without native shell signals", () => {
   stubGlobals({
     navigator: {
       userAgent: DESKTOP_WIN_UA,
@@ -171,7 +153,7 @@ test("readPlatformSignals reads navigator and location fields", () => {
   assert.equal(signals.platform, "Win32");
   assert.equal(signals.maxTouchPoints, 0);
   assert.equal(signals.userAgentDataMobile, false);
-  assert.equal(signals.locationHost, "127.0.0.1:3040");
+  assert.equal(resolvePlatform(signals), "desktop");
   assert.equal(signals.capacitorNative, null);
   assert.equal(signals.publicConfigMobile, null);
 });
@@ -184,11 +166,10 @@ test("readPlatformSignals survives missing navigator and location globals", () =
       userAgent: signals.userAgent,
       platform: signals.platform,
       maxTouchPoints: signals.maxTouchPoints,
-      locationHost: signals.locationHost,
       userAgentDataMobile: signals.userAgentDataMobile,
       capacitorNative: signals.capacitorNative,
     },
-    { userAgent: null, platform: null, maxTouchPoints: null, locationHost: null, userAgentDataMobile: null, capacitorNative: null },
+    { userAgent: null, platform: null, maxTouchPoints: null, userAgentDataMobile: null, capacitorNative: null },
   );
 });
 

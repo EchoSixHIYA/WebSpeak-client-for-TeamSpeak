@@ -13,20 +13,6 @@ const instanceHiddenParts = ref<ReadonlySet<string>>(new Set());
 const skinChrome = shallowRef<SkinChromeDocument | undefined>(undefined);
 const activeSkin = ref<string | undefined>(undefined);
 
-/**
- * Skins bundled with WebSpeak. They are never treated as "third-party" for the
- * recovery affordance, so official Day/Night/ILLUSIA/KAAK stay decoration-free
- * and gain no extra host chrome. Classic is official for instance authorization
- * but ships chrome.json, so it stays outside this set and keeps its docked
- * toolbar entry.
- */
-const BUNDLED_SKIN_IDS: ReadonlySet<string> = new Set([
-  "builtin.light",
-  "builtin.dark",
-  "community.illusia-voice",
-  "community.kaak-voice",
-]);
-
 /** The id of the skin currently applied by `usePublicSkin`. */
 export function setHostChromeActiveSkin(id: string | undefined): void {
   activeSkin.value = id;
@@ -34,15 +20,6 @@ export function setHostChromeActiveSkin(id: string | undefined): void {
 
 /** Read-only view for host chrome that reacts to skin activations. */
 export const hostChromeActiveSkinId = readonly(activeSkin);
-
-export function isBundledSkin(id: string | undefined): boolean {
-  return !id || id.startsWith("builtin.") || BUNDLED_SKIN_IDS.has(id);
-}
-
-/** True while a non-bundled (open / third-party) skin is applied. */
-export function isThirdPartySkinActive(): boolean {
-  return !isBundledSkin(activeSkin.value);
-}
 
 /**
  * Decorations (`host.watermark`, `host.hint`, `host.voice-status-decoration`)
@@ -65,13 +42,9 @@ export function isHostPartHidden(part: string): boolean {
   return hiddenParts.value.has(part);
 }
 
-/**
- * Slot declarations are honoured only for an active third-party skin. Bundled
- * skins, and any skin without a matching `chrome.json#slots` entry, keep the
- * default floating placement.
- */
+/** Read the slot declared by the active skin for a supported host control. */
 export function activeHostSlot(part: string): SkinChromeSlot | undefined {
-  if (!HOST_SLOTTABLE_PART_IDS.has(part) || !isThirdPartySkinActive()) return undefined;
+  if (!HOST_SLOTTABLE_PART_IDS.has(part)) return undefined;
   return skinChrome.value?.slots?.[part];
 }
 
@@ -82,20 +55,23 @@ export function activeHostSlot(part: string): SkinChromeSlot | undefined {
  */
 export function isHostPartVisuallyReachable(part: string): boolean {
   if (typeof document === "undefined" || typeof window === "undefined") return true;
-  const element = document.querySelector(`[data-ws-part="${part}"]`);
-  if (!element) return false;
-  const style = window.getComputedStyle(element);
-  const rect = element.getBoundingClientRect();
-  return isHostPartReachable({
-    display: style.display,
-    visibility: style.visibility,
-    opacity: style.opacity,
-    pointerEvents: style.pointerEvents,
-    clipPath: style.clipPath,
-    clip: style.clip,
-    rect: { width: rect.width, height: rect.height, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
-    viewport: { width: window.innerWidth, height: window.innerHeight },
-  });
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  for (const element of document.querySelectorAll(`[data-ws-part="${part}"]`)) {
+    if (typeof element.checkVisibility === "function" && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const style = window.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    if (isHostPartReachable({
+      display: style.display,
+      visibility: style.visibility,
+      opacity: style.opacity,
+      pointerEvents: style.pointerEvents,
+      clipPath: style.clipPath,
+      clip: style.clip,
+      rect,
+      viewport,
+    })) return true;
+  }
+  return false;
 }
 
 /** A monotonically increasing request counter; PluginPanel watches it. */

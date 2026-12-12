@@ -10,7 +10,7 @@
  *   不依赖任何时钟比例，只读取一次性的前端信号。
  *
  * 判定顺序严格对齐 IMPLEMENTATION_CONTRACT.md §3 的六行表（短路返回）：
- *   1. 壳（127.0.0.1:3040 / Capacitor native / publicConfigMobile / UA 含 `; wv)`）
+ *   1. 壳（Capacitor native / publicConfigMobile / 独立安装的 PWA / UA 含 `; wv)`）
  *   2. 移动 UA（Android / iPhone / iPad / iPod / CriOS / FxiOS / EdgiOS / Mobile /
  *      HarmonyOS / OpenHarmony）
  *   3. iPad 桌面站指纹（platform === "MacIntel" 且 maxTouchPoints >= 1）
@@ -30,9 +30,8 @@ export interface PlatformSignals {
   userAgent?: string | null;
   platform?: string | null;
   maxTouchPoints?: number | null;
-  /** 形如 "127.0.0.1:3040" 或 "127.0.0.1"。 */
-  locationHost?: string | null;
   capacitorNative?: boolean | null;
+  standalone?: boolean | null;
   /** 来自 /api/public-config 的 mobile 标记；无全局来源，由调用方合并进 signals。 */
   publicConfigMobile?: boolean | null;
   userAgentDataMobile?: boolean | null;
@@ -57,33 +56,6 @@ const MOBILE_PLATFORMS = new Set(["iPhone", "iPad", "Android", "Linux armv7l", "
  */
 
 /**
- * 从 host 字符串里拆出主机与端口。
- * 仅覆盖本仓库实际场景（127.0.0.1:3040 / 127.0.0.1 / 带协议 URL）；IPv6 字面量
- * 未做处理（壳网关不存在该地址）。
- */
-function parseHostPort(locationHost: string): { host: string; port: string | null } {
-  if (/^[a-z]+:\/\//i.test(locationHost)) {
-    try {
-      const url = new URL(locationHost);
-      return { host: url.hostname, port: url.port || null };
-    } catch {
-      return { host: "", port: null };
-    }
-  }
-  const lastColon = locationHost.lastIndexOf(":");
-  if (lastColon >= 0) {
-    return { host: locationHost.slice(0, lastColon), port: locationHost.slice(lastColon + 1) };
-  }
-  return { host: locationHost, port: null };
-}
-
-/** §3 第 1 行：壳网关地址信号。 */
-function isShellHost(locationHost: string): boolean {
-  const { host, port } = parseHostPort(locationHost);
-  return host === "127.0.0.1" && port === "3040";
-}
-
-/**
  * 纯函数：按 §3 表判定平台。
  * 所有字段缺失/类型不符都走兜底 mobile，绝不抛异常、绝不依赖浏览器副作用。
  */
@@ -92,17 +64,15 @@ export function resolvePlatform(signals: PlatformSignals): PlatformProfile {
     userAgent,
     platform,
     maxTouchPoints,
-    locationHost,
     capacitorNative,
+    standalone,
     publicConfigMobile,
     userAgentDataMobile,
   } = signals;
 
-  // 1. 壳信号优先于 UA 文本：WebView 重载后 location 仍是最可靠的壳标记。
-  const shellFromHost =
-    typeof locationHost === "string" && locationHost.trim() !== "" && isShellHost(locationHost);
+  // 本机地址也可用于普通桌面部署，使用浏览器或网关提供的应用运行环境信号。
   const shellFromUa = typeof userAgent === "string" && userAgent.includes("; wv)");
-  if (shellFromHost || capacitorNative === true || publicConfigMobile === true || shellFromUa) {
+  if (capacitorNative === true || publicConfigMobile === true || standalone === true || shellFromUa) {
     return "shell";
   }
 
@@ -158,14 +128,12 @@ export function readPlatformSignals(
   const navigatorRef = g?.navigator as
     | (Navigator & { userAgentData?: { mobile?: boolean } })
     | undefined;
-  const locationRef = g?.location as { host?: string } | undefined;
-  const windowRef = g?.window as { Capacitor?: { isNativePlatform?: () => boolean } } | undefined;
+  const windowRef = g?.window as (Window & { Capacitor?: { isNativePlatform?: () => boolean } }) | undefined;
 
   let userAgent: string | null = null;
   let platform: string | null = null;
   let maxTouchPoints: number | null = null;
   let userAgentDataMobile: boolean | null = null;
-  let locationHost: string | null = null;
   let capacitorNative: boolean | null = null;
 
   if (navigatorRef) {
@@ -194,13 +162,6 @@ export function readPlatformSignals(
     );
   }
 
-  if (locationRef) {
-    locationHost = safeRead(
-      () => (typeof locationRef.host === "string" ? locationRef.host : null),
-      null,
-    );
-  }
-
   if (windowRef?.Capacitor?.isNativePlatform) {
     capacitorNative = safeRead(() => {
       const native = windowRef.Capacitor?.isNativePlatform?.();
@@ -212,8 +173,8 @@ export function readPlatformSignals(
     userAgent,
     platform,
     maxTouchPoints,
-    locationHost,
     capacitorNative,
+    standalone: safeRead(() => windowRef?.matchMedia?.("(display-mode: standalone)").matches ?? false, false),
     publicConfigMobile:
       typeof overrides?.publicConfigMobile === "boolean" ? overrides.publicConfigMobile : null,
     userAgentDataMobile,

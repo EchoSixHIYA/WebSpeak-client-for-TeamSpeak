@@ -62,26 +62,17 @@ export function isHostPartReachable(snapshot: HostPartVisibilitySnapshot): boole
 export interface RecoveryVisibilityInput {
   connected: boolean;
   thirdPartyAllowed: boolean;
-  /** A non-bundled skin is applied, so the recovery affordance is persistent. */
-  thirdPartySkinActive: boolean;
+  /** The active layout needs a reset control or declares a recovery slot. */
+  skinNeedsRecovery: boolean;
   /** The part is hidden declaratively (chrome.json hiddenParts / instance setting). */
   launcherHiddenByConfig: boolean;
   /** The launcher element is currently rendered and reachable in the DOM. */
   launcherReachable: boolean;
 }
 
-/**
- * The recovery entry is a small, persistent host-owned affordance while a
- * third-party skin is active, so a hostile skin can never remove the only way
- * back. Official skins (Day, Night, ILLUSIA) never grow it automatically: for
- * them it remains a fallback that only appears when the normal launcher is
- * declared or observed unavailable while connected. KAAK stays third-party and
- * does grow it. Classic is official for authorization but declares a
- * built-in-only chrome.json toolbar slot, so it follows the chrome
- * classification above instead.
- */
+/** Keep a reset control for replacement layouts and fall back if the launcher is unavailable. */
 export function shouldShowRecovery(input: RecoveryVisibilityInput): boolean {
   if (!input.thirdPartyAllowed) return false;
-  if (input.thirdPartySkinActive) return true;
+  if (input.skinNeedsRecovery) return true;
   return input.connected && (input.launcherHiddenByConfig || !input.launcherReachable);
 }

@@ -886,8 +886,8 @@
       <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.workspace.overlay"></div>
     </div>
 
-    <PluginPanel :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="resolvedPluginRailTarget" :presentation="skinPluginToolbar?.presentation ?? (HOST_DEFAULT_TOOLBAR_SKIN_IDS.has(activeSkinId) ? 'drawer-below' : 'dialog')" />
-    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-available="Boolean(skinPluginToolbar)" />
+    <PluginPanel :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="resolvedPluginRailTarget" :presentation="skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')" />
+    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-mounted="Boolean(skinPluginToolbar)" :skin-surface-active="skinPluginSurfaceActive || skinRuntimePluginSurfaceActive" />
     <IdentityImportDialog
       v-if="identityImportOpen"
       v-model="identityImportText"
@@ -959,6 +959,7 @@
       :controls="audioControls"
       :microphone-error="voiceState.microphoneError"
       :platform="platformProfile"
+      @update:accompaniment-while-hidden="setAccompanimentWhileHidden"
       :t="t"
       :localized-message="localizedMessage"
       :range-style="rangeStyle"
@@ -1039,7 +1040,7 @@ import { clearLocalData as clearStoredLocalData, isLocalPersistenceAvailable, lo
 import { isQuickServerAddressLabel, quickServerTargetsEqual, type QuickServer } from "../services/quick-servers.js";
 import { requestIdentityProviderLogin as dispatchIdentityProviderLogin } from "../services/identity-provider.js";
 import type { InstalledSkin, SkinHomeCopy } from "../services/skin-pack.js";
-import { HOST_DEFAULT_TOOLBAR_SKIN_IDS, isPublicSkinEnabled } from "../services/skin-catalog.js";
+import { isPublicSkinEnabled } from "../services/skin-catalog.js";
 import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN } from "../services/skin-runtime.js";
 import { applyTheme, getStoredTheme, type ThemeMode } from "../services/theme.js";
 import { createScreenWakeLockController, getScreenWakeLockApi, type ScreenWakeLockController, type ScreenWakeLockSnapshot } from "../services/screen-wake-lock.js";
@@ -1129,6 +1130,7 @@ const {
   accompanimentActive,
   accompanimentErrorCode,
   accompanimentWhileHidden,
+  setAccompanimentWhileHidden,
   screenShareStreams,
   screenShareActive,
   screenShareStarting,
@@ -1210,7 +1212,7 @@ const pluginToolbarTarget = ref<HTMLElement | null>(null);
 const pluginRailTarget = ref<HTMLElement | null>(null);
 const skinPluginToolbar = shallowRef<{ element: HTMLElement; presentation: NonNullable<SkinPluginWidgetOptions["pluginPresentation"]> } | null>(null);
 const skinPluginRail = shallowRef<{ element: HTMLElement } | null>(null);
-// Prefer a skin-provided rail mount. Fall back to the official left favorites
+// Prefer a skin-provided rail mount. Fall back to the host left favorites
 // rail host only while that default shell node is still mounted; placing
 // voice.plugin-launcher must not clear the rail by itself.
 const resolvedPluginRailTarget = computed(() => resolvePluginRailTarget(

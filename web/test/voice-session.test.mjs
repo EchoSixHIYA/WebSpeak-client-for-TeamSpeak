@@ -141,6 +141,7 @@ class AudioContextStub extends EventTarget {
   }
   createGain() { const node = new AudioNodeStub(); AudioContextStub.gains.push(node); return node; }
   createAnalyser() { throw new Error("Analyser unavailable"); }
+  async decodeAudioData() { return { duration: 1 }; }
   createBuffer(channels, frames, sampleRate) { return { duration: frames / sampleRate, copyToChannel() {} }; }
   createBufferSource() { const node = new AudioSourceStub(); AudioContextStub.sources.push(node); return node; }
   createScriptProcessor() { const node = new AudioNodeStub(); AudioContextStub.processors.push(node); return node; }
@@ -293,6 +294,7 @@ beforeEach(() => {
   TestPeer.connectOnAnswer = true;
   AudioContextStub.processors.length = 0;
   AudioContextStub.instances.length = 0;
+  AudioContextStub.prototype.decodeAudioData = async () => ({ duration: 1 });
   AudioContextStub.sources.length = 0;
   AudioContextStub.gains.length = 0;
   AudioContextStub.mediaSources.length = 0;
@@ -510,7 +512,7 @@ test("custom channel prompts override the bundled defaults per slot", async () =
   assert.equal(channelSoundUrlFor("channel-enter", manifest), `/api/channel-sounds/channel-enter?v=${version}`);
   assert.equal(channelSoundUrlFor("channel-exit", manifest), "/sounds/ts3-zh/channel-exit.wav");
   assert.equal(channelSoundUrlFor("channel-disconnect", manifest), "/sounds/ts3-zh/channel-disconnect.wav");
-  assert.equal(Object.keys(manifest).length, 1);
+  assert.equal(Object.keys(manifest.sounds).length, 1);
 });
 
 test("channel prompt manifest can select the bundled English defaults", async () => {
@@ -524,14 +526,14 @@ test("channel prompt manifest can select the bundled English defaults", async ()
   }), { status: 200, headers: { "content-type": "application/json" } }));
   assert.equal(channelSoundUrlFor("channel-enter", manifest), "/sounds/ts3-en/channel-enter.wav");
   assert.equal(channelSoundUrlFor("channel-exit", manifest), "/sounds/ts3-en/channel-exit.wav");
-  assert.equal(channelSoundUrlFor("channel-disconnect", manifest), "/sounds/ts3-zh/channel-disconnect.wav");
-  assert.equal(Object.keys(manifest).length, 2);
+  assert.equal(channelSoundUrlFor("channel-disconnect", manifest), "/sounds/ts3-en/channel-disconnect.wav");
+  assert.equal(Object.keys(manifest.sounds).length, 2);
 });
 
 test("channel prompt manifest failures keep every default", async () => {
-  assert.deepEqual(await loadChannelSoundManifest(async () => new Response("", { status: 503 })), {});
-  assert.deepEqual(await loadChannelSoundManifest(async () => { throw new Error("offline"); }), {});
-  assert.deepEqual(await loadChannelSoundManifest(async () => new Response("{}", { status: 200 })), {});
+  assert.deepEqual(await loadChannelSoundManifest(async () => new Response("", { status: 503 })), { defaultLanguage: "zh", sounds: {} });
+  assert.deepEqual(await loadChannelSoundManifest(async () => { throw new Error("offline"); }), { defaultLanguage: "zh", sounds: {} });
+  assert.deepEqual(await loadChannelSoundManifest(async () => new Response("{}", { status: 200 })), { defaultLanguage: "zh", sounds: {} });
 });
 
 // The notification master switch is the single door for every non-voice prompt.
@@ -551,6 +553,39 @@ test("the notification master switch cancels channel prompts before any fetch or
   voice.playNotification("channelEnter", "switch");
   await nextTurn();
   assert.ok(requests.some(url => url.includes("channel-enter")), "the prompt loads again once the switch is back on");
+});
+
+test("an undecodable upload falls back to the instance's chosen language", async () => {
+  const requests = [];
+  const custom = `/api/channel-sounds/channel-enter?v=${"a".repeat(64)}`;
+  AudioContextStub.prototype.decodeAudioData = async data => {
+    if (new Uint8Array(data)[0] === 1) throw new Error("Unsupported custom codec");
+    return { duration: 1 };
+  };
+  globalThis.fetch = async url => {
+    requests.push(url);
+    if (url === "/api/channel-sounds") {
+      return new Response(JSON.stringify({ defaultLanguage: "en", sounds: { "channel-enter": { url: custom } } }));
+    }
+    return new Response(new Uint8Array([url === custom ? 1 : 2]));
+  };
+  voice.preloadChannelSounds();
+  await nextTurn();
+  voice.playNotification("channelEnter");
+  await nextTurn();
+  assert.ok(requests.includes(custom));
+  assert.ok(requests.includes("/sounds/ts3-en/channel-enter.wav"));
+  assert.ok(!requests.includes("/sounds/ts3-zh/channel-enter.wav"));
+});
+
+test("speaker mute stops a playing channel prompt", async () => {
+  globalThis.fetch = async () => new Response(new Uint8Array([1]));
+  voice.playNotification("channelEnter");
+  await nextTurn();
+  const prompt = AudioContextStub.sources.at(-1);
+  assert.ok(prompt && "startedAt" in prompt);
+  voice.toggleOutputMute();
+  assert.equal(prompt.stopped, 1);
 });
 
 test("the notification master switch keeps the volume across toggles", async () => {
@@ -1285,13 +1320,103 @@ test("desktop hidden stops sending accompaniment by default", async () => {
   assert.equal(lastActive.payload.active, false);
 });
 
+test("desktop accompaniment resumes for a muted microphone, even if stats are delayed", async () => {
+  createVoiceWithPlatform("desktop");
+  const { peer, socket } = await connectWebRtc();
+  const source = microphoneStream();
+  navigator.mediaDevices.getDisplayMedia = async () => source;
+  await voice.startAccompaniment();
+  voice.setMicrophoneMuted(true);
+  const active = () => socket.messages.filter(message => message.type === "setAccompanimentActive").at(-1).payload.active;
+  const mixSources = () => AudioContextStub.mediaSources.filter(node => node.stream === source && node.disconnects === 0);
+
+  document.visibilityState = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(active(), false);
+  assert.equal(mixSources().length, 0);
+  const pendingStats = deferred();
+  peer.getStats = () => pendingStats.promise;
+  document.visibilityState = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(active(), true, "the gateway must forward the accompaniment while the microphone is muted");
+  assert.equal(mixSources().length, 1);
+
+  document.visibilityState = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  pendingStats.resolve(statsReport(20, 2000, 20, 0.02));
+  await nextTurn();
+  assert.equal(active(), false);
+  assert.equal(mixSources().length, 0);
+});
+
+test("desktop accompaniment preference persists without changing another control", async () => {
+  let stored;
+  // Exercise the real preference transaction and simulate reopening the page.
+  const database = {
+    transaction: () => {
+      const transaction = {
+        objectStore: () => ({
+          get() {
+            const request = { result: stored };
+            queueMicrotask(() => {
+              request.onsuccess();
+              queueMicrotask(() => transaction.oncomplete());
+            });
+            return request;
+          },
+          put(value) {
+            stored = value;
+            const request = {};
+            queueMicrotask(() => request.onsuccess());
+            return request;
+          },
+        }),
+      };
+      return transaction;
+    },
+  };
+  replaceGlobal("indexedDB", {
+    open() {
+      const request = { result: database };
+      queueMicrotask(() => request.onsuccess());
+      return request;
+    },
+  });
+  window.location = { search: "" };
+  const originalComposable = useVoiceWebSocket;
+  const isolatedVite = await createServer({
+    configFile: false,
+    root: fileURLToPath(new URL("../", import.meta.url)),
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    appType: "custom",
+  });
+  try {
+    // Keep this test's IndexedDB connection out of the other test sessions.
+    ({ useVoiceWebSocket } = await isolatedVite.ssrLoadModule("/src/composables/useVoiceWebSocket.ts"));
+    createVoiceWithPlatform("desktop");
+    await nextTurn();
+    voice.setAccompanimentWhileHidden(true);
+    await nextTurn();
+    assert.equal(stored?.accompanimentWhileHidden, true);
+    createVoiceWithPlatform("desktop");
+    await nextTurn();
+    assert.equal(voice.accompanimentWhileHidden.value, true);
+  } finally {
+    voiceScope.stop();
+    useVoiceWebSocket = originalComposable;
+    replaceGlobal("indexedDB", savedGlobals.get("indexedDB")?.value);
+    await isolatedVite.close();
+  }
+});
+
 test("desktop keeps accompaniment when the hidden preference is enabled", async () => {
   createVoiceWithPlatform("desktop");
   const { socket } = await connectWebRtc();
   const source = microphoneStream();
   navigator.mediaDevices.getDisplayMedia = async () => source;
   await voice.startAccompaniment();
-  voice.accompanimentWhileHidden.value = true;
+  voice.setAccompanimentWhileHidden(true);
   document.visibilityState = "hidden";
   document.dispatchEvent(new Event("visibilitychange"));
   await nextTurn();

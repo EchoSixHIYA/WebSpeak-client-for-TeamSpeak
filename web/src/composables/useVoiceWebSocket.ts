@@ -19,8 +19,8 @@ import { createVoiceConnection } from "../voice/connection.js";
 import { createVoiceCommands } from "../voice/commands.js";
 import { createVoiceSessionState } from "../voice/session-state.js";
 import {
-  CHANNEL_SOUND_SLOTS, channelSoundSlotFor, channelSoundUrlFor, loadChannelSoundManifest,
-  type ChannelSoundManifest, type ChannelSoundSlot,
+  CHANNEL_SOUND_SLOTS, DEFAULT_CHANNEL_SOUND_MANIFEST, channelSoundSlotFor, channelSoundUrlFor, loadChannelSoundManifest,
+  type ChannelSoundSlot,
 } from "../voice/notification-sounds.js";
 import { applySavedMemberVolumes } from "../voice/member-volume-preferences.js";
 import { createAudioDiagnostics, type AudioPermission, type VoiceAudioStatusSample } from "../voice/audio-diagnostics.js";
@@ -37,6 +37,7 @@ import { evaluateBackgroundHealth, summarizeStats, type MediaCounters } from "..
 export type { ScreenShareOutputSettings, ScreenShareCaptureStats, ScreenSharePeerStats, ScreenShareWebRtcStats } from "../voice/screen-share.js";
 import { parseServerMessage } from "../../../src/shared/server-messages.js";
 import { decodeVoiceBatch, VOICE_BATCH_TAG } from "../../../src/shared/voice-audio.js";
+import { channelSoundDefaultUrl } from "../../../src/shared/channel-sounds.js";
 import type { ChatMessage, ChannelEventCause } from "../../../src/shared/voice-models.js";
 import type { ClientCommandPayloads, ClientCommandType } from "../../../src/shared/client-commands.js";
 export type { ScreenShareStreamDescription as ScreenShareStream, ScreenShareViewerDescription as ScreenShareViewer, ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
@@ -295,6 +296,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   const backgroundCallActive = ref(false);
   const backgroundCallInterrupted = ref(false);
   let backgroundInputFailed = false;
+  let callPageHidden = false;
+  let callVisibilityGeneration = 0;
   // Session-level desktop background health state. Pure memory: never persisted
   // (IMPLEMENTATION_CONTRACT §1.3, §5).
   let forceLegacyInput = false;
@@ -309,6 +312,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   const accompanimentWhileHidden = ref(false);
   let pendingMicrophoneCapture: AbortController | null = null;
   const accompanimentActive = ref(false);
+  let sendingAccompaniment = false;
   const accompanimentSupported = ref(typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia));
   const accompanimentErrorCode = ref<AccompanimentErrorCode>("");
   const accompaniment = createAccompaniment({
@@ -317,10 +321,24 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     onActive(active) {
       const changed = accompanimentActive.value !== active;
       accompanimentActive.value = active;
-      if (changed && webrtc.active) sendCmd("setAccompanimentActive", { active: active && !backgroundCallActive.value });
+      if (changed || active) syncAccompanimentOutput();
     },
     onError: code => { accompanimentErrorCode.value = code; },
   });
+  function syncAccompanimentOutput(): void {
+    if (!webrtc.active) return;
+    const desktop = platform() === "desktop";
+    const shouldMix = !backgroundCallActive.value && (!desktop || !callPageHidden || accompanimentWhileHidden.value);
+    let active = accompanimentActive.value && shouldMix;
+    if (desktop && accompanimentActive.value) {
+      const applied = accompaniment.setMixing(shouldMix);
+      active = active && applied;
+    }
+    if (active === sendingAccompaniment) return;
+    sendingAccompaniment = active;
+    sendCmd("setAccompanimentActive", { active });
+  }
+
   const screenShare = createScreenShareController({
     isOpen: () => ws.value?.readyState === WebSocket.OPEN,
     send: message => ws.value?.send(JSON.stringify(message)),
@@ -447,7 +465,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       syncCallMediaSession();
       sessionTrace.record("call.input", { native, result: "applied" });
       recordBackgroundCapture("input-route");
-      if (changed && webrtc.active) sendCmd("setAccompanimentActive", { active: accompanimentActive.value && !native });
+      if (changed) syncAccompanimentOutput();
     },
     onInputRouteError() {
       backgroundInputFailed = true;
@@ -609,24 +627,25 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     packetsSent: null, bytesSent: null, totalSamplesDuration: null, totalAudioEnergy: null,
   };
 
-  async function captureBackgroundBaseline(): Promise<void> {
+  async function captureBackgroundBaseline(visibilityGeneration: number): Promise<void> {
     const peer = webrtc.peer;
     if (!peer) return;
     let report: RTCStatsReport;
     try { report = await peer.getStats(); } catch { return; }
-    if (!state.connected || webrtc.peer !== peer) return;
+    if (visibilityGeneration !== callVisibilityGeneration || !state.connected || webrtc.peer !== peer) return;
     const entries: Record<string, unknown>[] = [];
     report.forEach(raw => { entries.push(raw as unknown as Record<string, unknown>); });
     backgroundBaseline = { rtp: summarizeStats(entries), atMs: Date.now() };
   }
 
-  async function evaluateForegroundHealth(options: { allowDegrade?: boolean } = {}): Promise<void> {
+  async function evaluateForegroundHealth(visibilityGeneration: number, allowDegrade = true): Promise<void> {
     if (platform() !== "desktop") return;
     const peer = webrtc.peer;
     if (!peer) return;
     let report: RTCStatsReport;
     try { report = await peer.getStats(); } catch { return; }
-    if (!state.connected || !backgroundCallAvailable.value || webrtc.peer !== peer) return;
+    if (visibilityGeneration !== callVisibilityGeneration || callPageHidden || document.visibilityState !== "visible"
+      || platform() !== "desktop" || !state.connected || !backgroundCallAvailable.value || webrtc.peer !== peer) return;
     const entries: Record<string, unknown>[] = [];
     report.forEach(raw => { entries.push(raw as unknown as Record<string, unknown>); });
     const after = summarizeStats(entries);
@@ -655,7 +674,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       // Degrade only on the first stall of a visible cycle. The sender switches to the
       // raw microphone right now, so the notice below ("已切回系统原始输入") describes what
       // already happened instead of waiting for the next hide (external review I1).
-      if (options.allowDegrade !== false && !backgroundDegradeSuppressed && !forceLegacyInput) {
+      if (allowDegrade && !backgroundDegradeSuppressed && !forceLegacyInput) {
         forceLegacyInput = true;
         void webrtc.setBackgrounded(true);
         if (!backgroundStallNoticeShown) {
@@ -674,32 +693,35 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       clearAudioNotice("BACKGROUND_PROCESSING_STALLED");
       void webrtc.setBackgrounded(false);
     }
-    accompaniment.setMixing(true);
   }
 
   function syncAutomaticCallInput(hidden = document.visibilityState !== "visible"): void {
     // Pre-guard: unchanged from the original routing.
     if (!state.connected || !backgroundCallAvailable.value || !webrtc.peer) return;
+    callPageHidden = hidden;
+    const visibilityGeneration = ++callVisibilityGeneration;
     const currentPlatform = platform();
+    if (currentPlatform === "desktop") {
+      // Keep outgoing media in sync immediately. Stats may be late or unavailable.
+      syncAccompanimentOutput();
+      if (hidden) {
+        backgroundDegradeSuppressed = false;
+        backgroundBaseline = null;
+        void captureBackgroundBaseline(visibilityGeneration);
+      }
+    }
     // Mobile/shell or an active legacy override: the original background-input
     // branch runs verbatim — calls, arguments and timing are untouched.
     if (currentPlatform !== "desktop" || forceLegacyInput) {
       if (hidden) {
         void webrtc.setBackgrounded(true);
-        // A degraded desktop call keeps sampling while hidden, so the heal check below
-        // compares against a fresh baseline instead of a stale one (external review I2).
-        if (currentPlatform === "desktop") {
-          backgroundDegradeSuppressed = false;
-          backgroundBaseline = null;
-          void captureBackgroundBaseline();
-        }
         return;
       }
       if (currentPlatform === "desktop" && forceLegacyInput) {
         // Sample health here instead of trusting context.state alone: the legacy branch
         // used to skip the foreground check entirely, so a degraded call could never
         // reach the contract §5 self-heal (external review I2).
-        void evaluateForegroundHealth({ allowDegrade: false });
+        void evaluateForegroundHealth(visibilityGeneration, false);
         return;
       }
       const peer = webrtc.peer, context = audioCtx, owner = voiceConnection.generation;
@@ -715,20 +737,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       }
       return;
     }
-    // Desktop, not degraded: never touch setBackgrounded. Hidden keeps the
-    // processing chain alive and records a stats baseline; visible re-checks
-    // background health before restoring accompaniment mixing.
-    if (hidden) {
-      backgroundDegradeSuppressed = false;
-      backgroundBaseline = null;
-      void captureBackgroundBaseline();
-      if (!accompanimentWhileHidden.value) {
-        accompaniment.setMixing(false);
-        if (webrtc.active) sendCmd("setAccompanimentActive", { active: false });
-      }
-      return;
-    }
-    void evaluateForegroundHealth();
+    // Desktop keeps the processed input while hidden.
+    if (!hidden) void evaluateForegroundHealth(visibilityGeneration);
   }
   const resumeVisibleCall = () => {
     if (!state.connected || !backgroundCallAvailable.value) return;
@@ -881,6 +891,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     const level = effectiveOutputVolume();
     remotePlayback.updateVolumes();
     webrtc.setOutputVolume(level);
+    if (level <= 0) cancelChannelPrompt();
   }
 
   function getAudioCtx(): SinkAudioContext {
@@ -1383,7 +1394,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
 
   type NotificationKind = "connected" | "disconnected" | "poke" | "private" | "reconnectFailed" | "channelEnter" | "channelExit";
   const channelPromptBuffers = new Map<string, Promise<AudioBuffer | null>>();
-  let channelSoundManifest: ChannelSoundManifest = {};
+  let channelSoundManifest = DEFAULT_CHANNEL_SOUND_MANIFEST;
   let channelPromptSource: AudioBufferSourceNode | null = null;
   let channelPromptGeneration = 0;
   let channelManifestGeneration = 0;
@@ -1417,6 +1428,11 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     catch { /* an ended source cannot be stopped twice */ }
   }
 
+  function cancelChannelPrompt(): void {
+    channelPromptGeneration++;
+    stopChannelPrompt();
+  }
+
   /**
    * Warm the decoders after connecting. The manifest is fetched on every
    * connection, so an administrator replacement applies without a reload while
@@ -1428,11 +1444,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (!notificationSoundsEnabled.value) return;
     const ctx = getAudioCtx();
     const generation = ++channelManifestGeneration;
-    channelSoundManifest = {};
+    channelSoundManifest = DEFAULT_CHANNEL_SOUND_MANIFEST;
     void loadChannelSoundManifest().then(manifest => {
       if (generation !== channelManifestGeneration) return;
       channelPromptBuffers.clear();
-      stopChannelPrompt();
       channelSoundManifest = manifest;
       for (const slot of CHANNEL_SOUND_SLOTS) {
         void loadChannelPrompt(ctx, channelSoundUrlFor(slot, channelSoundManifest));
@@ -1441,13 +1456,11 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   async function loadSlotPrompt(ctx: AudioContext, slot: ChannelSoundSlot): Promise<AudioBuffer | null> {
-    const custom = channelSoundManifest[slot];
-    if (custom) {
-      const buffer = await loadChannelPrompt(ctx, custom);
-      if (buffer) return buffer;
-      // A corrupt replacement must not silence the event entirely.
-    }
-    return loadChannelPrompt(ctx, channelSoundUrlFor(slot));
+    const manifest = channelSoundManifest;
+    const primary = channelSoundUrlFor(slot, manifest);
+    const fallback = channelSoundDefaultUrl(manifest.defaultLanguage, slot);
+    const buffer = await loadChannelPrompt(ctx, primary);
+    return buffer || primary === fallback ? buffer : loadChannelPrompt(ctx, fallback);
   }
 
   function playChannelPrompt(kind: "channelEnter" | "channelExit", cause?: ChannelEventCause): void {
@@ -1629,6 +1642,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   function releaseSessionResources(sendScreenStop = false): void {
     pluginSession.value = "";
     chatGeneration++;
+    channelManifestGeneration++;
+    cancelChannelPrompt();
+    channelPromptBuffers.clear();
+    channelSoundManifest = DEFAULT_CHANNEL_SOUND_MANIFEST;
     inputDeviceGeneration++;
     outputDeviceGeneration++;
     deviceListGeneration++;
@@ -1652,6 +1669,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     backgroundBaseline = null;
     backgroundStallNoticeShown = false;
     backgroundDegradeSuppressed = false;
+    callPageHidden = false;
+    callVisibilityGeneration++;
+    sendingAccompaniment = false;
     callMediaSession.dispose();
     remotePlayback.clearAll();
     webRtcAvailable = false;
@@ -2177,8 +2197,16 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     void saveAudioPreferences();
   }
 
+  function setAccompanimentWhileHidden(enabled: boolean): void {
+    if (accompanimentWhileHidden.value === enabled) return;
+    accompanimentWhileHidden.value = enabled;
+    if (platform() === "desktop" && callPageHidden) syncAccompanimentOutput();
+    void saveAudioPreferences();
+  }
+
   function setNotificationVolume(volume: number): void {
     notificationVolume.value = clamp(volume, 0, 1);
+    if (notificationVolume.value <= 0) cancelChannelPrompt();
     void saveAudioPreferences();
   }
 
@@ -2190,7 +2218,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (notificationSoundsEnabled.value === enabled) return;
     notificationSoundsEnabled.value = enabled;
     if (enabled) preloadChannelSounds();
-    else stopChannelPrompt();
+    else {
+      channelManifestGeneration++;
+      cancelChannelPrompt();
+    }
     void saveAudioPreferences();
   }
 
@@ -2244,6 +2275,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     accompanimentSupported,
     accompanimentErrorCode,
     accompanimentWhileHidden,
+    setAccompanimentWhileHidden,
     setVolume,
     setInputVolume,
     setNoiseSuppressionMode,

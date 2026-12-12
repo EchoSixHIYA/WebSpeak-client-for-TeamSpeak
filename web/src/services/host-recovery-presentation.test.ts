@@ -46,6 +46,7 @@ test("the shortcut forces the complete capsule and hides the toolbar", () => {
   const result = resolveHostRecoveryPresentation({
     ...base,
     shortcutOpen: true,
+    skinLauncherReachable: true,
     builtIn: { available: true, docked: true },
     library: { available: true, docked: true },
   });
@@ -91,7 +92,7 @@ test("a docked built-in toolbar button leaves only the library in the capsule", 
 test("a skin-owned launcher keeps the capsule library from duplicating it", () => {
   const result = resolveHostRecoveryPresentation({
     ...base,
-    skinLauncherAvailable: true,
+    skinLauncherReachable: true,
     builtIn: { available: true, docked: true },
     library: { available: false, docked: false },
   });
@@ -103,7 +104,7 @@ test("a skin-owned launcher keeps the capsule library from duplicating it", () =
 test("a skin-owned launcher still leaves only the built-in action in the capsule", () => {
   const result = resolveHostRecoveryPresentation({
     ...base,
-    skinLauncherAvailable: true,
+    skinLauncherReachable: true,
     builtIn: { available: true, docked: false },
     library: { available: false, docked: false },
   });

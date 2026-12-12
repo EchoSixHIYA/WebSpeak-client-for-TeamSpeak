@@ -151,7 +151,6 @@ test("host chrome renders recovery and authorization in a closed-shadow top laye
   assert.match(hostChrome, /popover="manual"/);
   assert.match(hostChrome, /data-ws-recovery-action="built-in"/);
   assert.match(hostChrome, /requestBuiltInSkin/);
-  assert.match(hostChrome, /isThirdPartySkinActive/);
   // The shortcut runs in the capture phase so a plugin/skin capture listener
   // cannot swallow it with preventDefault().
   assert.match(hostChrome, /addEventListener\("keydown", onKeydown, true\)/);
@@ -212,7 +211,6 @@ test("host chrome renders recovery and authorization in a closed-shadow top laye
   assert.match(floatingPlacement, /forbiddenAt\(/);
   assert.match(hostChromeService, /export function activeHostSlot/);
   assert.match(hostChromeService, /HOST_SLOTTABLE_PART_IDS\.has\(part\)/);
-  assert.match(hostChromeService, /isThirdPartySkinActive\(\)/);
   // Host-owned controls share one sanitized token reader; no per-control palette copy.
   assert.match(hostChrome, /bindHostControlTheme/);
   assert.match(hostChrome, /--ws-control-background/);
@@ -239,7 +237,6 @@ test("host chrome renders recovery and authorization in a closed-shadow top laye
 
   // The reset path is independent of the skinnable plugin overlay.
   assert.match(hostChromeService, /requestBuiltInSkin/);
-  assert.match(hostChromeService, /isThirdPartySkinActive/);
   assert.match(publicSkin, /hostBuiltInSkinRequests/);
   assert.match(publicSkin, /switchToBuiltIn/);
 

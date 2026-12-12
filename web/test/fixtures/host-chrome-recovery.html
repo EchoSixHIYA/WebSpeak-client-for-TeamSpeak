@@ -45,7 +45,7 @@ style.id = "hostile-skin";
 document.head.append(style);
 
 setHostChromeActiveSkin("community.hostile-fixture");
-createApp({ render: () => h(HostChrome, { language: "en", connected: true }) }).mount("#app");
+createApp({ render: () => h(HostChrome, { language: "en", connected: true, skinSurfaceActive: true }) }).mount("#app");
 createApp({ render: () => h(InstanceAuthorization, { language: "en" }) }).mount("#auth-app");
 
 const layer = hostOwnedLayers().find((entry) => entry.name === "recovery");

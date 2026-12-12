@@ -3,7 +3,6 @@ import test from "node:test";
 import { parseSkinChromeDocument } from "../../../src/shared/skin-chrome.js";
 import {
   activeHostSlot,
-  isBundledSkin,
   setHostChromeActiveSkin,
   setSkinHostChromeParts,
 } from "./host-chrome.js";
@@ -50,42 +49,28 @@ test("a host part moved entirely outside the viewport is unreachable", () => {
   assert.equal(isHostPartReachable(snapshot({ rect: { width: 120, height: 40, left: 1400, top: 700, right: 1520, bottom: 740 } })), false);
 });
 
-test("bundled and third-party skins are classified for the recovery affordance", () => {
-  // Official Day/Night and the bundled ILLUSIA/KAAK packs stay quiet.
-  for (const id of [undefined, "builtin.light", "builtin.dark", "community.illusia-voice", "community.kaak-voice"]) {
-    assert.equal(isBundledSkin(id), true, String(id));
-  }
-  for (const id of ["community.hostile-fixture", "community.some-open-skin", "builtin.future"]) {
-    // `builtin.*` is reserved for future host packs; everything else is third-party.
-    assert.equal(isBundledSkin(id), id.startsWith("builtin."), id);
-  }
-});
-
-test("the recovery entry is persistent for third-party skins only", () => {
+test("replacement layouts and declared slots keep a visible recovery entry", () => {
   const base = {
     connected: true,
     thirdPartyAllowed: true,
-    thirdPartySkinActive: false,
+    skinNeedsRecovery: false,
     launcherHiddenByConfig: false,
     launcherReachable: true,
   };
   assert.equal(shouldShowRecovery(base), false);
-  // A non-bundled skin keeps a small host-owned affordance visible even when
-  // the launcher is reachable: if the skin hides/covers it, recovery is there.
-  assert.equal(shouldShowRecovery({ ...base, thirdPartySkinActive: true }), true);
-  assert.equal(shouldShowRecovery({ ...base, thirdPartySkinActive: true, connected: false }), true);
-  // Bundled/official skins never gain the affordance while the launcher works.
-  assert.equal(shouldShowRecovery({ ...base, thirdPartySkinActive: false, launcherReachable: false, connected: false }), false);
-  // Declarative hiding (chrome.json / instance setting) on a bundled skin.
+  assert.equal(shouldShowRecovery({ ...base, skinNeedsRecovery: true }), true);
+  assert.equal(shouldShowRecovery({ ...base, skinNeedsRecovery: true, connected: false }), true);
+  assert.equal(shouldShowRecovery({ ...base, skinNeedsRecovery: false, launcherReachable: false, connected: false }), false);
+  // Declarative hiding (chrome.json / instance setting).
   assert.equal(shouldShowRecovery({ ...base, launcherHiddenByConfig: true }), true);
   // CSS-only hiding discovered at runtime.
   assert.equal(shouldShowRecovery({ ...base, launcherReachable: false }), true);
   // Never show a recovery entry without authorization.
-  assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, thirdPartySkinActive: true }), false);
+  assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, skinNeedsRecovery: true }), false);
   assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, launcherHiddenByConfig: true }), false);
 });
 
-test("toolbar and per-action recovery slots are exposed for third-party skins", () => {
+test("toolbar and per-action recovery slots remain available across skin IDs", () => {
   const document = parseSkinChromeDocument(JSON.stringify({
     schemaVersion: 1,
     slots: {
@@ -110,8 +95,12 @@ test("toolbar and per-action recovery slots are exposed for third-party skins", 
     assert.equal(activeHostSlot("host.recovery.library")?.mode, "toolbar");
     assert.equal(activeHostSlot("host.recovery"), undefined);
 
-    // Bundled skins never see the toolbar declaration; their launcher stays.
-    setHostChromeActiveSkin("builtin.light");
+    for (const id of ["community.kaak-voice", "community.ts3-classic-console", "community.custom"]) {
+      setHostChromeActiveSkin(id);
+      assert.equal(activeHostSlot("host.recovery.built-in")?.mode, "toolbar", id);
+      assert.equal(activeHostSlot("host.recovery.library")?.mode, "toolbar", id);
+    }
+    setSkinHostChromeParts(undefined);
     assert.equal(activeHostSlot("host.recovery.built-in"), undefined);
     assert.equal(activeHostSlot("host.recovery.library"), undefined);
   } finally {
@@ -120,7 +109,7 @@ test("toolbar and per-action recovery slots are exposed for third-party skins", 
   }
 });
 
-test("slot declarations are honoured for third-party skins only", () => {
+test("slot declarations are scoped to supported host parts", () => {
   const document = parseSkinChromeDocument(JSON.stringify({
     schemaVersion: 1,
     slots: { "host.recovery": { anchor: "voice.audio-dock" } },
@@ -138,12 +127,6 @@ test("slot declarations are honoured for third-party skins only", () => {
     // A part that is not slottable cannot be selected through chrome.json.
     assert.equal(activeHostSlot("host.permission"), undefined);
     assert.equal(activeHostSlot("host.recovery.library"), undefined);
-
-    // Bundled/official skins keep the default floating placement.
-    for (const id of [undefined, "builtin.light", "builtin.dark", "community.illusia-voice", "community.kaak-voice"]) {
-      setHostChromeActiveSkin(id);
-      assert.equal(activeHostSlot("host.recovery"), undefined, String(id));
-    }
   } finally {
     // Module-global state: never leak it into sibling tests.
     setSkinHostChromeParts(undefined);
