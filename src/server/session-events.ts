@@ -1,7 +1,7 @@
 import type { ClientInfo } from "./teamspeak-sdk.js";
 import type { EventEmitter } from "node:events";
 import type { WebSpeakError } from "../errors.js";
-import type { ChannelInfo, ChannelMember } from "../shared/voice-models.js";
+import type { ChannelEventCause, ChannelInfo, ChannelMember } from "../shared/voice-models.js";
 import type { ServerMessage } from "../shared/server-messages.js";
 import { DirectorySynchronizer } from "./directory-sync.js";
 import { mapChannelTree, normalizeDirectorySnapshot } from "./directory-view.js";
@@ -42,7 +42,7 @@ export interface SessionEventOptions {
   isPublished(): boolean;
   isConnected(): boolean;
   sendJson(message: ServerMessage): void;
-  addEvent(kind: "joined" | "left" | "moved" | "poke", message: string): void;
+  addEvent(kind: "joined" | "left" | "moved" | "poke" | "channelEnter" | "channelExit", message: string, cause?: ChannelEventCause): void;
   onDirectoryReady(): void;
   onClientLeave(id: number): void;
   onClientMove(id: number, channelId: bigint): void;
@@ -99,31 +99,56 @@ export class SessionEventCoordinator {
       if (options.isPublished()) {
         this.publishDirectory();
         if (!wasKnown) options.sendJson({ type: "memberEnter", id: info.id, nickname: info.nickname, uid: info.uid, isSelf: info.id === this.clientId });
-        if (!wasKnown && info.id !== this.clientId) options.addEvent("joined", `${info.nickname || "未知用户"} 加入了服务器`);
+        if (!wasKnown && info.id !== this.clientId) {
+          const nickname = info.nickname || "未知用户";
+          if (this.isSelfChannel(info.channelID)) {
+            options.addEvent("channelEnter", `${nickname} 加入了服务器并进入频道「${this.channelName(info.channelID)}」`, "connection");
+          } else {
+            options.addEvent("joined", `${nickname} 加入了服务器`);
+          }
+        }
         this.avatars.schedule();
       }
     });
     this.listenDirectory("clientLeave", info => {
       options.onClientLeave(info.id);
+      const previousChannel = this.directory.channelOf(info.id);
       const member = state.members.get(info.id);
       this.directory.applyClientLeave(info.id);
       this.refresh();
       if (options.isPublished() && member) {
         options.sendJson({ type: "memberLeave", id: info.id });
         this.publishDirectory();
-        if (info.id !== this.clientId) options.addEvent("left", `${member.nickname || "用户"} 离开了服务器`);
+        if (info.id !== this.clientId) {
+          const nickname = member.nickname || "用户";
+          if (this.isSelfChannel(previousChannel)) {
+            options.addEvent("channelExit", `${nickname} 离开了频道「${this.channelName(previousChannel)}」并退出服务器`, "connection");
+          } else {
+            options.addEvent("left", `${nickname} 离开了服务器`);
+          }
+        }
       }
     });
     this.listenDirectory("clientMoved", info => {
       if (info.targetChannelID === undefined || info.targetChannelID === 0n) return;
       options.onClientMove(info.id, info.targetChannelID);
+      const previousChannel = this.directory.channelOf(info.id);
       const member = state.members.get(info.id);
       if (info.id === this.clientId) this.channelId = info.targetChannelID;
       this.directory.applyClientMoved(info.id, info.targetChannelID);
       this.refresh();
       if (options.isPublished()) {
         this.publishDirectory();
-        if (info.id !== this.clientId) options.addEvent("moved", `${member?.nickname || "用户"} 移动到了其他频道`);
+        if (info.id !== this.clientId) {
+          const nickname = member?.nickname || "用户";
+          if (this.isSelfChannel(info.targetChannelID)) {
+            options.addEvent("channelEnter", `${nickname} 进入了频道「${this.channelName(info.targetChannelID)}」`, "switch");
+          } else if (this.isSelfChannel(previousChannel)) {
+            options.addEvent("channelExit", `${nickname} 离开了频道「${this.channelName(previousChannel)}」`, "switch");
+          } else {
+            options.addEvent("moved", `${nickname} 移动到了其他频道`);
+          }
+        }
       }
     });
     this.listenDirectory("clientUpdated", info => {
@@ -193,6 +218,15 @@ export class SessionEventCoordinator {
   }
 
   scheduleAvatars(): void { this.avatars.schedule(); }
+
+  /** The session's own channel; unknown (0n) before the SDK reports it. */
+  private isSelfChannel(id: bigint | undefined): id is bigint {
+    return id !== undefined && id !== 0n && id === this.channelId;
+  }
+
+  private channelName(id: bigint): string {
+    return this.options.state.channelTree.find(channel => channel.id === String(id))?.name || "频道";
+  }
 
   private refresh(): void {
     const snapshot = this.directory.getSnapshot();

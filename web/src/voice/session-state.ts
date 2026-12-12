@@ -1,6 +1,6 @@
 import { reactive, ref } from "vue";
 import type { ServerMessage } from "../../../src/shared/server-messages.js";
-import type { ChannelInfo, ChannelMember, ChatMessage, ServerEvent } from "../../../src/shared/voice-models.js";
+import type { ChannelEventCause, ChannelInfo, ChannelMember, ChatMessage, ServerEvent } from "../../../src/shared/voice-models.js";
 
 interface SessionStateOptions {
   selfId(): number;
@@ -14,7 +14,9 @@ export function createVoiceSessionState(options: SessionStateOptions) {
   const channels = reactive<ChannelInfo[]>([]);
   const chatMessages = reactive<ChatMessage[]>([]);
   const serverEvents = reactive<ServerEvent[]>([]);
+  const channelActivity = reactive<{ id: string; kind: "channelEnter" | "channelExit"; timestamp: number; cause?: ChannelEventCause }[]>([]);
   const pokeNotifications = reactive<{ id: string; invokerId: number; invokerUid: string; invokerName: string; message: string; timestamp: number }[]>([]);
+  const CHANNEL_ACTIVITY_LIMIT = 20;
   let sequence = 0;
   const memberKeys = reactive(new Map<number, string>());
   const unknownSenders = new Map<number, string>();
@@ -110,6 +112,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     unknownSenders.clear();
     replaceMembers(message.members ?? []);
     serverEvents.splice(0, serverEvents.length, ...(message.serverEventLog ?? []));
+    channelActivity.length = 0;
     pokeNotifications.length = 0;
   }
 
@@ -141,7 +144,17 @@ export function createVoiceSessionState(options: SessionStateOptions) {
         });
         break;
       }
-      case "serverEvent": serverEvents.push(message.event); break;
+      case "serverEvent": {
+        const event = message.event;
+        serverEvents.push(event);
+        // Replayed history from `connected` never passes through here, so a
+        // reconnect cannot fire a burst of stale channel chimes.
+        if (event.kind === "channelEnter" || event.kind === "channelExit") {
+          channelActivity.push({ id: nextId("channel"), kind: event.kind, timestamp: event.timestamp, ...(event.cause ? { cause: event.cause } : {}) });
+          if (channelActivity.length > CHANNEL_ACTIVITY_LIMIT) channelActivity.splice(0, channelActivity.length - CHANNEL_ACTIVITY_LIMIT);
+        }
+        break;
+      }
       case "pokeReceived":
         pokeNotifications.push({ id: nextId("poke"), invokerId: message.invokerId || 0,
           invokerUid: message.invokerUid || "", invokerName: message.invokerName || "Unknown",
@@ -164,9 +177,10 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     channels.length = 0;
     chatMessages.length = 0;
     serverEvents.length = 0;
+    channelActivity.length = 0;
     pokeNotifications.length = 0;
   }
 
-  return { epoch, members, channels, chatMessages, serverEvents, pokeNotifications, connected, receive, appendLocal, reset,
+  return { epoch, members, channels, chatMessages, serverEvents, channelActivity, pokeNotifications, connected, receive, appendLocal, reset,
     memberConversationKey: (id: number) => memberKeys.get(id) };
 }

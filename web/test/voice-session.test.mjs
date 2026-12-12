@@ -6,6 +6,8 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
 import { computed, effectScope, nextTick, ref } from "vue";
 import { encodeVoiceBatch } from "../../src/shared/voice-audio.ts";
+import { channelSoundUrl, channelSoundUrlFor, CHANNEL_SOUND_URLS, loadChannelSoundManifest } from "../src/voice/notification-sounds.ts";
+import { existsSync } from "node:fs";
 
 // Exercise the actual composable and shared wire parser. Only browser/network
 // boundaries are simulated; these tests make no claim about real audio quality.
@@ -415,6 +417,113 @@ test("explicit disconnect and replacement target clear all session history and n
   assert.equal(voice.serverEvents, history);
   assert.equal(voice.pokeNotifications, pokes);
   assert.equal(pokes.length, 0);
+});
+
+test("channel entry and exit events feed transient channel activity only from live messages", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected",
+    tsClientId: 1,
+    serverEventLog: [{ id: "history-1", kind: "channelEnter", message: "Historic entry", timestamp: 1 }],
+  });
+  assert.equal(voice.channelActivity.length, 0, "replayed history must not chime");
+  socket.receive({ type: "serverEvent", event: { id: "event-1", kind: "channelEnter", message: "Into Lobby", timestamp: 2, cause: "connection" } });
+  socket.receive({ type: "serverEvent", event: { id: "event-2", kind: "channelExit", message: "Out of Lobby", timestamp: 3, cause: "switch" } });
+  socket.receive({ type: "serverEvent", event: { id: "event-3", kind: "joined", message: "Joined server", timestamp: 4 } });
+  assert.deepEqual(voice.channelActivity.map(item => item.kind), ["channelEnter", "channelExit"]);
+  assert.deepEqual(voice.channelActivity.map(item => item.cause), ["connection", "switch"]);
+  voice.disconnect();
+  assert.equal(voice.channelActivity.length, 0);
+});
+
+test("channel prompts map to the bundled TeamSpeak zh-CN sounds", () => {
+  assert.equal(channelSoundUrl("channelEnter", "connection"), "/sounds/ts3-zh/channel-enter.wav");
+  assert.equal(channelSoundUrl("channelEnter", "switch"), "/sounds/ts3-zh/channel-enter.wav");
+  assert.equal(channelSoundUrl("channelEnter"), "/sounds/ts3-zh/channel-enter.wav");
+  assert.equal(channelSoundUrl("channelExit", "connection"), "/sounds/ts3-zh/channel-disconnect.wav");
+  assert.equal(channelSoundUrl("channelExit", "switch"), "/sounds/ts3-zh/channel-exit.wav");
+  assert.equal(new Set(CHANNEL_SOUND_URLS).size, 3);
+  for (const url of CHANNEL_SOUND_URLS) {
+    assert.ok(existsSync(new URL(`../public${url}`, import.meta.url)), url);
+  }
+});
+
+test("custom channel prompts override the bundled defaults per slot", async () => {
+  const version = "a".repeat(64);
+  const manifest = await loadChannelSoundManifest(async () => new Response(JSON.stringify({
+    sounds: {
+      "channel-enter": { url: `/api/channel-sounds/channel-enter?v=${version}` },
+      "channel-exit": { url: "https://evil.example/exit.wav" },
+      "../channel-disconnect": { url: `/api/channel-sounds/channel-disconnect?v=${version}` },
+    },
+  }), { status: 200, headers: { "content-type": "application/json" } }));
+  assert.equal(channelSoundUrlFor("channel-enter", manifest), `/api/channel-sounds/channel-enter?v=${version}`);
+  assert.equal(channelSoundUrlFor("channel-exit", manifest), "/sounds/ts3-zh/channel-exit.wav");
+  assert.equal(channelSoundUrlFor("channel-disconnect", manifest), "/sounds/ts3-zh/channel-disconnect.wav");
+  assert.equal(Object.keys(manifest).length, 1);
+});
+
+test("channel prompt manifest can select the bundled English defaults", async () => {
+  const manifest = await loadChannelSoundManifest(async () => new Response(JSON.stringify({
+    defaultLanguage: "en",
+    sounds: {
+      "channel-enter": { url: "/sounds/ts3-en/channel-enter.wav" },
+      "channel-exit": { url: "/sounds/ts3-en/channel-exit.wav" },
+      "channel-disconnect": { url: "https://evil.example/disconnect.wav" },
+    },
+  }), { status: 200, headers: { "content-type": "application/json" } }));
+  assert.equal(channelSoundUrlFor("channel-enter", manifest), "/sounds/ts3-en/channel-enter.wav");
+  assert.equal(channelSoundUrlFor("channel-exit", manifest), "/sounds/ts3-en/channel-exit.wav");
+  assert.equal(channelSoundUrlFor("channel-disconnect", manifest), "/sounds/ts3-zh/channel-disconnect.wav");
+  assert.equal(Object.keys(manifest).length, 2);
+});
+
+test("channel prompt manifest failures keep every default", async () => {
+  assert.deepEqual(await loadChannelSoundManifest(async () => new Response("", { status: 503 })), {});
+  assert.deepEqual(await loadChannelSoundManifest(async () => { throw new Error("offline"); }), {});
+  assert.deepEqual(await loadChannelSoundManifest(async () => new Response("{}", { status: 200 })), {});
+});
+
+// The notification master switch is the single door for every non-voice prompt.
+test("the notification master switch cancels channel prompts before any fetch or source", async () => {
+  const requests = [];
+  replaceGlobal("fetch", async url => { requests.push(String(url)); throw new Error("offline"); });
+  voice.setNotificationVolume(0.8);
+  assert.equal(voice.notificationSoundsEnabled.value, true, "prompts stay on unless the profile says otherwise");
+
+  voice.setNotificationSoundsEnabled(false);
+  voice.playNotification("channelEnter", "switch");
+  await nextTurn();
+  assert.deepEqual(requests, [], "a client with prompts off must not fetch a prompt buffer");
+  assert.equal(AudioContextStub.sources.length, 0, "and must not allocate a prompt source");
+
+  voice.setNotificationSoundsEnabled(true);
+  voice.playNotification("channelEnter", "switch");
+  await nextTurn();
+  assert.ok(requests.some(url => url.includes("channel-enter")), "the prompt loads again once the switch is back on");
+});
+
+test("the notification master switch keeps the volume across toggles", async () => {
+  voice.setNotificationVolume(0.35);
+  voice.setNotificationSoundsEnabled(false);
+  assert.equal(voice.notificationVolume.value, 0.35, "switching prompts off must not zero the level");
+  assert.equal(voice.notificationSoundsEnabled.value, false);
+  voice.setNotificationSoundsEnabled(true);
+  assert.equal(voice.notificationVolume.value, 0.35, "switching back on restores the same level, not a fixed default");
+});
+
+test("the notification master switch leaves voice capture and accompaniment alone", async () => {
+  const { peer } = await connectWebRtc();
+  const processed = peer.sender.track;
+  voice.setNotificationSoundsEnabled(false);
+  assert.equal(peer.sender.track, processed, "the processing track keeps feeding the call");
+  assert.equal(voice.outputMuted.value, false);
+  assert.equal(voice.outputVolume.value, 1);
+  const source = microphoneStream();
+  navigator.mediaDevices.getDisplayMedia = async () => source;
+  await voice.startAccompaniment();
+  assert.equal(voice.accompanimentActive.value, true, "accompaniment is not a notification");
+  await voice.stopAccompaniment();
 });
 
 test("a recovered session replaces its directory even when the gateway omits members", async () => {

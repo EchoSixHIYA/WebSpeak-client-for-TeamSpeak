@@ -1058,6 +1058,7 @@ const {
   channels,
   chatMessages,
   serverEvents,
+  channelActivity,
   pokeNotifications,
   microphoneMuted,
   backgroundCallAvailable,
@@ -1094,6 +1095,8 @@ const {
   toggleOutputMute,
   setVoxThreshold,
   setNotificationVolume,
+  notificationSoundsEnabled,
+  setNotificationSoundsEnabled,
   prepareInputDevices,
   refreshAudioDevices,
   setInputDevice,
@@ -1101,6 +1104,7 @@ const {
   startMicrophoneTest,
   stopMicrophoneTest,
   playNotification,
+  preloadChannelSounds,
   connect,
   reconnectNow,
   reconnectWebRtc,
@@ -1311,6 +1315,7 @@ const audioControls = useWebClientAudioControls({
   setOutputVolume,
   setVoxThreshold,
   setNotificationVolume,
+  setNotificationSoundsEnabled,
   setInputDevice,
   setOutputDevice,
   setMicrophoneMuted,
@@ -1349,6 +1354,7 @@ const audioSettingsState = {
   outputVolume,
   voxThreshold,
   notificationVolume,
+  notificationSoundsEnabled,
   micLevel,
   microphoneTestActive,
   testAudioUrl,
@@ -2173,6 +2179,10 @@ watch(() => pokeNotifications.length, (length, previousLength) => {
   playNotification("poke");
   if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(t("poke"), { body: `${latest.invokerName}: ${latest.message || t("pokedYou")}` });
 });
+watch(() => channelActivity[channelActivity.length - 1], (latest, previous) => {
+  if (!latest || latest === previous) return;
+  playNotification(latest.kind, latest.cause);
+});
 watch(rememberIdentity, (remember) => {
   localStorage.setItem("webspeak:remember-identity", remember ? "1" : "0");
   if (!remember) {
@@ -2190,6 +2200,7 @@ watch(() => voiceState.connected, (connected) => {
   favoriteSwitchFailed.value = false;
   favoriteSwitchError.value = "";
   playNotification("connected");
+  preloadChannelSounds();
   recordCurrentServer();
 });
 watch(voiceServerInfo, (server) => {

@@ -14,7 +14,7 @@ function fixture(t: TestContext) {
   const phase = { current: true, accepting: true, published: false, connected: false, selfId: 1, channelId: 1n };
   const state: SessionDirectoryState = { channelTree: [], members: new Map(), avatarCache: new Map(), whisperTargetIds: new Set(), whisperActive: false };
   const messages: ServerMessage[] = [];
-  const events: Array<{ kind: string; message: string }> = [];
+  const events: Array<{ kind: string; message: string; cause?: string }> = [];
   const callbacks: Array<{ kind: string; value?: unknown }> = [];
   const client = Object.assign(new EventEmitter(), {
     getClientId: () => phase.selfId, getChannelId: () => phase.channelId,
@@ -24,7 +24,7 @@ function fixture(t: TestContext) {
     state, client, nickname: "Self", requestedChannel: "Lobby",
     isCurrent: () => phase.current, acceptsDirectory: () => phase.accepting,
     isPublished: () => phase.published, isConnected: () => phase.connected,
-    sendJson: message => messages.push(message), addEvent: (kind, message) => events.push({ kind, message }),
+    sendJson: message => messages.push(message), addEvent: (kind, message, cause) => events.push({ kind, message, ...(cause ? { cause } : {}) }),
     onDirectoryReady: () => callbacks.push({ kind: "ready" }),
     onClientLeave: id => callbacks.push({ kind: "leave", value: id }),
     onClientMove: (id, channelId) => callbacks.push({ kind: "move", value: [id, channelId] }),
@@ -80,7 +80,54 @@ test("live movement and departure update directory, sharing callbacks and whispe
   assert.equal(f.state.whisperActive, false);
   assert.equal(f.state.whisperTargetIds.size, 0);
   assert.equal(f.messages.filter(message => message.type === "memberLeave").length, 1);
-  assert.deepEqual(f.events.map(item => item.kind), ["moved", "left"]);
+  assert.deepEqual(f.events.map(item => item.kind), ["channelExit", "left"]);
+});
+
+test("channel entry and exit events stay scoped to the session's own channel", t => {
+  const f = fixture(t);
+  f.client.emit("directorySnapshot", { channels: [channel(1n, "Lobby"), channel(2n, "Room"), channel(3n, "Den")], clients: [member(1)] });
+  f.coordinator.syncSelf(); f.phase.published = true;
+  f.events.length = 0;
+
+  // A new member lands directly in the session channel, another joins elsewhere.
+  f.client.emit("clientEnter", member(2, 1n));
+  f.client.emit("clientEnter", member(3, 2n));
+  // Moving in is an entry; moving out is an exit.
+  f.client.emit("clientMoved", { id: 3, targetChannelID: 1n });
+  f.client.emit("clientMoved", { id: 2, targetChannelID: 2n });
+  // Movements between other channels keep the generic event.
+  f.client.emit("clientEnter", member(4, 2n));
+  f.client.emit("clientMoved", { id: 4, targetChannelID: 3n });
+  // The session's own move never announces its old or new channel.
+  f.client.emit("clientMoved", { id: 1, targetChannelID: 3n });
+  // Leaving the server from the session channel is an exit; elsewhere it stays a server leave.
+  f.client.emit("clientLeave", { id: 4 });
+  f.client.emit("clientLeave", { id: 2 });
+
+  assert.deepEqual(f.events.map(item => item.kind), ["channelEnter", "joined", "channelEnter", "channelExit", "joined", "moved", "channelExit", "left"]);
+  assert.deepEqual(f.events.map(item => item.cause), ["connection", undefined, "switch", "switch", undefined, undefined, "connection", undefined]);
+  assert.match(f.events[0]?.message ?? "", /Member 2.*Lobby/);
+  assert.match(f.events[3]?.message ?? "", /Member 2.*Lobby/);
+  assert.match(f.events[6]?.message ?? "", /Member 4.*Den.*退出服务器/);
+});
+
+test("moving out of the current channel without disconnecting still announces an exit", t => {
+  const f = fixture(t);
+  f.client.emit("directorySnapshot", {
+    channels: [channel(1n, "Lobby"), channel(2n, "Room")],
+    clients: [member(1), member(2, 1n)],
+  });
+  f.coordinator.syncSelf();
+  f.phase.published = true;
+  f.events.length = 0;
+
+  f.client.emit("clientMoved", { id: 2, targetChannelID: 2n });
+
+  assert.equal(f.state.members.has(2), true);
+  assert.equal(f.events.length, 1);
+  assert.equal(f.events[0]?.kind, "channelExit");
+  assert.equal(f.events[0]?.cause, "switch");
+  assert.match(f.events[0]?.message ?? "", /Member 2.*Lobby/);
 });
 
 test("channel changes preserve large identifiers and publish only actual create, rename and delete events", t => {

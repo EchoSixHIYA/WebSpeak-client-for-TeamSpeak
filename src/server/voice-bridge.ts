@@ -94,7 +94,7 @@ export interface AdminSessionSummary {
   audio: AudioFlowStats;
 }
 
-type ServerEvent = SharedServerEvent & { kind: "joined" | "left" | "moved" | "poke" | "connection" };
+type ServerEvent = SharedServerEvent & { kind: "joined" | "left" | "moved" | "poke" | "connection" | "channelEnter" | "channelExit" };
 
 interface WebClientEntry extends SessionDirectoryState {
   rememberChannelPassword?: (id: string, password: string) => void;
@@ -329,12 +329,13 @@ export class VoiceBridge {
       const isSettling = () => session.state === "authenticating" || session.state === "syncing";
       let reconnectStartedAt = 0;
       let reconnectAttempt = 0;
-      const addServerEvent = (kind: ServerEvent["kind"], message: string) => {
+      const addServerEvent = (kind: ServerEvent["kind"], message: string, cause?: ServerEvent["cause"]) => {
         const event: ServerEvent = {
           id: `event-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
           kind,
           message,
           timestamp: Date.now(),
+          ...(cause ? { cause } : {}),
         };
         entry!.eventLog.push(event);
         if (entry!.eventLog.length > 200) entry!.eventLog.splice(0, entry!.eventLog.length - 200);

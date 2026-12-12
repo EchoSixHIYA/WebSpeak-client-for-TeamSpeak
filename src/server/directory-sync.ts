@@ -68,6 +68,11 @@ export class DirectorySynchronizer {
     };
   }
 
+  /** Channel of a synced client; used to classify movement before a delta lands. */
+  channelOf(id: number): bigint | undefined {
+    return this.clients.get(id)?.channelID;
+  }
+
   clear(): void {
     this.snapshot = null;
     this.clients.clear();

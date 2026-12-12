@@ -155,6 +155,8 @@ export interface LocalPreferences {
   inputGain?: number;
   outputVolume?: number;
   notificationVolume?: number;
+  /** Master switch for non-voice prompts. Undefined = on, so older profiles keep their sounds. */
+  notificationSoundsEnabled?: boolean;
   lastNickname?: string;
   /** Successful voice connection history, independent of the selected skin. */
   hasConnected?: boolean;

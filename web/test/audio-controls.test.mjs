@@ -24,6 +24,7 @@ function mount(t, extra = {}) {
     notificationVolume: ref(1), micLevel: ref(0), microphoneTestActive: ref(false),
     accompanimentActive: ref(false), accompanimentErrorCode: ref(""), whisperTargetIds: new Set(),
     prepareInputDevices: async () => {}, stopMicrophoneTest: () => stops.push("stop"),
+    setNotificationSoundsEnabled: () => {},
     localizedMessage: value => value, t: key => key, ...extra,
   }));
   t.after(() => scope.stop());

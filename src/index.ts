@@ -5,6 +5,7 @@ import { createAccelerationRelayServer } from "./server/acceleration-relay.js";
 import { normalizeScreenShareIceServers, type ScreenShareIceServer } from "./server/screen-share.js";
 import { readVoiceIceConfig } from "./server/voice-ice-config.js";
 import { SkinRegistry } from "./admin/skin-registry.js";
+import { ChannelSoundStore } from "./admin/channel-sound-store.js";
 import { PluginRegistry } from "./plugins/registry.js";
 import { UpdateService } from "./updater/update-service.js";
 
@@ -109,6 +110,7 @@ async function main() {
     },
     adminService,
     skinRegistry: new SkinRegistry(path.join(DATA_DIR, "skins")),
+    channelSoundStore: new ChannelSoundStore(path.join(DATA_DIR, "sounds")),
     pluginRegistry,
     pluginRuntime: { port: parsePort(process.env.WEBSPEAK_PLUGIN_PORT, 3042), host: process.env.WEBSPEAK_PLUGIN_HOST?.trim() || "0.0.0.0", publicOrigin: process.env.WEBSPEAK_PLUGIN_PUBLIC_ORIGIN?.trim() },
     logger,

@@ -49,6 +49,11 @@ app.get("/api/skins", (_request, response) => {
   response.setHeader("Cache-Control", "no-cache");
   response.json({ skins: [], defaultSkinId: "builtin.light" });
 });
+// The embedded gateway ships the bundled prompts and has no admin console.
+app.get("/api/channel-sounds", (_request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  response.json({ sounds: {} });
+});
 app.post("/api/join-ticket", (request, response) => {
   response.setHeader("Cache-Control", "no-store");
   if (!request.is("application/json") || !isSameOrigin(request)) {

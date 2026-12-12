@@ -19,6 +19,7 @@ interface UseWebClientAudioControlsOptions {
   setOutputVolume: (value: number) => void;
   setVoxThreshold: (value: number) => void;
   setNotificationVolume: (value: number) => void;
+  setNotificationSoundsEnabled: (enabled: boolean) => void;
   setInputDevice: (deviceId: string) => Promise<void>;
   setOutputDevice: (deviceId: string) => Promise<void>;
   setMicrophoneMuted: (muted: boolean) => void;
@@ -50,6 +51,7 @@ export function useWebClientAudioControls({
   setOutputVolume,
   setVoxThreshold,
   setNotificationVolume,
+  setNotificationSoundsEnabled,
   setInputDevice,
   setOutputDevice,
   setMicrophoneMuted,
@@ -112,6 +114,10 @@ export function useWebClientAudioControls({
 
   function onNotificationVolume(event: Event): void {
     setNotificationVolume(Number((event.target as HTMLInputElement).value) / 100);
+  }
+
+  function onNotificationSoundsChange(event: Event): void {
+    setNotificationSoundsEnabled((event.target as HTMLInputElement).checked);
   }
 
   async function onInputDeviceChange(selection: Event | string): Promise<void> {
@@ -253,6 +259,7 @@ export function useWebClientAudioControls({
     onOutputVolume,
     onVoxThreshold,
     onNotificationVolume,
+    onNotificationSoundsChange,
     onInputDeviceChange,
     onOutputDeviceChange,
     toggleMicTest,

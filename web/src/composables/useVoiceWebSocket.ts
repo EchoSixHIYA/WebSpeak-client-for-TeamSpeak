@@ -18,6 +18,10 @@ import { createCallMediaSession } from "../services/call-media-session.js";
 import { createVoiceConnection } from "../voice/connection.js";
 import { createVoiceCommands } from "../voice/commands.js";
 import { createVoiceSessionState } from "../voice/session-state.js";
+import {
+  CHANNEL_SOUND_SLOTS, channelSoundSlotFor, channelSoundUrlFor, loadChannelSoundManifest,
+  type ChannelSoundManifest, type ChannelSoundSlot,
+} from "../voice/notification-sounds.js";
 import { applySavedMemberVolumes } from "../voice/member-volume-preferences.js";
 import { createAudioDiagnostics, type AudioPermission, type VoiceAudioStatusSample } from "../voice/audio-diagnostics.js";
 import { createVoiceSessionTrace } from "../voice/session-trace.js";
@@ -31,7 +35,7 @@ import { requestMediaBeforeAudioResume } from "../services/microphone-start.js";
 export type { ScreenShareOutputSettings, ScreenShareCaptureStats, ScreenSharePeerStats, ScreenShareWebRtcStats } from "../voice/screen-share.js";
 import { parseServerMessage } from "../../../src/shared/server-messages.js";
 import { decodeVoiceBatch, VOICE_BATCH_TAG } from "../../../src/shared/voice-audio.js";
-import type { ChatMessage } from "../../../src/shared/voice-models.js";
+import type { ChatMessage, ChannelEventCause } from "../../../src/shared/voice-models.js";
 import type { ClientCommandPayloads, ClientCommandType } from "../../../src/shared/client-commands.js";
 export type { ScreenShareStreamDescription as ScreenShareStream, ScreenShareViewerDescription as ScreenShareViewer, ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
 export type { ChannelMember, ChannelInfo, ChatMessage, ServerEvent, VoiceAudioBridgeStats } from "../../../src/shared/voice-models.js";
@@ -229,7 +233,7 @@ export function useVoiceWebSocket() {
     },
     onMembersChanged: syncKnownMemberVolumes,
   });
-  const { members, channels, chatMessages, serverEvents, pokeNotifications } = sessionState;
+  const { members, channels, chatMessages, serverEvents, channelActivity, pokeNotifications } = sessionState;
   let chatGeneration = 0;
   const voiceConnection = createVoiceConnection({
     onSocket: socket => { ws.value = socket; sessionTrace.record("gateway.socket", { state: socket ? "connecting" : "closed" }); },
@@ -348,6 +352,9 @@ export function useVoiceWebSocket() {
   const outputVolume = ref(1);
   const outputMuted = ref(false);
   const notificationVolume = ref(0.5);
+  // Master switch for non-voice prompts (channel enter/exit, connection, poke, private).
+  // Voice, accompaniment and the microphone self-test never consult it.
+  const notificationSoundsEnabled = ref(true);
   const voxThreshold = ref(0.008);
   let voxAttack = 0;
   let voxRelease = 0;
@@ -656,6 +663,7 @@ export function useVoiceWebSocket() {
       inputGain: inputVolume.value,
       outputVolume: outputVolume.value,
       notificationVolume: notificationVolume.value,
+      notificationSoundsEnabled: notificationSoundsEnabled.value,
       preferredOutputDeviceId: committedOutputDeviceId,
       volumesByUid: { ...storedVolumesByUid },
     });
@@ -691,6 +699,10 @@ export function useVoiceWebSocket() {
       committedOutputDeviceId = selectedOutputDeviceId.value;
     }
     if (typeof preferences.notificationVolume === "number") notificationVolume.value = clamp(preferences.notificationVolume, 0, 1);
+    // Absent key (older profiles) means "on": nobody loses their prompts after upgrading.
+    if (typeof preferences.notificationSoundsEnabled === "boolean") {
+      notificationSoundsEnabled.value = preferences.notificationSoundsEnabled;
+    }
     Object.assign(storedVolumesByUid, preferences.volumesByUid ?? {});
     syncKnownMemberVolumes();
   });
@@ -1228,25 +1240,125 @@ export function useVoiceWebSocket() {
     }
   }
 
-  function playNotification(kind: "connected" | "disconnected" | "poke" | "private" | "reconnectFailed"): void {
-    if (notificationVolume.value <= 0 || outputMuted.value || effectiveOutputVolume() <= 0 || typeof window === "undefined") return;
+  type NotificationKind = "connected" | "disconnected" | "poke" | "private" | "reconnectFailed" | "channelEnter" | "channelExit";
+  const channelPromptBuffers = new Map<string, Promise<AudioBuffer | null>>();
+  let channelSoundManifest: ChannelSoundManifest = {};
+  let channelPromptSource: AudioBufferSourceNode | null = null;
+  let channelPromptGeneration = 0;
+  let channelManifestGeneration = 0;
+
+  // Single door for every non-voice prompt: the master switch, the notification volume and
+  // the output state all have to agree. Voice, accompaniment and the mic self-test do not
+  // come through here.
+  function notificationAudible(): boolean {
+    return notificationSoundsEnabled.value && notificationVolume.value > 0 && !outputMuted.value && effectiveOutputVolume() > 0;
+  }
+
+  function loadChannelPrompt(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+    let pending = channelPromptBuffers.get(url);
+    if (!pending) {
+      pending = fetch(url)
+        .then(response => {
+          if (!response.ok) throw new Error(`Notification sound ${response.status}`);
+          return response.arrayBuffer();
+        })
+        .then(data => ctx.decodeAudioData(data))
+        .catch(() => null);
+      channelPromptBuffers.set(url, pending);
+    }
+    return pending;
+  }
+
+  function stopChannelPrompt(): void {
+    const source = channelPromptSource;
+    channelPromptSource = null;
+    try { source?.stop(); }
+    catch { /* an ended source cannot be stopped twice */ }
+  }
+
+  /**
+   * Warm the decoders after connecting. The manifest is fetched on every
+   * connection, so an administrator replacement applies without a reload while
+   * an in-flight old fetch can never overwrite the newer manifest.
+   */
+  function preloadChannelSounds(): void {
+    if (typeof window === "undefined") return;
+    // Nothing to warm while prompts are switched off: no manifest, no wav downloads.
+    if (!notificationSoundsEnabled.value) return;
+    const ctx = getAudioCtx();
+    const generation = ++channelManifestGeneration;
+    channelSoundManifest = {};
+    void loadChannelSoundManifest().then(manifest => {
+      if (generation !== channelManifestGeneration) return;
+      channelPromptBuffers.clear();
+      stopChannelPrompt();
+      channelSoundManifest = manifest;
+      for (const slot of CHANNEL_SOUND_SLOTS) {
+        void loadChannelPrompt(ctx, channelSoundUrlFor(slot, channelSoundManifest));
+      }
+    });
+  }
+
+  async function loadSlotPrompt(ctx: AudioContext, slot: ChannelSoundSlot): Promise<AudioBuffer | null> {
+    const custom = channelSoundManifest[slot];
+    if (custom) {
+      const buffer = await loadChannelPrompt(ctx, custom);
+      if (buffer) return buffer;
+      // A corrupt replacement must not silence the event entirely.
+    }
+    return loadChannelPrompt(ctx, channelSoundUrlFor(slot));
+  }
+
+  function playChannelPrompt(kind: "channelEnter" | "channelExit", cause?: ChannelEventCause): void {
+    // Checked before the context and before any load: a client with prompts switched off
+    // must not fetch a buffer it will never play, let alone allocate a source node.
+    if (!notificationSoundsEnabled.value) return;
+    const ctx = getAudioCtx();
+    const slot = channelSoundSlotFor(kind, cause);
+    const generation = ++channelPromptGeneration;
+    void loadSlotPrompt(ctx, slot).then(buffer => {
+      // A newer prompt owns the output; do not let an older decode overtake it.
+      if (generation !== channelPromptGeneration) return;
+      if (!notificationAudible() || ctx.state !== "running") return;
+      if (!buffer) {
+        playNotificationBeep(kind);
+        return;
+      }
+      stopChannelPrompt();
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      gain.gain.value = Math.min(1, notificationVolume.value * effectiveOutputVolume());
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.onended = () => { if (channelPromptSource === source) channelPromptSource = null; };
+      channelPromptSource = source;
+      source.start();
+    });
+  }
+
+  function playNotificationBeep(kind: NotificationKind): void {
     try {
       const ctx = getAudioCtx();
       if (ctx.state === "suspended") return;
-      const frequencies: Record<typeof kind, number[]> = {
+      const frequencies: Record<NotificationKind, number[]> = {
         connected: [660, 880],
         disconnected: [440, 330],
         poke: [740, 980],
         private: [600, 760],
         reconnectFailed: [300, 220],
+        channelEnter: [520, 700],
+        channelExit: [700, 520],
       };
+      // Channel traffic is ambient information: keep it below poke/private cues.
+      const gainScale = kind === "channelEnter" || kind === "channelExit" ? 0.09 : 0.12;
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
       const now = ctx.currentTime;
       oscillator.frequency.setValueAtTime(frequencies[kind][0], now);
       oscillator.frequency.setValueAtTime(frequencies[kind][1], now + 0.08);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, notificationVolume.value * effectiveOutputVolume() * 0.12), now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, notificationVolume.value * effectiveOutputVolume() * gainScale), now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
       oscillator.connect(gain);
       gain.connect(ctx.destination);
@@ -1255,6 +1367,15 @@ export function useVoiceWebSocket() {
     } catch {
       // Notification sounds are best effort and must never affect the session.
     }
+  }
+
+  function playNotification(kind: NotificationKind, cause?: ChannelEventCause): void {
+    if (!notificationAudible() || typeof window === "undefined") return;
+    if (kind === "channelEnter" || kind === "channelExit") {
+      playChannelPrompt(kind, cause);
+      return;
+    }
+    playNotificationBeep(kind);
   }
 
   function connect(target: string, channel: string, nickname: string, serverPassword = "", identity = "", rememberIdentity = false, inviteToken = "", accelerated = false, accelerationRelayId = ""): void {
@@ -1916,6 +2037,18 @@ export function useVoiceWebSocket() {
     void saveAudioPreferences();
   }
 
+  /**
+   * Master switch for non-voice prompts. The volume is deliberately untouched, so turning
+   * the switch back on restores exactly the level the user had before.
+   */
+  function setNotificationSoundsEnabled(enabled: boolean): void {
+    if (notificationSoundsEnabled.value === enabled) return;
+    notificationSoundsEnabled.value = enabled;
+    if (enabled) preloadChannelSounds();
+    else stopChannelPrompt();
+    void saveAudioPreferences();
+  }
+
   onScopeDispose(() => { disconnect(); sessionTrace.dispose(); });
 
   return {
@@ -1930,6 +2063,7 @@ export function useVoiceWebSocket() {
     channels,
     chatMessages,
     serverEvents,
+    channelActivity,
     pokeNotifications,
     microphoneMuted,
     backgroundCallAvailable,
@@ -1942,6 +2076,7 @@ export function useVoiceWebSocket() {
     outputVolume,
     outputMuted,
     notificationVolume,
+    notificationSoundsEnabled,
     voxThreshold,
     inputDevices,
     outputDevices,
@@ -1972,6 +2107,7 @@ export function useVoiceWebSocket() {
     toggleOutputMute,
     setVoxThreshold,
     setNotificationVolume,
+    setNotificationSoundsEnabled,
     prepareInputDevices,
     refreshAudioDevices,
     setInputDevice,
@@ -1979,6 +2115,7 @@ export function useVoiceWebSocket() {
     startMicrophoneTest,
     stopMicrophoneTest,
     playNotification,
+    preloadChannelSounds,
     connect,
     reconnectNow,
     reconnectWebRtc,
