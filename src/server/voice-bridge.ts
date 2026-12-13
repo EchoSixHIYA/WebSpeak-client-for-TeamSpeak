@@ -40,7 +40,75 @@ import { resolveVoiceProfile, type VoiceProfile } from "../shared/voice-profile.
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_MISSED_HEARTBEATS = 2;
+/**
+ * Recent media or application traffic proves the transport is alive even when
+ * a protocol-level pong is not observed. The grace is bounded so a genuinely
+ * dead control plane still reaps its session. 15 s leaves room for one ICE
+ * rebind, an encoder stall or a sparse-RTP silence stretch without reaping a
+ * call that can still be heard.
+ */
+export const HEARTBEAT_UPLINK_GRACE_MS = 15_000;
+export const MAX_HEARTBEAT_GRACE_MS = 180_000;
 const MAX_LOGGED_WEBSOCKET_CLOSE_REASON_LENGTH = 160;
+
+export type HeartbeatOutcome =
+  | { timedOut: false; action: "retry" }
+  | {
+    timedOut: true;
+    action: "grace" | "reap";
+    graceStartedAt: number;
+    graceMs: number;
+    graceExpired: boolean;
+    uplinkActive: boolean;
+  };
+
+/**
+ * Pure heartbeat decision, so the grace policy can be exercised with explicit
+ * limits instead of the module constants. `missedHeartbeats` is the count
+ * including the tick being evaluated.
+ *
+ * - `retry`: the miss budget is not exhausted yet.
+ * - `grace`: a protocol timeout, but media uplink is recent and the bounded
+ *   grace has not expired, so the session keeps the benefit of the doubt.
+ * - `reap`: tear the session down; either the uplink stopped or the grace hit
+ *   its hard cap (or the grace is disabled entirely with maxGraceMs <= 0).
+ */
+export function decideHeartbeatOutcome(
+  input: { now: number; missedHeartbeats: number; graceStartedAt: number | null; uplinkAgeMs: number | null },
+  limits: { uplinkGraceMs?: number; maxGraceMs?: number } = {},
+): HeartbeatOutcome {
+  if (input.missedHeartbeats < MAX_MISSED_HEARTBEATS) return { timedOut: false, action: "retry" };
+  const graceStartedAt = input.graceStartedAt ?? input.now;
+  const maxGraceMs = limits.maxGraceMs ?? MAX_HEARTBEAT_GRACE_MS;
+  const uplinkGraceMs = limits.uplinkGraceMs ?? HEARTBEAT_UPLINK_GRACE_MS;
+  const graceMs = Math.max(0, input.now - graceStartedAt);
+  const graceExpired = maxGraceMs <= 0 || graceMs >= maxGraceMs;
+  const uplinkActive = input.uplinkAgeMs !== null && input.uplinkAgeMs <= uplinkGraceMs;
+  return {
+    timedOut: true,
+    action: uplinkActive && !graceExpired ? "grace" : "reap",
+    graceStartedAt,
+    graceMs,
+    graceExpired,
+    uplinkActive,
+  };
+}
+
+/**
+ * Which transport carried the most recent uplink frame. A session can keep
+ * WebRTC negotiated while falling back to compatibility PCM, so the presence
+ * of a peer is not enough to name the transport.
+ */
+export function describeUplinkTransport(
+  hasWebRtc: boolean,
+  ingressLastAt: number | null,
+  webrtcIngressRtpLastAt: number | null,
+): "webrtc" | "websocket" {
+  if (ingressLastAt === null && webrtcIngressRtpLastAt === null) return hasWebRtc ? "webrtc" : "websocket";
+  if (webrtcIngressRtpLastAt === null) return "websocket";
+  if (ingressLastAt === null) return "webrtc";
+  return webrtcIngressRtpLastAt >= ingressLastAt ? "webrtc" : "websocket";
+}
 /** Set when a reverse proxy strips Cloudflare headers but CFT is still the ingress. */
 const ASSUME_CLOUDFLARE = process.env.WEBSPEAK_ASSUME_CLOUDFLARE === "1";
 
@@ -120,6 +188,9 @@ interface WebClientEntry extends SessionDirectoryState {
   isAlive: boolean;
   lastPongAt: number;
   missedHeartbeats: number;
+  lastClientActivityAt: number | null;
+  clientVisibility: string | null;
+  heartbeatGraceStartedAt: number | null;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   audio: AudioFlowStats;
   webrtc: WebRtcAudioSession | null;
@@ -288,6 +359,9 @@ export class VoiceBridge {
         isAlive: true,
         lastPongAt: Date.now(),
         missedHeartbeats: 0,
+        lastClientActivityAt: null,
+        clientVisibility: null,
+        heartbeatGraceStartedAt: null,
         reconnectTimer: null,
         audio: createAudioFlowStats(),
         webrtc: null,
@@ -622,13 +696,23 @@ export class VoiceBridge {
       entry.events = events;
 
       ws.on("pong", () => {
-        if (!entry) return;
+        // A late pong from an already replaced socket must not revive the
+        // successor entry that owns this id now.
+        if (!entry || this.entries.get(entryId) !== entry) return;
         entry.isAlive = true;
         entry.lastPongAt = Date.now();
         entry.missedHeartbeats = 0;
+        entry.heartbeatGraceStartedAt = null;
       });
       ws.on("message", (data: Buffer | string, isBinary: boolean) => {
         if (this.entries.get(entryId) !== entry) return;
+        // Any inbound frame is transport-level proof of life. Application pings,
+        // commands and compatibility PCM frames all count; the protocol heartbeat
+        // remains the primary signal.
+        entry.lastClientActivityAt = Date.now();
+        entry.isAlive = true;
+        entry.missedHeartbeats = 0;
+        entry.heartbeatGraceStartedAt = null;
         if (isBinary) {
           entry!.audioTransport?.receivePcm(typeof data === "string" ? Buffer.from(data) : data);
           return;
@@ -669,6 +753,14 @@ export class VoiceBridge {
         const command = parseClientCommand(rawMessage);
         if ("error" in command) {
           sendProtocolError(sendJson, command.error.code, command.error.message);
+          return;
+        }
+        if (command.type === "clientPing") {
+          // Liveness was already recorded by the message path above. Answer
+          // before the TeamSpeak readiness gate: an application heartbeat must
+          // still work while the transport recovers.
+          if (command.payload.visibility !== undefined) entry!.clientVisibility = command.payload.visibility;
+          if (command.requestId) sendJson({ type: "commandCompleted", requestId: command.requestId });
           return;
         }
         if (!tsReady || session.state !== "connected") {
@@ -721,6 +813,10 @@ export class VoiceBridge {
             lastPongAt: new Date(entry.lastPongAt).toISOString(),
             lastPongAgeMs: Math.max(0, closedAt - entry.lastPongAt),
             missedHeartbeats: entry.missedHeartbeats,
+            uplinkAgeMs: this.mediaUplinkAgeMs(entry, closedAt),
+            transport: describeUplinkTransport(entry.webrtc !== null, entry.audio.ingressLastAt, this.webrtcUplinkLastAt(entry)),
+            clientVisibility: entry.clientVisibility,
+            lastClientActivityAt: entry.lastClientActivityAt === null ? null : new Date(entry.lastClientActivityAt).toISOString(),
           } : {}),
         }, "WebSocket closed");
         void this.teardown(entryId, "websocket-close");
@@ -828,6 +924,20 @@ export class VoiceBridge {
   }
 
   private async cleanupEntry(entry: WebClientEntry, reason: SessionTeardownReason): Promise<void> {
+    const teardownAt = Date.now();
+    // Capture the audio snapshot before stopWebRtc clears the peer: the
+    // teardown log needs to show how recently audio still arrived.
+    let statsAtTeardown: AudioFlowStats | null = null;
+    try { statsAtTeardown = snapshotAudioStats(entry); } catch { statsAtTeardown = null; }
+    const ingressLastAt = statsAtTeardown ? statsAtTeardown.ingressLastAt : null;
+    const webrtcIngressRtpLastAt = statsAtTeardown ? statsAtTeardown.webrtcIngressRtpLastAt : null;
+    const uplinkTimestamps = [ingressLastAt, webrtcIngressRtpLastAt]
+      .filter((value): value is number => typeof value === "number");
+    const lastUplinkAt = uplinkTimestamps.length ? Math.max(...uplinkTimestamps) : null;
+    // stopWebRtc below clears entry.webrtc, so capture both the peer presence and
+    // the transport that actually carried the last frame before that.
+    const hadWebRtc = entry.webrtc !== null;
+    const transport = describeUplinkTransport(hadWebRtc, ingressLastAt, webrtcIngressRtpLastAt);
     this.screenShares.removePeer(entry.id);
     if (this.entries.get(entry.id) === entry) this.entries.delete(entry.id);
     entry.events?.close();
@@ -861,11 +971,20 @@ export class VoiceBridge {
       ...(entry.accelerationRelay ? { relayName: entry.accelerationRelay.name, relayTarget: entry.accelerationRelay.target } : {}),
       reason,
       lastPongAt: new Date(entry.lastPongAt).toISOString(),
-      lastPongAgeMs: Math.max(0, Date.now() - entry.lastPongAt),
+      lastPongAgeMs: Math.max(0, teardownAt - entry.lastPongAt),
       missedHeartbeats: entry.missedHeartbeats,
+      uplinkAgeMs: lastUplinkAt === null ? null : Math.max(0, teardownAt - lastUplinkAt),
+      ingressLastAt: ingressLastAt === null ? null : new Date(ingressLastAt).toISOString(),
+      webrtcIngressRtpLastAt: webrtcIngressRtpLastAt === null ? null : new Date(webrtcIngressRtpLastAt).toISOString(),
+      webrtcIngressRtpMaxGapMs: statsAtTeardown?.webrtcIngressRtpMaxGapMs ?? null,
+      transport,
+      clientVisibility: entry.clientVisibility,
+      lastClientActivityAt: entry.lastClientActivityAt === null ? null : new Date(entry.lastClientActivityAt).toISOString(),
       ...(entry.connectionFailureCode ? { failureCode: entry.connectionFailureCode } : {}),
-      durationSeconds: Math.max(0, Math.floor((Date.now() - entry.session.createdAt) / 1000)),
-      audio: { ...entry.audio },
+      durationSeconds: Math.max(0, Math.floor((teardownAt - entry.session.createdAt) / 1000)),
+      // Same snapshot the age fields above were computed from: spreading
+      // entry.audio here would mix post-stopWebRtc values into one log line.
+      audio: statsAtTeardown ?? { ...entry.audio },
     }, "Client session torn down");
   }
 
@@ -875,21 +994,80 @@ export class VoiceBridge {
     this.heartbeatTimer.unref?.();
   }
 
+  /**
+   * Age of the most recent media frame, whichever transport carried it. RTP
+   * counters live on the WebRTC session; compatibility PCM lives on the entry's
+   * audio stats. null means this session has never sent audio.
+   */
+  private mediaUplinkAgeMs(entry: WebClientEntry, now: number): number | null {
+    const ages: number[] = [];
+    if (entry.audio.ingressLastAt !== null) ages.push(now - entry.audio.ingressLastAt);
+    const webrtcLastAt = this.webrtcUplinkLastAt(entry);
+    if (webrtcLastAt !== null) ages.push(now - webrtcLastAt);
+    if (!ages.length) return null;
+    return Math.max(0, Math.min(...ages));
+  }
+
+  /** Timestamp of the last RTP frame the browser sent, or null without media. */
+  private webrtcUplinkLastAt(entry: WebClientEntry): number | null {
+    try {
+      const stats = entry.webrtc?.getStats();
+      const lastAt = stats?.webrtcIngressRtpLastAt;
+      return typeof lastAt === "number" ? lastAt : null;
+    } catch {
+      // A peer that is already closing must not break the heartbeat loop.
+      return null;
+    }
+  }
+
   private checkHeartbeats(): void {
+    const now = Date.now();
     for (const entry of this.entries.values()) {
       if (entry.ws.readyState !== WebSocket.OPEN) continue;
+      const uplinkAgeMs = this.mediaUplinkAgeMs(entry, now);
+      const transport = describeUplinkTransport(entry.webrtc !== null, entry.audio.ingressLastAt, this.webrtcUplinkLastAt(entry));
       if (!entry.isAlive) {
         entry.missedHeartbeats += 1;
-        const lastPongAgeMs = Math.max(0, Date.now() - entry.lastPongAt);
-        const timedOut = entry.missedHeartbeats >= MAX_MISSED_HEARTBEATS;
-        this.logger.warn({
+        const lastPongAgeMs = Math.max(0, now - entry.lastPongAt);
+        const decision = decideHeartbeatOutcome({
+          now,
+          missedHeartbeats: entry.missedHeartbeats,
+          graceStartedAt: entry.heartbeatGraceStartedAt,
+          uplinkAgeMs,
+        });
+        const diagnostics = {
           entryId: entry.id,
           missedHeartbeats: entry.missedHeartbeats,
           maxMissedHeartbeats: MAX_MISSED_HEARTBEATS,
           lastPongAt: new Date(entry.lastPongAt).toISOString(),
           lastPongAgeMs,
-        }, timedOut ? "WebSocket heartbeat timed out" : "WebSocket heartbeat missed; retrying");
-        if (timedOut) {
+          uplinkAgeMs,
+          transport,
+          clientVisibility: entry.clientVisibility,
+          lastClientActivityAt: entry.lastClientActivityAt === null ? null : new Date(entry.lastClientActivityAt).toISOString(),
+        };
+        if (!decision.timedOut) {
+          this.logger.warn(diagnostics, "WebSocket heartbeat missed; retrying");
+        } else if (decision.action === "grace") {
+          // The control plane is not answering, but audio is still flowing.
+          // Keep the session while the bounded grace lasts instead of tearing
+          // down a call that the user can still hear.
+          entry.heartbeatGraceStartedAt = decision.graceStartedAt;
+          this.logger.warn({
+            ...diagnostics,
+            graceStartedAt: new Date(decision.graceStartedAt).toISOString(),
+            graceMs: decision.graceMs,
+            maxGraceMs: MAX_HEARTBEAT_GRACE_MS,
+          }, "WebSocket heartbeat grace: media uplink active");
+        } else {
+          this.logger.warn({
+            ...diagnostics,
+            graceStartedAt: new Date(decision.graceStartedAt).toISOString(),
+            graceMs: decision.graceMs,
+            maxGraceMs: MAX_HEARTBEAT_GRACE_MS,
+            graceExpired: decision.graceExpired,
+            uplinkActive: decision.uplinkActive,
+          }, "WebSocket heartbeat timed out");
           entry.ws.terminate();
           void this.teardown(entry.id, "heartbeat-timeout");
           continue;

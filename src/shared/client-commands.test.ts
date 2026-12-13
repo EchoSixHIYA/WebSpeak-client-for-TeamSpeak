@@ -14,10 +14,23 @@ test("all command payloads preserve request IDs through the shared parser", () =
     setMicrophoneMuted: { muted: false }, setAccompanimentActive: { active: true },
     setMemberVolume: { clientId: 2, volume: 0 }, latencyProbe: { sequence: "old" }, audioStatsProbe: { sequence: "new" },
     audioCaps: { downlinkVersion: 3, maxFrameMs: 40, codecs: ["pcm", "opus"] },
+    clientPing: { visibility: "hidden" },
   };
   for (const [type, payload] of Object.entries(payloads)) {
     const command = { type, payload, requestId: "request-1" };
     assert.deepEqual(parseClientCommand(JSON.stringify(command)), command);
+  }
+});
+
+test("client pings carry only a bounded visibility value", () => {
+  assert.deepEqual(
+    parseClientCommand(JSON.stringify({ type: "clientPing", payload: { visibility: "visible" }, requestId: "ping-1" })),
+    { type: "clientPing", payload: { visibility: "visible" }, requestId: "ping-1" },
+  );
+  for (const visibility of ["", "foreground", "x".repeat(16), 1]) {
+    const parsed = parseClientCommand(JSON.stringify({ type: "clientPing", payload: { visibility } }));
+    assert.ok("error" in parsed);
+    assert.equal(parsed.error.code, "INVALID_CLIENT_PING");
   }
 });
 

@@ -18,7 +18,12 @@ export function createVoiceCommands(options: CommandOptions) {
 
   function send<K extends ClientCommandType>(type: K, payload: ClientCommandPayloads[K]): void {
     const socket = options.socket();
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, payload }));
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    // A socket that closes between the state check and the write throws
+    // synchronously. Fire-and-forget commands (the 20 s liveness ping among
+    // them) must never let that escape into a timer callback.
+    try { socket.send(JSON.stringify({ type, payload })); }
+    catch { /* the next close/close handler owns the recovery */ }
   }
 
   function sendAndWait<K extends ClientCommandType>(type: K, payload: ClientCommandPayloads[K], timeoutMs = 8_000): Promise<void> {
