@@ -2098,17 +2098,65 @@ test("pageshow runs the same foreground recovery and does not double the attempt
   assert.equal(voice.state.reconnecting, false);
 });
 
-test("an automatic attempt reuses the original join parameters without the invite", async () => {
+test("returning to the foreground leaves TeamSpeak recovery on the existing socket", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  socket.receive({ type: "disconnected", recoverable: true });
+  socket.receive({ type: "reconnecting", attempt: 4 });
+  window.dispatchEvent(new Event("pageshow"));
+  assert.equal(voice.state.reconnectAttempt, 4);
+  const ping = socket.messages.find(message => message.type === "clientPing" && message.requestId);
+  socket.receive({ type: "commandCompleted", requestId: ping.requestId });
+  socket.receive({ type: "connected", tsClientId: 2 });
+  await nextTurn();
+  assert.equal(voice.state.connected, true);
+  assert.equal(TestSocket.instances.at(-1), socket);
+});
+
+test("a TeamSpeak reconnect rejection survives a missing close reason and a pageshow", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  socket.receive({ type: "reconnectFailed", code: "BANNED" });
+  socket.close(1006);
+  window.dispatchEvent(new Event("pageshow"));
+  await nextTurn();
+  assert.equal(voice.state.errorCode, "BANNED");
+  assert.equal(voice.state.reconnectFailed, true);
+  assert.equal(voice.state.reconnecting, false);
+  assert.equal(TestSocket.instances.at(-1), socket);
+});
+
+test("an interrupted invite never silently joins the unrelated form target", async () => {
+  const bodies = [];
+  globalThis.fetch = async (_, init) => {
+    bodies.push(JSON.parse(init.body));
+    return { ok: true, json: async () => ({ ticket: "invite-ticket" }) };
+  };
+  voice.connect("unrelated.example", "", "Visitor", "", "", false, "invite-once");
+  await nextTurn();
+  const socket = TestSocket.instances.at(-1);
+  socket.receive({ type: "connected", tsClientId: 1 });
+  socket.close(1006);
+  window.dispatchEvent(new Event("pageshow"));
+  await nextTurn();
+  assert.equal(voice.state.reconnectFailed, true);
+  assert.equal(bodies.length, 1);
+  voice.reconnectNow("invite-once");
+  await nextTurn();
+  assert.equal(bodies[1].invite, "invite-once");
+});
+
+test("an automatic attempt reuses the original join parameters", async () => {
   const bodies = [];
   globalThis.fetch = async (url, init) => {
     bodies.push(JSON.parse(init.body));
     return { ok: true, json: async () => ({ ticket: `ticket-${bodies.length}` }) };
   };
-  voice.connect("voice.example:9987", "Lobby", "Visitor", "secret", "", true, "invite-once");
+  voice.connect("voice.example:9987", "Lobby", "Visitor", "secret", "", true);
   await nextTurn();
   const socket = TestSocket.instances.at(-1);
   socket.receive({ type: "connected", tsClientId: 1 });
-  assert.equal(bodies[0].invite, "invite-once");
+  assert.equal(bodies[0].invite, undefined);
 
   socket.close(1006);
   await delay(1500);
@@ -2199,6 +2247,9 @@ test("the automatic reconnect budget ends after ten attempts", async () => {
       assert.equal(TestSocket.instances.length, created + attempt);
       TestSocket.instances.at(-1).close(1006);
     }
+    window.dispatchEvent(new Event("pageshow"));
+    await nextTurn();
+    assert.equal(TestSocket.instances.length, created + 10);
     assert.equal(pending.length, 0, "the exhausted budget schedules nothing");
     assert.equal(voice.state.reconnecting, false);
     assert.equal(voice.state.reconnectFailed, true, "the banner takes over after the budget");

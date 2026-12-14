@@ -56,7 +56,7 @@ schedule.
 
 | Close signal | Action | Browser behavior |
 | --- | --- | --- |
-| reason `teamSpeak-kicked`, `admin-terminated`, `session-replaced` | terminal | no reconnect, keep error and manual retry |
+| reason `teamSpeak-kicked`, `teamSpeak-connect-failed`, `admin-terminated`, `session-replaced` | terminal | no reconnect, keep error and manual retry |
 | `1008`, `4001`, `4002`, `4003`, `4004`, `4006` | terminal | no reconnect, `reconnectFailed = true` after an established session |
 | `4005` | identity-in-use | up to 3 retries at ~2.5 s, then terminal |
 | `1000` without a terminal reason, `1005`, `1006`, `1011`, `1015` | reconnect | bounded backoff, same server/channel/nickname |
@@ -73,22 +73,22 @@ A failed ticket request is classified separately: only transport-level codes
 `ORIGIN_REJECTED`, `NOT_INITIALIZED`, `RATE_LIMITED`, `INVITE_INVALID`,
 `TARGET_NOT_ALLOWED`, `HOST_NOT_FOUND`, `INVALID_NICKNAME`, … — end the
 automatic flow immediately and leave the manual retry button, because every
-retry would get the same answer. Automatic attempts never replay the single-use
-invite ticket, so an invite-only session that drops ends in a clear
-`INVITE_INVALID` terminal state instead of burning the budget.
+retry would get the same answer. An interrupted invite session requires a manual retry with the original
+invite. The gateway checks it again and may return `INVITE_INVALID`. The form
+target may be unrelated and cannot substitute for the invitation.
 
 ## Foreground recovery
 
 `visibilitychange` and `pageshow` run a foreground check. Connected probes are
-debounced to one per 3 s, and a forced rebuild is debounced to one per 3 s as
-well so the two listeners firing together cannot spend two attempts. An
+debounced to one per 3 s. Hiding the page invalidates older probes. An
 attempt that already owns the socket is never restarted by a foreground event.
 
 - Hidden: send one `clientPing { visibility: "hidden" }` so gateway logs know
   the page state at the next failure. `pagehide` sends the same best-effort
   ping, because a frozen or discarded page may never emit `visibilitychange`.
-- Visible, not connected: clear the failed state and reconnect immediately
-  (reset the attempt budget if it had been exhausted).
+- Visible during gateway backoff: run the pending attempt immediately.
+  An exhausted budget requires manual retry. If TeamSpeak is reconnecting on
+  a live socket, probe that socket and let the gateway finish its recovery.
 - Visible, connected but socket not `OPEN`: force a reconnect.
 - Visible, connected: `clientPing { visibility: "visible" }` with a 4 s
   deadline. A timeout forces a reconnect, which covers sockets that stayed

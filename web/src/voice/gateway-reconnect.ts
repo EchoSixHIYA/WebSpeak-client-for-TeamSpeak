@@ -40,6 +40,7 @@ const RETRYABLE_JOIN_FAILURE_CODES = new Set([
 // the reason the user needs to see.
 const TERMINAL_CLOSE_REASONS = new Set([
   "teamSpeak-kicked",
+  "teamSpeak-connect-failed",
   "admin-terminated",
   "session-replaced",
 ]);

@@ -1349,7 +1349,7 @@ function enableScreenWakeLockForSession(): void {
 }
 function reconnectMobile(): void {
   enableScreenWakeLockForSession();
-  reconnectNow();
+  reconnectNow(inviteToken.value);
 }
 const { toggleMicrophone, stopWhisperTalk } = audioControls;
 const audioDockState = { microphoneMuted, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive, backgroundCallActive };

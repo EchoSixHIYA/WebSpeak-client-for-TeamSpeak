@@ -26,6 +26,7 @@ test("transport-level closes are reconnected and terminal decisions are not", ()
 
 test("server teardown reasons stay terminal even on a clean close", () => {
   assert.equal(classifyGatewayClose(1000, "teamSpeak-kicked"), "terminal");
+  assert.equal(classifyGatewayClose(1000, "teamSpeak-connect-failed"), "terminal");
   assert.equal(classifyGatewayClose(1000, "admin-terminated"), "terminal");
   assert.equal(classifyGatewayClose(1000, "session-replaced"), "terminal");
   assert.equal(classifyGatewayClose(1000, " teamSpeak-kicked "), "terminal");

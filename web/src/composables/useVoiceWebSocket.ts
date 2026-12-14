@@ -336,7 +336,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     },
   });
   const commands = createVoiceCommands({ socket: () => ws.value, generation: () => voiceConnection.generation });
-  let lastConnection: { target: string; channel: string; nickname: string; serverPassword: string; identity?: string; rememberIdentity: boolean; accelerated: boolean; accelerationRelayId: string } | null = null;
+  let lastConnection: { invited: boolean; target: string; channel: string; nickname: string; serverPassword: string; identity?: string; rememberIdentity: boolean; accelerated: boolean; accelerationRelayId: string } | null = null;
   // Gateway socket reconnect state. The media layer already releases its
   // resources on close; these fields only decide whether — and when — the same
   // session is requested again. Pure memory, never persisted.
@@ -351,7 +351,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   // recovery, which has no gateway attempt behind it.
   let gatewayAttemptRunning = false;
   let lastGatewayProbeAt = 0;
-  let lastGatewayForceAt = 0;
+  let foregroundProbe = 0;
   let gatewayHeartbeatTimer: number | null = null;
   const identityMaterial = ref("");
   const storedVolumesByUid = reactive<Record<string, number>>({});
@@ -839,6 +839,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   // page believes it is disconnected.
   const gatewayVisibilityCheck = () => {
     if (document.visibilityState !== "visible") {
+      foregroundProbe++;
+      lastGatewayProbeAt = 0;
       // Best effort: tell the gateway the page is hidden so its logs can
       // distinguish a backgrounded socket from a desktop focus switch.
       sendGatewayHeartbeat();
@@ -848,15 +850,14 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     // visibilitychange and pageshow both fire on the same return to the
     // foreground. A running attempt already owns the socket.
     if (gatewayAttemptRunning) return;
-    if (!state.connected) {
-      if (state.reconnectFailed) {
-        reconnectAttempts = 0;
-        identityReconnects = 0;
-      }
-      scheduleAutoReconnect("visibility", "reconnect", { immediate: true });
+    const socket = ws.value;
+    // During TeamSpeak recovery the gateway still owns the live socket and
+    // identity lease. A foreground event must not start a competing ticket.
+    if (!state.connected && socket?.readyState !== WebSocket.OPEN) {
+      if (reconnectTimer !== null) scheduleAutoReconnect("visibility", "reconnect", { immediate: true });
+      else if (sessionEstablished) forceGatewayReconnect("visibility-socket");
       return;
     }
-    const socket = ws.value;
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       forceGatewayReconnect("visibility-socket");
       return;
@@ -864,12 +865,14 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     const now = Date.now();
     if (now - lastGatewayProbeAt < GATEWAY_FOREGROUND_DEBOUNCE_MS) return;
     lastGatewayProbeAt = now;
+    const probe = ++foregroundProbe;
     const generation = voiceConnection.generation;
     sessionTrace.record("gateway.probe", { state: "sent", visibility: document.visibilityState });
     void commands.sendAndWait("clientPing", { visibility: document.visibilityState }, GATEWAY_PROBE_TIMEOUT_MS).then(() => {
-      if (generation === voiceConnection.generation && state.connected) sessionTrace.record("gateway.probe", { state: "ok" });
+      if (generation === voiceConnection.generation && probe === foregroundProbe) sessionTrace.record("gateway.probe", { state: "ok" });
     }).catch(() => {
-      if (generation !== voiceConnection.generation || !state.connected || state.reconnecting) return;
+      if (generation !== voiceConnection.generation || probe !== foregroundProbe || !autoReconnectEnabled
+        || document.visibilityState !== "visible" || (!state.connected && !state.reconnecting)) return;
       sessionTrace.record("gateway.probe", { state: "timeout" });
       forceGatewayReconnect("probe-timeout");
     });
@@ -1660,10 +1663,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   function connect(target: string, channel: string, nickname: string, serverPassword = "", identity = "", rememberIdentity = false, inviteToken = "", accelerated = false, accelerationRelayId = ""): void {
-    cancelAutoReconnect();
-    gatewayAttemptRunning = false;
     disconnect(true);
-    lastConnection = { target, channel, nickname, serverPassword, ...(identity ? { identity } : {}), rememberIdentity, accelerated, accelerationRelayId };
+    lastConnection = { invited: Boolean(inviteToken), target, channel, nickname, serverPassword, ...(identity ? { identity } : {}), rememberIdentity, accelerated, accelerationRelayId };
     identityMaterial.value = identity;
     autoReconnectEnabled = true;
     sessionEstablished = false;
@@ -1717,12 +1718,14 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     options: { immediate?: boolean } = {},
   ): void {
     if (!autoReconnectEnabled || !lastConnection) return;
-    if (action === "identity-in-use" && identityReconnects >= GATEWAY_IDENTITY_MAX_RETRIES) {
-      failAutoReconnect("IDENTITY_IN_USE", connectionFailureMessage("IDENTITY_IN_USE"));
+    // The invitation can point to a different server/channel than the visible
+    // form. Only a deliberate retry may consume another invitation use.
+    if (lastConnection.invited) {
+      failAutoReconnect("GATEWAY_NETWORK_LOST", connectionFailureMessage("GATEWAY_NETWORK_LOST"));
       return;
     }
-    if (reconnectAttempts >= GATEWAY_RECONNECT_MAX_ATTEMPTS) {
-      failAutoReconnect(state.errorCode || "GATEWAY_NETWORK_LOST", state.error || connectionFailureMessage("GATEWAY_NETWORK_LOST"));
+    if (action === "identity-in-use" && identityReconnects >= GATEWAY_IDENTITY_MAX_RETRIES) {
+      failAutoReconnect("IDENTITY_IN_USE", connectionFailureMessage("IDENTITY_IN_USE"));
       return;
     }
     if (reconnectTimer !== null) {
@@ -1730,6 +1733,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       window.clearTimeout(reconnectTimer);
       reconnectTimer = null;
       runAutoReconnectAttempt(reconnectAttempts, action);
+      return;
+    }
+    if (reconnectAttempts >= GATEWAY_RECONNECT_MAX_ATTEMPTS) {
+      failAutoReconnect("GATEWAY_NETWORK_LOST", connectionFailureMessage("GATEWAY_NETWORK_LOST"));
       return;
     }
     reconnectAttempts += 1;
@@ -1740,6 +1747,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     state.reconnectAttempt = reconnectAttempts;
     state.error = "";
     state.errorCode = "";
+    if (options.immediate) {
+      runAutoReconnectAttempt(reconnectAttempts, action);
+      return;
+    }
     const delay = gatewayReconnectDelayMs(action === "identity-in-use" ? identityReconnects : reconnectAttempts, action);
     sessionTrace.record("gateway.reconnect", { state: "scheduled", attempt: reconnectAttempts, delayMs: delay, reason });
     reconnectTimer = window.setTimeout(() => {
@@ -1759,8 +1770,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   function failAutoReconnect(code: string, message: string): void {
+    autoReconnectEnabled = false;
     cancelAutoReconnect();
-    gatewayAttemptRunning = false;
     state.connecting = false;
     state.reconnecting = false;
     state.reconnectFailed = true;
@@ -1771,13 +1782,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
 
   /** The socket is unusable (closed, or an acknowledged probe timed out): rebuild the same session. */
   function forceGatewayReconnect(reason: string): void {
-    if (!autoReconnectEnabled || !lastConnection) return;
-    const now = Date.now();
-    // The same foreground event usually reaches both listeners, and a probe
-    // timeout can race a visibility check. One forced rebuild per window.
-    if (now - lastGatewayForceAt < GATEWAY_FOREGROUND_DEBOUNCE_MS) return;
-    lastGatewayForceAt = now;
-    gatewayAttemptRunning = false;
+    if (!autoReconnectEnabled || !lastConnection || gatewayAttemptRunning) return;
     sessionTrace.record("gateway.reconnect", { state: "forced", reason });
     voiceConnection.stop(() => releaseSessionResources(false));
     state.connected = false;
@@ -1919,6 +1924,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   /** All ways a session ends release the same owned media and pending work. */
   function releaseSessionResources(sendScreenStop = false): void {
     stopGatewayHeartbeat();
+    foregroundProbe++;
+    lastGatewayProbeAt = 0;
     pluginSession.value = "";
     chatGeneration++;
     channelManifestGeneration++;
@@ -2096,7 +2103,11 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         state.connecting = false;
         state.reconnecting = Boolean(msg.recoverable !== false);
         state.reconnectFailed = false;
-        if (!state.reconnecting) state.error = "TeamSpeak 连接已断开";
+        if (!state.reconnecting) {
+          autoReconnectEnabled = false;
+          cancelAutoReconnect();
+          state.error = "TeamSpeak 连接已断开";
+        }
         releaseSessionResources();
         break;
       case "reconnecting":
@@ -2114,6 +2125,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         state.reconnectFailed = false;
         break;
       case "reconnectFailed":
+        autoReconnectEnabled = false;
+        cancelAutoReconnect();
         sessionTrace.record("teamspeak.reconnect", { state: "failed", code: normalizedClientErrorCode(msg.code) });
         state.connected = false;
         state.connecting = false;
@@ -2330,9 +2343,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     whisperActive.value = active === true && whisperTargetIds.size > 0;
   }
 
-  function reconnectNow(): void {
-    if (!lastConnection || state.connecting) return;
-    connect(lastConnection.target, lastConnection.channel, lastConnection.nickname, lastConnection.serverPassword, lastConnection.rememberIdentity ? identityMaterial.value || lastConnection.identity : "", lastConnection.rememberIdentity, "", lastConnection.accelerated, lastConnection.accelerationRelayId);
+  function reconnectNow(inviteToken = ""): void {
+    if (!lastConnection || state.connecting || (lastConnection.invited && !inviteToken)) return;
+    connect(lastConnection.target, lastConnection.channel, lastConnection.nickname, lastConnection.serverPassword, lastConnection.rememberIdentity ? identityMaterial.value || lastConnection.identity : "", lastConnection.rememberIdentity, lastConnection.invited ? inviteToken : "", lastConnection.accelerated, lastConnection.accelerationRelayId);
   }
 
   async function reconnectWebRtc(): Promise<void> {
