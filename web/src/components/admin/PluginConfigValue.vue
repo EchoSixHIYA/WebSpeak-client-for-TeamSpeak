@@ -1,7 +1,7 @@
 <template>
   <div class="config-value">
     <select v-if="!fixed" :aria-label="labels.type" :value="kind" @change="changeType">
-      <option v-for="type in types" :key="type">{{ type }}</option>
+      <option v-for="type in types" :key="type" :value="type">{{ type }}</option>
     </select>
     <template v-if="objectRows">
       <div v-for="[key, value] in objectRows" :key="key" class="config-row">
@@ -10,9 +10,10 @@
         <button type="button" :aria-label="`${labels.remove} ${key}`" @click="removeKey(key)">×</button>
       </div>
       <div class="config-add">
-        <input v-model="newKey" :aria-label="labels.key" :placeholder="labels.key" autocomplete="off" @keydown.enter.prevent="addKey" />
+        <input v-model="newKey" :data-pending-field="newKey.trim() ? '' : undefined" :aria-invalid="!!newKey.trim() && !canAddKey" :aria-label="labels.key" :placeholder="labels.key" autocomplete="off" @keydown.enter.prevent="addKey" />
         <button type="button" :disabled="!canAddKey" @click="addKey">{{ labels.add }}</button>
       </div>
+      <small v-if="newKey.trim() && !canAddKey" role="alert">{{ labels.keyHelp }}</small>
     </template>
     <template v-else-if="Array.isArray(modelValue)">
       <div v-for="(value, index) in modelValue" :key="index" class="config-row">
@@ -36,32 +37,44 @@ import { computed, ref } from 'vue';
 import type { JsonValue } from '../../../../src/shared/plugins.js';
 
 const props = defineProps<{
-  modelValue: JsonValue;
-  labels: { type: string; key: string; value: string; add: string; remove: string };
+  // Vue casts '' to true if Boolean precedes String in the compiled prop.
+  // Keep String first for both empty fields and the literal "model-value".
+  modelValue: string | JsonValue;
+  labels: { type: string; key: string; keyHelp: string; value: string; add: string; remove: string };
   secret?: boolean;
   fixed?: boolean;
   stringChildren?: boolean;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [value: JsonValue] }>();
-const defaults: Record<string, JsonValue> = { text: '', number: 0, boolean: false, list: [], object: {}, null: null };
+const defaults: Record<string, JsonValue> = { string: '', number: 0, boolean: false, list: [], object: {}, null: null };
 const types = Object.keys(defaults);
 const kind = computed(() => {
   const value = props.modelValue;
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'list';
-  return typeof value === 'string' ? 'text' : typeof value;
+  return typeof value;
 });
 const objectValue = computed(() => kind.value === 'object' ? props.modelValue as Record<string, JsonValue> : null);
 const objectRows = computed(() => objectValue.value && Object.entries(objectValue.value));
 const newKey = ref('');
-const canAddKey = computed(() => Boolean(newKey.value.trim()) && !Object.hasOwn(objectValue.value ?? {}, newKey.value.trim()));
+const canAddKey = computed(() => {
+  const key = newKey.value.trim();
+  return !!key && !/^[{\[]/.test(key) && !['__proto__', 'prototype', 'constructor'].includes(key)
+    && !Object.hasOwn(objectValue.value ?? {}, key);
+});
 
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement | HTMLSelectElement).value;
 }
 function changeType(event: Event) {
   const type = inputValue(event);
-  if (Object.hasOwn(defaults, type)) emit('update:modelValue', defaults[type]);
+  if (!Object.hasOwn(defaults, type) || type === kind.value) return;
+  const value = props.modelValue;
+  let next = defaults[type];
+  if (type === 'string' && (typeof value === 'boolean' || typeof value === 'number')) next = String(value);
+  if (type === 'number' && typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) next = Number(value);
+  if (type === 'boolean' && value === 'true') next = true;
+  emit('update:modelValue', next);
 }
 function setNumber(event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;

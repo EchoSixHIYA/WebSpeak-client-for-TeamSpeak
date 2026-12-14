@@ -121,7 +121,7 @@
             </template>
             </template>
           </details>
-          <div class="plugin-settings-actions"><button v-if="plugin.manifest.server" class="plugin-button" type="button" :disabled="!plugin.settings.enabled" @click="model.restart(plugin)">{{ tr('restart') }}</button><button class="plugin-button danger" type="button" @click="remove(plugin)"><Icon name="trash" :size="14" />{{ tr('remove') }}</button><button class="plugin-button primary" type="button" @click="save(plugin)"><Icon name="check" :size="15" />{{ tr('save') }}</button></div>
+          <div class="plugin-settings-actions"><button v-if="plugin.manifest.server" class="plugin-button" type="button" :disabled="!plugin.settings.enabled" @click="model.restart(plugin)">{{ tr('restart') }}</button><button class="plugin-button danger" type="button" @click="remove(plugin)"><Icon name="trash" :size="14" />{{ tr('remove') }}</button><button class="plugin-button primary" type="button" @click="save(plugin, $event)"><Icon name="check" :size="15" />{{ tr('save') }}</button></div>
         </fieldset></details>
       </article>
     </div>
@@ -140,7 +140,7 @@ import { pluginTranslations, type PluginTextKey } from '../../i18n/plugins.js';
 import { pluginStoreTranslations, type PluginStoreTextKey } from '../../i18n/plugin-store.js';
 const props=defineProps<{model:ReturnType<typeof useAdminPlugins>;language:SiteLanguage}>();
 const tr=(key:PluginTextKey)=>pluginTranslations[props.language][key],text=(key:PluginStoreTextKey)=>pluginStoreTranslations[props.language][key];
-const valueLabels=computed(()=>({type:tr('valueType'),key:tr('fieldKey'),value:tr('fieldValue'),add:tr('addField'),remove:tr('remove')}));
+const valueLabels=computed(()=>({type:tr('valueType'),key:tr('fieldKey'),keyHelp:tr('fieldKeyHelp'),value:tr('fieldValue'),add:tr('addField'),remove:tr('remove')}));
 function describeError(code:string) {
   if(code==='TSMB_API_KEY_REQUIRED')return tr('musicBotConfigHelp');
   if(code==='PLUGIN_FILE_LIMIT_INVALID')return tr('maxFileSize');
@@ -161,7 +161,21 @@ function repository(id:string){
 function installLabel(entry:PluginStoreEntry){const local=props.model.installed.value.find(p=>p.manifest.id===entry.id);return !local?text('add'):local.manifest.version===entry.manifest?.version?text('reinstall'):text('update');}
 async function install(entry:PluginStoreEntry){notice.value='';await props.model.install(entry);if(!props.model.error.value){tab.value='installed';expanded.value=entry.id;notice.value=text('installedNotice');}}
 async function upload(event:Event){const input=event.target as HTMLInputElement,file=input.files?.[0];if(file){notice.value='';await props.model.upload(file);if(!props.model.error.value){tab.value='installed';notice.value=text('installedNotice');}}input.value='';}
-async function save(plugin:InstalledPlugin){notice.value='';await props.model.save(plugin);}
+async function save(plugin: InstalledPlugin, event: MouseEvent) {
+  notice.value = '';
+  const fieldset = (event.currentTarget as HTMLElement).closest('fieldset');
+  const pending = fieldset?.querySelector<HTMLInputElement>('[data-pending-field]');
+  if (pending) {
+    const advanced = pending.closest('details');
+    if (advanced) advanced.open = true;
+    pending.focus();
+    pending.setCustomValidity(tr('fieldKeyHelp'));
+    pending.reportValidity();
+    pending.setCustomValidity('');
+    return;
+  }
+  await props.model.save(plugin);
+}
 function remove(plugin:InstalledPlugin){if(window.confirm(tr('removed'))){notice.value='';void props.model.remove(plugin);}}
 function onToggle(event:Event,id:string){if((event.target as HTMLDetailsElement).open)expanded.value=id;else if(expanded.value===id)expanded.value='';}
 </script>

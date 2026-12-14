@@ -103,6 +103,36 @@ async function mount(path = "/admin/server") {
   assert.equal(state.loading, false);
 }
 
+test("generic plugin config renders empty string fields as editable strings and saves private values", async () => {
+  const { createSSRApp } = await import("vue");
+  const { renderToString } = await import("vue/server-renderer");
+  const { default: Component } = await vite.ssrLoadModule("/src/components/admin/PluginConfigValue.vue");
+  const labels = { type: "type", key: "key", keyHelp: "help", value: "value", add: "add", remove: "remove" };
+  const html = await renderToString(createSSRApp(Component, { modelValue: { baseUrl: "", keys: ["", "model-value"], enabled: false }, labels, secret: true }));
+  assert.equal(html.match(/type="password"/g)?.length, 3);
+  assert.equal(html.match(/<select aria-label="value"/g)?.length, 1);
+  assert.match(html, /<option value="string"/);
+  assert.doesNotMatch(html, /<option value="text"/);
+
+  const { useAdminPlugins } = await vite.ssrLoadModule("/src/composables/useAdminPlugins.ts");
+  const id = "community.no-template";
+  const record = { manifest: { id, server: {} }, settings: { scope: "instance", targets: [], config: {} } };
+  let saved;
+  const model = useAdminPlugins({
+    plugins: async () => ({ plugins: [record] }), pluginRuntime: async () => ({ runtime: { publicOrigin: "" } }),
+    pluginStore: async () => ({ entries: [] }),
+    configurePlugin: async (_id, _rev, body) => { saved = body; return { plugin: record }; },
+  });
+  await model.load();
+  model.drafts[id].serverConfigAction = "replace";
+  const fields = { baseUrl: "https://example.invalid:1234", enabled: false, keys: ["", "secret"] };
+  model.setConfigValue(id, "serverConfig", fields);
+  await model.save(record);
+  assert.deepEqual(saved.serverConfig, fields);
+  assert.deepEqual(saved.config, {});
+  assert.equal(model.drafts[id].serverConfig, "");
+});
+
 test("nickname defaults load and save without forcing the voice port", async () => {
   handler = path => Promise.resolve(json(path === "/server" ? settings({ target: "team eco" }) : defaults(path)));
   await mount();
