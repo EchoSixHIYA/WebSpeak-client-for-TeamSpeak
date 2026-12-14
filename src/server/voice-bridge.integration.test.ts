@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { WebSocket, type WebSocketServer } from "ws";
 import pino from "pino";
-import { VoiceBridge } from "./voice-bridge.js";
+import { VoiceBridge, MAX_HEARTBEAT_GRACE_MS, HEARTBEAT_UPLINK_GRACE_MS } from "./voice-bridge.js";
 import { JoinTicketStore } from "./join-ticket.js";
 import { OpusEncoder } from "./opus-codec.js";
 import { normalizeTeamSpeakKickedReason } from "../errors.js";
@@ -94,6 +94,7 @@ async function fixture(t: TestContext, overrides: {
   const entries = (bridge as unknown as { entries: Map<string, {
     id: string; ws: WebSocket; audio: AudioFlowStats; webrtc: WebRtcAudioSession | null;
     isAlive: boolean; lastPongAt: number; missedHeartbeats: number; avatarCache: Map<string, string | null>;
+    lastClientActivityAt: number | null; clientVisibility: string | null; heartbeatGraceStartedAt: number | null;
     channelTree: import("../shared/voice-models.js").ChannelInfo[];
     members: Map<number, { id: number; uid: string }>; eventLog: unknown[];
   }> }).entries;
@@ -519,6 +520,154 @@ test("two consecutive missed WebSocket heartbeats terminate the stale session", 
   await closed;
   await nextTurn();
   assert.equal(f.bridge.getActiveCount(), 0);
+});
+
+test("recent media uplink keeps a stale control plane in grace", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  const entry = [...f.entries.values()][0]!;
+  const bridge = f.bridge as unknown as { checkHeartbeats(): void };
+  entry.ws.ping = (() => {}) as typeof entry.ws.ping;
+  entry.audio.ingressLastAt = Date.now();
+
+  bridge.checkHeartbeats(); // consume the initial isAlive flag
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 1);
+
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 2);
+  assert.equal(entry.ws.readyState, WebSocket.OPEN);
+  assert.ok(entry.heartbeatGraceStartedAt !== null);
+  assert.equal(f.bridge.getActiveCount(), 1);
+
+  bridge.checkHeartbeats();
+  assert.equal(entry.ws.readyState, WebSocket.OPEN);
+  assert.equal(f.bridge.getActiveCount(), 1);
+});
+
+test("a stalled media uplink inside the grace reaps the session", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  const entry = [...f.entries.values()][0]!;
+  const bridge = f.bridge as unknown as { checkHeartbeats(): void };
+  entry.ws.ping = (() => {}) as typeof entry.ws.ping;
+  entry.audio.ingressLastAt = Date.now();
+
+  bridge.checkHeartbeats(); // consume the initial isAlive flag
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 1);
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 2);
+  assert.ok(entry.heartbeatGraceStartedAt !== null);
+
+  // The microphone stops: the uplink age now exceeds the grace gate.
+  entry.audio.ingressLastAt = Date.now() - HEARTBEAT_UPLINK_GRACE_MS - 1_000;
+  const closed = once(f.socket, "close");
+  bridge.checkHeartbeats();
+  await closed;
+  await nextTurn();
+  assert.equal(f.bridge.getActiveCount(), 0);
+});
+
+test("a pong that returns inside the grace clears the grace marker", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  const entry = [...f.entries.values()][0]!;
+  const bridge = f.bridge as unknown as { checkHeartbeats(): void };
+  entry.ws.ping = (() => {}) as typeof entry.ws.ping;
+  entry.audio.ingressLastAt = Date.now();
+
+  bridge.checkHeartbeats(); // consume the initial isAlive flag
+  bridge.checkHeartbeats();
+  bridge.checkHeartbeats();
+  assert.ok(entry.heartbeatGraceStartedAt !== null);
+
+  entry.ws.emit("pong", Buffer.alloc(0));
+  assert.equal(entry.isAlive, true);
+  assert.equal(entry.missedHeartbeats, 0);
+  assert.equal(entry.heartbeatGraceStartedAt, null);
+  assert.equal(entry.ws.readyState, WebSocket.OPEN);
+});
+
+test("a fresh uplink keeps the session open past the former 180 s cap", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  const entry = [...f.entries.values()][0]!;
+  const bridge = f.bridge as unknown as { checkHeartbeats(): void };
+  entry.ws.ping = (() => {}) as typeof entry.ws.ping;
+  entry.audio.ingressLastAt = Date.now();
+
+  bridge.checkHeartbeats(); // consume the initial isAlive flag
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 1);
+  entry.heartbeatGraceStartedAt = Date.now() - MAX_HEARTBEAT_GRACE_MS - 1_000;
+
+  bridge.checkHeartbeats();
+  assert.equal(entry.ws.readyState, WebSocket.OPEN);
+  assert.equal(f.bridge.getActiveCount(), 1);
+});
+
+test("a stale uplink still reaps a session whose control plane never returns", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  const entry = [...f.entries.values()][0]!;
+  const bridge = f.bridge as unknown as { checkHeartbeats(): void };
+  entry.ws.ping = (() => {}) as typeof entry.ws.ping;
+  entry.audio.ingressLastAt = Date.now();
+
+  bridge.checkHeartbeats(); // consume the initial isAlive flag
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 1);
+  entry.heartbeatGraceStartedAt = Date.now() - MAX_HEARTBEAT_GRACE_MS - 1_000;
+  entry.audio.ingressLastAt = Date.now() - HEARTBEAT_UPLINK_GRACE_MS - 1_000;
+
+  const closed = once(f.socket, "close");
+  bridge.checkHeartbeats();
+  await closed;
+  await nextTurn();
+  assert.equal(f.bridge.getActiveCount(), 0);
+});
+
+test("an application ping clears missed heartbeats and reports visibility", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  const entry = [...f.entries.values()][0]!;
+  const bridge = f.bridge as unknown as { checkHeartbeats(): void };
+  entry.ws.ping = (() => {}) as typeof entry.ws.ping;
+
+  bridge.checkHeartbeats(); // consume the initial isAlive flag
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 1);
+  // Pretend the session already entered the grace; any inbound frame must end it.
+  entry.heartbeatGraceStartedAt = Date.now() - 1_000;
+
+  const completed = waitForMessage(f.socket, "commandCompleted");
+  f.socket.send(JSON.stringify({ type: "clientPing", payload: { visibility: "hidden" }, requestId: "ping-1" }));
+  const message = await completed;
+  assert.equal(message.requestId, "ping-1");
+  assert.equal(entry.missedHeartbeats, 0);
+  assert.equal(entry.isAlive, true);
+  assert.equal(entry.heartbeatGraceStartedAt, null);
+  assert.ok(entry.lastClientActivityAt !== null);
+  assert.equal(entry.clientVisibility, "hidden");
+});
+
+test("an application ping is answered before the TeamSpeak session is ready", { timeout: 5_000 }, async t => {
+  let releaseConnect!: () => void;
+  const connectGate = new Promise<void>(resolve => { releaseConnect = resolve; });
+  const f = await fixture(t, {
+    waitForFirstMessage: false,
+    configureSdk: sdk => { sdk.connect = async () => { await connectGate; }; },
+  });
+  if (f.socket.readyState !== WebSocket.OPEN) await once(f.socket, "open");
+  // The gateway entry exists as soon as the socket is accepted, while TeamSpeak
+  // is still authenticating and `tsReady` is therefore false.
+  for (let turn = 0; turn < 50 && f.entries.size === 0; turn++) await nextTurn();
+  assert.equal(f.entries.size, 1);
+  const entry = [...f.entries.values()][0]!;
+
+  const completed = waitForMessage(f.socket, "commandCompleted");
+  f.socket.send(JSON.stringify({ type: "clientPing", payload: { visibility: "visible" }, requestId: "early-1" }));
+  const message = await completed;
+  assert.equal(message.requestId, "early-1");
+  assert.equal(entry.clientVisibility, "visible");
+  assert.equal(entry.missedHeartbeats, 0);
+  releaseConnect();
+  await nextTurn();
 });
 
 test("avatar completion after teardown cannot refill the cache or start another SDK request", { timeout: 5_000 }, async t => {

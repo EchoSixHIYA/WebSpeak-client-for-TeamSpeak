@@ -3,7 +3,7 @@ import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import type { IncomingMessage } from "node:http";
 import pino from "pino";
-import { VoiceBridge, createTrustedProxies, isCloudflareRequest, resolveClientIp, resolveWebRtcPublicHost } from "./voice-bridge.js";
+import { VoiceBridge, createTrustedProxies, isCloudflareRequest, resolveClientIp, resolveWebRtcPublicHost, decideHeartbeatOutcome, describeUplinkTransport, HEARTBEAT_UPLINK_GRACE_MS, MAX_HEARTBEAT_GRACE_MS } from "./voice-bridge.js";
 import { JoinTicketStore } from "./join-ticket.js";
 import { createAudioFlowStats } from "./audio-stats.js";
 import { SessionAudioTransport } from "./session-audio.js";
@@ -370,4 +370,108 @@ test("an invalid trust list is rejected instead of silently ignored", () => {
 test("trusting every address has to be asked for explicitly", () => {
   const trusted = createTrustedProxies(["0.0.0.0/0", "::/0"]);
   assert.equal(resolveClientIp(ipRequest("192.0.2.7", { "x-forwarded-for": "203.0.113.9" }), trusted), "203.0.113.9");
+});
+
+test("a heartbeat miss below the budget only retries", () => {
+  const now = 1_000_000;
+  assert.deepEqual(
+    decideHeartbeatOutcome({ now, missedHeartbeats: 0, graceStartedAt: null, uplinkAgeMs: null }),
+    { timedOut: false, action: "retry" },
+  );
+  assert.deepEqual(
+    decideHeartbeatOutcome({ now, missedHeartbeats: 1, graceStartedAt: null, uplinkAgeMs: 0 }),
+    { timedOut: false, action: "retry" },
+  );
+});
+
+test("recent media uplink enters the grace and anchors its start", () => {
+  const now = 1_000_000;
+  const first = decideHeartbeatOutcome({ now, missedHeartbeats: 2, graceStartedAt: null, uplinkAgeMs: 8_000 });
+  assert.equal(first.timedOut, true);
+  assert.ok(first.timedOut);
+  assert.equal(first.action, "grace");
+  assert.equal(first.graceStartedAt, now);
+  assert.equal(first.graceMs, 0);
+  assert.equal(first.graceExpired, false);
+  assert.equal(first.uplinkActive, true);
+
+  const later = decideHeartbeatOutcome({ now, missedHeartbeats: 3, graceStartedAt: now - 60_000, uplinkAgeMs: HEARTBEAT_UPLINK_GRACE_MS });
+  assert.ok(later.timedOut);
+  assert.equal(later.action, "grace");
+  assert.equal(later.graceMs, 60_000);
+});
+
+test("a stalled uplink inside the grace reaps the session", () => {
+  const now = 1_000_000;
+  const decision = decideHeartbeatOutcome({
+    now,
+    missedHeartbeats: 2,
+    graceStartedAt: now - 30_000,
+    uplinkAgeMs: HEARTBEAT_UPLINK_GRACE_MS + 1,
+  });
+  assert.ok(decision.timedOut);
+  assert.equal(decision.action, "reap");
+  assert.equal(decision.uplinkActive, false);
+  assert.equal(decision.graceExpired, false);
+  assert.equal(decision.graceMs, 30_000);
+});
+
+test("a live uplink keeps the grace open past the former 180 s cap", () => {
+  const now = 1_000_000;
+  const decision = decideHeartbeatOutcome({
+    now,
+    missedHeartbeats: 8,
+    graceStartedAt: now - MAX_HEARTBEAT_GRACE_MS - 60_000,
+    uplinkAgeMs: 1_000,
+  });
+  assert.ok(decision.timedOut);
+  assert.equal(decision.action, "grace");
+  assert.equal(decision.uplinkActive, true);
+  assert.equal(decision.graceExpired, false);
+  assert.equal(decision.graceMs, MAX_HEARTBEAT_GRACE_MS + 60_000);
+});
+
+test("a stale uplink reaps the session even after a long grace", () => {
+  const now = 1_000_000;
+  const decision = decideHeartbeatOutcome({
+    now,
+    missedHeartbeats: 8,
+    graceStartedAt: now - MAX_HEARTBEAT_GRACE_MS - 60_000,
+    uplinkAgeMs: HEARTBEAT_UPLINK_GRACE_MS + 1,
+  });
+  assert.ok(decision.timedOut);
+  assert.equal(decision.action, "reap");
+  assert.equal(decision.uplinkActive, false);
+  assert.equal(decision.graceExpired, false);
+});
+
+test("a zero maxGraceMs disables the grace entirely", () => {
+  const now = 1_000_000;
+  const decision = decideHeartbeatOutcome(
+    { now, missedHeartbeats: 2, graceStartedAt: null, uplinkAgeMs: 0 },
+    { maxGraceMs: 0 },
+  );
+  assert.ok(decision.timedOut);
+  assert.equal(decision.action, "reap");
+  assert.equal(decision.graceExpired, true);
+  assert.equal(decision.uplinkActive, true);
+  assert.equal(decision.graceMs, 0);
+});
+
+test("a session that never sent audio cannot claim the grace", () => {
+  const now = 1_000_000;
+  const decision = decideHeartbeatOutcome({ now, missedHeartbeats: 2, graceStartedAt: null, uplinkAgeMs: null });
+  assert.ok(decision.timedOut);
+  assert.equal(decision.action, "reap");
+  assert.equal(decision.uplinkActive, false);
+});
+
+test("the teardown transport names the path that carried the last frame", () => {
+  assert.equal(describeUplinkTransport(false, null, null), "websocket");
+  assert.equal(describeUplinkTransport(true, null, null), "webrtc");
+  assert.equal(describeUplinkTransport(true, 900, 1_000), "webrtc");
+  assert.equal(describeUplinkTransport(true, 1_000, 900), "websocket");
+  // A negotiated peer that never delivered RTP is not a WebRTC uplink.
+  assert.equal(describeUplinkTransport(true, 1_000, null), "websocket");
+  assert.equal(describeUplinkTransport(true, null, 1_000), "webrtc");
 });

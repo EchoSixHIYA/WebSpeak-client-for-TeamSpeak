@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, after, beforeEach, afterEach, test } from "node:test";
-import { setImmediate as nextTurn } from "node:timers/promises";
+import { setImmediate as nextTurn, setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
@@ -22,7 +22,7 @@ class TestSocket {
   messages = [];
   constructor(url) { this.url = url; TestSocket.instances.push(this); }
   send(raw) { this.messages.push(typeof raw === "string" ? JSON.parse(raw) : raw); }
-  close(code = 1000) { this.readyState = TestSocket.CLOSED; this.onclose?.({ code, reason: "" }); }
+  close(code = 1000, reason = "") { this.readyState = TestSocket.CLOSED; this.onclose?.({ code, reason }); }
   receive(message) { this.onmessage?.({ data: JSON.stringify(message) }); }
 }
 
@@ -1976,6 +1976,239 @@ test("late control messages from a replaced socket cannot change the new session
   assert.deepEqual(voice.members.map(member => member.nickname), ["Current"]);
 });
 
+test("an established session sends its first application heartbeat on connect", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const ping = socket.messages.find(message => message.type === "clientPing");
+  assert.ok(ping);
+  assert.equal(ping.payload.visibility, "visible");
+});
+
+test("an abnormal gateway close reconnects the same session and restores its state", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  assert.equal(voice.state.connected, true);
+  const created = TestSocket.instances.length;
+
+  socket.close(1006);
+  assert.equal(voice.state.connected, false);
+  assert.equal(voice.state.reconnecting, true);
+  assert.equal(voice.state.reconnectAttempt, 1);
+
+  await delay(1500);
+  assert.equal(TestSocket.instances.length, created + 1);
+  const reconnected = TestSocket.instances.at(-1);
+  assert.notEqual(reconnected, socket);
+  reconnected.receive({ type: "connected", tsClientId: 2 });
+  assert.equal(voice.state.connected, true);
+  assert.equal(voice.state.reconnecting, false);
+  assert.equal(voice.state.reconnectAttempt, 0);
+});
+
+test("a deliberate disconnect never reconnects", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+  voice.disconnect();
+  await delay(1200);
+  assert.equal(TestSocket.instances.length, created);
+  assert.equal(voice.state.reconnecting, false);
+});
+
+test("a rejected gateway close stays terminal and asks for a manual retry", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+  socket.close(4004);
+  await delay(1200);
+  assert.equal(TestSocket.instances.length, created);
+  assert.equal(voice.state.reconnectFailed, true);
+  assert.equal(voice.state.errorCode, "SERVER_REJECTED");
+});
+
+test("a kicked session keeps its reason and does not auto reconnect", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+  socket.receive({ type: "connectionFailed", code: "KICKED" });
+  socket.close(1000, "teamSpeak-kicked");
+  assert.equal(voice.state.reconnectFailed, true);
+  assert.equal(voice.state.errorCode, "KICKED");
+  await delay(1200);
+  assert.equal(TestSocket.instances.length, created);
+});
+
+test("an identity conflict retries on its short delay and stops after three attempts", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+
+  socket.close(4005);
+  assert.equal(voice.state.reconnecting, true);
+  await delay(2700);
+  assert.equal(TestSocket.instances.length, created + 1);
+
+  TestSocket.instances.at(-1).close(4005);
+  await delay(2700);
+  assert.equal(TestSocket.instances.length, created + 2);
+
+  TestSocket.instances.at(-1).close(4005);
+  await delay(2700);
+  assert.equal(TestSocket.instances.length, created + 3);
+
+  TestSocket.instances.at(-1).close(4005);
+  await delay(1200);
+  assert.equal(TestSocket.instances.length, created + 3);
+  assert.equal(voice.state.reconnecting, false);
+  assert.equal(voice.state.reconnectFailed, true);
+  assert.equal(voice.state.errorCode, "IDENTITY_IN_USE");
+});
+
+test("returning to the foreground revives a socket that died without a close event", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+
+  document.visibilityState = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  socket.readyState = TestSocket.CLOSED;
+  document.visibilityState = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+
+  assert.equal(voice.state.reconnecting, true);
+  await delay(1500);
+  assert.equal(TestSocket.instances.length, created + 1);
+  assert.equal(voice.state.reconnectAttempt, 1);
+});
+
+test("pageshow runs the same foreground recovery and does not double the attempt", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  socket.readyState = TestSocket.CLOSED; // died silently, no close event
+  const created = TestSocket.instances.length;
+
+  window.dispatchEvent(new Event("pageshow"));
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(voice.state.reconnecting, true);
+
+  await delay(1500);
+  assert.equal(TestSocket.instances.length, created + 1, "the debounce keeps one socket per foreground event");
+  TestSocket.instances.at(-1).receive({ type: "connected", tsClientId: 2 });
+  assert.equal(voice.state.connected, true);
+  assert.equal(voice.state.reconnecting, false);
+});
+
+test("an automatic attempt reuses the original join parameters without the invite", async () => {
+  const bodies = [];
+  globalThis.fetch = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return { ok: true, json: async () => ({ ticket: `ticket-${bodies.length}` }) };
+  };
+  voice.connect("voice.example:9987", "Lobby", "Visitor", "secret", "", true, "invite-once");
+  await nextTurn();
+  const socket = TestSocket.instances.at(-1);
+  socket.receive({ type: "connected", tsClientId: 1 });
+  assert.equal(bodies[0].invite, "invite-once");
+
+  socket.close(1006);
+  await delay(1500);
+  assert.equal(TestSocket.instances.length, 2);
+  const reconnect = bodies.at(-1);
+  assert.equal(reconnect.target, "voice.example:9987");
+  assert.equal(reconnect.channel, "Lobby");
+  assert.equal(reconnect.nickname, "Visitor");
+  assert.equal(reconnect.serverPassword, "secret");
+  assert.equal(reconnect.rememberIdentity, true);
+  assert.equal(reconnect.invite, undefined, "the single-use invite must never be replayed");
+});
+
+test("an invite rejection during an automatic attempt ends the flow immediately", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+  globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ ok: false, code: "INVITE_INVALID" }) });
+
+  socket.close(1006);
+  assert.equal(voice.state.reconnecting, true);
+  await delay(1500);
+
+  assert.equal(TestSocket.instances.length, created, "a static rejection must not create another socket");
+  assert.equal(voice.state.reconnecting, false);
+  assert.equal(voice.state.reconnectFailed, true);
+  assert.equal(voice.state.errorCode, "INVITE_INVALID");
+});
+
+test("a transport-level join failure keeps the automatic flow going", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+  let attempts = 0;
+  globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts === 1) throw new TypeError("network down");
+    return { ok: true, json: async () => ({ ticket: "retry-ticket" }) };
+  };
+
+  socket.close(1006);
+  await delay(1500);
+  assert.equal(voice.state.reconnecting, true, "a network failure stays recoverable");
+  assert.equal(voice.state.reconnectFailed, false);
+
+  await delay(2700);
+  assert.equal(TestSocket.instances.length, created + 1);
+  TestSocket.instances.at(-1).receive({ type: "connected", tsClientId: 2 });
+  assert.equal(voice.state.connected, true);
+});
+
+test("a foreground probe that is never answered rebuilds the socket", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+
+  document.visibilityState = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+  const probe = socket.messages.find(message => message.type === "clientPing" && message.requestId);
+  assert.ok(probe, "a foreground probe carries a request id so it can time out");
+
+  await delay(4200);
+  assert.equal(voice.state.reconnecting, true);
+  await delay(1500);
+  assert.equal(TestSocket.instances.length, created + 1);
+});
+
+test("the automatic reconnect budget ends after ten attempts", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1 });
+  const created = TestSocket.instances.length;
+
+  // Manual clock: only the reconnect backoff is driven forward, so the ten
+  // attempts do not cost the real 1+2+4+8+15*6 seconds of wall time.
+  const pending = [];
+  let handle = 1;
+  const realSetTimeout = window.setTimeout;
+  const realClearTimeout = window.clearTimeout;
+  window.setTimeout = (callback) => { const timer = { id: handle++, callback }; pending.push(timer); return timer.id; };
+  window.clearTimeout = (id) => { const index = pending.findIndex(timer => timer.id === id); if (index >= 0) pending.splice(index, 1); };
+  try {
+    socket.close(1006);
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      const timer = pending.shift();
+      assert.ok(timer, `attempt ${attempt} should be scheduled`);
+      timer.callback();
+      await nextTurn();
+      assert.equal(TestSocket.instances.length, created + attempt);
+      TestSocket.instances.at(-1).close(1006);
+    }
+    assert.equal(pending.length, 0, "the exhausted budget schedules nothing");
+    assert.equal(voice.state.reconnecting, false);
+    assert.equal(voice.state.reconnectFailed, true, "the banner takes over after the budget");
+    assert.equal(voice.state.errorCode, "GATEWAY_NETWORK_LOST");
+  } finally {
+    window.setTimeout = realSetTimeout;
+    window.clearTimeout = realClearTimeout;
+  }
+});
+
 test("unexpected socket closure releases active screen capture and pending commands", async () => {
   const stream = displayStream();
   navigator.mediaDevices.getDisplayMedia = async () => stream;
@@ -3017,7 +3250,9 @@ test("a current answer completes negotiation and removes its timeout", async () 
   socket.receive({ type: "webrtcAnswer", payload: { sdp: { type: "answer", sdp: "current-answer" } } });
   await nextTurn();
   assert.equal(peer.remoteDescription.sdp, "current-answer");
-  assert.equal(browserTimers.size, 0);
+  // Only the 20 s application heartbeat may still be scheduled; the answer
+  // deadline must be gone.
+  assert.equal(browserTimers.size, 1);
   assert.equal(socket.messages.some(message => message.type === "webrtcStop"), false);
 });
 

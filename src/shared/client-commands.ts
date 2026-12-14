@@ -16,6 +16,8 @@ export interface ClientCommandPayloads {
   latencyProbe: { sequence: string };
   audioStatsProbe: { sequence: string };
   audioCaps: { downlinkVersion: 3; maxFrameMs: 20 | 40; codecs: ("pcm" | "opus")[] };
+  /** Application-level liveness plus the page visibility the server cannot see. */
+  clientPing: { visibility?: "visible" | "hidden" | "prerender" };
 }
 
 export type ClientCommandType = keyof ClientCommandPayloads;
@@ -38,7 +40,7 @@ export function parseClientCommand(raw: string): ClientCommandResult {
   if (value.requestId !== undefined && (typeof value.requestId !== "string" || value.requestId.length > 64)) {
     return { error: { code: "INVALID_REQUEST_ID", message: "请求标识无效" } };
   }
-  const supportedTypes = new Set(["createInvite", "switchChannel", "moveClient", "sendTextMessage", "sendServerMessage", "sendPrivateMessage", "poke", "setAway", "setWhisperTargets", "setWhisperActive", "setMicrophoneMuted", "setAccompanimentActive", "setMemberVolume", "latencyProbe", "audioStatsProbe", "audioCaps"]);
+  const supportedTypes = new Set(["createInvite", "switchChannel", "moveClient", "sendTextMessage", "sendServerMessage", "sendPrivateMessage", "poke", "setAway", "setWhisperTargets", "setWhisperActive", "setMicrophoneMuted", "setAccompanimentActive", "setMemberVolume", "latencyProbe", "audioStatsProbe", "audioCaps", "clientPing"]);
   if (!supportedTypes.has(value.type)) {
     return { error: { code: "UNKNOWN_MESSAGE_TYPE", message: "不支持的消息类型" } };
   }
@@ -120,6 +122,10 @@ export function parseClientCommand(raw: string): ClientCommandResult {
       || new Set(codecs).size !== codecs.length) {
       return { error: { code: "INVALID_AUDIO_CAPS", message: "音频能力声明无效" } };
     }
+  }
+  if (value.type === "clientPing" && value.payload.visibility !== undefined
+    && (typeof value.payload.visibility !== "string" || !["visible", "hidden", "prerender"].includes(value.payload.visibility))) {
+    return { error: { code: "INVALID_CLIENT_PING", message: "心跳可见性无效" } };
   }
   return {
     type: value.type as ClientCommand["type"],
