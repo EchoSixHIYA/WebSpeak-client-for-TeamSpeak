@@ -522,7 +522,7 @@ test("two consecutive missed WebSocket heartbeats terminate the stale session", 
   assert.equal(f.bridge.getActiveCount(), 0);
 });
 
-test("recent media uplink keeps a stale control plane in bounded grace", { timeout: 5_000 }, async t => {
+test("recent media uplink keeps a stale control plane in grace", { timeout: 5_000 }, async t => {
   const f = await fixture(t);
   const entry = [...f.entries.values()][0]!;
   const bridge = f.bridge as unknown as { checkHeartbeats(): void };
@@ -544,7 +544,7 @@ test("recent media uplink keeps a stale control plane in bounded grace", { timeo
   assert.equal(f.bridge.getActiveCount(), 1);
 });
 
-test("a stalled media uplink inside the grace reaps the session before the hard cap", { timeout: 5_000 }, async t => {
+test("a stalled media uplink inside the grace reaps the session", { timeout: 5_000 }, async t => {
   const f = await fixture(t);
   const entry = [...f.entries.values()][0]!;
   const bridge = f.bridge as unknown as { checkHeartbeats(): void };
@@ -558,8 +558,7 @@ test("a stalled media uplink inside the grace reaps the session before the hard 
   assert.equal(entry.missedHeartbeats, 2);
   assert.ok(entry.heartbeatGraceStartedAt !== null);
 
-  // The microphone stops: the uplink age now exceeds the grace gate while the
-  // hard cap is still far away.
+  // The microphone stops: the uplink age now exceeds the grace gate.
   entry.audio.ingressLastAt = Date.now() - HEARTBEAT_UPLINK_GRACE_MS - 1_000;
   const closed = once(f.socket, "close");
   bridge.checkHeartbeats();
@@ -587,7 +586,7 @@ test("a pong that returns inside the grace clears the grace marker", { timeout: 
   assert.equal(entry.ws.readyState, WebSocket.OPEN);
 });
 
-test("the bounded grace still reaps a session whose control plane never returns", { timeout: 5_000 }, async t => {
+test("a fresh uplink keeps the session open past the former 180 s cap", { timeout: 5_000 }, async t => {
   const f = await fixture(t);
   const entry = [...f.entries.values()][0]!;
   const bridge = f.bridge as unknown as { checkHeartbeats(): void };
@@ -598,6 +597,24 @@ test("the bounded grace still reaps a session whose control plane never returns"
   bridge.checkHeartbeats();
   assert.equal(entry.missedHeartbeats, 1);
   entry.heartbeatGraceStartedAt = Date.now() - MAX_HEARTBEAT_GRACE_MS - 1_000;
+
+  bridge.checkHeartbeats();
+  assert.equal(entry.ws.readyState, WebSocket.OPEN);
+  assert.equal(f.bridge.getActiveCount(), 1);
+});
+
+test("a stale uplink still reaps a session whose control plane never returns", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  const entry = [...f.entries.values()][0]!;
+  const bridge = f.bridge as unknown as { checkHeartbeats(): void };
+  entry.ws.ping = (() => {}) as typeof entry.ws.ping;
+  entry.audio.ingressLastAt = Date.now();
+
+  bridge.checkHeartbeats(); // consume the initial isAlive flag
+  bridge.checkHeartbeats();
+  assert.equal(entry.missedHeartbeats, 1);
+  entry.heartbeatGraceStartedAt = Date.now() - MAX_HEARTBEAT_GRACE_MS - 1_000;
+  entry.audio.ingressLastAt = Date.now() - HEARTBEAT_UPLINK_GRACE_MS - 1_000;
 
   const closed = once(f.socket, "close");
   bridge.checkHeartbeats();

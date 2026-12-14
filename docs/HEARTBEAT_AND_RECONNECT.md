@@ -15,7 +15,7 @@ control plane stopped answering pings while WebRTC media kept flowing.
 
 The gateway tracks all three. A missing pong no longer means "session dead" on
 its own: recent inbound traffic or recent media uplink keeps the session in a
-bounded grace period.
+grace period.
 
 ## Gateway heartbeat policy
 
@@ -26,8 +26,12 @@ bounded grace period.
   last 15 s counts as alive. The window covers one ICE rebind, an encoder stall
   or a sparse-RTP silence stretch without reaping a call that can still be
   heard.
-- `MAX_HEARTBEAT_GRACE_MS = 180_000`: hard cap measured from the first grace
-  entry. When it expires the session is torn down with `heartbeat-timeout`.
+- Grace has no time cap: while the media uplink stays within the 15 s window,
+  the session stays in grace no matter how long the control plane has been
+  silent. Once the uplink itself stops for more than 15 s, the session is torn
+  down with `heartbeat-timeout`.
+- `MAX_HEARTBEAT_GRACE_MS = 180_000`: a positive value no longer caps the
+  grace; it only keeps the grace enabled.
 - Any inbound WebSocket message (audio frame, command, `clientPing`) clears
   `missedHeartbeats`, `isAlive` and the grace marker. A `pong` does the same.
 - Uplink age is the age of the **most recent** of `audio.ingressLastAt` and
@@ -38,9 +42,9 @@ bounded grace period.
 
 Because every inbound frame counts, the grace path is only reachable while
 inbound traffic has actually stopped. A client that keeps sending `clientPing`
-over a live socket is alive by definition, so the media gate and the 180 s hard
-cap do not bound it. The hard cap bounds a silent control plane, not a
-chattering healthy one.
+over a live socket is alive by definition, so the media gate does not bound
+it. The 15 s uplink gate bounds a silent control plane, not a chattering
+healthy one.
 
 Grace never bypasses the 100-session admission limit or the identity lease:
 teardown still removes the entry and releases the lease.
@@ -114,16 +118,16 @@ Typical incident trace:
 ```text
 WebSocket heartbeat missed         uplinkAgeMs=412     clientVisibility="hidden"
 WebSocket heartbeat grace: media uplink active  uplinkAgeMs=8  graceMs=0
-WebSocket heartbeat timed out      uplinkAgeMs=64000  graceMs=180000  graceExpired=true
+WebSocket heartbeat timed out      uplinkAgeMs=64000  graceMs=240000  graceExpired=false
 Client session torn down  reason=heartbeat-timeout  uplinkAgeMs=64004
 ```
 
 `heartbeat grace` followed by normal traffic means the fix worked. `heartbeat
-timed out` with a small `uplinkAgeMs` means the hard cap was reached while
-media was still flowing; check whether the control path recovered at all.
-`heartbeat timed out` with `uplinkAgeMs` above the 15 s gate means the media
-uplink itself stopped, so the session really was dead even though the control
-plane was the first thing to go.
+timed out` with `uplinkAgeMs` above the 15 s gate means the media uplink itself
+stopped, so the session really was dead even though the control plane was the
+first thing to go; `graceMs` can be arbitrarily large because the grace has no
+time cap. `heartbeat timed out` with a small `uplinkAgeMs` only happens when
+the grace is disabled (`MAX_HEARTBEAT_GRACE_MS = 0`, `graceExpired=true`).
 
 ## Verification
 
@@ -140,8 +144,11 @@ Manual checks:
 
 1. Join a call with WebRTC, switch to a full-screen game for 3–5 minutes.
    Expect `heartbeat grace` instead of teardown, and no reconnect on return.
-2. Block pings for longer than 180 s: the session is torn down once, the
-   browser reconnects within about 1 s and returns to the same channel.
+2. Block pings for longer than 180 s while media keeps flowing: the session
+   stays open in `heartbeat grace` — blocked pings alone must not tear it
+   down. Then stop the media uplink too: after more than 15 s of uplink
+   silence the session is torn down once, the browser reconnects within
+   about 1 s and returns to the same channel.
 3. Quit normally: no reconnect, no banner.
 4. Kick the client from the admin page: no reconnect, clear terminal error.
 5. Lock a phone for 10 minutes: on return, either a successful probe or an

@@ -401,7 +401,7 @@ test("recent media uplink enters the grace and anchors its start", () => {
   assert.equal(later.graceMs, 60_000);
 });
 
-test("a stalled uplink inside the grace reaps the session before the hard cap", () => {
+test("a stalled uplink inside the grace reaps the session", () => {
   const now = 1_000_000;
   const decision = decideHeartbeatOutcome({
     now,
@@ -416,22 +416,36 @@ test("a stalled uplink inside the grace reaps the session before the hard cap", 
   assert.equal(decision.graceMs, 30_000);
 });
 
-test("the hard cap reaps the session even while the uplink is alive", () => {
+test("a live uplink keeps the grace open past the former 180 s cap", () => {
   const now = 1_000_000;
   const decision = decideHeartbeatOutcome({
     now,
     missedHeartbeats: 8,
-    graceStartedAt: now - MAX_HEARTBEAT_GRACE_MS,
+    graceStartedAt: now - MAX_HEARTBEAT_GRACE_MS - 60_000,
     uplinkAgeMs: 1_000,
   });
   assert.ok(decision.timedOut);
-  assert.equal(decision.action, "reap");
+  assert.equal(decision.action, "grace");
   assert.equal(decision.uplinkActive, true);
-  assert.equal(decision.graceExpired, true);
-  assert.equal(decision.graceMs, MAX_HEARTBEAT_GRACE_MS);
+  assert.equal(decision.graceExpired, false);
+  assert.equal(decision.graceMs, MAX_HEARTBEAT_GRACE_MS + 60_000);
 });
 
-test("a zero hard cap disables the grace entirely", () => {
+test("a stale uplink reaps the session even after a long grace", () => {
+  const now = 1_000_000;
+  const decision = decideHeartbeatOutcome({
+    now,
+    missedHeartbeats: 8,
+    graceStartedAt: now - MAX_HEARTBEAT_GRACE_MS - 60_000,
+    uplinkAgeMs: HEARTBEAT_UPLINK_GRACE_MS + 1,
+  });
+  assert.ok(decision.timedOut);
+  assert.equal(decision.action, "reap");
+  assert.equal(decision.uplinkActive, false);
+  assert.equal(decision.graceExpired, false);
+});
+
+test("a zero maxGraceMs disables the grace entirely", () => {
   const now = 1_000_000;
   const decision = decideHeartbeatOutcome(
     { now, missedHeartbeats: 2, graceStartedAt: null, uplinkAgeMs: 0 },

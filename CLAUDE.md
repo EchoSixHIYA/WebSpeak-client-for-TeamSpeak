@@ -75,7 +75,7 @@ Each remote WebRTC audio element owns its in-flight play attempt and retry liste
 
 Ticket acquisition has a 15-second browser deadline covering preference readiness, fetch and response-body reading. Disconnect and replacement abort the owning request immediately; stale success, rejection and deadline callbacks cannot open a socket or update a newer connection. This is separate from the gateway's TeamSpeak handshake policy. Browser cancellation does not undo a server-side invite consumption or ticket issuance. Preserve the gateway close code over generic WebSocket errors, detach retired handlers, and tolerate socket-close failures.
 
-After an established session, an abnormal gateway close must auto-reconnect with bounded backoff, while deliberate disconnects and terminal server closes stay manual. Heartbeat liveness is pong-first, with recent inbound traffic or media uplink as a bounded second signal under an absolute grace cap; never treat a missed pong alone as proof that the session is dead.
+After an established session, an abnormal gateway close must auto-reconnect with bounded backoff, while deliberate disconnects and terminal server closes stay manual. Heartbeat liveness is pong-first, with recent inbound traffic or media uplink as a second signal that keeps the session in grace for as long as the uplink stays recent; never treat a missed pong alone as proof that the session is dead.
 
 Every acknowledged command owns its original socket, connection generation and deadline. Success, server rejection, synchronous send failure, timeout and disconnect all use one idempotent completion path; release the registration and timer immediately. Fire-and-forget commands keep the existing shared wire contract.
 

@@ -42,12 +42,16 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_MISSED_HEARTBEATS = 2;
 /**
  * Recent media or application traffic proves the transport is alive even when
- * a protocol-level pong is not observed. The grace is bounded so a genuinely
- * dead control plane still reaps its session. 15 s leaves room for one ICE
- * rebind, an encoder stall or a sparse-RTP silence stretch without reaping a
- * call that can still be heard.
+ * a protocol-level pong is not observed. A stale uplink still reaps a genuinely
+ * dead session. 15 s leaves room for one ICE rebind, an encoder stall or a
+ * sparse-RTP silence stretch without reaping a call that can still be heard.
  */
 export const HEARTBEAT_UPLINK_GRACE_MS = 15_000;
+/**
+ * A positive value no longer caps how long the grace can last: a session with
+ * recent uplink stays in grace indefinitely. Setting it to 0 disables the
+ * grace entirely and restores the old two-missed-pings teardown.
+ */
 export const MAX_HEARTBEAT_GRACE_MS = 180_000;
 const MAX_LOGGED_WEBSOCKET_CLOSE_REASON_LENGTH = 160;
 
@@ -68,10 +72,10 @@ export type HeartbeatOutcome =
  * including the tick being evaluated.
  *
  * - `retry`: the miss budget is not exhausted yet.
- * - `grace`: a protocol timeout, but media uplink is recent and the bounded
- *   grace has not expired, so the session keeps the benefit of the doubt.
- * - `reap`: tear the session down; either the uplink stopped or the grace hit
- *   its hard cap (or the grace is disabled entirely with maxGraceMs <= 0).
+ * - `grace`: a protocol timeout, but media uplink is recent, so the session
+ *   keeps the benefit of the doubt for as long as the uplink stays recent.
+ * - `reap`: tear the session down; either the uplink stopped or the grace is
+ *   disabled entirely with maxGraceMs <= 0.
  */
 export function decideHeartbeatOutcome(
   input: { now: number; missedHeartbeats: number; graceStartedAt: number | null; uplinkAgeMs: number | null },
@@ -82,7 +86,7 @@ export function decideHeartbeatOutcome(
   const maxGraceMs = limits.maxGraceMs ?? MAX_HEARTBEAT_GRACE_MS;
   const uplinkGraceMs = limits.uplinkGraceMs ?? HEARTBEAT_UPLINK_GRACE_MS;
   const graceMs = Math.max(0, input.now - graceStartedAt);
-  const graceExpired = maxGraceMs <= 0 || graceMs >= maxGraceMs;
+  const graceExpired = maxGraceMs <= 0;
   const uplinkActive = input.uplinkAgeMs !== null && input.uplinkAgeMs <= uplinkGraceMs;
   return {
     timedOut: true,
@@ -1050,8 +1054,8 @@ export class VoiceBridge {
           this.logger.warn(diagnostics, "WebSocket heartbeat missed; retrying");
         } else if (decision.action === "grace") {
           // The control plane is not answering, but audio is still flowing.
-          // Keep the session while the bounded grace lasts instead of tearing
-          // down a call that the user can still hear.
+          // Keep the session while the media uplink stays recent instead of
+          // tearing down a call that the user can still hear.
           entry.heartbeatGraceStartedAt = decision.graceStartedAt;
           this.logger.warn({
             ...diagnostics,
