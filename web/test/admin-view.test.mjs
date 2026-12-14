@@ -139,7 +139,9 @@ test("nickname defaults load and save without forcing the voice port", async () 
   assert.equal(serverModel.serverForm.address, "team eco");
   assert.equal(serverModel.serverForm.port, "");
   serverModel.serverForm.address = "voice.example.com";
-  assert.equal(serverModel.serverForm.port, "9987");
+  assert.equal(serverModel.serverForm.port, "");
+  serverModel.serverForm.address = "voice.example.com:11222";
+  assert.equal(serverModel.serverForm.port, "11222");
   serverModel.serverForm.address = "another guild";
   assert.equal(serverModel.serverForm.port, "");
   handler = (path, init) => {

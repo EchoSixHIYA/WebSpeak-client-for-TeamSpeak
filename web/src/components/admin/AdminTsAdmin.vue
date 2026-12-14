@@ -18,7 +18,7 @@
             <label class="choice ts-admin-enable" :class="{ selected: form.enabled }"><input v-model="form.enabled" type="checkbox" />
               <span><strong>{{ tr('tsAdminEnable') }}</strong><small>{{ tr('tsAdminEnableLead') }}</small></span></label>
             <div class="ts-admin-fields">
-              <label><span>{{ tr('adminTsSavedTarget') }}</span><input :value="`${targetAddress} · ${targetPort}`" readonly /></label>
+              <label><span>{{ tr('adminTsSavedTarget') }}</span><input :value="targetPort ? `${targetAddress} · ${targetPort}` : targetAddress" readonly /></label>
               <label><span>{{ tr('tsAdminTransport') }}</span><select v-model="form.transport"><option value="web">{{ tr('tsAdminWeb') }}</option><option value="ssh">{{ tr('tsAdminSsh') }}</option><option value="tcp">{{ tr('tsAdminTcp') }}</option></select></label>
               <label v-if="form.transport === 'web'" class="ts-admin-wide"><span>{{ tr('tsAdminUrl') }}</span><input v-model.trim="form.webQueryUrl" type="url" maxlength="2048" placeholder="https://ts.example.com:10443" :required="form.enabled" /></label>
               <template v-else>

@@ -144,7 +144,7 @@ The administration console can check for newer stable versions when running from
 
 1. Open `http://<your-host>:3040/admin`.
 2. Sign in with `admin` / `admin` and immediately set a new password of at least 12 characters.
-3. Configure the TeamSpeak target and access mode under **Servers**, for example `voice.example.com#9987`.
+3. Set the access mode and TeamSpeak address under **Servers**. For a dynamic port, enter `voice.example.com` and leave the port blank to use `_ts3._udp` SRV discovery. The fallback is `9987`. Paste `voice.example.com:12345` or `voice.example.com#12345` to use a fixed port.
 4. Configure HTTPS for public access; when WebRTC is enabled, allow the UDP range shown in the console.
 
 ### HTTPS & persistent data

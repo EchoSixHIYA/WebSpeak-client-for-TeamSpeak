@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { createServer } from "node:http";
+import dns from "node:dns/promises";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -98,6 +99,15 @@ for (const family of ["ts3", "ts6"] as const) test(`WebQuery ${family} selects t
   f.calls.length = 0;
   await f.service.overview();
   assert.ok(f.calls.every(call => call.path.startsWith("/query/byport/9987/")));
+});
+
+test("WebQuery by port follows voice SRV without changing the configured Query endpoint", async t => {
+  const f = await fixture(t);
+  f.policy.target = "voice.example";
+  t.mock.method(dns, "resolveSrv", async () => [{ name: "other.example.", port: 14321, weight: 0, priority: 0 }]);
+  f.service.save({ ...f.settings, serverId: 0, apiKeyAction: "keep", apiKey: undefined });
+  await f.service.overview();
+  assert.ok(f.calls.length && f.calls.every(call => call.path.startsWith("/query/byport/14321/")));
 });
 
 test("Query credentials are encrypted separately, projected out, and keep/remove is explicit", async t => {

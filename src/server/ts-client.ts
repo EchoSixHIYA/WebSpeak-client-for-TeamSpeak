@@ -24,6 +24,7 @@ import {
 import type { Logger } from "../logger.js";
 import { describeTeamSpeakError, normalizeTeamSpeakError, normalizeTeamSpeakKickedReason } from "../errors.js";
 import { TeamSpeakAdapter, type TeamSpeakProtocol } from "./teamspeak-adapter.js";
+import { resolveTeamSpeakSrv } from "./teamspeak-resolver.js";
 import type { TeamSpeakTarget } from "../domain/teamspeak-target.js";
 import { createAccelerationRelayClient, type AccelerationRelayClient, type AccelerationRelayOptions } from "./acceleration-relay.js";
 import {
@@ -169,10 +170,12 @@ export class TSClient extends EventEmitter {
     if (!this.adapter || !this.client) {
       let transportTarget = this.options.target;
       if (this.options.acceleration && !this.accelerationClient) {
+        // The UDP tunnel bypasses the SDK's normal discovery step.
+        const [endpoint = this.options.target] = await resolveTeamSpeakSrv(this.options.target);
         this.accelerationClient = await createAccelerationRelayClient({
           ...this.options.acceleration,
-          host: this.options.target.host,
-          port: this.options.target.port,
+          host: endpoint.host,
+          port: endpoint.port,
         });
         transportTarget = { host: this.accelerationClient.localHost, port: this.accelerationClient.localPort };
       }

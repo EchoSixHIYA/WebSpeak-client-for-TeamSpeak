@@ -11,6 +11,7 @@ import type { Logger } from "../logger.js";
 import { WebSpeakDatabase } from "../persistence/database.js";
 import { encryptSecret, decryptSecret } from "../security/secret-crypto.js";
 import type { TsAdminAction, TsAdminSettingsInput } from "../shared/admin-inputs.js";
+import { resolveTeamSpeakSrv } from "../server/teamspeak-resolver.js";
 import { resolveTeamSpeakTarget } from "../server/teamspeak-alias.js";
 import { AdminInputError } from "./admin-errors.js";
 import { webQueryFetch } from "./webquery-fetch.js";
@@ -188,7 +189,13 @@ export class TsAdminService {
     };
     let target: { host: string; port: number } | undefined;
     if (!settings.serverId || settings.transport !== "web" && !settings.queryHost) {
-      try { target = await resolveTeamSpeakTarget(policy.target); } catch { fail("TS_ADMIN_TARGET_UNAVAILABLE"); }
+      try {
+        const resolved = await resolveTeamSpeakTarget(policy.target);
+        // Voice SRV selects a virtual server by port. It must never redirect
+        // Query credentials to a different host.
+        const [advertised] = settings.serverId ? [] : await resolveTeamSpeakSrv(resolved);
+        target = { host: resolved.host, port: advertised?.port ?? resolved.port };
+      } catch { fail("TS_ADMIN_TARGET_UNAVAILABLE"); }
     }
     const lifetime = new AbortController();
     let transport: QueryClientOptions["transport"];

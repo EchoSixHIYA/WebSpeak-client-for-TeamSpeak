@@ -22,7 +22,7 @@ import { resolveLocalTeamSpeakAlias } from "./teamspeak-resolver.js";
 import { formatTeamSpeakTarget, parseTeamSpeakTarget } from "../domain/teamspeak-target.js";
 
 export type { Identity };
-export type TeamSpeakClientOptions = Pick<ClientOptions, "serverPassword" | "defaultChannel" | "defaultChannelPassword" | "logger">;
+export type TeamSpeakClientOptions = Pick<ClientOptions, "serverPassword" | "defaultChannel" | "defaultChannelPassword" | "logger" | "resolver">;
 
 export interface ClientInfo {
   id: number;

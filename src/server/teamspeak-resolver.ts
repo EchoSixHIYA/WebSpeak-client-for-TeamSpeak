@@ -1,7 +1,38 @@
-import { lookup } from "node:dns/promises";
+import dns, { lookup } from "node:dns/promises";
+import { Resolver, ResolveSource, type SrvRecord } from "@honeybbq/teamspeak/client";
+import { isTeamSpeakDnsHost, parseTeamSpeakTarget, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
 import { isIP } from "node:net";
 
 const LOCAL_ALIAS_LOOKUP_TIMEOUT_MS = 1_000;
+
+export type TeamSpeakSrvLookup = (service: string) => Promise<readonly SrvRecord[]>;
+
+/**
+ * Use the SDK's priority and weight selection without allowing its TSDNS
+ * fallback to contact unvalidated hosts. Only feed it a nonempty DNS answer.
+ * Return all candidates so open mode can validate every address before dialing.
+ */
+export async function resolveTeamSpeakSrv(
+  target: TeamSpeakTarget,
+  lookupSrv: TeamSpeakSrvLookup = dns.resolveSrv,
+): Promise<TeamSpeakTarget[]> {
+  if (!target.autoPort || !isTeamSpeakDnsHost(target.host)) return [];
+  const service = `_ts3._udp.${target.host}`;
+  const records = await raceWithTimeout(Promise.resolve().then(() => lookupSrv(service)), 5000).catch(() => null);
+  if (!records?.length) return [];
+  for (const { name, port, priority, weight } of records) {
+    if (!/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?$/i.test(name) || !Number.isInteger(port) || port < 1 || port > 65535
+      || !Number.isInteger(priority) || priority < 0 || !Number.isInteger(weight) || weight < 0) {
+      throw new Error("Invalid TeamSpeak SRV record");
+    }
+  }
+  const resolver = new Resolver({ resolveSrv: async () => records });
+  const answers = await resolver.resolve(target.host);
+  if (answers.length !== records.length || answers.some(answer => answer.source !== ResolveSource.SRV)) {
+    throw new Error("Invalid TeamSpeak SRV resolution");
+  }
+  return answers.map(({ addr }) => parseTeamSpeakTarget(addr));
+}
 
 type LocalAddress = { address: string; family: number };
 type LocalLookup = (hostname: string) => Promise<LocalAddress[]>;

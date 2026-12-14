@@ -7,13 +7,14 @@ import { existsSync } from "node:fs";
 import { isIP } from "node:net";
 import type { Logger } from "../logger.js";
 import { loadConfig } from "../config.js";
-import { DEFAULT_TEAM_SPEAK_PORT, formatTeamSpeakTarget, parseTeamSpeakTarget, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
+import { DEFAULT_TEAM_SPEAK_PORT, formatTeamSpeakTarget, isTeamSpeakDnsHost, parseTeamSpeakTarget, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
 import { formatTeamSpeakConnectionTarget, parseTeamSpeakConnectionTarget, type TeamSpeakConnectionTarget } from "../domain/teamspeak-connection-target.js";
 import { resolveTeamSpeakTarget, TeamSpeakAliasLookupError } from "../server/teamspeak-alias.js";
 import { type AccessMode, type ManagedInviteRecord, type PersistedRelayNode, type SettingsUpdate, WebSpeakDatabase } from "../persistence/database.js";
 import { hashAdminPassword, validateAdminPassword, verifyAdminPassword } from "../security/admin-password.js";
 import { decryptSecret, encryptSecret } from "../security/secret-crypto.js";
 import { probeTeamSpeak, TeamSpeakProbeError } from "../server/teamspeak-probe.js";
+import { resolveTeamSpeakSrv } from "../server/teamspeak-resolver.js";
 import { pingTeamSpeakHost } from "../server/network-probe.js";
 import { normalizeVoiceMediaHost, normalizeVoiceStunServer, normalizeVoiceTurnRestUrls, VOICE_JITTER_MAX_MS, VOICE_JITTER_MIN_MS, VOICE_TURN_MIN_SECRET_LENGTH, VOICE_TURN_TTL_DEFAULT_SECONDS, VOICE_TURN_TTL_MAX_SECONDS, VOICE_TURN_TTL_MIN_SECONDS } from "../shared/voice-ice.js";
 import type { WebRtcAudioOptions } from "../server/webrtc-audio.js";
@@ -64,7 +65,7 @@ export class AdminService {
   ) {
     this.tsAdmin = new TsAdminService(database, masterSecret, logger, () => {
       const settings = database.getSettings();
-      return { mode: settings.accessMode, target: settings.tsTarget || formatTeamSpeakTarget({ host: settings.tsHost, port: settings.tsPort }) };
+      return { mode: settings.accessMode, target: settingsTarget(settings) };
     }, tsAdminClientFactory);
   }
 
@@ -286,7 +287,8 @@ export class AdminService {
       // WebSpeak host's ICMP route measurement instead. The injected probe is
       // retained for unit tests and explicit protocol-probe callers.
       if (this.probe === probeTeamSpeak) {
-        const result = await pingTeamSpeakHost(target.host, { attempts: 4 });
+        const [advertised] = await resolveTeamSpeakSrv(target);
+        const result = await pingTeamSpeakHost(advertised?.host ?? target.host, { attempts: 4 });
         const publicResult = {
           ok: result.ok,
           checkType: "network" as const,
@@ -406,7 +408,7 @@ export class AdminService {
     const record = this.database.getManagedInvite(hashInviteToken(token));
     if (!record) return null;
     return {
-      target: record.targetText ?? formatTeamSpeakTarget({ host: record.targetHost, port: record.targetPort }),
+      target: record.targetText ?? legacyTarget(record.targetHost, record.targetPort),
       channel: record.channel,
     };
   }
@@ -422,7 +424,7 @@ export class AdminService {
       this.logger.error({ err: error instanceof Error ? error.message : String(error), inviteId: record.id }, "Managed invite password could not be decrypted");
     }
     this.database.addAudit("INVITE_CONSUMED", { id: record.id });
-    return { target: record.targetText ?? formatTeamSpeakTarget({ host: record.targetHost, port: record.targetPort }), serverPassword, channel: record.channel };
+    return { target: record.targetText ?? legacyTarget(record.targetHost, record.targetPort), serverPassword, channel: record.channel };
   }
 
   dismissLegacyImportNotice(): void {
@@ -604,7 +606,7 @@ export class AdminService {
       accessMode: input.accessMode,
       tsHost: target.kind === "nickname" ? target.name : target.target.host,
       tsPort: target.kind === "nickname" ? target.port ?? DEFAULT_TEAM_SPEAK_PORT : target.target.port,
-      tsTarget: target.kind === "nickname" ? formatTeamSpeakConnectionTarget(target) : null,
+      tsTarget: target.kind === "nickname" || isTeamSpeakDnsHost(target.target.host) ? formatTeamSpeakConnectionTarget(target) : null,
       tsPasswordEncrypted: encryptedPassword,
       webRtcEnabled: input.webRtcEnabled,
       webRtcPublicHost, webRtcIpv6Enabled, webRtcStunServer,
@@ -715,7 +717,7 @@ export class AdminService {
     const exhausted = record.maxUses > 0 && record.useCount >= record.maxUses;
     return {
       id: record.id,
-      target: record.targetText ?? formatTeamSpeakTarget({ host: record.targetHost, port: record.targetPort }),
+      target: record.targetText ?? legacyTarget(record.targetHost, record.targetPort),
       channel: record.channel,
       expiresAt: record.expiresAt,
       maxUses: record.maxUses,
@@ -815,7 +817,13 @@ function hashInviteToken(token: string): string {
 }
 
 function settingsTarget(settings: { tsHost: string; tsPort: number; tsTarget?: string | null }): string {
-  return settings.tsTarget ?? formatTeamSpeakTarget({ host: settings.tsHost, port: settings.tsPort });
+  return settings.tsTarget ?? legacyTarget(settings.tsHost, settings.tsPort);
+}
+
+// Old rows always stored 9987 for bare DNS names. Keep discovery on for them.
+// New DNS entries store the exact intent in ts_target / target_text.
+function legacyTarget(host: string, port: number): string {
+  return port === DEFAULT_TEAM_SPEAK_PORT && isTeamSpeakDnsHost(host) ? host : formatTeamSpeakTarget({ host, port });
 }
 
 function defaultRelayVoiceEndpoint(host: string): string {

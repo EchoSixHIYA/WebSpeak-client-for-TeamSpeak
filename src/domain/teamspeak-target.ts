@@ -3,6 +3,13 @@ export const DEFAULT_TEAM_SPEAK_PORT = 9987;
 export interface TeamSpeakTarget {
   host: string;
   port: number;
+  /** A DNS name submitted without a port. The numeric port is the fallback only. */
+  autoPort?: true;
+}
+
+/** Only dotted DNS names use TeamSpeak SRV discovery. */
+export function isTeamSpeakDnsHost(host: string): boolean {
+  return host.includes(".") && !host.includes(":") && !/^[\d.]+$/.test(host);
 }
 
 export class InvalidTeamSpeakTargetError extends Error {

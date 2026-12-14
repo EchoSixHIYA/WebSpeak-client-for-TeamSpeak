@@ -1,5 +1,5 @@
 import { computed, reactive, ref, type Ref } from "vue";
-import { DEFAULT_TEAM_SPEAK_PORT, splitTeamSpeakTarget } from "../services/teamspeak-target.js";
+import { splitTeamSpeakTarget } from "../services/teamspeak-target.js";
 import { APP_VERSION } from "../services/app-version.js";
 import { setInstanceHiddenParts } from "../services/host-chrome.js";
 import type { Language } from "../i18n/web-client.js";
@@ -94,7 +94,7 @@ export function useWebClientPublicConfig({
       openTargetPrefillBlocked.value = !hasInviteTarget && accessMode.value === "open" && config.targetPrefillBlocked === true;
       if (openTargetPrefillBlocked.value) {
         serverHost.value = "";
-        serverPort.value = DEFAULT_TEAM_SPEAK_PORT;
+        serverPort.value = "";
       } else if (!hasInviteTarget && typeof config.target === "string" && config.target.trim()) {
         const target = splitTeamSpeakTarget(config.target);
         serverHost.value = target.address;

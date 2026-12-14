@@ -22,6 +22,7 @@
             :size="17" /><input
             id="server-address"
             v-model="serverHost"
+            @change="splitInlinePort"
             autocomplete="url"
             inputmode="url"
             autocapitalize="none"
@@ -42,6 +43,7 @@
             name="hash"
             :size="17" /><input
             id="server-port"
+            :title="t('serverAddressHint')"
             v-model="serverPort"
             inputmode="numeric"
             enterkeyhint="next"
@@ -252,10 +254,19 @@
 
 <script setup lang="ts">
 import Icon from "../Icon.vue";
+import { inlineTeamSpeakTarget } from "../../services/teamspeak-target.js";
 import type { QuickServer } from "../../services/quick-servers.js";
 
 const serverHost = defineModel<string>("serverHost", { required: true });
 const serverPort = defineModel<string>("serverPort", { required: true });
+function splitInlinePort() {
+  const fields = inlineTeamSpeakTarget(serverHost.value);
+  if (fields) {
+    serverHost.value = fields.address;
+    serverPort.value = fields.port;
+  }
+}
+
 const serverPassword = defineModel<string>("serverPassword", { required: true });
 const nickname = defineModel<string>("nickname", { required: true });
 const channel = defineModel<string>("channel", { required: true });

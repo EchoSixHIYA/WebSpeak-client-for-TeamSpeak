@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { combineTeamSpeakTarget, isValidTeamSpeakPort, splitTeamSpeakTarget, suggestedTeamSpeakPort } from "./teamspeak-target.js";
+import { combineTeamSpeakTarget, inlineTeamSpeakTarget, isValidTeamSpeakPort, splitTeamSpeakTarget, suggestedTeamSpeakPort } from "./teamspeak-target.js";
 
 test("nickname fields round-trip without forcing a default port", () => {
   for (const value of ["team eco", "another guild", "A+B & 50%", "literal%20name", "\u4e2d\u6587\u670d\u52a1\u5668"]) {
@@ -39,16 +39,37 @@ test("IP, DNS, IPv6 and legacy port fields retain their behavior", () => {
     assert.deepEqual(splitTeamSpeakTarget(canonical), { address, port });
   }
   assert.deepEqual(splitTeamSpeakTarget("voice.example.com", "9999"), { address: "voice.example.com", port: "9999" });
-  assert.equal(combineTeamSpeakTarget("voice.example.com", ""), "voice.example.com:9987");
+  assert.equal(combineTeamSpeakTarget("voice.example.com", ""), "voice.example.com");
+  assert.deepEqual(splitTeamSpeakTarget("voice.example.com"), { address: "voice.example.com", port: "" });
+  assert.equal(combineTeamSpeakTarget("voice.example.com", "9987"), "voice.example.com:9987");
   assert.equal(combineTeamSpeakTarget("[2606:4700:4700::1111]:9988", ""), "[2606:4700:4700::1111]:9988");
   assert.equal(isValidTeamSpeakPort(""), true);
   for (const port of ["0", "65536", "abc"]) assert.equal(isValidTeamSpeakPort(port), false);
+});
+
+test("an inline port beats stale form defaults and can be edited after splitting", () => {
+  for (const [input, address, port] of [
+    ["voice.example.com:10123", "voice.example.com", "10123"],
+    ["voice.example.com#13800", "voice.example.com", "13800"],
+    ["8.8.8.8:11111", "8.8.8.8", "11111"],
+    ["[2001:db8::7]:12345", "2001:db8::7", "12345"],
+    ["guild:9990", "guild", "9990"],
+  ] as const) {
+    assert.deepEqual(inlineTeamSpeakTarget(input), { address, port });
+    assert.equal(suggestedTeamSpeakPort("old.example", input, "9999"), port);
+    assert.equal(suggestedTeamSpeakPort(input, address, port), port);
+    assert.equal(combineTeamSpeakTarget(input, "9987"), combineTeamSpeakTarget(address, port));
+    assert.match(combineTeamSpeakTarget(address, "8765"), /:8765$/);
+  }
+  for (const invalid of ["2001:db8::7", "[::1]", "voice.example:99999", "voice.example:0", "voice.example:"]) {
+    assert.equal(inlineTeamSpeakTarget(invalid), null);
+  }
 });
 
 test("changing address kind clears only the prefilled port and restores host defaults", () => {
   assert.equal(suggestedTeamSpeakPort("voice.example.com", "team eco", "9987"), "");
   assert.equal(suggestedTeamSpeakPort("voice.example.com", "team eco", "9999"), "9999");
   assert.equal(suggestedTeamSpeakPort("team eco", "other guild", "9987"), "9987");
-  assert.equal(suggestedTeamSpeakPort("team eco", "voice.example.com", ""), "9987");
+  assert.equal(suggestedTeamSpeakPort("team eco", "voice.example.com", ""), "");
   assert.equal(suggestedTeamSpeakPort("voice.example.com", "guild:9988", "9987"), "9988");
 });

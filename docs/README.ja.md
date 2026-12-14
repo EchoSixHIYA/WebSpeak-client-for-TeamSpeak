@@ -134,7 +134,7 @@ npm start
 
 1. `http://<your-host>:3040/admin` を開きます。
 2. `admin` / `admin` でログインし、直ちに 12 文字以上の新しいパスワードに変更します。
-3. **サーバー**で `voice.example.com#9987` などの接続先とアクセスモードを設定します。
+3. **サーバー**でアクセス方法と TeamSpeak の接続先を設定します。動的ポートの場合は `voice.example.com` と入力し、ポートを空欄にします。`_ts3._udp` の SRV レコードがなければ `9987` を使用します。ポートを固定するには `voice.example.com:12345` または `voice.example.com#12345` と入力します。
 4. 公開時は HTTPS を設定し、WebRTC 有効時は指定した UDP 範囲全体を許可します。
 
 ### HTTPS とデータ保持

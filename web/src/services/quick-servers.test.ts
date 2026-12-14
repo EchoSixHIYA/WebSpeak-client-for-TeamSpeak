@@ -47,7 +47,7 @@ test("quick server addresses are trimmed, normalized, and empty targets are skip
   assert.equal(quickServers[0].address, "Voice.Example:9987");
 });
 
-test("a recent default-port alias does not duplicate a favorite, while a different port remains separate", () => {
+test("an automatic DNS favorite remains distinct from explicit ports", () => {
   const quickServers = mergeQuickServers(
     [{ id: "favorite", label: "Voice", address: "voice.example" }],
     [
@@ -58,12 +58,14 @@ test("a recent default-port alias does not duplicate a favorite, while a differe
 
   assert.deepEqual(quickServers.map(({ address, isFavorite }) => [address, isFavorite]), [
     ["voice.example", true],
+    ["VOICE.EXAMPLE:9987", false],
     ["voice.example:9988", false],
   ]);
 });
 
-test("current server matching recognizes omitted default ports after quick-server merging", () => {
-  assert.equal(quickServerTargetsEqual("voice.example", "VOICE.EXAMPLE:9987"), true);
+test("only literal IP targets always use 9987 for omitted ports", () => {
+  assert.equal(quickServerTargetsEqual("voice.example", "VOICE.EXAMPLE:9987"), false);
+  assert.equal(quickServerTargetsEqual("8.8.8.8", "8.8.8.8:9987"), true);
   assert.equal(quickServerTargetsEqual("voice.example:9988", "voice.example:9987"), false);
 });
 

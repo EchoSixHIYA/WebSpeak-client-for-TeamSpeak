@@ -44,6 +44,19 @@ test("pasting a nickname clears the prefilled port and preserves a custom overri
   assert.equal(connection.currentServerTarget(), "another guild:10000");
 });
 
+test("a domain keeps automatic discovery through join and a pasted port overrides the form", async t => {
+  const { connection, serverHost, serverPort, connectCalls } = mount(t);
+  serverHost.value = "voice.example";
+  assert.equal(serverPort.value, "");
+  connection.doConnect();
+  await nextTurn();
+  assert.equal(connectCalls[0][0], "voice.example");
+  serverPort.value = "9987";
+  serverHost.value = "voice.example:18000";
+  assert.equal(serverPort.value, "18000");
+  assert.equal(connection.currentServerTarget(), "voice.example:18000");
+});
+
 test("a waiting channel password request cannot be submitted twice", t => {
   const { connection, calls, dialog } = mount(t);
   connection.submitChannelPassword(); connection.submitChannelPassword();

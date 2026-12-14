@@ -47,6 +47,7 @@
             <input
               ref="addressInput"
               v-model="address"
+              @change="splitInlinePort"
               data-ws-part="voice.favorite-servers.dialog.input"
               required
               maxlength="253"
@@ -111,6 +112,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
 import Icon from "../Icon.vue";
+import { inlineTeamSpeakTarget } from "../../services/teamspeak-target.js";
 
 export interface FavoriteServerDraft {
   label: string;
@@ -135,7 +137,7 @@ const emit = defineEmits<{
 const titleId = "favorite-server-dialog-title";
 const label = ref("");
 const address = ref("");
-const port = ref("9987");
+const port = ref("");
 const nickname = ref("");
 const channel = ref("");
 const addressInput = ref<HTMLInputElement | null>(null);
@@ -144,11 +146,19 @@ watch(() => props.open, (open) => {
   if (!open) return;
   label.value = "";
   address.value = "";
-  port.value = "9987";
+  port.value = "";
   nickname.value = props.defaultNickname;
   channel.value = "";
   void nextTick(() => addressInput.value?.focus());
 });
+
+function splitInlinePort(): void {
+  const fields = inlineTeamSpeakTarget(address.value);
+  if (fields) {
+    address.value = fields.address;
+    port.value = fields.port;
+  }
+}
 
 function submit(): void {
   emit("submit", {

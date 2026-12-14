@@ -1050,7 +1050,7 @@ import { createSkinPluginQuickServerProjection, safeSkinServerDisplayName } from
 import { resolveSkinMessages } from "../services/skin-content.js";
 import { loadSkinPluginAuthoringDocument } from "../services/skin-plugin-authoring.js";
 import type { SkinPluginDocument, SkinPluginWidgetOptions } from "../../../src/shared/skin-plugin.js";
-import { combineTeamSpeakTarget, DEFAULT_TEAM_SPEAK_PORT, isValidTeamSpeakPort, splitTeamSpeakTarget } from "../services/teamspeak-target.js";
+import { combineTeamSpeakTarget, isValidTeamSpeakPort, splitTeamSpeakTarget } from "../services/teamspeak-target.js";
 
 // Platform profile shared by the voice composable and the settings UI, so both sides
 // agree on desktop vs mobile/shell (external review I3). Declared before the composable
@@ -1383,10 +1383,7 @@ function initialServerTarget() {
   const explicit = query.get("server") ?? query.get("target");
   if (explicit?.trim()) return splitTeamSpeakTarget(explicit);
   const host = (query.get("tsHost") ?? location.hostname).trim();
-  const port = (query.get("tsPort") ?? DEFAULT_TEAM_SPEAK_PORT).trim();
-  const target = splitTeamSpeakTarget(host, port || DEFAULT_TEAM_SPEAK_PORT);
-  if (query.has("tsPort")) target.port = port;
-  return target;
+  return splitTeamSpeakTarget(host, query.get("tsPort")?.trim() || undefined);
 }
 
 function persistLanguage() {
@@ -1572,7 +1569,7 @@ function connectQuickServer(server: QuickServer): void {
   if (voiceState.connecting) doDisconnect(false);
   const target = splitTeamSpeakTarget(server.address);
   serverHost.value = target.address;
-  serverPort.value = target.port || DEFAULT_TEAM_SPEAK_PORT;
+  serverPort.value = target.port;
   nickname.value = server.nickname?.trim() || nickname.value.trim();
   channel.value = server.lastChannelHint?.name ?? "";
   serverPassword.value = "";
@@ -1630,15 +1627,15 @@ function openFavoriteServerDialog(): void {
 
 async function submitFavoriteServerDraft(draft: FavoriteServerDraft): Promise<void> {
   if (favoriteDialogBusy.value || serverConfigLoading.value || !identityReady.value || voiceState.connecting || accessMode.value !== "open") return;
-  const port = draft.port || DEFAULT_TEAM_SPEAK_PORT;
+  const port = draft.port;
   if (!draft.address || !draft.nickname || !isValidTeamSpeakPort(port)) {
     showToast(t("quickConnectFailed"));
     return;
   }
 
-  const parsed = splitTeamSpeakTarget(draft.address, port);
+  const parsed = splitTeamSpeakTarget(draft.address, port || undefined);
   serverHost.value = parsed.address;
-  serverPort.value = parsed.port || DEFAULT_TEAM_SPEAK_PORT;
+  serverPort.value = parsed.port;
   nickname.value = draft.nickname;
   channel.value = draft.channel;
   serverPassword.value = "";

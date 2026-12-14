@@ -47,7 +47,7 @@ test("Mihomo fake-IP DNS answers remain connectable without allowing literal or 
 
 test("TeamSpeak SRV records resolve before the input hostname and pin the advertised endpoint", async () => {
   const lookups: string[] = [];
-  const target = await resolveSafeOpenTarget({ host: "ts.twilightly.top", port: 9987 }, {
+  const target = await resolveSafeOpenTarget({ host: "ts.twilightly.top", port: 9987, autoPort: true }, {
     resolveSrv: async (service) => {
       assert.equal(service, "_ts3._udp.ts.twilightly.top");
       return [{ name: "routerstun.speedtest.twilightly.top.", port: 18967, priority: 0, weight: 5 }];
@@ -64,7 +64,7 @@ test("TeamSpeak SRV records resolve before the input hostname and pin the advert
 });
 
 test("all TeamSpeak SRV destinations are checked and failed hostname resolution is classified", async () => {
-  await assert.rejects(resolveSafeOpenTarget({ host: "voice.example.com", port: 9987 }, {
+  await assert.rejects(resolveSafeOpenTarget({ host: "voice.example.com", port: 9987, autoPort: true }, {
     resolveSrv: async () => [
       { name: "public.example.net", port: 18967, priority: 0, weight: 5 },
       { name: "private.example.net", port: 18967, priority: 0, weight: 5 },
@@ -76,6 +76,40 @@ test("all TeamSpeak SRV destinations are checked and failed hostname resolution 
     resolveSrv: async () => [],
     lookup: async () => { throw Object.assign(new Error("no records"), { code: "ENOTFOUND" }); },
   }), TeamSpeakTargetResolutionError);
+});
+
+test("SDK SRV priority wins over wire order and all candidates stay checked", async () => {
+  const names: string[] = [];
+  const target = { host: "voice.example", autoPort: true, port: 9987 } as const;
+  const options = {
+    resolveSrv: async () => [
+      { name: "backup.example", port: 11001, priority: 100, weight: 0 },
+      { name: "main.example.", port: 11002, priority: 10, weight: 0 },
+    ],
+    lookup: async (name: string) => {
+      names.push(name);
+      return resolved(name === "main.example" ? "8.8.8.8" : "1.1.1.1")();
+    },
+  };
+  assert.deepEqual(await resolveSafeOpenTarget(target, options), { host: "8.8.8.8", port: 11002 });
+  assert.deepEqual(names.sort(), ["backup.example", "main.example"]);
+  await assert.rejects(resolveSafeOpenTarget(target, {
+    ...options, lookup: async name => resolved(name === "backup.example" ? "192.168.1.1" : "8.8.8.8")(),
+  }), { name: "UnsafeTeamSpeakTargetError" });
+  await assert.rejects(resolveSafeOpenTarget(target, {
+    ...options, resolveSrv: async () => [{ name: ".", port: 0, priority: 0, weight: 0 }],
+  }), TeamSpeakTargetResolutionError);
+});
+
+test("explicit ports skip discovery while missing SRV falls back to the original DNS name", async () => {
+  let queries = 0;
+  const options = { resolveSrv: async () => { queries++; return []; }, lookup: resolved("8.8.8.8") };
+  for (const port of [9987, 12000]) {
+    assert.deepEqual(await resolveSafeOpenTarget({ host: "voice.example", port }, options), { host: "8.8.8.8", port });
+  }
+  assert.equal(queries, 0);
+  assert.deepEqual(await resolveSafeOpenTarget({ host: "voice.example", port: 9987, autoPort: true }, options), { host: "8.8.8.8", port: 9987 });
+  assert.equal(queries, 1);
 });
 
 test("open-mode hostname checks still pin public DNS results and block ordinary private answers", async () => {

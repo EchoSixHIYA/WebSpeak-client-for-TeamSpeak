@@ -35,6 +35,8 @@ test("voice gateway request authentication is canonical, time-limited and single
 });
 
 test("delegated voice session parser accepts only bounded TeamSpeak session data", () => {
+  const automatic = { ...payload, target: { ...payload.target, autoPort: true }, invitationTarget: { ...payload.target, autoPort: true } };
+  assert.deepEqual(parseDelegatedVoiceSession(automatic), automatic);
   assert.deepEqual(parseDelegatedVoiceSession(payload), {
     target: { host: "ts.example.invalid", port: 9987 },
     serverPassword: "secret",

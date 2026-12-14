@@ -91,8 +91,8 @@ export function parseDelegatedVoiceSession(value: unknown): DelegatedVoiceSessio
   if (value.rememberIdentity !== undefined && typeof value.rememberIdentity !== "boolean") return null;
 
   return {
-    target: { host, port },
-    ...(isRecord(value.invitationTarget) ? { invitationTarget: { host: value.invitationTarget.host as string, port: value.invitationTarget.port as number } } : {}),
+    target: { host, port, ...(value.target.autoPort === true ? { autoPort: true } : {}) },
+    ...(isRecord(value.invitationTarget) ? { invitationTarget: { host: value.invitationTarget.host as string, port: value.invitationTarget.port as number, ...(value.invitationTarget.autoPort === true ? { autoPort: true } : {}) } } : {}),
     serverPassword: value.serverPassword,
     nickname: value.nickname.trim(),
     ...(typeof value.channel === "string" && value.channel ? { channel: value.channel } : {}),

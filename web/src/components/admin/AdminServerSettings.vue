@@ -40,12 +40,14 @@
                 ><span>{{ tr("serverAddress") }}</span
                 ><input
                   v-model.trim="serverForm.address"
+                  @change="splitInlinePort"
                   :placeholder="tr('serverPlaceholder')"
               /></label>
               <label
                 ><span>{{ tr("serverPort") }}</span
                 ><input
                   v-model.trim="serverForm.port"
+                  :title="tr('serverHint')"
                   inputmode="numeric"
                   type="text"
                   maxlength="5"
@@ -374,6 +376,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import Icon from "../Icon.vue";
+import { inlineTeamSpeakTarget } from "../../services/teamspeak-target.js";
 import type { useAdminServerSettings } from "../../composables/useAdminServerSettings.js";
 import type { useAdminI18n } from "../../composables/useAdminI18n.js";
 import type { AdminTranslationKey } from "../../i18n/admin.js";
@@ -401,6 +404,11 @@ const sections = computed(() => [
   { id: 'network' as const, label: tr('adminNetworkSection') },
   { id: 'voice' as const, label: tr('adminVoiceSection') },
 ]);
+
+function splitInlinePort() {
+  const fields = inlineTeamSpeakTarget(serverForm.address);
+  if (fields) Object.assign(serverForm, fields);
+}
 
 function handleWebRtcToggle() { emit("webrtcToggle"); }
 

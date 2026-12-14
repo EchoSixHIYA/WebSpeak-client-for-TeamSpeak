@@ -2,7 +2,7 @@ import {
   createTeamSpeakNicknameLookup,
   parseTeamSpeakConnectionTarget,
 } from "../domain/teamspeak-connection-target.js";
-import { DEFAULT_TEAM_SPEAK_PORT, parseTeamSpeakTarget, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
+import { DEFAULT_TEAM_SPEAK_PORT, isTeamSpeakDnsHost, parseTeamSpeakTarget, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
 import { resolveLocalTeamSpeakAlias } from "./teamspeak-resolver.js";
 
 export class TeamSpeakAliasLookupError extends Error {
@@ -43,7 +43,10 @@ export async function resolveTeamSpeakTarget(
     if (!resolved.host.includes(".") && !resolved.host.includes(":") && resolved.host !== "localhost") {
       throw new TeamSpeakAliasLookupError("Invalid TeamSpeak nickname lookup response");
     }
-    return { host: resolved.host, port: target.port ?? resolved.port };
+    if (target.port === undefined && isTeamSpeakDnsHost(resolved.host) && !/[:#]/.test(address)) {
+      resolved.autoPort = true;
+    }
+    return { ...resolved, port: target.port ?? resolved.port };
   } catch (error) {
     if (error instanceof TeamSpeakAliasLookupError) throw error;
     throw new TeamSpeakAliasLookupError(undefined, { cause: error });

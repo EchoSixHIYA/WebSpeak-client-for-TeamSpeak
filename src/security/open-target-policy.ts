@@ -1,7 +1,7 @@
 import { BlockList, isIP, SocketAddress } from "node:net";
-import { lookup, resolveSrv } from "node:dns/promises";
+import { lookup } from "node:dns/promises";
 import type { TeamSpeakTarget } from "../domain/teamspeak-target.js";
-import { parseTeamSpeakTarget } from "../domain/teamspeak-target.js";
+import { resolveTeamSpeakSrv, type TeamSpeakSrvLookup } from "../server/teamspeak-resolver.js";
 
 export class UnsafeTeamSpeakTargetError extends Error {
   constructor(message = "This TeamSpeak target is not allowed in open mode") {
@@ -24,42 +24,19 @@ export async function assertSafeOpenTarget(target: TeamSpeakTarget): Promise<voi
 
 type ResolvedAddress = { address: string; family: number };
 type AddressLookup = (hostname: string) => Promise<ResolvedAddress[]>;
-type TeamSpeakSrvRecord = { name: string; port: number; priority: number; weight: number };
-type TeamSpeakSrvLookup = (service: string) => Promise<TeamSpeakSrvRecord[]>;
 
 export async function resolveSafeOpenTarget(
   target: TeamSpeakTarget,
   options: { lookup?: AddressLookup; resolveSrv?: TeamSpeakSrvLookup } = {},
 ): Promise<TeamSpeakTarget> {
   const addressLookup = options.lookup ?? ((hostname) => lookup(hostname, { all: true, verbatim: true }));
-  if (!isIP(target.host) && target.host.includes(".") && target.host !== "localhost") {
-    const srvLookup = options.resolveSrv ?? resolveSrv;
-    let srvRecords: TeamSpeakSrvRecord[] = [];
-    try {
-      srvRecords = await srvLookup(`_ts3._udp.${target.host}`);
-    } catch {
-      // No SRV record is normal; use the regular address lookup below.
-    }
-
-    if (srvRecords.length > 0) {
-      const srvTargets = srvRecords.map(({ name, port }) => {
-        const srvHost = name.replace(/\.$/, "");
-        if (!srvHost || !Number.isInteger(port) || port < 1 || port > 65535) {
-          throw new TeamSpeakTargetResolutionError("Invalid TeamSpeak SRV record");
-        }
-        try {
-          return parseTeamSpeakTarget(`${srvHost}:${port}`);
-        } catch (error: unknown) {
-          throw new TeamSpeakTargetResolutionError("Invalid TeamSpeak SRV record", { cause: error });
-        }
-      });
-      const safeTargets = await Promise.all(srvTargets.map((srvTarget) => resolveSafeAddress(srvTarget, addressLookup)));
-      // The SDK uses the first record returned by the system SRV resolver;
-      // keep that ordering while validating every advertised destination.
-      return safeTargets[0]!;
-    }
+  const candidates = await resolveTeamSpeakSrv(target, options.resolveSrv).catch((cause: unknown) => {
+    throw new TeamSpeakTargetResolutionError("Invalid TeamSpeak SRV record", { cause });
+  });
+  if (candidates.length) {
+    const safe = await Promise.all(candidates.map(candidate => resolveSafeAddress(candidate, addressLookup)));
+    return safe[0]!;
   }
-
   return resolveSafeAddress(target, addressLookup);
 }
 

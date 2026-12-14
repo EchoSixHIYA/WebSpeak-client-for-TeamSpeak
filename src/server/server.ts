@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { VoiceBridge, createTrustedProxies, resolveClientIp, type VoiceBridgeOptions } from "./voice-bridge.js";
 import type { Logger } from "../logger.js";
-import { formatTeamSpeakTarget, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
+import type { TeamSpeakTarget } from "../domain/teamspeak-target.js";
 import { formatTeamSpeakConnectionTarget, parseTeamSpeakConnectionTarget } from "../domain/teamspeak-connection-target.js";
 import { resolveTeamSpeakTarget, TeamSpeakAliasLookupError } from "./teamspeak-alias.js";
 import { createAdminRouter } from "../admin/admin-router.js";
@@ -265,7 +265,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
       response.status(400).json({ ok: false, code: "INVITE_INVALID" });
       return;
     }
-    let targetText = workspaceInvite ? formatTeamSpeakTarget(workspaceInvite.target) : managedInvite?.target ?? policy.defaultTarget;
+    let targetText = workspaceInvite ? formatTeamSpeakConnectionTarget({ kind: "address", target: workspaceInvite.target }) : managedInvite?.target ?? policy.defaultTarget;
     let target: TeamSpeakTarget;
     let invitationTarget: TeamSpeakTarget;
     let serverPassword = workspaceInvite?.serverPassword ?? policy.serverPassword;

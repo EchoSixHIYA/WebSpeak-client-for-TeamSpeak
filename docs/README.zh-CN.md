@@ -161,7 +161,7 @@ npm start
 
 1. 打开 `http://<你的主机>:3040/admin`。
 2. 使用默认账号 `admin` / `admin` 登录，并立即设置至少 12 位的新密码。
-3. 在“服务器”页配置 TeamSpeak 目标和访问方式，例如 `voice.example.com#9987`。
+3. 在“服务器”页设置访问方式和 TeamSpeak 地址。使用动态端口时填写 `voice.example.com`，将端口留空以查询 `_ts3._udp` SRV 记录。没有记录时默认使用 `9987`。要固定端口，直接粘贴 `voice.example.com:12345` 或 `voice.example.com#12345`。
 4. 公网使用时配置 HTTPS；启用 WebRTC 时放行控制台显示的 UDP 范围。
 
 ### HTTPS 与持久化

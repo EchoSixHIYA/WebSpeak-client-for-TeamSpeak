@@ -2,7 +2,7 @@ import { generateIdentitySync } from "@honeybbq/teamspeak/client";
 import { TeamSpeakSdkClient, type Identity, type TeamSpeakClientOptions } from "./teamspeak-sdk.js";
 import type { Logger } from "../logger.js";
 import { normalizeTeamSpeakError } from "../errors.js";
-import { formatTeamSpeakTarget, teamSpeakTargetKey, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
+import { formatTeamSpeakTarget, isTeamSpeakDnsHost, teamSpeakTargetKey, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
 
 export type TeamSpeakProtocol = "ts3" | "ts6";
 
@@ -81,6 +81,11 @@ export class TeamSpeakAdapter {
   ) {
     this.identity = options.identity ?? generateIdentitySync(8);
     const clientOptions: TeamSpeakClientOptions = {
+      // The SDK's default resolver tries SRV even for host:port. A port
+      // supplied by the user must win, including an explicit 9987.
+      ...(isTeamSpeakDnsHost(options.target.host) && !options.target.autoPort
+        ? { resolver: { resolve: async (addr: string) => [{ addr }] } }
+        : {}),
       serverPassword: options.serverPassword,
       defaultChannel: options.defaultChannel,
       defaultChannelPassword: options.channelPassword,
@@ -93,7 +98,7 @@ export class TeamSpeakAdapter {
     };
     this.client = new TeamSpeakSdkClient(
       this.identity,
-      formatTeamSpeakTarget(options.target),
+      options.target.autoPort ? options.target.host : formatTeamSpeakTarget(options.target),
       options.nickname,
       clientOptions,
     );

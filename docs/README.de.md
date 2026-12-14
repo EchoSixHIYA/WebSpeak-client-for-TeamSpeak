@@ -138,7 +138,7 @@ Für den Bau von `@discordjs/opus` werden Python, Make und eine C/C++-Toolchain 
 
 1. `http://<dein-host>:3040/admin` öffnen.
 2. Mit `admin` / `admin` anmelden und sofort ein neues Passwort mit mindestens 12 Zeichen setzen.
-3. Unter **Server** TeamSpeak-Ziel und Zugriffsmethode konfigurieren, zum Beispiel `voice.example.com#9987`.
+3. Stellen Sie unter **Server** den Zugriffsmodus und die TeamSpeak-Adresse ein. Für dynamische Ports geben Sie `voice.example.com` ein und lassen den Port leer. Ohne `_ts3._udp`-SRV-Eintrag gilt `9987`. Für einen festen Port verwenden Sie `voice.example.com:12345` oder `voice.example.com#12345`.
 4. Für öffentliche Nutzung HTTPS einrichten; bei aktiviertem WebRTC den im Adminbereich angezeigten UDP-Bereich freigeben.
 
 ### HTTPS & persistente Daten

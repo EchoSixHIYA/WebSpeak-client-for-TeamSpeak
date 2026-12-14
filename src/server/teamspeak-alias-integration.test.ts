@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import dns from "node:dns/promises";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -112,6 +113,28 @@ test("settings, tests, invites, and join tickets resolve nicknames through the g
   await assert.rejects(service.testConnection("missing guild", "", true), { code: "HOST_NOT_FOUND" });
   assert.ok(lookups >= 9);
   assert.throws(() => service.updateSettings({ ...settings("guild"), relaySettingsAction: "replace", relayTarget: "team eco" }));
+
+  let advertisedPort = 11567;
+  const srv = context.mock.method(dns, "resolveSrv", async () => [
+    { name: "8.8.8.8.", port: advertisedPort, priority: 10, weight: 1 },
+  ]);
+  service.updateSettings(settings("ts.example.org", "open"));
+  const discovered = await join({ target: "ts.example.org" });
+  assert.deepEqual(discovered.payload?.target, { host: "8.8.8.8", port: 11567 });
+  assert.equal(discovered.payload?.serverPassword, "stored-password");
+  advertisedPort = 12399;
+  assert.deepEqual((await join({ target: "ts.example.org" })).payload?.target, { host: "8.8.8.8", port: 12399 });
+  assert.equal(srv.mock.calls.length, 2);
+  assert.equal(srv.mock.calls[0]?.arguments[0], "_ts3._udp.ts.example.org");
+
+  service.updateSettings(settings("ts.example.org", "fixed"));
+  assert.equal(service.getPublicConfig().target, "ts.example.org");
+  assert.deepEqual((await join({})).payload?.target, { host: "ts.example.org", port: 9987, autoPort: true });
+  const automatic = service.createManagedInvite({ channel: "Lobby", expiresInHours: 1, maxUses: 0 });
+  service.updateSettings(settings("ts.example.org:9987", "fixed"));
+  assert.equal(service.getPublicConfig().target, "ts.example.org:9987");
+  assert.deepEqual((await join({})).payload?.target, { host: "ts.example.org", port: 9987 });
+  assert.equal((await join({ invite: automatic.token })).payload?.target.autoPort, true);
 
   service.updateSettings(settings("8.8.8.8#9988"));
   assert.equal(database.getSettings().tsTarget, null);

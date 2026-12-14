@@ -96,7 +96,7 @@ function serverKey(address: string): string {
 function comparableServerKey(address: string): string {
   const target = splitTeamSpeakTarget(address);
   const host = target.address.trim().toLowerCase();
-  const port = target.port.trim() || "9987";
+  const port = target.port.trim();
   return host ? `${host}:${port}` : "";
 }
 
