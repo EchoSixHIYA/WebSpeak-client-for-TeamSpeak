@@ -1,23 +1,16 @@
-<a id="readme-top"></a>
-
-<div align="center">
-  <img src="./assets/webspeak-logo.png" alt="WebSpeak" width="88" />
+<div align="center" id="readme-top">
+  <img src="./assets/webspeak-banner.png" alt="WebSpeak" width="100%" />
+  <p><a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong> &nbsp;·&nbsp; <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a></p>
   <h1>WebSpeak · English</h1>
-  <p><strong>Join your TeamSpeak community from a browser.</strong></p>
-  <p><a href="../README.md">Project home</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.ja.md">日本語</a></p>
-  <p>
-    <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest"><img src="https://img.shields.io/github/v/release/EchoSixHIYA/WebSpeak-client-for-TeamSpeak?style=flat-square&amp;color=0f766e" alt="Release" /></a>
-    <a href="../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-0f766e?style=flat-square" alt="AGPL-3.0-only" /></a>
-  </p>
+  <p><strong>Join TeamSpeak 3 or 6 from your browser.</strong></p>
+  <p><a href="../README.md">Project home</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">Download stable release</a> · <a href="#latest-release-notes">Release notes</a></p>
 </div>
 
-WebSpeak is a self-hosted browser client and voice gateway for TeamSpeak 3 and TeamSpeak 6. Visitors join voice, chat and screen sharing in a browser; operators manage target servers, access policy and data through the administration console.
+WebSpeak combines a browser client with a self-hosted voice gateway. Visitors follow a link to talk, chat and share their screens. Operators can choose a fixed TeamSpeak server or let visitors enter public addresses.
 
-Stable release: [v0.3.3 notes](#latest-release-notes) · [Download packages](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) · Console updates, reliable recovery, and skin compatibility improvements.
-
-
-
-[Live demo](#demo) · [Features](#features) · [Screenshots](#screenshots) · [Deployment](#deployment) · [Administration](#administration) · [Advanced settings](#advanced) · [Skins & plugins](#extensions) · [Troubleshooting](#troubleshooting) · [Changelog](#changelog)
+- **Join a room**　[Live demo](#demo) · [Features](#features) · [Screenshots](#screenshots)
+- **Run a gateway**　[Deployment](#deployment) · [Administration](#administration) · [Advanced settings](#advanced)
+- **Extend and troubleshoot**　[Skins & plugins](#extensions) · [Troubleshooting](#troubleshooting) · [Changelog](#changelog)
 
 <a id="demo"></a>
 
@@ -50,7 +43,7 @@ Voice uses the standard TeamSpeak client protocol and needs no Query credentials
 - **TeamSpeak 3**: protocol detection recognizes the leading `3.x` version. Older server releases should be validated with the specific deployment because not every historical release has been independently tested.
 - **TeamSpeak 6**: supported, including screen sharing with native TeamSpeak 6 clients.
 - **Auto-detection**: the gateway reads the server's `version` response and records the detected protocol in connection diagnostics.
-- The gateway uses the upstream [`@honeybbq/teamspeak`](https://github.com/HoneyBBQ/teamspeak-js) `1.0.0-beta.23` SDK; WebSpeak targets TeamSpeak 3 and TeamSpeak 6.
+- The gateway uses the upstream [`@honeybbq/teamspeak`](https://github.com/HoneyBBQ/teamspeak-js) `1.0.0-beta.24` SDK; WebSpeak targets TeamSpeak 3 and TeamSpeak 6.
 
 <a id="screenshots"></a>
 
@@ -164,6 +157,10 @@ Replace the example hostname with your own. A working reverse proxy or Tunnel do
 ## Administration
 
 Open `/admin` to manage servers and access, WebRTC and relays, invitations, active sessions, logs and backups. The skin store is at `/admin/skins`; the functional plugin store is at `/admin/plugins`.
+
+### Channel sounds
+
+In `/admin/sounds`, choose Chinese or English prompts or upload separate sounds for members joining, leaving and disconnecting. Resetting a sound restores the selected language’s default. Each listener can mute notification and channel sounds together in audio settings.
 
 ### Optional TeamSpeak administration
 
@@ -300,7 +297,7 @@ Disable and save the relay configuration to remove the relay option from the wel
 
 - The relay service is built into WebSpeak with Node.js standard libraries; it does not use GOST, sing-box, or another proxy framework.
 - WebRTC uses [werift](https://github.com/shinyoshiaki/werift-webrtc) `0.24.4`, whose upstream project is licensed under MIT.
-- TeamSpeak connectivity uses the upstream [HoneyBBQ/teamspeak-js](https://github.com/HoneyBBQ/teamspeak-js) package `@honeybbq/teamspeak@1.0.0-beta.23`; a project SDK fork build is not required.
+- TeamSpeak connectivity uses the upstream [HoneyBBQ/teamspeak-js](https://github.com/HoneyBBQ/teamspeak-js) package `@honeybbq/teamspeak@1.0.0-beta.24`; a project SDK fork build is not required.
 
 <a id="extensions"></a>
 
@@ -317,6 +314,10 @@ Skins own appearance, layout and their attached widgets. Administrators install,
 Functional plugins are independent applications using standard browser capabilities and optional Node backends with their own routes, state and collaboration. Administrators review code and dependencies before enabling; updates require renewed trust. Applications support TS server or instance scope and run on a separate origin. API v2 is included starting with v0.3.0.
 
 [Development guide](./PLUGIN_DEVELOPMENT.md) · [Agent Skill](../.agents/skills/webspeak-plugin-development/SKILL.md) · [Distribution catalog & example](https://github.com/Huddle-Up-Forge/webspeak-plugin)
+
+### Private plugin settings
+
+In `/admin/plugins`, expand the plugin’s advanced settings and choose the option to replace private settings. Leave the root type as `object`. Add each key separately, then enter its value. For example, add `baseUrl` and enter the URL in the `string` field. Replacing the configuration requires all private fields. Choose Keep when editing only public settings.
 
 <a id="troubleshooting"></a>
 
@@ -348,6 +349,19 @@ Functional plugins are independent applications using standard browser capabilit
 ## Changelog
 
 <a id="latest-release-notes"></a>
+
+### [v0.3.5](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.5) · 2026-12-15
+
+**Server discovery, call recovery and channel sounds**
+
+- **Server addresses** ([#78](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/78)) · Leave the voice port blank to discover a domain’s `_ts3._udp` SRV record. Without one, the default is `9987`. Pasting `host:port` or `host#port` sets an explicit port, which takes precedence. Updated the TeamSpeak SDK to `1.0.0-beta.24`.
+- **Call recovery** ([#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)) · Recent audio traffic helps the gateway avoid ending active calls when heartbeats are delayed. Browsers can reconnect after an unexpected gateway drop and retain the invite target. Leaving, being kicked or receiving a server rejection stops automatic retries.
+- **Background audio** ([#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75)) · Minimized desktop browsers keep noise suppression, input gain and voice activation. Mobile browsers still switch to the raw microphone for lock-screen calls where WebRTC and the OS allow it.
+- **Channel sounds** ([#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74)) · Choose Chinese or English prompts at `/admin/sounds`, or replace the join, leave and disconnect sounds individually. Listeners can mute notifications and prompts together in audio settings.
+- **Plugin settings** ([#76](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/76)) · New fields in the generic editor default to `string`. Switching from a boolean restores text entry. The editor flags unfinished keys and prevents pasted JSON objects from becoming field names.
+- **Classic** ([#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73)) · Classic 4.1.22 joins the official skins and includes the app drawer. The active app indicator stays inside the toolbar button.
+
+**Upgrade note** · Back up your data and master key. If a previous version saved an empty private value, replace the private configuration and re-enter all required fields. Lost values cannot be reconstructed.
 
 ### [v0.3.4](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.4) · 2026-12-09
 
@@ -554,6 +568,8 @@ This list acknowledges the upstream SDK author, contributions through merged Git
 - [LainHE](https://github.com/LainHE) — [merged PRs #2, #8, #28, #31–#35, #37, #38 and #40](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pulls?q=is%3Apr+is%3Amerged+author%3ALainHE), covering browser error translations, scaling and home layout, screen-share bitrate and viewer avatars, relay target validation and recovery, trusted proxy handling, connection-failure propagation, audio fault reporting, and WebRTC failure cleanup.
 - [TimmySheep](https://github.com/TimmySheep) — [merged PRs #13 and #15–#24](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pulls?q=is%3Apr+is%3Amerged+author%3ATimmySheep), covering existing TS6 share discovery, share aspect ratio, mobile voice/wake/skin-menu behavior, identity channel options, PWA/theme work, chat history, member audio states, and microphone permission.
 - [yichen11818](https://github.com/yichen11818) — [PR #25](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/25) added registered TeamSpeak nickname connections and preserved nickname targets; [PR #51](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/51) improved KAAK workspace retention and reconnection after the first connection. [PR #27](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/27) and [PR #52](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/52) supplied the original Discord skin design and implementation (commit author **yumi**), later adapted by the WebSpeak project into an [independently distributed `.wskin` skin](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice).
+- [Jh_Harry](https://github.com/JhHarry) — Skin development and packaging · [Persona 3](https://github.com/JhHarry/webspeak-skin-persona3) · [Persona 4](https://github.com/JhHarry/webspeak-skin-persona4) · [Persona 5](https://github.com/JhHarry/webspeak-skin-persona5)
+- [OddTurtleHead](https://github.com/OddTurtleHead) — Classic, skin integration, channel sounds, background audio and reconnection · [#57](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/57) · [#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73) · [#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74) · [#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75) · [#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)
 
 </details>
 

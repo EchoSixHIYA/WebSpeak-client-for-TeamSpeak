@@ -1,23 +1,16 @@
-<a id="readme-top"></a>
-
-<div align="center">
-  <img src="./assets/webspeak-logo.png" alt="WebSpeak" width="88" />
+<div align="center" id="readme-top">
+  <img src="./assets/webspeak-banner.png" alt="WebSpeak" width="100%" />
+  <p><strong>简体中文</strong> &nbsp;·&nbsp; <a href="./README.en.md">English</a> &nbsp;·&nbsp; <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a></p>
   <h1>WebSpeak · 简体中文</h1>
-  <p><strong>打开浏览器，就能加入你的 TeamSpeak。</strong></p>
-  <p><a href="../README.md">项目首页</a> · <a href="./README.en.md">English</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.ru.md">Русский</a> · <a href="./README.ja.md">日本語</a></p>
-  <p>
-    <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest"><img src="https://img.shields.io/github/v/release/EchoSixHIYA/WebSpeak-client-for-TeamSpeak?style=flat-square&amp;color=0f766e" alt="Release" /></a>
-    <a href="../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-0f766e?style=flat-square" alt="AGPL-3.0-only" /></a>
-  </p>
+  <p><strong>在浏览器中加入 TeamSpeak 3 或 6 服务器。</strong></p>
+  <p><a href="../README.md">项目首页</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">下载正式版</a> · <a href="#latest-release-notes">更新日志</a></p>
 </div>
 
-WebSpeak 是可自行部署的 TeamSpeak 3 / TeamSpeak 6 网页客户端与语音网关。用户通过浏览器加入语音、聊天和屏幕共享；部署者通过管理员控制台管理目标服务器、访问策略和数据。
+WebSpeak 提供网页客户端和可自行部署的语音网关。访客通过链接加入频道、发送消息和共享屏幕。管理员可以指定一台 TeamSpeak 服务器，也可以允许访客填写公网地址。
 
-稳定版：[v0.3.3 更新日志](#latest-release-notes) · [下载发布包](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) · 控制台一键更新、升级恢复与皮肤兼容性改进。
-
-
-
-[在线演示](#demo) · [功能](#features) · [界面预览](#screenshots) · [部署](#deployment) · [管理](#administration) · [高级配置](#advanced) · [皮肤与插件](#extensions) · [常见问题](#troubleshooting) · [更新日志](#changelog)
+- **加入语音房间**　[在线演示](#demo) · [功能](#features) · [界面预览](#screenshots)
+- **管理实例**　[部署](#deployment) · [管理](#administration) · [高级配置](#advanced)
+- **开发与排障**　[皮肤与插件](#extensions) · [常见问题](#troubleshooting) · [更新日志](#changelog)
 
 <a id="demo"></a>
 
@@ -50,7 +43,7 @@ WebSpeak 是可自行部署的 TeamSpeak 3 / TeamSpeak 6 网页客户端与语�
 - **TeamSpeak 3**：协议识别会读取版本号开头的 `3.x`。并非所有历史服务器版本都经过独立验证，部署旧版本时请针对实际服务器进行测试。
 - **TeamSpeak 6**：支持，也支持与 TeamSpeak 6 原生客户端进行屏幕共享。
 - **自动探测**：网关读取服务器的 `version` 响应并在连接诊断中记录识别到的协议。
-- 网关使用上游 [`@honeybbq/teamspeak`](https://github.com/HoneyBBQ/teamspeak-js) `1.0.0-beta.23` SDK；WebSpeak 面向 TeamSpeak 3 和 TeamSpeak 6。
+- 网关使用上游 [`@honeybbq/teamspeak`](https://github.com/HoneyBBQ/teamspeak-js) `1.0.0-beta.24` SDK；WebSpeak 面向 TeamSpeak 3 和 TeamSpeak 6。
 
 <a id="screenshots"></a>
 
@@ -181,6 +174,10 @@ webspeak.example.com {
 ## 管理员控制台
 
 实例配置位于 `/admin`：管理服务器与访问策略、WebRTC 与中继、邀请、活动会话、运行日志和备份。皮肤商店位于 `/admin/skins`；功能插件商店位于 `/admin/plugins`。
+
+### 频道提示音
+
+在 `/admin/sounds` 选择中文或英文提示音，也可以分别上传成员进入频道、离开频道和断开连接的音频。恢复默认时会使用所选语言的内置音频。用户可以在音频设置中统一关闭通知和提示音。
 
 ### 可选的 TeamSpeak 管理
 
@@ -321,7 +318,7 @@ relay.example.com {
 
 - 中继服务是 WebSpeak 自带实现，使用 Node.js 标准库，不依赖 GOST、sing-box 或其他代理框架。
 - WebRTC 使用 [werift](https://github.com/shinyoshiaki/werift-webrtc) `0.24.4`，上游采用 MIT 许可证。
-- TeamSpeak 协议使用上游 [HoneyBBQ/teamspeak-js](https://github.com/HoneyBBQ/teamspeak-js) 发布的 `@honeybbq/teamspeak@1.0.0-beta.23`，无需构建项目 SDK fork。
+- TeamSpeak 协议使用上游 [HoneyBBQ/teamspeak-js](https://github.com/HoneyBBQ/teamspeak-js) 发布的 `@honeybbq/teamspeak@1.0.0-beta.24`，无需构建项目 SDK fork。
 
 <a id="extensions"></a>
 
@@ -338,6 +335,10 @@ relay.example.com {
 功能插件是独立应用，使用标准浏览器能力和可选 Node 后端，自行实现路由、状态与协作。管理员审核代码和依赖后启用；更新须重新信任。支持 TS 服务器或实例范围，运行于独立源。v0.3.0 起提供 API v2。
 
 [开发指南](./PLUGIN_DEVELOPMENT.md) · [Agent Skill](../.agents/skills/webspeak-plugin-development/SKILL.md) · [分发索引与示例](https://github.com/Huddle-Up-Forge/webspeak-plugin)
+
+### 插件私密配置
+
+在 `/admin/plugins` 展开插件的高级配置，选择「替换私密配置」。根类型保持 `object`，逐个添加字段。以 `baseUrl` 为例，先添加字段名，再在 `string` 输入框填写地址。替换时请重新填写插件需要的全部私密字段。只修改公开配置时选择「保留」。
 
 <a id="troubleshooting"></a>
 
@@ -369,6 +370,19 @@ relay.example.com {
 ## 更新日志
 
 <a id="latest-release-notes"></a>
+
+### [v0.3.5](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.5) · 2026-12-15
+
+**域名连接、通话恢复与频道提示音**
+
+- **服务器地址**（[#78](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/78)）只填域名并留空语音端口时，网关会查询 `_ts3._udp` SRV 记录。没有记录时默认使用 `9987`。粘贴 `域名:端口` 或 `域名#端口` 可直接指定端口，手动设置优先。TeamSpeak SDK 升级至 `1.0.0-beta.24`。
+- **通话恢复**（[#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)）网关会结合近期音频流量判断连接状态，减少语音仍在传输时的误断线。浏览器可在网关连接意外中断后自动重连，保留邀请指定的目标。主动退出、被踢出或服务器拒绝连接后不会反复重试。
+- **后台音频**（[#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75)）桌面浏览器最小化后继续使用降噪、输入增益和语音阈值。移动端保留自动切换原始麦克风的锁屏通话方式，依赖 WebRTC 和系统支持。
+- **频道提示音**（[#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74)）管理员可在 `/admin/sounds` 选择中文或英文提示音，也可分别替换入场、离场和断开连接的声音。用户可在音频设置中统一关闭通知与提示音。
+- **插件配置**（[#76](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/76)）通用配置编辑器新增字段默认为 `string`，从布尔值切回字符串后可直接输入网址。编辑器会拦截误粘到字段名中的整段 JSON，并提示尚未添加的字段。
+- **Classic 皮肤**（[#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73)）Classic 4.1.22 列入官方皮肤，支持应用抽屉。插件活动标记保持在工具栏按钮内。
+
+**升级提醒**　旧版已保存成空字符串的私密值无法自动恢复。请在「替换私密配置」中重新填写全部所需字段。升级前请备份数据和密钥。
 
 ### [v0.3.4](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.4) · 2026-12-09
 
@@ -577,6 +591,8 @@ relay.example.com {
 - [LainHE](https://github.com/LainHE) — [已合并 PR #2、#8、#28、#31–#35、#37、#38、#40](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pulls?q=is%3Apr+is%3Amerged+author%3ALainHE)，涉及浏览器报错翻译、缩放与首页布局、屏幕共享码率与观看者头像、中继目标校验与异常重连、可信代理校验、连接失败传递、音频故障报告及 WebRTC 失败时的资源清理。
 - [TimmySheep](https://github.com/TimmySheep) — [已合并 PR #13、#15–#24](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pulls?q=is%3Apr+is%3Amerged+author%3ATimmySheep)，涉及 TS6 既有屏幕共享发现、屏幕比例、移动端语音/常亮/皮肤菜单、身份频道选项、PWA/主题、聊天历史、成员音频状态和麦克风权限等改进。
 - [yichen11818](https://github.com/yichen11818) — [PR #25](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/25) 支持 TeamSpeak 注册昵称连接并保留昵称目标；[PR #51](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/51) 改进 KAAK 首次连接后的工作区保留与重连；[PR #27](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/27) 和 [PR #52](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/52) 提供 Discord 皮肤的原始设计与实现（提交署名 **yumi**），后由 WebSpeak 项目移植为[独立分发的 `.wskin` 皮肤](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice)。
+- [Jh_Harry](https://github.com/JhHarry) — 皮肤开发与打包 · [Persona 3](https://github.com/JhHarry/webspeak-skin-persona3) · [Persona 4](https://github.com/JhHarry/webspeak-skin-persona4) · [Persona 5](https://github.com/JhHarry/webspeak-skin-persona5)
+- [OddTurtleHead](https://github.com/OddTurtleHead) — Classic、皮肤接口、频道提示音、后台音频和断线恢复 · [#57](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/57) · [#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73) · [#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74) · [#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75) · [#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)
 
 </details>
 

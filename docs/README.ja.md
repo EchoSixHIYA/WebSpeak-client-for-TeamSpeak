@@ -1,23 +1,16 @@
-<a id="readme-top"></a>
-
-<div align="center">
-  <img src="./assets/webspeak-logo.png" alt="WebSpeak" width="88" />
+<div align="center" id="readme-top">
+  <img src="./assets/webspeak-banner.png" alt="WebSpeak" width="100%" />
+  <p><a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./README.en.md">English</a> &nbsp;·&nbsp; <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp; <strong>日本語</strong></p>
   <h1>WebSpeak · 日本語</h1>
-  <p><strong>ブラウザーから、いつもの TeamSpeak へ。</strong></p>
-  <p><a href="../README.md">プロジェクトトップ</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.en.md">English</a> · <a href="./README.de.md">Deutsch</a> · <a href="./README.ru.md">Русский</a></p>
-  <p>
-    <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest"><img src="https://img.shields.io/github/v/release/EchoSixHIYA/WebSpeak-client-for-TeamSpeak?style=flat-square&amp;color=0f766e" alt="Release" /></a>
-    <a href="../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-0f766e?style=flat-square" alt="AGPL-3.0-only" /></a>
-  </p>
+  <p><strong>ブラウザーから TeamSpeak 3 / 6 に参加。</strong></p>
+  <p><a href="../README.md">プロジェクトトップ</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">安定版をダウンロード</a> · <a href="#latest-release-notes">更新履歴</a></p>
 </div>
 
-WebSpeak はセルフホスト型の TeamSpeak 3 / TeamSpeak 6 ブラウザークライアント兼音声ゲートウェイです。ユーザーはブラウザーで音声、チャット、画面共有に参加でき、運営者は管理コンソールで接続先、アクセス方針、データを管理できます。
+WebSpeak はブラウザークライアントとセルフホスト型の音声ゲートウェイを提供します。リンクを開くだけで、通話、チャット、画面共有ができます。管理者は接続先を固定するか、利用者による公開アドレスの入力を許可できます。
 
-安定版：[v0.3.3 更新内容](#latest-release-notes) · [ダウンロード](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) · コンソール更新、復元処理、スキン互換性の改善。
-
-
-
-[オンラインデモ](#demo) · [機能](#features) · [画面プレビュー](#screenshots) · [デプロイ](#deployment) · [管理](#administration) · [詳細設定](#advanced) · [スキンとプラグイン](#extensions) · [トラブル対処](#troubleshooting) · [更新履歴](#changelog)
+- **通話に参加する**　[オンラインデモ](#demo) · [機能](#features) · [画面プレビュー](#screenshots)
+- **ゲートウェイを運用する**　[デプロイ](#deployment) · [管理](#administration) · [詳細設定](#advanced)
+- **拡張機能とサポート**　[スキンとプラグイン](#extensions) · [トラブル対処](#troubleshooting) · [更新履歴](#changelog)
 
 <a id="demo"></a>
 
@@ -50,7 +43,7 @@ WebSpeak はセルフホスト型の TeamSpeak 3 / TeamSpeak 6 ブラウザー�
 - **TeamSpeak 3**: 先頭の `3.x` バージョンを使ってプロトコルを判定します。すべての旧バージョンを個別に検証しているわけではないため、古いサーバーは実際の環境で確認してください。
 - **TeamSpeak 6**: 対応しています。TeamSpeak 6 ネイティブクライアントとの画面共有も可能です。
 - **自動検出**: ゲートウェイはサーバーの `version` 応答を読み取り、接続診断に判定結果を記録します。
-- ゲートウェイは上流 SDK `1.0.0-beta.23` の [`@honeybbq/teamspeak`](https://github.com/HoneyBBQ/teamspeak-js) を使用し、WebSpeak は TeamSpeak 3 と 6 を対象とします。
+- ゲートウェイは上流 SDK `1.0.0-beta.24` の [`@honeybbq/teamspeak`](https://github.com/HoneyBBQ/teamspeak-js) を使用し、WebSpeak は TeamSpeak 3 と 6 を対象とします。
 
 <a id="screenshots"></a>
 
@@ -155,6 +148,10 @@ webspeak.example.com {
 
 `/admin` で接続先、アクセス、WebRTC、中継、招待、アクティブセッション、ログ、バックアップを管理します。スキンストアは `/admin/skins`、機能プラグインストアは `/admin/plugins` です。
 
+### チャンネルの通知音
+
+`/admin/sounds` で中国語または英語の音声を選べます。入室、退室、切断の通知音は個別にアップロードできます。リセットすると選択した言語の標準音声に戻ります。利用者は音声設定で通知音を一括でオフにできます。
+
 ### 任意の TeamSpeak 管理
 
 WebSpeak 管理画面と音声接続は、この機能に依存しません。固定サーバーモードで `/admin/ts-admin` を開き、TS 管理用の接続を設定します。
@@ -232,7 +229,7 @@ relay.example.com {
 
 ### 依存ライブラリ
 
-中継は WebSpeak に組み込まれ、Node.js 標準ライブラリを使います。WebRTC は [werift](https://github.com/shinyoshiaki/werift-webrtc) `0.24.4`、TeamSpeak は上流 [HoneyBBQ/teamspeak-js](https://github.com/HoneyBBQ/teamspeak-js) の `@honeybbq/teamspeak@1.0.0-beta.23` を使用し、fork のビルドは不要です。
+中継は WebSpeak に組み込まれ、Node.js 標準ライブラリを使います。WebRTC は [werift](https://github.com/shinyoshiaki/werift-webrtc) `0.24.4`、TeamSpeak は上流 [HoneyBBQ/teamspeak-js](https://github.com/HoneyBBQ/teamspeak-js) の `@honeybbq/teamspeak@1.0.0-beta.24` を使用し、fork のビルドは不要です。
 
 <a id="extensions"></a>
 
@@ -249,6 +246,10 @@ relay.example.com {
 機能プラグインは標準ブラウザー機能と任意の Node バックエンドを使う独立アプリです。ルート、状態、共同作業は作者が実装します。管理者はコードと依存関係を審査して有効化し、更新後は再び信頼を確認します。TS サーバーまたはインスタンス範囲に対応し、別オリジンで動作します。API v2 は v0.3.0 から利用できます。
 
 [開発ガイド](./PLUGIN_DEVELOPMENT.md) · [Agent Skill](../.agents/skills/webspeak-plugin-development/SKILL.md) · [配布一覧とサンプル](https://github.com/Huddle-Up-Forge/webspeak-plugin)
+
+### プラグインの非公開設定
+
+`/admin/plugins` から対象の詳細設定を開き、非公開設定の置き換えを選びます。最上位の型は `object` のまま、キーを一つずつ追加します。例えば `baseUrl` を追加し、`string` の入力欄に URL を入力します。置き換えるときは必要な非公開項目をすべて再入力してください。公開設定だけを変更する場合は既存の値を保持します。
 
 <a id="troubleshooting"></a>
 
@@ -279,6 +280,19 @@ relay.example.com {
 ## 更新履歴
 
 <a id="latest-release-notes"></a>
+
+### [v0.3.5](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.5) · 2026-12-15
+
+**接続先の自動検出、通話の再接続、チャンネル通知音**
+
+- **接続先**（[#78](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/78)）音声ポートを空欄にすると、ドメインの `_ts3._udp` SRV レコードを検索します。レコードがない場合は `9987` を使用します。`ホスト:ポート` または `ホスト#ポート` を貼り付けると指定したポートが優先されます。TeamSpeak SDK を `1.0.0-beta.24` に更新しました。
+- **再接続**（[#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)）ハートビートが遅れたときは、直近の音声通信も考慮します。ゲートウェイとの接続が突然切れた場合は、招待先を維持して再接続します。自分で退出した場合、キックされた場合、サーバーに拒否された場合は自動再試行を停止します。
+- **バックグラウンド通話**（[#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75)）デスクトップでは最小化してもノイズ抑制、入力ゲイン、音声検出が有効です。モバイルでは引き続き、WebRTC と OS が対応していれば画面ロック時にマイク音声を直接送信します。
+- **通知音**（[#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74)）`/admin/sounds` で中国語または英語を選び、入室、退室、切断の音を個別に変更できます。利用者は音声設定で通知音を一括でオフにできます。
+- **プラグイン設定**（[#76](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/76)）新しい項目の既定型は `string` です。真偽値から切り替えた後も文字列を入力できます。追加し忘れた項目や、キー欄に貼り付けた JSON オブジェクトを検出します。
+- **Classic**（[#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73)）Classic 4.1.22 が公式スキンに加わり、アプリメニューに対応しました。使用中のアプリを示すマークはツールバーのボタン内に収まります。
+
+**更新時の注意**　データとマスターキーをバックアップしてください。旧版で空文字列として保存された非公開の値は復元できません。非公開設定の置き換えを選び、必要な項目をすべて再入力してください。
 
 ### [v0.3.4](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.4) · 2026-12-09
 
@@ -485,6 +499,8 @@ WebRTC とチャンネルチャットを修正し、管理画面、ログ、モ�
 - [LainHE](https://github.com/LainHE) — [マージ済み PR #2、#8、#28、#31–#35、#37、#38、#40](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pulls?q=is%3Apr+is%3Amerged+author%3ALainHE)。ブラウザのエラー翻訳、拡大縮小とホームのレイアウト、画面共有のビットレートと視聴者アバター、中継先の検証と再接続、信頼済みプロキシの扱い、接続失敗の通知、音声エラー報告、WebRTC 失敗時のリソース解放を改善。
 - [TimmySheep](https://github.com/TimmySheep) — [マージ済み PR #13、#15–#24](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pulls?q=is%3Apr+is%3Amerged+author%3ATimmySheep)。既存 TS6 共有の検出、画面比率、モバイル音声・画面点灯・スキンメニュー、ID のチャンネル設定、PWA/テーマ、チャット履歴、メンバー音声状態、マイク権限などに貢献。
 - [yichen11818](https://github.com/yichen11818) — [PR #25](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/25) で TeamSpeak の登録済みニックネーム接続と接続先の保持に対応し、[PR #51](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/51) で初回接続後の KAAK ワークスペース保持と再接続を改善。[PR #27](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/27) と [PR #52](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/52) では Discord スキンの原作デザインと実装を提供（コミット名義 **yumi**）。その後、WebSpeak プロジェクトが[独立配布の `.wskin` スキン](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice)へ移植。
+- [Jh_Harry](https://github.com/JhHarry) — スキンの開発とパッケージ化 · [Persona 3](https://github.com/JhHarry/webspeak-skin-persona3) · [Persona 4](https://github.com/JhHarry/webspeak-skin-persona4) · [Persona 5](https://github.com/JhHarry/webspeak-skin-persona5)
+- [OddTurtleHead](https://github.com/OddTurtleHead) — Classic、スキン連携、通知音、バックグラウンド通話、再接続 · [#57](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/57) · [#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73) · [#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74) · [#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75) · [#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)
 
 </details>
 
