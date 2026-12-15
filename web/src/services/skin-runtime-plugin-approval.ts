@@ -65,6 +65,26 @@ export function approveSkinRuntimePlugin(
   writeStore(storage, store);
 }
 
+/**
+ * Returns the last stored grant for a plugin even when its version or digest
+ * changed. The result is for consent diffing only and must never authorize a run.
+ */
+export function findStoredSkinRuntimePluginApproval(
+  skinId: string,
+  pluginId: string,
+  storage: ApprovalStorage = defaultStorage(),
+): SkinRuntimePluginApproval | null {
+  const grants = readStore(storage).grants;
+  let latest: SkinRuntimePluginApproval | null = null;
+  for (const grant of Object.values(grants)) {
+    if (grant.skinId !== skinId || grant.pluginId !== pluginId) continue;
+    if (!latest || grant.pluginVersion.localeCompare(latest.pluginVersion, undefined, { numeric: true }) > 0) {
+      latest = grant;
+    }
+  }
+  return latest;
+}
+
 export function getMissingSkinRuntimePluginApprovals(
   skinId: string,
   skinVersion: string,

@@ -31,9 +31,9 @@ async function environment(t:test.TestContext){
  const app=express();app.use(express.json());app.use('/api/plugins',createPluginRuntimeRouter(runtime));const server=app.listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert.ok(address&&typeof address!=='string');const base=`http://127.0.0.1:${address.port}`;
  t.after(async()=>{for(const dispose of cleanup)await dispose();await runtime.close();server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));assert.equal(path.dirname(directory),tmpdir());await rm(directory,{recursive:true,force:true});});
  const call=(route:string,method='GET',body?:unknown,token='a'.repeat(43))=>fetch(base+'/api/plugins'+route,{method,headers:{authorization:'Bearer '+token,origin:base,...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
- async function install(backend=false,scope:'server'|'instance'='instance'){
-  const pack=await application(backend),first=await registry.install(pack,null);
-  const enabled=await registry.configure(pack.manifest.id,{enabled:true,trusted:true,scope,targets:scope==='server'?['one.example:9987']:[],config:{public:'setting'},serverConfigAction:'replace',serverConfig:{secret:'private'}},first.revision);await runtime.synchronize(pack.manifest.id);return enabled;
+ async function install(backend=false,scope:'server'|'instance'='instance',pack?:PluginPackage){
+  const resolvedPack=pack ?? await application(backend),first=await registry.install(resolvedPack,null);
+  const enabled=await registry.configure(resolvedPack.manifest.id,{enabled:true,trusted:true,scope,targets:scope==='server'?['one.example:9987']:[],config:{public:'setting'},serverConfigAction:'replace',serverConfig:{secret:'private'}},first.revision);await runtime.synchronize(resolvedPack.manifest.id);return enabled;
  }
  const launch=async(id='test.runtime-app',token='a'.repeat(43))=>{const response=await call('/'+id+'/open','POST',{theme:'dark',language:'zh'},token);assert.equal(response.status,201,await response.clone().text());return response.json() as Promise<{id:string;url:string}>;};
  return {directory,registry,runtime,participants,base,call,install,launch,cleanup};
@@ -49,6 +49,32 @@ test('application control authenticates users and serves real modules on a separ
  assert.equal((await fetch(root+'/server/main.mjs')).status,403);assert.equal((await fetch(root+'/client/missing.js')).status,404);
  assert.equal((await env.call('/apps/'+launch.id,'DELETE',undefined,'b'.repeat(43))).status,403);
  assert.equal((await env.call('/apps/'+launch.id,'DELETE')).status,200);assert.equal((await fetch(launch.url)).status,403);
+});
+
+test('v3 plugins receive a minimal browser context until session or directory capabilities are declared',async t=>{
+ const env=await environment(t);
+ const pack=await application();
+ pack.manifest.apiVersion=3;
+ pack.manifest.capabilities=[];
+ await env.install(false,'instance',pack);
+ const launch=await env.launch(),root=new URL(launch.url).origin+'/apps/'+launch.id;
+ const minimal=await(await fetch(root+'/_runtime/context')).json();
+ assert.equal(minimal.apiVersion,3);
+ assert.deepEqual(minimal.capabilities,[]);
+ assert.equal(minimal.self,undefined);
+ assert.equal(minimal.connection,undefined);
+
+ const sessionPack=await application();
+ sessionPack.manifest.id='test.session-app';
+ sessionPack.manifest.apiVersion=3;
+ sessionPack.manifest.capabilities=['host.session.read'];
+ await env.install(false,'instance',sessionPack);
+ const sessionLaunch=await env.launch('test.session-app');
+ const sessionRoot=new URL(sessionLaunch.url).origin+'/apps/'+sessionLaunch.id;
+ const sessionContext=await(await fetch(sessionRoot+'/_runtime/context')).json();
+ assert.equal(sessionContext.self.nickname,'测试参与者甲');
+ assert.equal(sessionContext.connection.channelId,'1');
+ assert.equal(sessionContext.connection.members,undefined);
 });
 
 test('arbitrary backend HTTP and bidirectional WebSocket routes receive authenticated context and no host credentials',async t=>{

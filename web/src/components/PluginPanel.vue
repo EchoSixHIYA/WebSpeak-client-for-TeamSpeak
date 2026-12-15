@@ -68,7 +68,7 @@
           </div>
         </div>
         <div v-show="appView && current" class="ws-plugin-browser">
-          <iframe v-if="current" ref="frame" :key="current.id" :title="current.manifest.name" :src="current.url" :allow="browserFeatures" referrerpolicy="no-referrer"></iframe>
+          <iframe v-if="current" ref="frame" :key="current.id" :title="current.manifest.name" :src="frameSrc" :allow="browserFeatures" referrerpolicy="no-referrer" @load="publishThemeTokens"></iframe>
         </div>
         <div v-if="dragging" class="ws-plugin-drag-shield" />
       </section>
@@ -79,6 +79,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { createPluginAppClient, type AvailablePluginApp, type PluginAppClient } from '../services/plugin-app-client.js';
 import { type PluginAppLaunch, pluginRecord } from '../../../src/shared/plugins.js';
+import {
+  isPluginRpcRequest,
+  pluginRpcResponse,
+  PluginRpcRateLimiter,
+  validatePluginRpcArgs,
+  type PluginHostCapability,
+} from '../../../src/shared/plugin-capabilities.js';
 import { pluginTranslations, type PluginTextKey } from '../i18n/plugins.js';
 import { pluginWindowTranslations } from '../i18n/plugin-window.js';
 import type { SiteLanguage } from '../../../src/site-copy.js';
@@ -87,7 +94,16 @@ import { isHostPartHidden, isHostPartVisuallyReachable, isInlineLibraryEntryVisi
 import type { SkinPluginWidgetOptions } from '../../../src/shared/skin-plugin.js';
 import { bindFloatingAvoidance, type FloatingAvoidance, type FloatingPosition } from '../services/host-floating-placement.js';
 import { clampDraggedPluginWindowPosition, clampInitialPluginWindowPosition } from '../services/plugin-window-geometry.js';
-const props = defineProps<{ sessionToken: string; gatewayUrl: string; connected: boolean; language: SiteLanguage; toolbarTarget: HTMLElement | null; railTarget?: HTMLElement | null; presentation: NonNullable<SkinPluginWidgetOptions['pluginPresentation']> }>();
+const props = defineProps<{
+  sessionToken: string;
+  gatewayUrl: string;
+  connected: boolean;
+  language: SiteLanguage;
+  toolbarTarget: HTMLElement | null;
+  railTarget?: HTMLElement | null;
+  presentation: NonNullable<SkinPluginWidgetOptions['pluginPresentation']>;
+  onHostInvoke?: (capability: PluginHostCapability, args: Record<string, string | number | boolean>) => Promise<unknown> | unknown;
+}>();
 const tr = (key: PluginTextKey) => pluginTranslations[props.language][key];
 const ui = computed(() => pluginWindowTranslations[props.language]);
 const windowElement = ref<HTMLElement | null>(null), titlebarElement = ref<HTMLElement | null>(null), launcher = ref<HTMLButtonElement | null>(null), frame = ref<HTMLIFrameElement | null>(null);
@@ -128,6 +144,38 @@ function detectTheme() {
   if (style.colorScheme === 'dark' || style.colorScheme === 'light') { theme.value = style.colorScheme; return; }
   const color = root ? style.color.match(/[\d.]+/g)?.map(Number) : null;
   theme.value = color && color.length >= 3 ? (color[0] * .2126 + color[1] * .7152 + color[2] * .0722 > 140 ? 'dark' : 'light') : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+const frameSrc = computed(() => {
+  if (!current.value) return '';
+  return `${current.value.url}#ws-host=${encodeURIComponent(location.origin)}`;
+});
+const rpcLimiter = new PluginRpcRateLimiter();
+const THEME_TOKEN_NAMES = [
+  '--ws-color-canvas', '--ws-color-surface', '--ws-color-surface-raised', '--ws-color-field',
+  '--ws-color-text-primary', '--ws-color-text-secondary', '--ws-color-text-tertiary',
+  '--ws-color-border', '--ws-color-border-strong', '--ws-color-accent', '--ws-color-accent-hover',
+  '--ws-color-on-accent', '--ws-color-accent-soft', '--ws-color-success', '--ws-color-warning',
+  '--ws-color-danger', '--ws-color-info', '--ws-radius-control', '--ws-radius-card', '--ws-radius-overlay',
+  '--ws-font-family', '--surface-0', '--surface-1', '--surface-2', '--text-primary', '--text-muted',
+  '--accent', '--border',
+] as const;
+function collectThemeTokens(): Record<string, string> {
+  const root = document.querySelector('.ws-skin-root') ?? document.documentElement;
+  const style = getComputedStyle(root);
+  const tokens: Record<string, string> = {};
+  for (const name of THEME_TOKEN_NAMES) {
+    const value = style.getPropertyValue(name).trim();
+    if (value) tokens[name] = value;
+  }
+  return tokens;
+}
+function publishThemeTokens() {
+  if (!current.value || !frame.value?.contentWindow) return;
+  frame.value.contentWindow.postMessage({
+    type: 'webspeak-app-theme-tokens',
+    appId: current.value.id,
+    tokens: collectThemeTokens(),
+  }, new URL(current.value.url).origin);
 }
 function client() { return createPluginAppClient(props.gatewayUrl, props.sessionToken); }
 async function refresh() {
@@ -216,7 +264,7 @@ function resetSession() {
   available.value = [];
 }
 function stop() {
-  ++epoch; pending?.abort(); pending = undefined; const old = opening; opening = undefined; current.value = null; appView.value = false; busy.value = false;
+  ++epoch; pending?.abort(); pending = undefined; rpcLimiter.reset(); const old = opening; opening = undefined; current.value = null; appView.value = false; busy.value = false;
   if (old) void old.client.cancelOpen(old.key).catch(() => undefined);
 }
 async function launch(id: string) {
@@ -240,9 +288,54 @@ function focusAppWindow() {
   void nextTick(() => { fitWindow(); windowElement.value?.focus(); });
 }
 watch([() => props.toolbarTarget, () => props.presentation], () => { drawerOpen.value = false; });
-function message(event: MessageEvent) {
+async function message(event: MessageEvent) {
   if (!current.value || event.source !== frame.value?.contentWindow || event.origin !== new URL(current.value.url).origin || !pluginRecord(event.data)) return;
-  if (event.data.type === 'webspeak-app-closed' && event.data.id === current.value.id) { stop(); error.value = tr('context'); }
+  if (event.data.type === 'webspeak-app-closed' && event.data.id === current.value.id) { stop(); error.value = tr('context'); return; }
+
+  if (!isPluginRpcRequest(event.data, current.value.id)) return;
+  const request = event.data;
+  const respond = (result: { ok: true; value: unknown } | { ok: false; code: string }) => {
+    if (event.source && current.value?.id === request.appId) {
+      event.source.postMessage(pluginRpcResponse(request.appId, request.requestId, result), event.origin);
+    }
+  };
+
+  if (!rpcLimiter.allow()) {
+    respond({ ok: false, code: 'PLUGIN_RPC_RATE_LIMITED' });
+    return;
+  }
+  if (!current.value.manifest.capabilities?.includes(request.capability)) {
+    respond({ ok: false, code: 'PLUGIN_CAPABILITY_DENIED' });
+    return;
+  }
+  const argsError = validatePluginRpcArgs(request.capability, request.args);
+  if (argsError) {
+    respond({ ok: false, code: argsError });
+    return;
+  }
+
+  try {
+    if (request.capability === 'host.theme.read') {
+      respond({ ok: true, value: { theme: theme.value, language: props.language, tokens: collectThemeTokens() } });
+      return;
+    }
+    if (request.capability === 'host.window.control') {
+      respond({ ok: true, value: { accepted: true } });
+      const action = request.args.action;
+      if (action === 'minimize') minimize();
+      else if (action === 'maximize') toggleMaximize();
+      else if (action === 'close') close();
+      return;
+    }
+    if (!props.onHostInvoke) {
+      respond({ ok: false, code: 'PLUGIN_HOST_HANDLER_UNAVAILABLE' });
+      return;
+    }
+    const value = await props.onHostInvoke(request.capability, request.args);
+    respond({ ok: true, value: value ?? { accepted: true } });
+  } catch (error) {
+    respond({ ok: false, code: error instanceof Error && /^[A-Z0-9_]{3,80}$/.test(error.message) ? error.message : 'PLUGIN_HOST_ACTION_FAILED' });
+  }
 }
 function appearance() { if (current.value && opening) void opening.client.appearance(current.value.id, theme.value, props.language).catch(() => undefined); }
 function isNarrowViewport() { return matchMedia('(max-width: 600px)').matches; }
@@ -294,7 +387,7 @@ watch(thirdPartyAllowed, allowed => {
   if (!allowed) resetSession();
   else if (props.connected) void refresh();
 }, { flush: 'sync' });
-watch(() => props.language, appearance); watch(theme, appearance);
+watch(() => props.language, appearance); watch(theme, appearance); watch(theme, publishThemeTokens);
 // Trusted recovery entry (host chrome / skin menu) keeps the application
 // library reachable when a skin hides the toolbar launcher.
 watch(pluginLibraryRequests, () => {

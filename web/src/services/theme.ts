@@ -7,8 +7,8 @@ import darkCss from "../skins/builtin/dark/skin.css?inline";
 
 const THEME_KEY = "webspeak:theme";
 const SKIN_STYLE_ELEMENT_ID = "webspeak-active-built-in-skin";
-const LIGHT_THEME_COLOR = "#006a64";
-const DARK_THEME_COLOR = "#101918";
+const LIGHT_THEME_COLOR = "#f5f7f8";
+const DARK_THEME_COLOR = "#0e1214";
 let activeThemeMode: ThemeMode = "system";
 
 const builtinSkins = {

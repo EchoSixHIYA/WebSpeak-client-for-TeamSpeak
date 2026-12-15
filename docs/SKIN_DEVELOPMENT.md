@@ -101,6 +101,7 @@ assets/background.webp        # 可选：页面艺术素材
 assets/brand.woff2            # 可选：自带字体
 components.json               # v3 可选：声明式组件或完整页面 surface
 chrome.json                   # v3/v4 可选：宿主装饰、图标位图与可信控件停靠（见「chrome.json」章节）
+theme.json                    # v3/v4 可选：受限语义主题令牌（见「theme.json」章节）
 assets/icons/language.png     # v3/v4 可选：工具栏图标位图覆盖素材
 plugins.json                  # v4 必需：插件入口、页面、模式、权限与包内文件
 plugins/<plugin-id>/index.js  # v4 插件代码，目前只校验和缓存
@@ -137,10 +138,36 @@ plugins/<plugin-id>/assets/   # v4 插件专属的本地图片或字体素材
 | `entry` | 必需，包内 CSS 文件路径，最多 120 个字符。 |
 | `content` | 可选，包内 JSON 文件路径，最多 120 个字符。 |
 | `chrome` | v3/v4 可选，包内 `chrome.json` 路径，最多 120 个字符；v1/v2 声明该字段会被拒绝。 |
+| `theme` | v3/v4 可选，包内 `theme.json` 路径，最多 120 个字符；只允许语义颜色、少量尺寸和本地字体族。 |
 | `preview` | 可选，包内 PNG、JPG/JPEG、WebP、AVIF 或 GIF 图片路径，最多 120 个字符。 |
 | `description` | 可选，最多 400 个字符。 |
 
 清单不得重复声明同一个文件为 CSS、内容或预览入口。
+
+### `theme.json`：受限语义主题令牌
+
+v3/v4 皮肤可以额外声明一个小型 `theme.json`，让宿主把颜色、圆角和字体族编译成限定在当前皮肤根节点上的 CSS 变量。它不是另一份样式表：不能写选择器、布局属性、远程 URL、脚本、`@import` 或任意 CSS 函数。没有该文件的旧皮肤完全继续使用 `skin.css`，不会发生变量迁移。
+
+```json
+{
+  "schemaVersion": 1,
+  "color": {
+    "canvas": "#F5F7F8",
+    "surface": "#FFFFFF",
+    "textPrimary": "#172024",
+    "accent": "#0C766E",
+    "onAccent": "#FFFFFF",
+    "border": "#E3E8EA"
+  },
+  "dimension": {
+    "radiusControl": "8px",
+    "radiusCard": "12px"
+  },
+  "fontFamily": "'Segoe UI Variable', 'Microsoft YaHei UI', sans-serif"
+}
+```
+
+支持的颜色键包括 `canvas`、`surface`、`surfaceRaised`、`field`、`textPrimary`、`textSecondary`、`textTertiary`、`border`、`borderStrong`、`accent`、`accentHover`、`onAccent`、`accentSoft`、`success`、`warning`、`danger`、`info`；尺寸键包括 `radiusControl`、`radiusCard`、`radiusOverlay`、`spaceBase`。宿主会同时写入新语义变量和常用旧变量别名（例如 `canvas` 映射到 `--ws-color-canvas`、`--ws-page-bg`、`--surface-0`），但第三方皮肤自身 CSS 仍可覆盖这些值。`theme.json` 编译结果追加在 `skin.css` 与宿主 chrome 样式之后，因此仅在作者显式提供令牌时形成统一默认主题。
 
 ### schemaVersion 2：声明式布局皮肤
 
@@ -225,7 +252,7 @@ components.json 顶层接受 schemaVersion 1、2 或 3 和 components 数组。s
 }
 ```
 
-当前可选宿主控件 ID：`home.connection-form`、`home.connection-status`、`home.visitor-count`、`home.server-announcement`、`home.social-links`、`home.identity-provider`、`app.skin-switcher`、`app.language-switcher`、`voice.channel-panel`、`voice.member-cards`、`voice.chat-panel`、`voice.audio-controls`、`voice.screen-share-player`、`voice.screen-share-start`、`voice.whisper-controls`、`voice.performance-panel`、`voice.connection-controls`、`voice.disconnect-control`、`voice.plugin-launcher`、`voice.plugin-rail`、`voice.server-header`、`voice.server-banner`、`voice.server-switcher`、`voice.channel-tree`。未知控件和同页重复控件会被拒绝；每个控件的状态和业务动作仍由 WebSpeak 内部处理。`home.identity-provider` 是通用身份提供方入口，需用 `options.identityProviderId` 和 `options.identityProviderLabel` 指定稳定提供方标识与显示名；宿主会把点击转交给应用代码的 `registerIdentityProviderAdapter` 分发接口，皮肤只能发起请求、不能注册适配器。当前没有 MyTS 适配器，所以 MyTS 入口仍提示开发中；这不代表已经实现登录认证。schema v3 会检查受保护控件所需权限：音频控件需 `audio.status.read`、`audio.microphone.control` 和 `audio.output.control`；聊天需 `chat.channel.read` 与 `chat.channel.send`；成员卡片始终需 `session.members.read` 和 `session.memberAvatars.read`；schema v3 可为成员卡片设置 `options.memberActions: true`，在非本人卡片上显示可信宿主成员操作入口（包含现有个人音量控件）；也可为 `voice.channel-tree` 设置该选项，在非本人频道树成员行上启用右键菜单；菜单仍由 WebSpeak 宿主处理，皮肤不获得额外动作或数据接口。频道树还可单独设置 `options.memberDragDrop: true`，将非本人成员拖到另一频道行时复用 WebSpeak 现有移动成员操作；悬停和拖入高亮由皮肤样式控制，此选项默认关闭且只适用于频道树。成员卡片或性能卡片可设置 `options.screenShare: false`，同时隐藏共享 UI/指标并免除成员卡片所需的屏幕共享权限；默认成员共享操作仍需屏幕共享读取/控制权限；头像只在可信宿主控件内显示，不暴露给皮肤代码；屏幕共享播放器需 `voice.screenShare.read` 与 `voice.screenShare.control`；悄悄话控件需对应状态读取和控制权限；断开/连接控件需 `voice.disconnect`。既有 v2 包维持旧校验行为，`voice.screen-share-start` 仍像此前一样要求 `voice.screenShare.control`。该控件仅能放在语音页；宿主按钮在可信点击处理器内直接启动屏幕采集，避免异步 Wasm 回调丢失浏览器瞬时用户激活。自定义 UI 可以完全用普通声明式节点搭建，不需要采用这些控件。只显示收藏时可用 `favorites.items` 和 `favorites.switch`；若要将收藏与最近连接放在同一自定义栏，可用 `servers.quickList` 数据与 `quickServers.switch` 动作。服务器目标始终使用本机生成的不透明令牌，不把地址、密码或身份材料交给组件。频道行也可把 `voice.joinChannel` 绑定到双击事件，切房继续走 TeamSpeak 原有权限和密码流程。v3 还提供经独立权限保护的麦克风/扬声器、输出音量、噪声抑制、伴奏、离开状态、悄悄话、断开连接和屏幕共享动作；噪声抑制使用 `audio.toggleNoiseSuppression` 与 `audio.microphone.control`，伴奏使用 `audio.toggleAccompaniment` 与 `audio.output.control`。它们只调用 WebSpeak 已有操作，屏幕采集仍由浏览器或操作系统询问用户。
+当前可选宿主控件 ID：`home.connection-form`、`home.connection-status`、`home.visitor-count`、`home.server-announcement`、`home.social-links`、`home.identity-provider`、`app.skin-switcher`、`app.language-switcher`、`voice.channel-panel`、`voice.member-cards`、`voice.chat-panel`、`voice.audio-controls`、`voice.screen-share-player`、`voice.screen-share-start`、`voice.whisper-controls`、`voice.performance-panel`、`voice.connection-controls`、`voice.disconnect-control`、`voice.plugin-launcher`、`voice.plugin-rail`、`voice.server-header`、`voice.server-banner`、`voice.server-switcher`、`voice.channel-tree`。未知控件和同页重复控件会被拒绝；每个控件的状态和业务动作仍由 WebSpeak 内部处理。`home.identity-provider` 是通用身份提供方入口，需用 `options.identityProviderId` 和 `options.identityProviderLabel` 指定稳定提供方标识与显示名；宿主会把点击转交给应用代码的 `registerIdentityProviderAdapter` 分发接口，皮肤只能发起请求、不能注册适配器。当前没有 MyTS 适配器，所以 MyTS 入口仍提示开发中；这不代表已经实现登录认证。schema v3 会检查受保护控件所需权限：音频控件需 `audio.status.read`、`audio.microphone.control` 和 `audio.output.control`；聊天需 `chat.channel.read` 与 `chat.channel.send`；成员卡片始终需 `session.members.read` 和 `session.memberAvatars.read`；schema v3 可为成员卡片设置 `options.memberActions: true`，在非本人卡片上显示可信宿主成员操作入口（包含现有个人音量控件）；也可为 `voice.channel-tree` 设置该选项，在非本人频道树成员行上启用右键菜单；菜单仍由 WebSpeak 宿主处理，皮肤不获得额外动作或数据接口。频道树还可单独设置 `options.memberDragDrop: true`，将非本人成员拖到另一频道行时复用 WebSpeak 现有移动成员操作；悬停和拖入高亮由皮肤样式控制，此选项默认关闭且只适用于频道树。成员卡片或性能卡片可设置 `options.screenShare: false`，同时隐藏共享 UI/指标并免除成员卡片所需的屏幕共享权限；默认成员共享操作仍需屏幕共享读取/控制权限；头像只在可信宿主控件内显示，不暴露给皮肤代码；屏幕共享播放器需 `voice.screenShare.read` 与 `voice.screenShare.control`；悄悄话控件需对应状态读取和控制权限；断开/连接控件需 `voice.disconnect`。既有 v2 包维持旧校验行为，`voice.screen-share-start` 仍像此前一样要求 `voice.screenShare.control`。该控件仅能放在语音页；宿主按钮在可信点击处理器内直接启动屏幕采集，避免异步 Wasm 回调丢失浏览器瞬时用户激活。自定义 UI 可以完全用普通声明式节点搭建，不需要采用这些控件。只显示收藏时可用 `favorites.items` 和 `favorites.switch`；若要将收藏与最近连接放在同一自定义栏，可用 `servers.quickList` 数据与 `quickServers.switch` 动作。服务器目标始终使用本机生成的不透明令牌，不把地址、密码或身份材料交给组件。频道行也可把 `voice.joinChannel` 绑定到双击事件，切房继续走 TeamSpeak 原有权限和密码流程。v3 还提供经独立权限保护的麦克风/扬声器、输出音量、噪声抑制、伴奏、离开状态、悄悄话、断开连接和屏幕共享动作；噪声抑制使用 `audio.toggleNoiseSuppression`，新皮肤可只申请细粒度 `audio.noise.control`；为兼容旧皮肤，已授权 `audio.microphone.control` 的旧清单仍可调用该动作。伴奏使用 `audio.toggleAccompaniment` 与 `audio.output.control`。它们只调用 WebSpeak 已有操作，屏幕采集仍由浏览器或操作系统询问用户。`ui.showToast` 需要 `ui.toast.show`，消息必须是静态文案或已授权数据绑定，宿主会折叠空白并截断长度，不解析 HTML；`diagnostics.exportTrace` 需要 `diagnostics.export`，只触发当前用户手势下已有的脱敏诊断导出；`member.setVolume` 需要 `member.volume.control`，且只能调整当前可见的其他成员在本机的音量，不能修改服务端或他人设置。运行时插件还可挂载到 `voice.diagnostics.before` 和 `voice.diagnostics.after` 两个诊断面板相邻插槽。
 
 从 WebSpeak 0.3.2 起，完整语音布局可以放置宿主小组件 `voice.plugin-launcher`。组件 schema v3 支持 `options.pluginPresentation`，省略时使用 `dialog`。保留宿主语音布局的皮肤沿用宿主工具栏的下拉抽屉。可选 `drawer-below` 在按钮下方展开，或用 `drawer-side` 在侧栏内展开。在管理后台固定的应用会排在抽屉列表前面，并在默认左侧栏或皮肤自建轨道（见下）或非 `drawer-side` 的皮肤顶栏入口（`voice.plugin-launcher.shortcut`）提供一键打开与最小化/恢复开关，未固定的可用应用仍可搜索。WebSpeak 管理插件授权、可用性与应用窗口，皮肤只声明入口的位置和呈现方式。
 
@@ -277,7 +304,7 @@ components.json 顶层接受 schemaVersion 1、2 或 3 和 components 数组。s
 
 ### schemaVersion 4：插件包描述与有界 Wasm 运行时
 
-v4 在 open-skin 包中增加必需的 `plugins` 路径，并允许沿用可选 `layout` 路径提供插件根和节点的作者默认布局。服务端登记和客户端导入共用 `plugins.json` schema v1 校验器；校验插件 ID、页面、模式、权限、文件归属、路径唯一性和包内文件大小，并将插件文件与普通皮肤素材分别缓存。客户端还会对 Wasm 入口执行固定导入/导出 ABI 预检。SHA-256 授权基础会绑定插件描述、入口、样式和全部素材；本机授权记录还会绑定皮肤/插件版本、API 版本和权限策略版本。摘要只能发现已授权内容被替换，不能证明发布者身份。WebClient 有本地授权对话框和 Wasm 运行生命周期；目前支持安全 UI 输出、可信 UI 事件回调、插件专属 CSS、按清单权限过滤的公开数据投影（单份最多 48 KiB）和首版单动作宿主桥。支持的数据读取权限包括 `session.status.read`、`session.channels.read`、`session.members.read`、`chat.channel.read`、`favorites.read`、`servers.quickList.read`、`audio.status.read`、`voice.whisper.status.read`、`voice.screenShare.status.read` 和 `voice.screenShare.read`，另支持 `ui.surface.replace`。`ui.input.read` 单独控制插件是否能收到用户在插件自有输入框中输入或被浏览器自动填入的值；未获授权时仍可收到事件类型，但不会收到文本或勾选值。密码、文件和隐藏输入始终拒绝。宿主动作仅可由可信 UI 事件触发，按清单权限、动作参数和会话状态再次校验；生产构建也有全局 worker 上限。跨浏览器验证和独立安全审查仍待完成。
+v4 在 open-skin 包中增加必需的 `plugins` 路径，并允许沿用可选 `layout` 路径提供插件根和节点的作者默认布局。服务端登记和客户端导入共用 `plugins.json` schema v1 校验器；校验插件 ID、页面、模式、权限、文件归属、路径唯一性和包内文件大小，并将插件文件与普通皮肤素材分别缓存。客户端还会对 Wasm 入口执行固定导入/导出 ABI 预检。SHA-256 授权基础会绑定插件描述、入口、样式和全部素材；本机授权记录还会绑定皮肤/插件版本、API 版本和权限策略版本。摘要只能发现已授权内容被替换，不能证明发布者身份。WebClient 有本地授权对话框和 Wasm 运行生命周期；目前支持安全 UI 输出、可信 UI 事件回调、插件专属 CSS、按清单权限过滤的公开数据投影（单份最多 48 KiB）和首版单动作宿主桥。支持的数据读取权限包括 `session.status.read`、`session.channels.read`、`session.members.read`、`chat.channel.read`、`favorites.read`、`servers.quickList.read`、`audio.status.read`、`voice.whisper.status.read`、`voice.screenShare.status.read` 和 `voice.screenShare.read`，另支持 `ui.surface.replace` 和 `plugin.storage.local`。`ui.input.read` 单独控制插件是否能收到用户在插件自有输入框中输入或被浏览器自动填入的值；未获授权时仍可收到事件类型，但不会收到文本或勾选值。密码、文件和隐藏输入始终拒绝。宿主动作仅可由可信 UI 事件触发，按清单权限、动作参数和会话状态再次校验；生产构建也有全局 worker 上限。跨浏览器验证和独立安全审查仍待完成。
 
 ```json
 {
@@ -320,6 +347,12 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 
 `ui.surface.replace` 授权公开首页或语音页的整页替换。`ui.input.read` 是独立的输入读取权限；用户同意后，插件可读取其输入框文本或浏览器自动填入值。密码、文件和隐藏输入始终不提供给插件。不要在插件输入框中要求用户输入密码或其他秘密。
 
+`plugin.storage.local` 是隔离的小型界面偏好存储权限。v3 声明式组件授权后，宿主会将其有界本地 `state` 按“皮肤 → 插件/命名空间 → 组件 → stateScope”持久化到当前浏览器；v4 有界 Wasm 插件则可通过宿主导入函数读写同一插件命名空间中的插件自有键。宿主保留 `ui-state:` 前缀作为声明式组件状态，不会注入 Wasm 快照，也拒绝 Wasm 读取、覆盖或删除这些键。插件不能取得原始 `localStorage`、其他皮肤/插件命名空间、Cookie、服务器地址或身份材料。单个插件命名空间最多 64 个键、单值 4 KiB、序列化总量 16 KiB；损坏或超限额的数据按安全迁移规则丢弃或拒绝写入，不影响宿主和其他插件。
+
+v4 Wasm ABI 为同步、一次性任务内的 KV 桥：`storage_get(keyPtr, keyLen, outPtr, outCapacity)` 返回 UTF-8 JSON 值字节数，键不存在、键非法或输出缓冲不足时返回 `-1`；`storage_set(keyPtr, keyLen, valuePtr, valueLen)` 与 `storage_delete(keyPtr, keyLen)` 成功返回 `1`，配额、键长或值长不合法时返回 `-1`。宿主在每次任务开始时注入已提交快照（不含 `ui-state:` 保留键），任务内写入可立即被后续 `storage_get` 读到；只有任务成功结束后，最终脏键才会作为一次批量 KV 提交写入浏览器，任一键校验或总配额失败时整批不写入。执行超时、燃料耗尽、校验失败或 trap 的任务不会提交本轮存储变更；提交失败不会把已生成的 UI 输出伪造成执行失败，而会在沙箱结果中返回 `storagePersisted: false` 和错误原因。该桥不是异步数据库、网络存储或跨设备同步，也不提供枚举、原始 Storage 对象或其他插件命名空间。
+
+访客授权界面按“界面与输入、频道与成员、聊天与服务器、音频与音量、通话与共享、诊断导出、本地偏好存储”分组展示；皮肤/插件版本或摘要变化导致重新授权时，会对比上一次本机授权并单独列出新增或不再申请的能力。该差异仅用于提示，旧授权的摘要、版本和权限策略校验仍然是唯一放行依据。
+
 宿主动作只允许从公开运行时 API 中选择，并在调用时重新核对权限、参数和当前会话：
 
 - `session.copyInviteLink`（`session.invite.copy`）打开宿主邀请对话框，生成并复制当前服务器/频道的限时票据链接。有效期为 1–43200 分钟；服务器密码及已成功使用的频道密码仅由服务端加密保存和使用，不传给皮肤或受邀浏览器。若本次会话尚未提供所需服务器密码或当前上锁频道密码，由宿主对话框向创建者收集。邀请凭据失效时提示受邀者联系创建者，不要求受邀者补输服务器密码。受邀者只需输入昵称，不能用链接参数覆盖票据绑定的服务器和频道。
@@ -347,7 +380,7 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 | 每个页面实例并发运行 | 2 个 worker |
 | 等待队列 | 64 个任务；等待 120 秒后拒绝 |
 
-Wasm 每轮最多读取一次输入并提交一个 UI 输出；首版宿主动作桥只接受可信 UI 事件同一轮执行提出的一个动作。共享屏幕采集不允许从异步动作启动，必须走可信宿主按钮。动态输出由宿主校验后创建安全 HTML/SVG 节点，不按 HTML 字符串执行；作者 CSS 限定在皮肤或插件容器中。切页、撤权、超时或插件错误会停止相应任务并恢复宿主界面。插件不能创建 DOM iframe、调用外部资源、导航页面或读写任意浏览器存储。
+Wasm 每轮最多读取一次输入并提交一个 UI 输出；首版宿主动作桥只接受可信 UI 事件同一轮执行提出的一个动作。共享屏幕采集不允许从异步动作启动，必须走可信宿主按钮。动态输出由宿主校验后创建安全 HTML/SVG 节点，不按 HTML 字符串执行；作者 CSS 限定在皮肤或插件容器中。切页、撤权、超时或插件错误会停止相应任务并恢复宿主界面。插件不能创建 DOM iframe、调用外部资源、导航页面或读写未授权的浏览器存储；`plugin.storage.local` 仅开放上述按插件隔离、有配额且由宿主提交的 KV ABI。
 
 ## 首页内容和文案
 
@@ -423,7 +456,7 @@ Wasm 每轮最多读取一次输入并提交一个 UI 输出；首版宿主动�
 | --- | --- |
 | 通用 | `app`、`app.toast`、`control`、`skin.trigger`、`skin.menu`、`skin.option`、`language.trigger`、`language.menu`、`language.option` |
 | 首页 | `home`、`home.header`、`home.brand`、`home.header-tools`、`home.gateway-status`、`home.content`、`home.hero`、`home.hero.eyebrow`、`home.hero.title`、`home.hero.description`、`home.features`、`home.feature`、`home.visitors`、`home.visitors.orbit`、`home.visitors.icon`、`home.visitors.label`、`home.visitors.divider`、`home.visitors.total`、`home.visitors.spark`、`home.join-card`、`home.join-card.waveform`、`home.join-card.sonar`、`home.join-title`、`home.join-description`、`home.notice`、`home.form`、`home.server-target`、`home.field-label`、`home.field`、`home.relay-choice`、`home.relay-choice.copy`、`home.server-history`、`home.server-history.group`、`home.server-history.item`、`home.server-history.select`、`home.server-history.favorite-toggle`、`home.favorite-toggle`、`home.identity`、`home.identity-actions`、`home.identity-provider.button`、`home.identity-provider.label`、`home.identity-import.open`、`home.identity-export.button`、`home.identity-import-dialog`、`home.identity-import.header`、`home.identity-import.close`、`home.identity-import.textarea`、`home.identity-import.drop-zone`、`home.identity-import.file-button`、`home.identity-import.error`、`home.identity-import.security`、`home.identity-import.footer`、`home.identity-import.cancel`、`home.identity-import.submit`、`home.server-announcement`、`home.server-announcement.title`、`home.server-announcement.body`、`home.social-links`、`home.connection-status`、`home.connect`、`home.security-note`、`home.footer`、`home.community-dialog` |
-| 语音工作区 | `voice.shell`、`voice.workspace`、`voice.header`、`voice.header-actions`、`voice.plugin-toolbar`、`voice.plugin-launcher`、`voice.plugin-launcher.shortcut`、`voice.plugin-rail`、`voice.plugin-rail.list`、`voice.plugin-rail.app`、`voice.plugin-drawer`、`voice.plugin-drawer.app`、`voice.breadcrumbs`、`voice.performance`、`voice.performance.panel`、`voice.performance.route`、`voice.performance.metrics`、`voice.performance.status`、`voice.performance.webrtc-stats`、`voice.connection-status`、`voice.audio-status`、`voice.poke`、`voice.scroll`、`voice.content`、`voice.activity`、`voice.activity.artwork`、`voice.activity-heading`、`voice.screen-share-error`、`voice.members`、`voice.members.empty`、`voice.member`、`voice.member.action-trigger`、`voice.member.avatar-wrap`、`voice.member.avatar`、`voice.member.mic-status`、`voice.member.name`、`voice.member.status`、`voice.member.live-indicator`、`voice.member.stop-share`、`voice.member.share-actions`、`voice.member-panel`、`voice.member-panel.heading`、`voice.member-panel.search`、`voice.member-panel.channels`、`voice.channel-group`、`voice.channel-group.heading`、`voice.channel-group.members`、`voice.member-row`、`voice.member-row.avatar`、`voice.member-row.copy`、`voice.member-row.flags`、`voice.member-row.volume`、`voice.whisper-strip`、`voice.audio-dock`、`voice.audio-dock.microphone`、`voice.audio-dock.microphone-panel`、`voice.audio-dock.output`、`voice.audio-dock.output-panel`、`voice.audio-settings`、`voice.audio-settings.device-select`、`voice.audio-settings.device-select-trigger`、`voice.audio-settings.device-select-chevron`、`voice.audio-settings.device-select-menu`、`voice.audio-settings.device-select-option`、`voice.mobile-more`、`voice.mobile-nav` |
+| 语音工作区 | `voice.shell`、`voice.workspace`、`voice.header`、`voice.header-actions`、`voice.plugin-toolbar`、`voice.plugin-launcher`、`voice.plugin-launcher.shortcut`、`voice.plugin-rail`、`voice.plugin-rail.list`、`voice.plugin-rail.app`、`voice.plugin-drawer`、`voice.plugin-drawer.app`、`voice.breadcrumbs`、`voice.performance`、`voice.performance.panel`、`voice.performance.route`、`voice.performance.tabs`、`voice.performance.tab`、`voice.performance.metrics`、`voice.performance.status`、`voice.performance.webrtc-stats`、`voice.performance.events`、`voice.performance.event-filter`、`voice.performance.event-copy`、`voice.performance.trace-list`、`voice.performance.trace-row`、`voice.connection-status`、`voice.audio-status`、`voice.poke`、`voice.scroll`、`voice.content`、`voice.activity`、`voice.activity.artwork`、`voice.activity-heading`、`voice.screen-share-error`、`voice.members`、`voice.members.empty`、`voice.member`、`voice.member.action-trigger`、`voice.member.avatar-wrap`、`voice.member.avatar`、`voice.member.mic-status`、`voice.member.name`、`voice.member.status`、`voice.member.live-indicator`、`voice.member.stop-share`、`voice.member.share-actions`、`voice.member-panel`、`voice.member-panel.heading`、`voice.member-panel.search`、`voice.member-panel.channels`、`voice.channel-group`、`voice.channel-group.heading`、`voice.channel-group.members`、`voice.member-row`、`voice.member-row.avatar`、`voice.member-row.copy`、`voice.member-row.flags`、`voice.member-row.volume`、`voice.whisper-strip`、`voice.audio-dock`、`voice.audio-dock.microphone`、`voice.audio-dock.microphone-panel`、`voice.audio-dock.output`、`voice.audio-dock.output-panel`、`voice.audio-settings`、`voice.audio-settings.device-select`、`voice.audio-settings.device-select-trigger`、`voice.audio-settings.device-select-chevron`、`voice.audio-settings.device-select-menu`、`voice.audio-settings.device-select-option`、`voice.mobile-more`、`voice.mobile-nav` |
 | KOOK 频道树与服务器切换 | `voice.server-switcher`、`voice.server-switcher.trigger`、`voice.server-switcher.menu`、`voice.server-switcher.item`、`voice.server-switcher.icon`、`voice.server-switcher.label`、`voice.server-switcher.current`、`voice.server-switcher.empty`、`voice.channel-tree.list`、`voice.channel-tree.empty`、`voice.channel-tree.node`、`voice.channel-tree.line`、`voice.channel-tree.expander`、`voice.channel-tree.row`、`voice.channel-tree.icon`、`voice.channel-tree.join-hint`、`voice.channel-tree.name`、`voice.channel-tree.count`、`voice.channel-tree.branch`、`voice.channel-tree.member`、`voice.channel-tree.avatar`、`voice.channel-tree.member-name`、`voice.channel-tree.member-muted`、`voice.channel-tree.member-screen-share`、`voice.channel-tree.member-speaking`、`voice.channel-tree.member-away` |
 | 快速服务器 | `voice.favorite-servers.rail`、`voice.favorite-servers.rail.list`、`voice.favorite-servers.rail.item`、`voice.favorite-servers.server`、`voice.favorite-servers.avatar`、`voice.favorite-servers.tooltip`、`voice.favorite-servers.favorite-toggle`、`voice.favorite-servers.add`、`voice.favorite-servers.strip`、`voice.favorite-servers.strip.item`、`voice.favorite-servers.strip.server`、`voice.favorite-servers.strip.favorite-toggle`、`voice.favorite-servers.strip.add`、`voice.favorite-servers.switch-status`、`voice.favorite-servers.current-toggle`、`voice.favorite-servers.dialog-backdrop`、`voice.favorite-servers.dialog`、`voice.favorite-servers.dialog.header`、`voice.favorite-servers.dialog.close`、`voice.favorite-servers.dialog.form`、`voice.favorite-servers.dialog.field`、`voice.favorite-servers.dialog.input`、`voice.favorite-servers.dialog.target`、`voice.favorite-servers.dialog.hint`、`voice.favorite-servers.dialog.actions`、`voice.favorite-servers.dialog.cancel`、`voice.favorite-servers.dialog.submit` |
 | 聊天与菜单 | `voice.chat`、`voice.chat.tabs`、`voice.chat.tab`、`voice.chat.heading`、`voice.chat.messages`、`voice.chat.event`、`voice.chat.message`、`voice.chat.message-avatar`、`voice.chat.message-body`、`voice.chat.message-bubble`、`voice.chat.empty`、`voice.chat.composer`、`voice.chat.status`、`voice.context-menu-backdrop`、`voice.context-menu`、`voice.context-menu.header`、`voice.context-menu.move-submenu` |

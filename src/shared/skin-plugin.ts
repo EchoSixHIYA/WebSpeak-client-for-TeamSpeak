@@ -28,7 +28,9 @@ export const SKIN_PLUGIN_PERMISSIONS = Object.freeze({
   "session.channel.join": Object.freeze({ policyVersion: 1, description: "Request joining a visible TeamSpeak channel through the host; the demo page only changes simulated state." }),
   "audio.status.read": Object.freeze({ policyVersion: 1, description: "Read the user's own microphone and speaker mute states." }),
   "audio.microphone.control": Object.freeze({ policyVersion: 1, description: "Toggle the user's own microphone through WebSpeak's audio pipeline." }),
+  "audio.noise.control": Object.freeze({ policyVersion: 1, description: "Toggle WebSpeak's local noise suppression without granting microphone mute control." }),
   "audio.output.control": Object.freeze({ policyVersion: 1, description: "Toggle or adjust the user's local speaker output." }),
+  "member.volume.control": Object.freeze({ policyVersion: 1, description: "Adjust local playback volume for visible members on this device only." }),
   "audio.settings.open": Object.freeze({ policyVersion: 1, description: "Open WebSpeak's trusted audio device and processing settings." }),
   "voice.presence.write": Object.freeze({ policyVersion: 1, description: "Set the user's own away status through the connected TeamSpeak session." }),
   "voice.whisper.control": Object.freeze({ policyVersion: 1, description: "Enable or disable the user's existing TeamSpeak whisper target selection." }),
@@ -38,6 +40,9 @@ export const SKIN_PLUGIN_PERMISSIONS = Object.freeze({
   "voice.screenShare.status.read": Object.freeze({ policyVersion: 1, description: "Read the user's own screen-share state." }),
   "voice.screenShare.read": Object.freeze({ policyVersion: 1, description: "Read visible screen-share names, owners, audio flags, and viewer counts." }),
   "voice.screenShare.control": Object.freeze({ policyVersion: 1, description: "Start or stop the user's screen share, or join/leave a visible share through the host." }),
+  "ui.toast.show": Object.freeze({ policyVersion: 1, description: "Show a short host-rendered text notification from a user-initiated skin action." }),
+  "diagnostics.export": Object.freeze({ policyVersion: 1, description: "Export the existing sanitized local voice diagnostics trace through the host download flow." }),
+  "plugin.storage.local": Object.freeze({ policyVersion: 1, description: "Persist this plugin's own bounded interface preferences on this device. Storage is partitioned by skin and plugin and is not shared with other plugins." }),
 } as const);
 
 export type SkinPluginPermission = keyof typeof SKIN_PLUGIN_PERMISSIONS;
@@ -128,10 +133,11 @@ export type SkinPluginAction =
   | "ui.setState" | "ui.toggleState"
   | "session.copyInviteLink"
   | "voice.joinChannel" | "favorites.switch" | "quickServers.switch" | "chat.sendMessage" | "chat.togglePanel"
-  | "voice.toggleMicrophone" | "voice.toggleOutputMute" | "voice.setOutputVolume" | "audio.openSettings"
+  | "voice.toggleMicrophone" | "voice.toggleOutputMute" | "voice.setOutputVolume" | "member.setVolume" | "audio.openSettings"
   | "audio.toggleNoiseSuppression" | "audio.toggleAccompaniment"
   | "voice.connect" | "voice.disconnect" | "voice.setAway" | "voice.setWhisperActive"
-  | "voice.startScreenShare" | "voice.stopScreenShare" | "voice.joinScreenShare" | "voice.leaveScreenShare";
+  | "voice.startScreenShare" | "voice.stopScreenShare" | "voice.joinScreenShare" | "voice.leaveScreenShare"
+  | "ui.showToast" | "diagnostics.exportTrace";
 
 export interface SkinPluginActionDefinition {
   type: SkinPluginAction;
@@ -211,12 +217,14 @@ const V3_EVENTS = new Set<string>([
 const PASSIVE_EVENTS = new Set<string>(["focus", "blur", "pointerenter", "pointerleave", "dragstart", "dragover"]);
 const ACTIONS = new Set<string>([
   "ui.setState", "ui.toggleState", "session.copyInviteLink", "voice.joinChannel", "favorites.switch", "quickServers.switch", "chat.sendMessage", "chat.togglePanel",
-  "voice.toggleMicrophone", "voice.toggleOutputMute", "voice.setOutputVolume", "audio.openSettings", "audio.toggleNoiseSuppression", "audio.toggleAccompaniment", "voice.connect", "voice.disconnect", "voice.setAway", "voice.setWhisperActive",
+  "voice.toggleMicrophone", "voice.toggleOutputMute", "voice.setOutputVolume", "member.setVolume", "audio.openSettings", "audio.toggleNoiseSuppression", "audio.toggleAccompaniment", "voice.connect", "voice.disconnect", "voice.setAway", "voice.setWhisperActive",
   "voice.startScreenShare", "voice.stopScreenShare", "voice.joinScreenShare", "voice.leaveScreenShare",
+  "ui.showToast", "diagnostics.exportTrace",
 ]);
 const V3_ACTIONS = new Set<string>([
-  "ui.toggleState", "session.copyInviteLink", "chat.togglePanel", "voice.toggleMicrophone", "voice.toggleOutputMute", "voice.setOutputVolume", "audio.openSettings", "audio.toggleNoiseSuppression", "audio.toggleAccompaniment", "voice.connect", "voice.disconnect", "voice.setAway",
+  "ui.toggleState", "session.copyInviteLink", "chat.togglePanel", "voice.toggleMicrophone", "voice.toggleOutputMute", "voice.setOutputVolume", "member.setVolume", "audio.openSettings", "audio.toggleNoiseSuppression", "audio.toggleAccompaniment", "voice.connect", "voice.disconnect", "voice.setAway",
   "voice.setWhisperActive", "voice.startScreenShare", "voice.stopScreenShare", "voice.joinScreenShare", "voice.leaveScreenShare",
+  "ui.showToast", "diagnostics.exportTrace",
 ]);
 const PERMISSIONS = new Set<string>(Object.keys(SKIN_PLUGIN_PERMISSIONS));
 const HOST_WIDGETS = new Set<string>(SKIN_PLUGIN_HOST_WIDGETS);
@@ -232,6 +240,7 @@ const ACTION_ARGS: Record<SkinPluginAction, ReadonlySet<string>> = {
   "voice.toggleMicrophone": new Set([]),
   "voice.toggleOutputMute": new Set([]),
   "voice.setOutputVolume": new Set(["volume"]),
+  "member.setVolume": new Set(["memberId", "volume"]),
   "audio.openSettings": new Set([]),
   "audio.toggleNoiseSuppression": new Set([]),
   "audio.toggleAccompaniment": new Set([]),
@@ -243,6 +252,8 @@ const ACTION_ARGS: Record<SkinPluginAction, ReadonlySet<string>> = {
   "voice.stopScreenShare": new Set([]),
   "voice.joinScreenShare": new Set(["streamId"]),
   "voice.leaveScreenShare": new Set([]),
+  "ui.showToast": new Set(["message"]),
+  "diagnostics.exportTrace": new Set([]),
 };
 const ACTION_PERMISSION: Record<SkinPluginAction, SkinPluginPermission | null> = {
   "ui.setState": null,
@@ -256,6 +267,7 @@ const ACTION_PERMISSION: Record<SkinPluginAction, SkinPluginPermission | null> =
   "voice.toggleMicrophone": "audio.microphone.control",
   "voice.toggleOutputMute": "audio.output.control",
   "voice.setOutputVolume": "audio.output.control",
+  "member.setVolume": "member.volume.control",
   "audio.openSettings": "audio.settings.open",
   "audio.toggleNoiseSuppression": "audio.microphone.control",
   "audio.toggleAccompaniment": "audio.output.control",
@@ -267,6 +279,16 @@ const ACTION_PERMISSION: Record<SkinPluginAction, SkinPluginPermission | null> =
   "voice.stopScreenShare": "voice.screenShare.control",
   "voice.joinScreenShare": "voice.screenShare.control",
   "voice.leaveScreenShare": "voice.screenShare.control",
+  "ui.showToast": "ui.toast.show",
+  "diagnostics.exportTrace": "diagnostics.export",
+};
+
+/**
+ * New narrow permissions are additive alternatives for one action. Existing
+ * skins that were approved with the broader legacy permission keep working.
+ */
+const ACTION_PERMISSION_ALTERNATIVES: Partial<Record<SkinPluginAction, readonly SkinPluginPermission[]>> = {
+  "audio.toggleNoiseSuppression": ["audio.noise.control"],
 };
 export const SKIN_PLUGIN_ACTION_PERMISSIONS: readonly SkinPluginPermission[] = Object.freeze([...new Set(
   Object.values(ACTION_PERMISSION).filter((permission): permission is SkinPluginPermission => permission !== null),
@@ -437,8 +459,10 @@ export function parseSkinPluginDocument(input: unknown): SkinPluginDocument {
       if (typeof rawAction.type !== "string" || !ACTIONS.has(rawAction.type)) fail("SKIN_PLUGIN_ACTION_UNKNOWN", "An action type is not supported by the host.");
       if (inputSchemaVersion < 3 && V3_ACTIONS.has(rawAction.type)) fail("SKIN_PLUGIN_SCHEMA_UNSUPPORTED", "This action requires components schema version 3.");
       if (!isRecord(rawAction.args)) fail("SKIN_PLUGIN_ACTION_INVALID", "An action must define an argument object.");
-      const requiredPermission = ACTION_PERMISSION[rawAction.type as SkinPluginAction];
-      if (requiredPermission && !permissions.includes(requiredPermission)) fail("SKIN_PLUGIN_PERMISSION_MISSING", `The ${rawAction.type} action requires ${requiredPermission}.`);
+      const requiredPermissions = skinPluginActionPermissions(rawAction.type as SkinPluginAction);
+      if (requiredPermissions.length && !requiredPermissions.some((permission) => permissions.includes(permission))) {
+        fail("SKIN_PLUGIN_PERMISSION_MISSING", `The ${rawAction.type} action requires one of: ${requiredPermissions.join(", ")}.`);
+      }
       if (Object.keys(rawAction.args).length > 8) fail("SKIN_PLUGIN_ACTION_INVALID", "An action has too many arguments.");
       const args: Record<string, string | number | boolean> = Object.create(null) as Record<string, string | number | boolean>;
       for (const [key, value] of Object.entries(rawAction.args)) {
@@ -458,11 +482,13 @@ export function parseSkinPluginDocument(input: unknown): SkinPluginDocument {
       if (rawAction.type === "ui.toggleState" && args.resetKey !== undefined && (typeof args.resetKey !== "string" || !/^[a-z][a-z0-9_-]{0,31}$/.test(args.resetKey) || args.resetKey === args.key || !stateKeys.has(args.resetKey) || typeof state[args.resetKey] !== "boolean")) {
         fail("SKIN_PLUGIN_ACTION_INVALID", "ui.toggleState resetKey must name a different declared boolean local state key.");
       }
+      if (rawAction.type === "ui.showToast" && (typeof args.message !== "string" || !args.message.trim())) fail("SKIN_PLUGIN_ACTION_INVALID", "ui.showToast requires a message binding.");
       if (rawAction.type === "voice.joinChannel" && typeof args.channelId !== "string") fail("SKIN_PLUGIN_ACTION_INVALID", "voice.joinChannel requires a channelId binding.");
       if (rawAction.type === "favorites.switch" && typeof args.favoriteId !== "string") fail("SKIN_PLUGIN_ACTION_INVALID", "favorites.switch requires a favoriteId binding.");
       if (rawAction.type === "quickServers.switch" && typeof args.quickServerId !== "string") fail("SKIN_PLUGIN_ACTION_INVALID", "quickServers.switch requires a quickServerId binding.");
       if (rawAction.type === "chat.sendMessage" && typeof args.text !== "string") fail("SKIN_PLUGIN_ACTION_INVALID", "chat.sendMessage requires a text binding.");
       if (rawAction.type === "voice.setOutputVolume" && typeof args.volume !== "number" && typeof args.volume !== "string") fail("SKIN_PLUGIN_ACTION_INVALID", "voice.setOutputVolume requires a volume value.");
+      if (rawAction.type === "member.setVolume" && (typeof args.memberId !== "string" || typeof args.volume !== "number" && typeof args.volume !== "string")) fail("SKIN_PLUGIN_ACTION_INVALID", "member.setVolume requires a visible memberId and volume value.");
       if (rawAction.type === "voice.setAway" && typeof args.away !== "boolean") fail("SKIN_PLUGIN_ACTION_INVALID", "voice.setAway requires an away boolean.");
       if (rawAction.type === "voice.setWhisperActive" && typeof args.active !== "boolean") fail("SKIN_PLUGIN_ACTION_INVALID", "voice.setWhisperActive requires an active boolean.");
       if (rawAction.type === "voice.joinScreenShare" && typeof args.streamId !== "string") fail("SKIN_PLUGIN_ACTION_INVALID", "voice.joinScreenShare requires a visible streamId.");
@@ -749,5 +775,13 @@ export function isSkinPluginPermissionApproved(approval: SkinPluginApproval | nu
 }
 
 export function skinPluginActionPermission(action: SkinPluginAction): SkinPluginPermission | null {
-  return ACTION_PERMISSION[action];
+  return ACTION_PERMISSION[action] ?? null;
+}
+
+export function skinPluginActionPermissions(action: SkinPluginAction): SkinPluginPermission[] {
+  const primary = ACTION_PERMISSION[action];
+  return [...new Set([
+    ...(primary ? [primary] : []),
+    ...(ACTION_PERMISSION_ALTERNATIVES[action] ?? []),
+  ])];
 }

@@ -24,7 +24,7 @@ const WASM_HEADER = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00] as const;
 const SCALAR_VALUE_TYPES = new Set([0x7f, 0x7e, 0x7d, 0x7c]);
 const BOUNDED_VECTOR_COUNTS = new Map<number, number>([
   [1, 128], // types
-  [2, 4], // memory, one optional capability, one UI input, and one UI output import
+  [2, 8], // memory, session/UI bridges, and three storage host functions
   [3, SKIN_EXTENSION_WASM_FUNCTION_LIMIT],
   [6, 128], // globals
   [7, 64], // exports; the runner later requires exactly run
@@ -317,6 +317,7 @@ export interface SkinExtensionWasmModuleMetadata {
   usesSessionStatus: boolean;
   usesUiInput: boolean;
   usesUiOutput: boolean;
+  usesStorage: boolean;
   memoryMaximumPages: number;
 }
 
@@ -369,6 +370,7 @@ export function validateSkinExtensionWasmImportsAndExports(
   let usesSessionStatus = false;
   let usesUiInput = false;
   let usesUiOutput = false;
+  const storageImports = new Set<string>();
   let hasExports = false;
 
   while (offset < bytes.byteLength) {
@@ -380,8 +382,8 @@ export function validateSkinExtensionWasmImportsAndExports(
 
     if (sectionId === 2) {
       const count = readU32(bytes, offset, end);
-      if (count.value < 1 || count.value > 4) {
-        throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_IMPORT_INVALID", "The module must import one host memory and may import the bounded status, UI input, and UI output functions.");
+      if (count.value < 1 || count.value > 8) {
+        throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_IMPORT_INVALID", "The module must import one host memory and may import the bounded status, UI, and storage functions.");
       }
       let cursor = count.next;
       for (let index = 0; index < count.value; index += 1) {
@@ -401,6 +403,15 @@ export function validateSkinExtensionWasmImportsAndExports(
             usesUiInput = true;
           } else if (fieldName.value === "ui_emit_json" && !usesUiOutput) {
             usesUiOutput = true;
+          } else if (
+            fieldName.value === "storage_get"
+              || fieldName.value === "storage_set"
+              || fieldName.value === "storage_delete"
+          ) {
+            if (storageImports.has(fieldName.value) || storageImports.size >= 3) {
+              throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_IMPORT_INVALID", "The module requested a duplicate storage import.");
+            }
+            storageImports.add(fieldName.value);
           } else {
             throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_IMPORT_INVALID", "The module requested an unsupported or duplicate function import.");
           }
@@ -444,8 +455,12 @@ export function validateSkinExtensionWasmImportsAndExports(
   if (!hasMemory || !hasExports) {
     throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_IMPORT_INVALID", "The module must import bounded env.memory and export a run function.");
   }
+  const usesStorage = storageImports.size > 0;
   if (usesSessionStatus && !grantedPermissions.includes("session.status.read")) {
     throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_PERMISSION_INVALID", "The module imports session status without an approved session.status.read capability.");
   }
-  return { usesSessionStatus, usesUiInput, usesUiOutput, memoryMaximumPages };
+  if (usesStorage && !grantedPermissions.includes("plugin.storage.local")) {
+    throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_PERMISSION_INVALID", "The module imports isolated storage without an approved plugin.storage.local capability.");
+  }
+  return { usesSessionStatus, usesUiInput, usesUiOutput, usesStorage, memoryMaximumPages };
 }

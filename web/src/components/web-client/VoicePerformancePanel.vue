@@ -50,7 +50,25 @@
           @click="refreshPerformanceProbe"
           ><Icon name="refresh" :size="15" /></button></div
       ></header>
+      <nav
+        class="performance-tabs"
+        data-ws-part="voice.performance.tabs"
+        role="tablist"
+        :aria-label="t('voiceStatus')"
+      >
+        <button
+          v-for="tab in performanceTabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
+          :data-active="activeTab === tab.id"
+          data-ws-part="voice.performance.tab"
+          @click="activeTab = tab.id"
+        >{{ tab.label }}</button>
+      </nav>
       <div
+        v-show="activeTab === 'status'"
         class="voice-status-summary"
         :data-health="performanceStats.health"
         data-ws-part="voice.performance.route"
@@ -66,6 +84,7 @@
         ></div
       >
       <div
+        v-show="activeTab === 'metrics'"
         class="performance-metrics voice-audio-metrics"
         data-ws-part="voice.performance.metrics"
       >
@@ -128,7 +147,7 @@
           ><span v-else>{{ t("voiceFallbackMetricHint") }}</span></article
         >
       </div>
-      <div class="voice-audio-details"
+      <div v-show="activeTab === 'status'" class="voice-audio-details"
         ><span>{{ t("microphone") }} · {{ voiceMicrophoneLabel }}</span
         ><span>{{ t("voicePlayback") }} · {{ voicePlaybackLabel }}</span
         ><span
@@ -145,7 +164,7 @@
       >
       <p
         class="performance-status"
-        data-ws-part="voice.performance.status"
+        v-show="activeTab === 'status'" data-ws-part="voice.performance.status"
         >{{
           performanceRunning
             ? t("voiceStatusSampling")
@@ -154,9 +173,10 @@
               : t("voiceStatusWaiting")
         }}</p
       >
-      <p class="performance-status">{{ t("backgroundVoiceHint") }} · {{ t("audioTraceHint") }}</p>
+      <p v-show="activeTab === 'status'" class="performance-status">{{ t("backgroundVoiceHint") }} · {{ t("audioTraceHint") }}</p>
       <section
         v-if="showScreenShare && screenShareWebRtcStats.peers.length"
+        v-show="activeTab === 'metrics'"
         class="webrtc-stats"
         data-ws-part="voice.performance.webrtc-stats"
         aria-live="polite"
@@ -220,16 +240,64 @@
           >
         </div>
       </section>
+      <section
+        v-show="activeTab === 'events'"
+        class="performance-events"
+        data-ws-part="voice.performance.events"
+      >
+        <header class="performance-events-toolbar">
+          <select
+            v-model="eventCategory"
+            :aria-label="t('diagnosticsAllCategories')"
+            data-ws-part="voice.performance.event-filter"
+          >
+            <option value="all">{{ t("diagnosticsAllCategories") }}</option>
+            <option v-for="category in eventCategories" :key="category" :value="category">{{ category }}</option>
+          </select>
+          <label class="performance-auto-scroll">
+            <input v-model="autoScrollEvents" type="checkbox" />
+            <span>{{ t("diagnosticsAutoScroll") }}</span>
+          </label>
+          <button
+            type="button"
+            class="performance-event-copy"
+            :disabled="!filteredTraceEvents.length"
+            data-ws-part="voice.performance.event-copy"
+            @click="copyEvents"
+          >{{ copyEventsLabel }}</button>
+        </header>
+        <div
+          ref="eventListRef"
+          class="performance-event-list"
+          data-ws-part="voice.performance.trace-list"
+        >
+          <p v-if="!filteredTraceEvents.length" class="performance-event-empty">
+            {{ t("diagnosticsEventsEmpty") }}
+          </p>
+          <article
+            v-for="item in filteredTraceEvents"
+            :key="`${item.at}-${item.event}`"
+            class="performance-event-row"
+            :data-level="eventLevel(item.event)"
+            data-ws-part="voice.performance.trace-row"
+          >
+            <time>{{ formatEventTime(item.at) }}</time>
+            <strong>{{ item.event }}</strong>
+            <span v-if="eventDataText(item.data)">{{ eventDataText(item.data) }}</span>
+          </article>
+        </div>
+      </section>
       </section>
     </Transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Icon from "../Icon.vue";
 import type { useWebClientPerformance } from "../../composables/useWebClientPerformance.js";
 import type { ScreenShareWebRtcStats } from "../../composables/useVoiceWebSocket.js";
+import type { VoiceTraceEvent } from "../../voice/session-trace.js";
 const props = defineProps<{ model: ReturnType<typeof useWebClientPerformance>; screenShareWebRtcStats: ScreenShareWebRtcStats; showScreenShare?: boolean; t: (key: string) => string }>();
 const showScreenShare = props.showScreenShare !== false;
 const { panelOpen: performancePanelOpen, running: performanceRunning, stats: performanceStats, traceEvents, togglePanel: togglePerformancePanel, refresh: refreshPerformanceProbe, exportTrace } = props.model;
@@ -246,6 +314,76 @@ const voiceMicrophoneLabel = computed(() => performanceStats.value.microphoneMut
     : performanceStats.value.microphonePermission === "denied" || performanceStats.value.microphonePermission === "granted"
       ? t("voiceMicUnavailable")
       : t("voiceMicWaiting"));
+
+type DiagnosticsTab = "status" | "metrics" | "events";
+const activeTab = ref<DiagnosticsTab>("status");
+const eventCategory = ref("all");
+const autoScrollEvents = ref(true);
+const eventListRef = ref<HTMLElement | null>(null);
+const copyState = ref<"idle" | "copied" | "failed">("idle");
+
+const performanceTabs = computed(() => [
+  { id: "status" as const, label: t("diagnosticsTabStatus") },
+  { id: "metrics" as const, label: t("diagnosticsTabMetrics") },
+  { id: "events" as const, label: t("diagnosticsTabEvents") },
+]);
+
+const eventCategories = computed(() => {
+  const categories = new Set<string>();
+  for (const item of traceEvents.value) categories.add(eventCategoryOf(item.event));
+  return [...categories].sort();
+});
+
+const filteredTraceEvents = computed(() => {
+  if (eventCategory.value === "all") return traceEvents.value;
+  return traceEvents.value.filter(item => eventCategoryOf(item.event) === eventCategory.value);
+});
+
+const copyEventsLabel = computed(() => {
+  if (copyState.value === "copied") return t("copiedToast");
+  if (copyState.value === "failed") return t("copyFailedToast");
+  return t("diagnosticsCopyEvents");
+});
+
+function eventCategoryOf(event: string): string {
+  return event.split(".")[0] || "event";
+}
+
+function eventLevel(event: string): "warning" | "debug" | "info" {
+  if (/(error|failed|denied|timeout|closed|disconnected|reconnect)/i.test(event)) return "warning";
+  if (event === "audio.sample") return "debug";
+  return "info";
+}
+
+function eventDataText(data: VoiceTraceEvent["data"]): string {
+  return Object.entries(data)
+    .map(([key, value]) => `${key}=${String(value)}`)
+    .join(" · ")
+    .slice(0, 180);
+}
+
+function formatEventTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleTimeString([], { hour12: false });
+}
+
+async function copyEvents(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(filteredTraceEvents.value, null, 2));
+    copyState.value = "copied";
+  } catch {
+    copyState.value = "failed";
+  }
+  window.setTimeout(() => { copyState.value = "idle"; }, 1800);
+}
+
+watch([filteredTraceEvents, activeTab, autoScrollEvents], async () => {
+  if (!autoScrollEvents.value || activeTab.value !== "events" || !performancePanelOpen.value) return;
+  await nextTick();
+  const list = eventListRef.value;
+  if (list) list.scrollTop = list.scrollHeight;
+}, { flush: "post" });
 
 function onOutsidePointerDown(event: PointerEvent): void {
   if (performancePanelOpen.value && !root.value?.contains(event.target as Node)) {

@@ -466,11 +466,13 @@
             class="workspace-actions"
             data-ws-part="voice.header-actions"
           >
+            <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.before"></div>
             <VoicePerformancePanel
               :model="performance"
               :screen-share-web-rtc-stats="screenShareWebRtcStats"
               :t="t"
             />
+            <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.after"></div>
             <div id="webspeak-plugin-toolbar" ref="pluginToolbarTarget" class="webspeak-plugin-toolbar-host" data-ws-part="voice.plugin-toolbar"></div>
             <button
               class="header-action"
@@ -886,7 +888,7 @@
       <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.workspace.overlay"></div>
     </div>
 
-    <PluginPanel :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="resolvedPluginRailTarget" :presentation="skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')" />
+    <PluginPanel :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="resolvedPluginRailTarget" :presentation="skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')" :on-host-invoke="invokePluginHostCapability" />
     <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-mounted="Boolean(skinPluginToolbar)" :skin-surface-active="skinPluginSurfaceActive || skinRuntimePluginSurfaceActive" />
     <IdentityImportDialog
       v-if="identityImportOpen"
@@ -1848,6 +1850,17 @@ const skinPluginActions = {
     if (!Number.isFinite(volume)) return;
     setOutputVolume(Math.max(0, Math.min(1, volume)));
   },
+  "member.setVolume": (args: Record<string, string | number | boolean>) => {
+    if (!voiceState.connected || typeof args.memberId !== "string") return;
+    const member = skinPluginMembers.value.find((item) => item.id === args.memberId);
+    if (!member || member.self) return;
+    const volume = typeof args.volume === "number" ? args.volume
+      : typeof args.volume === "string" && args.volume.trim() ? Number(args.volume) : Number.NaN;
+    if (!Number.isFinite(volume)) return;
+    const clientId = Number(member.id);
+    if (!Number.isInteger(clientId) || clientId <= 0) return;
+    setVolume(clientId, Math.max(0, Math.min(1, volume)));
+  },
   "voice.connect": () => requestVoiceConnection(),
   "voice.disconnect": () => { if (voiceState.connected || voiceState.connecting || favoriteSwitchPending.value) leaveVoiceWorkspace(); },
   "voice.setAway": (args: Record<string, string | number | boolean>) => {
@@ -1868,7 +1881,46 @@ const skinPluginActions = {
     if (screenShareStreams.some((stream) => stream.streamId === args.streamId)) joinScreenShare(args.streamId);
   },
   "voice.leaveScreenShare": () => { if (screenShareViewing.value) leaveScreenShare(); },
+  "ui.showToast": (args: Record<string, string | number | boolean>) => {
+    if (typeof args.message !== "string" || !args.message.trim()) return;
+    showToast(args.message.replace(/\s+/g, " ").trim().slice(0, 200));
+  },
+  "diagnostics.exportTrace": () => { performance.exportTrace(); },
 };
+
+async function invokePluginHostCapability(
+  capability: string,
+  args: Record<string, string | number | boolean>,
+): Promise<unknown> {
+  if (capability === "host.audio.read") {
+    return {
+      connected: voiceState.connected,
+      microphoneMuted: microphoneMuted.value,
+      outputMuted: outputMuted.value,
+    };
+  }
+  if (capability === "host.audio.control") {
+    if (!voiceState.connected) throw new Error("PLUGIN_VOICE_NOT_CONNECTED");
+    if (args.action === "toggleMicrophone") toggleMicrophone();
+    else if (args.action === "toggleOutputMute") toggleOutputMute();
+    else if (args.action === "openSettings") settingsOpen.value = true;
+    return { accepted: true };
+  }
+  if (capability === "host.chat.send") {
+    if (!voiceState.connected || !currentChannel.value?.id) throw new Error("PLUGIN_CHANNEL_UNAVAILABLE");
+    const text = typeof args.text === "string" ? args.text.trim() : "";
+    if (!text || text.length > 1000 || text.includes("\u0000")) throw new Error("PLUGIN_RPC_ARGS_INVALID");
+    await sendTextMessage(text, currentChannel.value.id);
+    return { accepted: true };
+  }
+  if (capability === "host.session.read") {
+    return {
+      connected: voiceState.connected,
+      channelId: voiceState.connected ? (currentChannel.value?.id ?? null) : null,
+    };
+  }
+  throw new Error("PLUGIN_CAPABILITY_DENIED");
+}
 
 const homeConnectionStatus = computed(() => {
   if (voiceState.connecting) return t("connecting");

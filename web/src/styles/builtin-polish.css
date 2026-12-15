@@ -1,0 +1,265 @@
+/*
+ * Premium visual layer for the two built-in skins only.
+ * Structural layout and data-ws-part hooks stay owned by the application.
+ */
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
+  font-family: var(--ws-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .web-client,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-page {
+  background:
+    radial-gradient(1200px 520px at 50% -220px,
+      color-mix(in srgb, var(--ws-color-accent) 7%, transparent),
+      transparent 72%),
+    var(--ws-color-canvas);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-sidebar,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-panel,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel {
+  background: var(--ws-color-surface);
+  border-color: var(--ws-color-border-subtle);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-header,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-heading,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-input-dock {
+  background: color-mix(in srgb, var(--ws-color-surface) 92%, transparent);
+  border-color: var(--ws-color-border-subtle);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-modal,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-modal,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .qq-modal-card,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-context-menu,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-submenu-panel {
+  border: 1px solid var(--ws-color-border);
+  border-radius: var(--ws-radius-xl);
+  box-shadow: var(--ws-shadow-overlay);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-panel {
+  border-radius: var(--ws-radius-lg);
+  box-shadow: var(--ws-shadow-card);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card {
+  background: color-mix(in srgb, var(--ws-color-surface-raised) 96%, transparent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 em,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-item b {
+  letter-spacing: -0.035em;
+  text-shadow: none;
+  animation: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 em {
+  color: var(--ws-color-accent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-mark,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .rail-logo {
+  background: var(--ws-color-accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--ws-color-accent) 22%, transparent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-lockup strong,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-lockup strong span {
+  color: var(--ws-color-text-primary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-lockup strong span {
+  color: var(--ws-color-accent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .version-badge,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .changelog-button {
+  color: var(--ws-color-accent);
+  background: var(--ws-color-accent-soft);
+  border-color: color-mix(in srgb, var(--ws-color-accent) 20%, var(--ws-color-border));
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .github-button {
+  color: var(--ws-color-on-accent);
+  background: var(--ws-color-text-primary);
+  border-color: transparent;
+  box-shadow: var(--ws-shadow-card);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .github-button:hover {
+  background: var(--ws-color-accent);
+  border-color: transparent;
+  box-shadow: var(--ws-shadow-raised);
+  transform: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog-submit,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .screen-share-settings-start,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-submit {
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-color-accent);
+  color: var(--ws-color-on-accent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ws-color-accent) 24%, transparent);
+  font-weight: 650;
+  letter-spacing: 0;
+  transition:
+    background-color var(--ws-duration-fast) var(--ws-ease-out),
+    box-shadow var(--ws-duration-fast) var(--ws-ease-out),
+    border-color var(--ws-duration-fast) var(--ws-ease-out),
+    opacity var(--ws-duration-fast) var(--ws-ease-out);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog-submit:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .screen-share-settings-start:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-submit:hover {
+  background: var(--ws-color-accent-hover);
+  box-shadow: var(--ws-shadow-raised);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:active,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:active {
+  background: var(--ws-color-accent-pressed);
+  box-shadow: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:disabled,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:disabled {
+  opacity: 0.52;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button {
+  border: 1px solid var(--ws-color-border);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-color-field);
+  color: var(--ws-color-text-primary);
+  transition: background-color var(--ws-duration-fast) var(--ws-ease-out), border-color var(--ws-duration-fast) var(--ws-ease-out);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button:hover {
+  background: var(--ws-color-field-hover);
+  border-color: var(--ws-color-border-strong);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .disconnect-button {
+  border: 1px solid color-mix(in srgb, var(--ws-color-danger) 28%, var(--ws-color-border));
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-color-danger-soft);
+  color: var(--ws-color-danger);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-select,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .mic-mode-switch {
+  border: 1px solid transparent;
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-color-field);
+  transition:
+    background-color var(--ws-duration-fast) var(--ws-ease-out),
+    border-color var(--ws-duration-fast) var(--ws-ease-out),
+    box-shadow var(--ws-duration-fast) var(--ws-ease-out);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:focus-within,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer:focus-within,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search:focus-within {
+  border-color: color-mix(in srgb, var(--ws-color-accent) 58%, var(--ws-color-border));
+  background: var(--ws-color-surface);
+  box-shadow: var(--ws-focus-ring);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] input,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] select,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] textarea {
+  color: var(--ws-color-text-primary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] input::placeholder,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] textarea::placeholder {
+  color: var(--ws-color-text-tertiary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-entry,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-row {
+  border-radius: var(--ws-radius-sm);
+  transition: background-color var(--ws-duration-fast) var(--ws-ease-out);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-entry:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-row:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-row:focus-within {
+  background: var(--ws-color-field);
+  box-shadow: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-entry.selected,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-channel-group.current .member-channel-heading {
+  background: var(--ws-color-accent-soft);
+  color: var(--ws-color-accent);
+  box-shadow: inset 3px 0 0 var(--ws-color-accent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-bubble {
+  border: 1px solid var(--ws-color-border-subtle);
+  border-radius: 4px var(--ws-radius-md) var(--ws-radius-md) var(--ws-radius-md);
+  background: var(--ws-color-field);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-context-menu button:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-submenu-panel button:hover {
+  background: var(--ws-color-accent-soft);
+  color: var(--ws-color-accent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .performance-panel,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .webrtc-stats {
+  border: 1px solid var(--ws-color-border);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-color-surface-raised);
+  box-shadow: var(--ws-shadow-raised);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ws-color-accent) 72%, transparent);
+  outline-offset: 2px;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] *::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ws-color-text-tertiary) 42%, transparent);
+  background-clip: padding-box;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] *::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ws-color-text-tertiary) 62%, transparent);
+  background-clip: padding-box;
+}

@@ -20,6 +20,12 @@ import {
   parseSkinExtensionUiInput,
   SKIN_EXTENSION_UI_INPUT_LIMIT_BYTES,
 } from "../../../src/shared/skin-extension-ui-input.js";
+import {
+  isHostManagedSkinPluginStorageKey,
+  SkinPluginKv,
+  type SkinPluginKvMutation,
+  type SkinPluginStorageWireMutation,
+} from "../../../src/shared/skin-plugin-storage.js";
 
 export const SKIN_EXTENSION_WASM_RUNTIME_ENABLED = true as const;
 
@@ -36,6 +42,8 @@ export interface SkinExtensionWasmSandboxResult {
   statusReadCount: number;
   uiInputReadCount: number;
   uiOutput: string | null;
+  storagePersisted: boolean;
+  storageError?: string;
   sessionSnapshot?: SkinExtensionSessionStatus;
 }
 
@@ -46,6 +54,9 @@ export interface SkinExtensionWasmSandboxOptions {
   /** Bounded local component state and optional safe fields from a trusted UI event. */
   uiInput?: unknown;
   readSessionStatus: (signal: AbortSignal) => SkinExtensionSessionStatus | Promise<SkinExtensionSessionStatus>;
+  storage?: SkinPluginKv;
+  storagePermissionGranted?: boolean;
+  onStorageError?: (error: Error) => void;
 }
 
 export interface SkinExtensionWasmSandboxHandle {
@@ -63,6 +74,13 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
+}
+
+function isStorageMutations(value: unknown): value is SkinPluginStorageWireMutation[] {
+  return Array.isArray(value) && value.every((entry) => isPlainRecord(entry)
+    && Object.keys(entry).length === 2
+    && typeof entry.key === "string"
+    && (entry.valueJson === null || typeof entry.valueJson === "string"));
 }
 
 function messageSize(value: unknown): number {
@@ -86,6 +104,24 @@ export function createSkinExtensionWasmSandbox(options: SkinExtensionWasmSandbox
   if (new TextEncoder().encode(uiInputJson).byteLength > SKIN_EXTENSION_UI_INPUT_LIMIT_BYTES) {
     throw new SkinExtensionWasmSandboxError("SKIN_EXTENSION_WASM_UI_INPUT_INVALID", "The local UI input exceeds its bounded size.");
   }
+  const storageGranted = options.storagePermissionGranted === true
+    && options.storage instanceof SkinPluginKv;
+  let storageSnapshot = "{}";
+  if (options.storagePermissionGranted === true && !(options.storage instanceof SkinPluginKv)) {
+    throw new SkinExtensionWasmSandboxError("SKIN_EXTENSION_WASM_STORAGE_INVALID", "The approved storage bridge is unavailable.");
+  }
+  if (storageGranted && options.storage) {
+    try {
+      const guestEntries = Object.fromEntries(
+        Object.entries(options.storage.entries())
+          .filter(([key]) => !isHostManagedSkinPluginStorageKey(key)),
+      );
+      storageSnapshot = JSON.stringify(guestEntries);
+    } catch {
+      throw new SkinExtensionWasmSandboxError("SKIN_EXTENSION_WASM_STORAGE_INVALID", "The approved storage snapshot could not be serialized.");
+    }
+  }
+
   const wasmBytes = options.wasmBytes.slice();
   const worker = new Worker(new URL("./skin-extension-wasm-worker.ts", import.meta.url), {
     type: "module",
@@ -184,13 +220,15 @@ export function createSkinExtensionWasmSandbox(options: SkinExtensionWasmSandbox
       return;
     }
     if (message.type === "complete") {
-      const expectedKeys = ["type", "result", "linearMemoryBytes", "statusReadCount", "uiInputReadCount", "uiOutput"];
+      const expectedKeys = ["type", "result", "linearMemoryBytes", "statusReadCount", "uiInputReadCount", "uiOutput", "storageMutations"];
       if (Object.keys(message).length !== expectedKeys.length
         || Object.keys(message).some((key) => !expectedKeys.includes(key))
         || (typeof message.result !== "number" && typeof message.result !== "string")
         || (message.uiOutput !== null && typeof message.uiOutput !== "string")
         || (typeof message.uiOutput === "string"
           && new TextEncoder().encode(message.uiOutput).byteLength > SKIN_EXTENSION_WASM_UI_OUTPUT_LIMIT_BYTES)
+        || !isStorageMutations(message.storageMutations)
+        || (!storageGranted && message.storageMutations.length !== 0)
         || !Number.isSafeInteger(message.linearMemoryBytes) || (message.linearMemoryBytes as number) < 0
         || (message.linearMemoryBytes as number) > SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES * 64 * 1024
         || !Number.isSafeInteger(message.statusReadCount) || (message.statusReadCount as number) < 0
@@ -200,9 +238,29 @@ export function createSkinExtensionWasmSandbox(options: SkinExtensionWasmSandbox
         finish("invalid-result", new SkinExtensionWasmSandboxError("SKIN_EXTENSION_WASM_RESULT_INVALID", "The Wasm worker returned a result outside its allowed shape."));
         return;
       }
+
+      const storageMutations = message.storageMutations as SkinPluginStorageWireMutation[];
+      let storagePersisted = true;
+      let storageError: string | undefined;
+      if (storageGranted && options.storage) {
+        try {
+          const kvMutations: SkinPluginKvMutation[] = storageMutations.map((mutation) => {
+            if (mutation.valueJson === null) return { key: mutation.key, delete: true };
+            return { key: mutation.key, value: JSON.parse(mutation.valueJson) };
+          });
+          options.storage.applyMutations(kvMutations);
+        } catch (error) {
+          storagePersisted = false;
+          storageError = error instanceof Error ? error.message : "Storage write failed.";
+          options.onStorageError?.(error instanceof Error ? error : new Error(storageError));
+        }
+      }
+
       complete({ result: message.result as number | string, linearMemoryBytes: message.linearMemoryBytes as number,
         statusReadCount: message.statusReadCount as number, uiInputReadCount: message.uiInputReadCount as number,
         uiOutput: message.uiOutput as string | null,
+        storagePersisted,
+        ...(storageError ? { storageError } : {}),
         ...(approvedSessionStatus ? { sessionSnapshot: approvedSessionStatus } : {}) });
       return;
     }
@@ -218,7 +276,13 @@ export function createSkinExtensionWasmSandbox(options: SkinExtensionWasmSandbox
   startupTimer = window.setTimeout(() => finish("startup-timeout", new SkinExtensionWasmSandboxError("SKIN_EXTENSION_WASM_STARTUP_TIMEOUT", "The Wasm worker did not finish initialization in time.")), SKIN_EXTENSION_WASM_STARTUP_TIMEOUT_MS);
 
   const bytes = wasmBytes.buffer.slice(wasmBytes.byteOffset, wasmBytes.byteOffset + wasmBytes.byteLength) as ArrayBuffer;
-  worker.postMessage({ type: "run", bytes, approvedPermissions: grantedPermissions, input: uiInputJson }, [bytes]);
+  worker.postMessage({
+    type: "run",
+    bytes,
+    approvedPermissions: grantedPermissions,
+    input: uiInputJson,
+    ...(storageGranted ? { storage: storageSnapshot, storageGranted: true } : {}),
+  }, [bytes]);
 
   return {
     ready,

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use wasmi::{
     Caller, Config, Engine, EnforcedLimits, Linker, Memory, MemoryType, Module, Store,
     StoreLimits, StoreLimitsBuilder,
@@ -7,6 +8,11 @@ const SOURCE_LIMIT: usize = 256 * 1024;
 const STATUS_LIMIT: usize = 512;
 const UI_INPUT_LIMIT: usize = 64 * 1024;
 const UI_OUTPUT_LIMIT: usize = 256 * 1024;
+const STORAGE_LIMIT: usize = 16 * 1024;
+const STORAGE_OUTPUT_LIMIT: usize = 20 * 1024;
+const STORAGE_KEY_LIMIT: usize = 96;
+const STORAGE_VALUE_LIMIT: usize = 4 * 1024;
+const STORAGE_ENTRY_LIMIT: usize = 64;
 const MEMORY_LIMIT_BYTES: usize = 64 * 64 * 1024;
 const STATUS_READ_LIMIT: u32 = 10;
 const FUEL_LIMIT: u64 = 10_000_000;
@@ -24,6 +30,7 @@ const ERROR_IMPORT: u32 = 10;
 const ERROR_PERMISSION: u32 = 11;
 const ERROR_UI_OUTPUT: u32 = 12;
 const ERROR_UI_INPUT: u32 = 13;
+const ERROR_STORAGE: u32 = 14;
 
 static mut LAST_ERROR_CODE: u32 = ERROR_NONE;
 static mut LAST_STATUS_READ_COUNT: u32 = 0;
@@ -31,6 +38,8 @@ static mut LAST_UI_INPUT_READ_COUNT: u32 = 0;
 static mut LAST_GUEST_MEMORY_BYTES: u32 = 0;
 static mut LAST_UI_OUTPUT: [u8; UI_OUTPUT_LIMIT] = [0; UI_OUTPUT_LIMIT];
 static mut LAST_UI_OUTPUT_LENGTH: u32 = 0;
+static mut LAST_STORAGE_OUTPUT: [u8; STORAGE_OUTPUT_LIMIT] = [0; STORAGE_OUTPUT_LIMIT];
+static mut LAST_STORAGE_OUTPUT_LENGTH: u32 = 0;
 static mut LAST_DIAGNOSTIC: [u8; 256] = [0; 256];
 static mut LAST_DIAGNOSTIC_LENGTH: u32 = 0;
 
@@ -44,11 +53,17 @@ struct HostState {
     ui_output: Vec<u8>,
     ui_output_emitted: bool,
     ui_output_invalid: bool,
+    storage: BTreeMap<String, Vec<u8>>,
+    storage_dirty: BTreeMap<String, Option<Vec<u8>>>,
+    storage_bytes: usize,
+    storage_invalid: bool,
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn alloc(size: u32) -> u32 {
-    if size == 0 || size as usize > SOURCE_LIMIT + STATUS_LIMIT + UI_INPUT_LIMIT {
+    if size == 0
+        || size as usize > SOURCE_LIMIT + STATUS_LIMIT + UI_INPUT_LIMIT + STORAGE_LIMIT
+    {
         return 0;
     }
     let allocation = Vec::<u8>::with_capacity(size as usize);
@@ -73,9 +88,13 @@ pub unsafe extern "C" fn run(
     status_permission_granted: u32,
     memory_maximum_pages: u32,
     fuel: u64,
+    storage_pointer: u32,
+    storage_length: u32,
+    storage_permission_granted: u32,
 ) -> i64 {
     clear_diagnostic();
     clear_ui_output();
+    clear_storage_output();
     set_report(ERROR_NONE, 0, 0, 0);
     let interpreter_memory_bytes = core::arch::wasm32::memory_size(0) as usize * 64 * 1024;
     if module_pointer == 0
@@ -87,9 +106,13 @@ pub unsafe extern "C" fn run(
         || ui_input_length == 0
         || ui_input_length as usize > UI_INPUT_LIMIT
         || ui_input_pointer == 0
+        || storage_length as usize > STORAGE_LIMIT
+        || (storage_length != 0 && storage_pointer == 0)
+        || (storage_length != 0 && storage_permission_granted != 1)
         || !valid_range(module_pointer, module_length, interpreter_memory_bytes)
         || (status_length > 0 && !valid_range(status_pointer, status_length, interpreter_memory_bytes))
         || !valid_range(ui_input_pointer, ui_input_length, interpreter_memory_bytes)
+        || (storage_length > 0 && !valid_range(storage_pointer, storage_length, interpreter_memory_bytes))
         || !(1..=64).contains(&memory_maximum_pages)
         || fuel == 0
         || fuel > FUEL_LIMIT
@@ -105,10 +128,32 @@ pub unsafe extern "C" fn run(
         core::slice::from_raw_parts(status_pointer as usize as *const u8, status_length as usize).to_vec()
     };
     let ui_input = core::slice::from_raw_parts(ui_input_pointer as usize as *const u8, ui_input_length as usize).to_vec();
+    let storage_bytes = if storage_length == 0 {
+        Vec::new()
+    } else {
+        core::slice::from_raw_parts(storage_pointer as usize as *const u8, storage_length as usize).to_vec()
+    };
+    let storage = match parse_storage_snapshot(&storage_bytes) {
+        Ok(storage) => storage,
+        Err(error) => {
+            set_report(error, 0, 0, 0);
+            return 0;
+        }
+    };
 
-    match execute(module_bytes, status, ui_input, status_permission_granted == 1, memory_maximum_pages, fuel) {
-        Ok((result, status_reads, ui_input_reads, guest_memory_bytes, ui_output)) => {
+    match execute(
+        module_bytes,
+        status,
+        ui_input,
+        status_permission_granted == 1,
+        storage_permission_granted == 1,
+        storage,
+        memory_maximum_pages,
+        fuel,
+    ) {
+        Ok((result, status_reads, ui_input_reads, guest_memory_bytes, ui_output, storage_output)) => {
             set_ui_output(&ui_output);
+            set_storage_output(&storage_output);
             set_report(ERROR_NONE, status_reads, ui_input_reads, guest_memory_bytes);
             result as i64
         }
@@ -147,6 +192,16 @@ pub extern "C" fn last_ui_output_pointer() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn last_ui_output_length() -> u32 {
     unsafe { LAST_UI_OUTPUT_LENGTH }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn last_storage_output_pointer() -> u32 {
+    core::ptr::addr_of!(LAST_STORAGE_OUTPUT) as usize as u32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn last_storage_output_length() -> u32 {
+    unsafe { LAST_STORAGE_OUTPUT_LENGTH }
 }
 
 #[unsafe(no_mangle)]
@@ -196,6 +251,127 @@ fn set_ui_output(output: &[u8]) {
     }
 }
 
+fn clear_storage_output() {
+    unsafe { LAST_STORAGE_OUTPUT_LENGTH = 0; }
+}
+
+fn set_storage_output(output: &[u8]) {
+    if output.len() > STORAGE_OUTPUT_LIMIT {
+        unsafe { LAST_STORAGE_OUTPUT_LENGTH = 0; }
+        return;
+    }
+    unsafe {
+        let destination = core::ptr::addr_of_mut!(LAST_STORAGE_OUTPUT).cast::<u8>();
+        core::ptr::copy_nonoverlapping(output.as_ptr(), destination, output.len());
+        LAST_STORAGE_OUTPUT_LENGTH = output.len() as u32;
+    }
+}
+
+fn valid_storage_key(key: &str) -> bool {
+    let bytes = key.as_bytes();
+    if bytes.is_empty() || bytes.len() > STORAGE_KEY_LIMIT {
+        return false;
+    }
+    let first_ok = bytes[0].is_ascii_alphanumeric();
+    first_ok
+        && !key.starts_with("ui-state:")
+        && bytes[1..].iter().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(*byte, b'.' | b'_' | b'-' | b':')
+        })
+}
+
+fn read_u16_le(bytes: &[u8], offset: &mut usize) -> Option<u16> {
+    if *offset + 2 > bytes.len() { return None; }
+    let value = u16::from_le_bytes([bytes[*offset], bytes[*offset + 1]]);
+    *offset += 2;
+    Some(value)
+}
+
+fn read_u32_le(bytes: &[u8], offset: &mut usize) -> Option<u32> {
+    if *offset + 4 > bytes.len() { return None; }
+    let value = u32::from_le_bytes([
+        bytes[*offset],
+        bytes[*offset + 1],
+        bytes[*offset + 2],
+        bytes[*offset + 3],
+    ]);
+    *offset += 4;
+    Some(value)
+}
+
+fn parse_storage_snapshot(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, u32> {
+    let mut storage = BTreeMap::new();
+    if bytes.is_empty() {
+        return Ok(storage);
+    }
+    if bytes.len() < 5 || bytes[0] != 1 {
+        return Err(ERROR_STORAGE);
+    }
+    let mut offset = 1;
+    let count = read_u32_le(bytes, &mut offset).ok_or(ERROR_STORAGE)? as usize;
+    if count > STORAGE_ENTRY_LIMIT {
+        return Err(ERROR_STORAGE);
+    }
+    let mut total_bytes = 0usize;
+    for _ in 0..count {
+        let key_length = read_u16_le(bytes, &mut offset).ok_or(ERROR_STORAGE)? as usize;
+        let value_length = read_u32_le(bytes, &mut offset).ok_or(ERROR_STORAGE)? as usize;
+        if key_length == 0
+            || key_length > STORAGE_KEY_LIMIT
+            || value_length == 0
+            || value_length > STORAGE_VALUE_LIMIT
+            || offset + key_length + value_length > bytes.len()
+        {
+            return Err(ERROR_STORAGE);
+        }
+        let key_bytes = &bytes[offset..offset + key_length];
+        offset += key_length;
+        let value = bytes[offset..offset + value_length].to_vec();
+        offset += value_length;
+        let key = core::str::from_utf8(key_bytes).map_err(|_| ERROR_STORAGE)?;
+        if !valid_storage_key(key) || storage.contains_key(key) {
+            return Err(ERROR_STORAGE);
+        }
+        total_bytes = total_bytes
+            .checked_add(key_length + value_length + 6)
+            .filter(|size| *size <= STORAGE_LIMIT)
+            .ok_or(ERROR_STORAGE)?;
+        storage.insert(key.to_owned(), value);
+    }
+    if offset != bytes.len() {
+        return Err(ERROR_STORAGE);
+    }
+    Ok(storage)
+}
+
+fn serialize_storage_mutations(
+    dirty: &BTreeMap<String, Option<Vec<u8>>>,
+) -> Result<Vec<u8>, u32> {
+    if dirty.is_empty() {
+        return Ok(Vec::new());
+    }
+    let count = dirty.len().min(u32::MAX as usize) as u32;
+    let mut output = Vec::with_capacity(STORAGE_OUTPUT_LIMIT);
+    output.push(1);
+    output.extend_from_slice(&count.to_le_bytes());
+    for (key, value) in dirty {
+        let key_bytes = key.as_bytes();
+        let key_length = u16::try_from(key_bytes.len()).map_err(|_| ERROR_STORAGE)?;
+        let value_length = value.as_ref().map_or(0, |bytes| bytes.len());
+        let value_length = u32::try_from(value_length).map_err(|_| ERROR_STORAGE)?;
+        if output.len() + 6 + key_bytes.len() + value_length as usize > STORAGE_OUTPUT_LIMIT {
+            return Err(ERROR_STORAGE);
+        }
+        output.extend_from_slice(&key_length.to_le_bytes());
+        output.extend_from_slice(&value_length.to_le_bytes());
+        output.extend_from_slice(key_bytes);
+        if let Some(value) = value {
+            output.extend_from_slice(value);
+        }
+    }
+    Ok(output)
+}
+
 fn valid_range(pointer: u32, length: u32, memory_bytes: usize) -> bool {
     let start = pointer as usize;
     let length = length as usize;
@@ -207,9 +383,11 @@ fn execute(
     status: Vec<u8>,
     ui_input: Vec<u8>,
     status_permission_granted: bool,
+    storage_permission_granted: bool,
+    storage: BTreeMap<String, Vec<u8>>,
     memory_maximum_pages: u32,
     fuel: u64,
-) -> Result<(i32, u32, u32, u32, Vec<u8>), (u32, u32, u32, u32)> {
+) -> Result<(i32, u32, u32, u32, Vec<u8>, Vec<u8>), (u32, u32, u32, u32)> {
     let mut config = Config::default();
     config
         .consume_fuel(true)
@@ -228,6 +406,9 @@ fn execute(
     let mut saw_status = false;
     let mut saw_ui_output = false;
     let mut saw_ui_input = false;
+    let mut saw_storage_get = false;
+    let mut saw_storage_set = false;
+    let mut saw_storage_delete = false;
     for import in module.imports() {
         match (import.module(), import.name(), import.ty()) {
             ("env", "memory", wasmi::ExternType::Memory(memory_type))
@@ -251,6 +432,24 @@ fn execute(
             }
             ("env", "ui_input_read", wasmi::ExternType::Func(_)) if !saw_ui_input => {
                 saw_ui_input = true;
+            }
+            ("env", "storage_get", wasmi::ExternType::Func(_))
+                if storage_permission_granted && !saw_storage_get =>
+            {
+                saw_storage_get = true;
+            }
+            ("env", "storage_set", wasmi::ExternType::Func(_))
+                if storage_permission_granted && !saw_storage_set =>
+            {
+                saw_storage_set = true;
+            }
+            ("env", "storage_delete", wasmi::ExternType::Func(_))
+                if storage_permission_granted && !saw_storage_delete =>
+            {
+                saw_storage_delete = true;
+            }
+            ("env", "storage_get" | "storage_set" | "storage_delete", wasmi::ExternType::Func(_)) => {
+                return Err((ERROR_PERMISSION, 0, 0, 0));
             }
             _ => return Err((ERROR_IMPORT, 0, 0, 0)),
         }
@@ -279,6 +478,10 @@ fn execute(
         .tables(0)
         .trap_on_grow_failure(true)
         .build();
+    let storage_bytes = storage
+        .iter()
+        .map(|(key, value)| key.len() + value.len() + 6)
+        .sum();
     let mut store = Store::new(&engine, HostState {
         limits,
         status,
@@ -289,6 +492,10 @@ fn execute(
         ui_output: Vec::new(),
         ui_output_emitted: false,
         ui_output_invalid: false,
+        storage,
+        storage_dirty: BTreeMap::new(),
+        storage_bytes,
+        storage_invalid: false,
     });
     store.limiter(|state| &mut state.limits);
     store.set_fuel(fuel).map_err(|_| (ERROR_EXECUTION, 0, 0, 0))?;
@@ -401,6 +608,152 @@ fn execute(
         )
         .map_err(|_| (ERROR_IMPORT, 0, 0, 0))?;
 
+    if storage_permission_granted {
+        let storage_memory = memory;
+        linker
+            .func_wrap(
+                "env",
+                "storage_get",
+                move |mut caller: Caller<'_, HostState>,
+                      key_pointer: i32,
+                      key_length: i32,
+                      output_pointer: i32,
+                      output_capacity: i32|
+                      -> i32 {
+                    if key_pointer < 0 || key_length <= 0 || output_pointer < 0 || output_capacity < 0 {
+                        return -1;
+                    }
+                    let key_offset = key_pointer as usize;
+                    let key_length = key_length as usize;
+                    let output_offset = output_pointer as usize;
+                    let output_capacity = output_capacity as usize;
+                    let memory_size = storage_memory.data(&caller).len();
+                    if key_length > STORAGE_KEY_LIMIT
+                        || key_offset > memory_size.saturating_sub(key_length)
+                        || output_offset > memory_size.saturating_sub(output_capacity)
+                    {
+                        return -1;
+                    }
+                    let key_bytes = storage_memory.data(&caller)
+                        [key_offset..key_offset + key_length]
+                        .to_vec();
+                    let Ok(key) = core::str::from_utf8(&key_bytes) else {
+                        return -1;
+                    };
+                    if !valid_storage_key(key) {
+                        return -1;
+                    }
+                    let Some(value) = caller.data().storage.get(key).cloned() else {
+                        return -1;
+                    };
+                    if value.len() > output_capacity {
+                        return -1;
+                    }
+                    if storage_memory.write(&mut caller, output_offset, &value).is_err() {
+                        return -1;
+                    }
+                    value.len() as i32
+                },
+            )
+            .map_err(|_| (ERROR_IMPORT, 0, 0, 0))?;
+
+        let set_memory = memory;
+        linker
+            .func_wrap(
+                "env",
+                "storage_set",
+                move |mut caller: Caller<'_, HostState>,
+                      key_pointer: i32,
+                      key_length: i32,
+                      value_pointer: i32,
+                      value_length: i32|
+                      -> i32 {
+                    if key_pointer < 0 || key_length <= 0 || value_pointer < 0 || value_length <= 0 {
+                        return -1;
+                    }
+                    let key_offset = key_pointer as usize;
+                    let key_length = key_length as usize;
+                    let value_offset = value_pointer as usize;
+                    let value_length = value_length as usize;
+                    if key_length > STORAGE_KEY_LIMIT || value_length > STORAGE_VALUE_LIMIT {
+                        return -1;
+                    }
+                    let memory_size = set_memory.data(&caller).len();
+                    if key_offset > memory_size.saturating_sub(key_length)
+                        || value_offset > memory_size.saturating_sub(value_length)
+                    {
+                        return -1;
+                    }
+                    let key_bytes = set_memory.data(&caller)
+                        [key_offset..key_offset + key_length]
+                        .to_vec();
+                    let value = set_memory.data(&caller)
+                        [value_offset..value_offset + value_length]
+                        .to_vec();
+                    let Ok(key) = core::str::from_utf8(&key_bytes) else {
+                        return -1;
+                    };
+                    if !valid_storage_key(key) {
+                        return -1;
+                    }
+
+                    let state = caller.data_mut();
+                    let existing_size = state
+                        .storage
+                        .get(key)
+                        .map(|existing| existing.len() + key_length + 6)
+                        .unwrap_or(0);
+                    let next_size = value_length + key_length + 6;
+                    let next_total = state.storage_bytes.saturating_sub(existing_size) + next_size;
+                    let is_new_key = !state.storage.contains_key(key);
+                    if (is_new_key && state.storage.len() >= STORAGE_ENTRY_LIMIT)
+                        || next_total > STORAGE_LIMIT
+                    {
+                        return -1;
+                    }
+                    state.storage_bytes = next_total;
+                    state.storage.insert(key.to_owned(), value.clone());
+                    state.storage_dirty.insert(key.to_owned(), Some(value));
+                    1
+                },
+            )
+            .map_err(|_| (ERROR_IMPORT, 0, 0, 0))?;
+
+        let delete_memory = memory;
+        linker
+            .func_wrap(
+                "env",
+                "storage_delete",
+                move |mut caller: Caller<'_, HostState>, key_pointer: i32, key_length: i32| -> i32 {
+                    if key_pointer < 0 || key_length <= 0 || key_length as usize > STORAGE_KEY_LIMIT {
+                        return -1;
+                    }
+                    let offset = key_pointer as usize;
+                    let length = key_length as usize;
+                    let memory_size = delete_memory.data(&caller).len();
+                    if offset > memory_size.saturating_sub(length) {
+                        return -1;
+                    }
+                    let key_bytes = delete_memory.data(&caller)[offset..offset + length].to_vec();
+                    let Ok(key) = core::str::from_utf8(&key_bytes) else {
+                        return -1;
+                    };
+                    if !valid_storage_key(key) {
+                        return -1;
+                    }
+                    let state = caller.data_mut();
+                    if let Some(existing) = state.storage.remove(key) {
+                        state.storage_bytes = state
+                            .storage_bytes
+                            .saturating_sub(existing.len() + key.len() + 6);
+                    }
+                    state.storage_dirty.insert(key.to_owned(), None);
+                    1
+                },
+            )
+            .map_err(|_| (ERROR_IMPORT, 0, 0, 0))?;
+    }
+
     let instance = match linker.instantiate_and_start(&mut store, &module) {
         Ok(instance) => instance,
         Err(error) => {
@@ -421,6 +774,13 @@ fn execute(
     if store.data().ui_input_invalid {
         return Err((ERROR_UI_INPUT, store.data().status_read_count, store.data().ui_input_read_count, memory.data(&store).len() as u32));
     }
+    if store.data().storage_invalid {
+        return Err((ERROR_STORAGE, store.data().status_read_count, store.data().ui_input_read_count, memory.data(&store).len() as u32));
+    }
+
+    let storage_output = serialize_storage_mutations(&store.data().storage_dirty).map_err(|error| {
+        (error, store.data().status_read_count, store.data().ui_input_read_count, memory.data(&store).len() as u32)
+    })?;
 
     Ok((
         result,
@@ -428,5 +788,6 @@ fn execute(
         store.data().ui_input_read_count,
         memory.data(&store).len() as u32,
         store.data().ui_output.clone(),
+        storage_output,
     ))
 }

@@ -3,6 +3,8 @@ import { createPinia } from "pinia";
 import { createRouter, createWebHistory } from "vue-router";
 import { bootstrapPlatform } from "./platform/bootstrap.js";
 import App from "./App.vue";
+import "./styles/design-tokens.css";
+import "./styles/builtin-polish.css";
 import "./services/theme.js";
 
 const BASELINE_WIDTH = 1920;

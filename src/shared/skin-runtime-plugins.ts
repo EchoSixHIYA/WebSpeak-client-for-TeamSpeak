@@ -14,6 +14,7 @@ export const SKIN_RUNTIME_PLUGIN_MOUNT_SLOTS = Object.freeze([
   "home.header.after", "home.content.before", "home.content.after", "home.footer.before",
   "voice.server-rail.before", "voice.server-rail.after", "voice.header.before", "voice.header.after",
   "voice.activity.before", "voice.activity.after", "voice.chat.before", "voice.chat.after",
+  "voice.diagnostics.before", "voice.diagnostics.after",
   "voice.channel-panel.before", "voice.channel-panel.after", "voice.audio-dock.before", "voice.audio-dock.after",
   "voice.mobile-nav.before", "voice.mobile-nav.after", "voice.workspace.overlay",
 ] as const);
@@ -62,6 +63,8 @@ const MOUNT_SLOT_PAGES: Readonly<Record<SkinRuntimePluginMountSlot, SkinRuntimeP
   "voice.activity.after": "voice",
   "voice.chat.before": "voice",
   "voice.chat.after": "voice",
+  "voice.diagnostics.before": "voice",
+  "voice.diagnostics.after": "voice",
   "voice.channel-panel.before": "voice",
   "voice.channel-panel.after": "voice",
   "voice.audio-dock.before": "voice",

@@ -26,7 +26,7 @@ import {
 
 test("Wasm metadata policy accepts only a single run export and one bounded host memory", () => {
   const metadata = validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmPrefixByteImmediateProbe());
-  assert.deepEqual(metadata, { usesSessionStatus: false, usesUiInput: false, usesUiOutput: false, memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES });
+  assert.deepEqual(metadata, { usesSessionStatus: false, usesUiInput: false, usesUiOutput: false, usesStorage: false, memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES });
 });
 
 test("Wasm policy rejects module-defined memory or tables that bypass host limits", () => {
@@ -86,7 +86,7 @@ test("Wasm import parsing reads the bounded permission contract without native c
   assert.deepEqual(validateSkinExtensionWasmImportsAndExports(status, ["session.status.read"]), {
     usesSessionStatus: true,
     usesUiInput: false,
-    usesUiOutput: false,
+    usesUiOutput: false, usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
   assert.equal(validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmCappedRunProbe()).usesSessionStatus, false);
@@ -94,12 +94,14 @@ test("Wasm import parsing reads the bounded permission contract without native c
     usesSessionStatus: false,
     usesUiInput: false,
     usesUiOutput: true,
+    usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
   assert.deepEqual(validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmUiInputProbe()), {
     usesSessionStatus: false,
     usesUiInput: true,
     usesUiOutput: true,
+    usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
 });
@@ -110,7 +112,7 @@ test("Wasm instruction scanning distinguishes extension prefixes from signed int
   assert.deepEqual(validateSkinExtensionWasmImportsAndExports(bytes), {
     usesSessionStatus: false,
     usesUiInput: false,
-    usesUiOutput: false,
+    usesUiOutput: false, usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
 });

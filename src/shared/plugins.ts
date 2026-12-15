@@ -1,5 +1,8 @@
-/** Portable application runtime v2. Independent of skins and their component APIs. */
+import { parsePluginCapabilities, type PluginHostCapability } from "./plugin-capabilities.js";
+
+/** Portable application runtime. v2 remains the legacy trusted-context API. */
 export const PLUGIN_API_VERSION = 2;
+export const PLUGIN_SUPPORTED_API_VERSIONS = Object.freeze([2, 3] as const);
 export const PLUGIN_STORE_REPOSITORY = "https://github.com/Huddle-Up-Forge/webspeak-plugin";
 export const PLUGIN_STORE_INDEX = "https://raw.githubusercontent.com/Huddle-Up-Forge/webspeak-plugin/main/index.json";
 export const PLUGIN_LIMIT_BYTES = 48 * 1024 * 1024;
@@ -10,8 +13,9 @@ export const pluginRecord = (v: unknown): v is Record<string, unknown> => !!v &&
 export type PluginScope = "server" | "instance";
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export interface PluginManifest {
-  apiVersion: 2; id: string; name: string; version: string; author: string; license: string; description: string;
+  apiVersion: 2 | 3; id: string; name: string; version: string; author: string; license: string; description: string;
   scopes: PluginScope[]; client: { entry: string }; server?: { entry: string };
+  capabilities?: PluginHostCapability[];
 }
 export interface PluginFile { encoding: "utf8" | "base64"; data: string }
 export interface PluginPackage { manifest: PluginManifest; files: Record<string, PluginFile> }
@@ -30,13 +34,18 @@ export interface PluginParticipant {
   members: { id: number; nickname: string; uid?: string }[];
 }
 export interface PluginRequestContext {
-  apiVersion: 2; appId: string; self: { id: string; nickname: string; uid?: string };
+  apiVersion: 2 | 3; appId: string; capabilities?: PluginHostCapability[]; self: { id: string; nickname: string; uid?: string };
   connection: { target: string; channelId: string };
   scope: { type: PluginScope; key: string };
 }
-export interface PluginAppContext extends PluginRequestContext {
+export interface PluginAppContext {
+  apiVersion: 2 | 3;
+  appId: string;
+  capabilities?: PluginHostCapability[];
+  self?: Partial<PluginRequestContext["self"]>;
+  connection?: Partial<PluginRequestContext["connection"]> & { members?: PluginParticipant["members"] };
+  scope: PluginRequestContext["scope"];
   plugin: PluginManifest;
-  connection: PluginRequestContext["connection"] & { members: PluginParticipant["members"] };
   config: JsonValue;
   theme: "light" | "dark"; language: "zh" | "en" | "de" | "ru" | "ja";
   serverUrl: string | null; socketUrl: string | null; contextUrl: string;
@@ -50,16 +59,25 @@ export function pluginPath(v: unknown): v is string {
     /^[A-Za-z0-9._@+~-]+$/.test(s) && s !== "." && s !== ".." && !s.endsWith(".") && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s));
 }
 export function parsePluginManifest(v: unknown): PluginManifest {
-  pluginAssert(pluginRecord(v)); pluginAssert(v.apiVersion === PLUGIN_API_VERSION, "PLUGIN_API_UNSUPPORTED"); pluginAssert(pluginId(v.id));
+  pluginAssert(pluginRecord(v));
+  pluginAssert(v.apiVersion === 2 || v.apiVersion === 3, "PLUGIN_API_UNSUPPORTED");
+  const apiVersion = v.apiVersion as 2 | 3;
+  pluginAssert(pluginId(v.id));
   for (const [key,max] of [["name",80],["author",80],["license",80],["description",400],["version",32]] as const)
     pluginAssert(typeof v[key] === "string" && v[key].trim().length > 0 && v[key].length <= max && !/[\u0000-\u001f\u007f]/.test(v[key]));
   pluginAssert(/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(v.version as string));
   pluginAssert(Array.isArray(v.scopes) && v.scopes.length > 0 && v.scopes.length <= 2 && new Set(v.scopes).size === v.scopes.length && v.scopes.every(s => s === "server" || s === "instance"));
   pluginAssert(v.permissions === undefined, "PLUGIN_API_UNSUPPORTED");
+  let capabilities: PluginHostCapability[] | undefined;
+  try {
+    capabilities = parsePluginCapabilities(v.capabilities, apiVersion);
+  } catch (error) {
+    throw new PluginError(error instanceof Error ? error.message : "PLUGIN_CAPABILITIES_INVALID");
+  }
   pluginAssert(pluginRecord(v.client) && pluginPath(v.client.entry) && v.client.entry.startsWith("client/") && v.client.entry.endsWith(".html"));
   let server: { entry: string } | undefined;
   if (v.server !== undefined) { pluginAssert(pluginRecord(v.server) && pluginPath(v.server.entry) && v.server.entry.startsWith("server/") && /\.(?:mjs|cjs)$/.test(v.server.entry)); server = {entry:v.server.entry}; }
-  return {apiVersion:2,id:v.id,name:v.name as string,version:v.version as string,author:v.author as string,license:v.license as string,description:v.description as string,scopes:[...v.scopes],client:{entry:v.client.entry},...(server?{server}:{})};
+  return {apiVersion,id:v.id,name:v.name as string,version:v.version as string,author:v.author as string,license:v.license as string,description:v.description as string,scopes:[...v.scopes],client:{entry:v.client.entry},...(server?{server}:{}),...(capabilities?{capabilities}:{})};
 }
 export function pluginFileSize(file: PluginFile): number {
   return file.encoding === "utf8" ? new TextEncoder().encode(file.data).length : file.data.length / 4 * 3 - (file.data.endsWith("==") ? 2 : file.data.endsWith("=") ? 1 : 0);
