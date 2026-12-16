@@ -208,7 +208,7 @@ export function createWebRtcTransport(options: TransportOptions) {
         try { playback.attach(event.streams[0] ?? new MediaStream([event.track])); }
         catch { void failAttempt(record, "WEBRTC_PLAYBACK_FAILED"); }
       };
-      if (context) record.meter = createMicrophoneMeter(context, stream, rms => options.onLevel(rms, track));
+      if (context) record.meter = createMicrophoneMeter(context, processedStream, rms => options.onLevel(rms, track));
       peer.onconnectionstatechange = () => {
         options.onConnectionState?.(peer.connectionState);
         if (isCurrent(record) && peer.connectionState === "failed") void failAttempt(record, "WEBRTC_CONNECTION_FAILED");

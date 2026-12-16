@@ -106,6 +106,15 @@
               </select>
             </label
               ><p class="settings-hint noise-suppression-status" :class="{ 'settings-error': Boolean(processingFallback) || Boolean(processingWarning) }">{{ processingStatus }}</p
+              ><label class="settings-form-row noise-suppression-toggle"
+                ><span><strong>{{ t("microphoneAgc") }}</strong><small>{{ t("microphoneAgcHint") }}</small></span
+                ><input
+                  type="checkbox"
+                  :checked="microphoneAgc"
+                  :aria-label="t('microphoneAgc')"
+                  @change="onMicrophoneAgc"
+              /></label
+              ><p v-if="microphoneProcessing.autoGainControl === true" class="settings-hint">{{ t("microphoneAgcSystemWarning") }}</p
               ><div class="settings-form-row settings-range-form-row"
                 ><label class="settings-label">{{ t("inputVolume") }}</label
                 ><div class="settings-form-control"
@@ -320,6 +329,7 @@ type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
   | "noiseSuppressionMode"
   | "microphoneProcessing"
   | "inputVolume"
+  | "microphoneAgc"
   | "outputVolume"
   | "voxThreshold"
   | "notificationVolume"
@@ -333,6 +343,7 @@ type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
 type AudioSettingsControls = Pick<ReturnType<typeof useWebClientAudioControls>,
   | "settingsError"
   | "onInputVolume"
+  | "onMicrophoneAgc"
   | "onNoiseSuppressionChange"
   | "onOutputVolume"
   | "onVoxThreshold"
@@ -373,6 +384,7 @@ const {
   noiseSuppressionMode,
   microphoneProcessing,
   inputVolume,
+  microphoneAgc,
   outputVolume,
   voxThreshold,
   notificationVolume,
@@ -386,6 +398,7 @@ const {
 const {
   settingsError: audioSettingsError,
   onInputVolume,
+  onMicrophoneAgc,
   onNoiseSuppressionChange,
   onOutputVolume,
   onVoxThreshold,
