@@ -1320,7 +1320,6 @@ const audioControls = useWebClientAudioControls({
   microphoneMuted,
   noiseSuppressionMode,
   inputVolume,
-  microphoneAgc,
   voxThreshold,
   notificationVolume,
   micLevel,
