@@ -56,7 +56,6 @@ struct HostState {
     storage: BTreeMap<String, Vec<u8>>,
     storage_dirty: BTreeMap<String, Option<Vec<u8>>>,
     storage_bytes: usize,
-    storage_invalid: bool,
 }
 
 #[unsafe(no_mangle)]
@@ -495,7 +494,6 @@ fn execute(
         storage,
         storage_dirty: BTreeMap::new(),
         storage_bytes,
-        storage_invalid: false,
     });
     store.limiter(|state| &mut state.limits);
     store.set_fuel(fuel).map_err(|_| (ERROR_EXECUTION, 0, 0, 0))?;
@@ -773,9 +771,6 @@ fn execute(
     }
     if store.data().ui_input_invalid {
         return Err((ERROR_UI_INPUT, store.data().status_read_count, store.data().ui_input_read_count, memory.data(&store).len() as u32));
-    }
-    if store.data().storage_invalid {
-        return Err((ERROR_STORAGE, store.data().status_read_count, store.data().ui_input_read_count, memory.data(&store).len() as u32));
     }
 
     let storage_output = serialize_storage_mutations(&store.data().storage_dirty).map_err(|error| {

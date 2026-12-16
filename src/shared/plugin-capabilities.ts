@@ -62,20 +62,32 @@ const REQUEST_ID = /^[A-Za-z0-9_-]{8,100}$/;
 const APP_ID = /^[A-Za-z0-9_-]{8,100}$/;
 
 export function parsePluginCapabilities(value: unknown, apiVersion: 2 | 3): PluginHostCapability[] | undefined {
-  if (value === undefined) {
-    if (apiVersion === 3) throw new Error("PLUGIN_CAPABILITIES_REQUIRED");
+  if (apiVersion === 2) {
+    // v2 is the legacy trusted-context API. Declaring host RPC capabilities on
+    // a v2 package must not silently grant (or pretend to grant) v3 bridges.
+    if (value !== undefined) throw new Error("PLUGIN_CAPABILITIES_UNSUPPORTED");
     return undefined;
   }
+  if (value === undefined) throw new Error("PLUGIN_CAPABILITIES_REQUIRED");
   if (!Array.isArray(value) || value.length > 32 || new Set(value).size !== value.length) {
     throw new Error("PLUGIN_CAPABILITIES_INVALID");
   }
-  if (apiVersion === 2 && value.length === 0) return undefined;
   for (const capability of value) {
     if (typeof capability !== "string" || !CAPABILITY_SET.has(capability)) {
       throw new Error("PLUGIN_CAPABILITY_UNKNOWN");
     }
   }
   return Object.freeze([...value]) as PluginHostCapability[];
+}
+
+/** The parent window answers RPC requests only for v3 manifests that declared the capability. */
+export function pluginHostCapabilityGranted(
+  manifest: { apiVersion: number; capabilities?: readonly string[] },
+  capability: string,
+): boolean {
+  return manifest.apiVersion === 3
+    && Array.isArray(manifest.capabilities)
+    && manifest.capabilities.includes(capability);
 }
 
 export function isPluginRpcRequest(value: unknown, expectedAppId?: string): value is PluginRpcRequest {

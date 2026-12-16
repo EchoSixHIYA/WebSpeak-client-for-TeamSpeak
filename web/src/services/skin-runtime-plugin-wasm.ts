@@ -87,7 +87,8 @@ export async function createSkinRuntimePluginWasmSandbox(
     name: plugin.name,
     version: plugin.version,
     apiVersion: plugin.apiVersion,
-    permissions: plugin.permissions.filter((permission) => permission === "session.status.read"),
+    permissions: plugin.permissions.filter((permission) =>
+      permission === "session.status.read" || permission === "ui.input.read"),
   });
 
   const storagePermissionGranted = plugin.permissions.includes("plugin.storage.local");

@@ -175,6 +175,150 @@ test("approved Wasm storage mutations are persisted to the isolated KV", async (
   }
 });
 
+test("Wasm plugins without storage permission cannot persist worker storage mutations", async () => {
+  const { files, approval } = await approvedFiles();
+  const previousWorker = Object.getOwnPropertyDescriptor(globalThis, "Worker");
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  class MutatingWorker {
+    onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+    onmessageerror: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    postMessage(): void {
+      queueMicrotask(() => {
+        this.onmessage?.({ data: { type: "running" } } as MessageEvent<unknown>);
+        this.onmessage?.({ data: {
+          type: "complete", result: 1, linearMemoryBytes: 65_536, statusReadCount: 0, uiInputReadCount: 0, uiOutput: null,
+          storageMutations: [{ key: "injected", valueJson: "1" }],
+        } } as MessageEvent<unknown>);
+      });
+    }
+    terminate(): void { /* no resources */ }
+  }
+  Object.defineProperty(globalThis, "Worker", { configurable: true, value: MutatingWorker });
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { setTimeout, clearTimeout } });
+  try {
+    const handle = await createSkinRuntimePluginWasmSandbox({
+      skinId: "community.sample", skinVersion: "2.0.0", plugin, approval, files,
+      readSessionStatus: () => ({ connected: false, channelName: null, memberCount: 0 }),
+    });
+    await assert.rejects(handle.result, (error: unknown) =>
+      error instanceof Error && "code" in error && error.code === "SKIN_EXTENSION_WASM_RESULT_INVALID");
+  } finally {
+    if (previousWorker) Object.defineProperty(globalThis, "Worker", previousWorker);
+    else Reflect.deleteProperty(globalThis, "Worker");
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("Wasm storage failures and host-managed keys are reported without partial writes", async () => {
+  const storagePlugin = parseSkinRuntimePluginDocument({
+    schemaVersion: 1,
+    plugins: [{ ...plugin, permissions: ["plugin.storage.local"] }],
+  }).plugins[0];
+  const files = { [storagePlugin.entry]: new Blob([createSkinExtensionWasmPrefixByteImmediateProbe()]) };
+  const digest = await computeSkinRuntimePluginDigest(storagePlugin, files);
+  const approval = createSkinRuntimePluginApproval("community.sample", "2.0.0", storagePlugin, digest);
+  const previousWorker = Object.getOwnPropertyDescriptor(globalThis, "Worker");
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const backend = new Map<string, string>();
+  const storage = new SkinPluginKv("community.sample", storagePlugin.id, {
+    getItem: (key) => backend.get(key) ?? null,
+    setItem: (key, value) => { backend.set(key, value); },
+    removeItem: (key) => { backend.delete(key); },
+  });
+  for (let index = 0; index < 4; index += 1) storage.set(`full-${index}`, "x".repeat(3500));
+  let mutations: Array<{ key: string; valueJson: string | null }> = [];
+  class FailureWorker {
+    onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+    onmessageerror: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    postMessage(): void {
+      queueMicrotask(() => {
+        this.onmessage?.({ data: { type: "running" } } as MessageEvent<unknown>);
+        this.onmessage?.({ data: {
+          type: "complete", result: 1, linearMemoryBytes: 65_536, statusReadCount: 0, uiInputReadCount: 0, uiOutput: null,
+          storageMutations: mutations,
+        } } as MessageEvent<unknown>);
+      });
+    }
+    terminate(): void { /* no resources */ }
+  }
+  Object.defineProperty(globalThis, "Worker", { configurable: true, value: FailureWorker });
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { setTimeout, clearTimeout } });
+  try {
+    mutations = [{ key: "ui-state:rail", valueJson: "{}" }];
+    const hostKeyHandle = await createSkinRuntimePluginWasmSandbox({
+      skinId: "community.sample", skinVersion: "2.0.0", plugin: storagePlugin, approval, files, storage,
+      readSessionStatus: () => ({ connected: false, channelName: null, memberCount: 0 }),
+    });
+    const hostKeyResult = await hostKeyHandle.result;
+    assert.equal(hostKeyResult.storagePersisted, false);
+    assert.match(hostKeyResult.storageError ?? "", /host-managed/);
+    assert.equal(storage.get("ui-state:rail"), undefined);
+
+    mutations = [{ key: "overflow", valueJson: JSON.stringify("y".repeat(3000)) }];
+    const quotaHandle = await createSkinRuntimePluginWasmSandbox({
+      skinId: "community.sample", skinVersion: "2.0.0", plugin: storagePlugin, approval, files, storage,
+      readSessionStatus: () => ({ connected: false, channelName: null, memberCount: 0 }),
+    });
+    const quotaResult = await quotaHandle.result;
+    assert.equal(quotaResult.storagePersisted, false);
+    assert.match(quotaResult.storageError ?? "", /total quota/);
+    assert.equal(storage.get("overflow"), undefined);
+  } finally {
+    if (previousWorker) Object.defineProperty(globalThis, "Worker", previousWorker);
+    else Reflect.deleteProperty(globalThis, "Worker");
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("approved ui.input.read is forwarded to the Wasm job permission contract", async () => {
+  const inputPlugin = parseSkinRuntimePluginDocument({
+    schemaVersion: 1,
+    plugins: [{ ...plugin, permissions: ["ui.input.read"] }],
+  }).plugins[0];
+  const files = { [inputPlugin.entry]: new Blob([createSkinExtensionWasmPrefixByteImmediateProbe()]) };
+  const digest = await computeSkinRuntimePluginDigest(inputPlugin, files);
+  const approval = createSkinRuntimePluginApproval("community.sample", "2.0.0", inputPlugin, digest);
+  const previousWorker = Object.getOwnPropertyDescriptor(globalThis, "Worker");
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  let approvedPermissions: string[] = [];
+  class PermissionWorker {
+    onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+    onmessageerror: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    postMessage(message: unknown): void {
+      if (message && typeof message === "object" && "approvedPermissions" in message) {
+        approvedPermissions = [...(message as { approvedPermissions: string[] }).approvedPermissions];
+      }
+      queueMicrotask(() => {
+        this.onmessage?.({ data: { type: "running" } } as MessageEvent<unknown>);
+        this.onmessage?.({ data: {
+          type: "complete", result: 1, linearMemoryBytes: 65_536, statusReadCount: 0, uiInputReadCount: 0, uiOutput: null, storageMutations: [],
+        } } as MessageEvent<unknown>);
+      });
+    }
+    terminate(): void { /* no resources */ }
+  }
+  Object.defineProperty(globalThis, "Worker", { configurable: true, value: PermissionWorker });
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { setTimeout, clearTimeout } });
+  try {
+    const handle = await createSkinRuntimePluginWasmSandbox({
+      skinId: "community.sample", skinVersion: "2.0.0", plugin: inputPlugin, approval, files,
+      readSessionStatus: () => ({ connected: false, channelName: null, memberCount: 0 }),
+    });
+    await handle.result;
+    assert.deepEqual(approvedPermissions, ["ui.input.read"]);
+  } finally {
+    if (previousWorker) Object.defineProperty(globalThis, "Worker", previousWorker);
+    else Reflect.deleteProperty(globalThis, "Worker");
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
 test("approved read permissions project only their public fields into each Wasm job", async () => {
   const readPlugin = parseSkinRuntimePluginDocument({
     schemaVersion: 1,

@@ -9,6 +9,7 @@ import {
 } from "./skin-extension-wasm-policy.js";
 import {
   createSkinExtensionWasmCappedRunProbe,
+  createSkinExtensionWasmDuplicateStorageProbe,
   createSkinExtensionWasmGcAllocationProbe,
   createSkinExtensionWasmInfiniteStartProbe,
   createSkinExtensionWasmInternalMemoryProbe,
@@ -19,6 +20,7 @@ import {
   createSkinExtensionWasmOversizedSignatureProbe,
   createSkinExtensionWasmPrefixByteImmediateProbe,
   createSkinExtensionWasmStatusProbe,
+  createSkinExtensionWasmStorageProbe,
   createSkinExtensionWasmTooManyFunctionsProbe,
   createSkinExtensionWasmUiInputProbe,
   createSkinExtensionWasmUiOutputProbe,
@@ -97,12 +99,43 @@ test("Wasm import parsing reads the bounded permission contract without native c
     usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
-  assert.deepEqual(validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmUiInputProbe()), {
+  assert.deepEqual(validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmUiInputProbe(), ["ui.input.read"]), {
     usesSessionStatus: false,
     usesUiInput: true,
     usesUiOutput: true,
     usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
+  });
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmUiInputProbe()), {
+    code: "SKIN_EXTENSION_WASM_PERMISSION_INVALID",
+  });
+});
+
+test("Wasm storage imports require a single approved plugin.storage.local permission", () => {
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmStorageProbe()), {
+    code: "SKIN_EXTENSION_WASM_PERMISSION_INVALID",
+  });
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(
+    createSkinExtensionWasmStorageProbe(),
+    ["session.status.read", "ui.input.read"],
+  ), {
+    code: "SKIN_EXTENSION_WASM_PERMISSION_INVALID",
+  });
+  assert.deepEqual(validateSkinExtensionWasmImportsAndExports(
+    createSkinExtensionWasmStorageProbe(),
+    ["plugin.storage.local"],
+  ), {
+    usesSessionStatus: false,
+    usesUiInput: false,
+    usesUiOutput: false,
+    usesStorage: true,
+    memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
+  });
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(
+    createSkinExtensionWasmDuplicateStorageProbe(),
+    ["plugin.storage.local"],
+  ), {
+    code: "SKIN_EXTENSION_WASM_IMPORT_INVALID",
   });
 });
 

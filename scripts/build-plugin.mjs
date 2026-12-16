@@ -5,6 +5,7 @@ if (!input || !output) throw new Error('Usage: node scripts/build-plugin.mjs APP
 const root=path.resolve(input),manifest=JSON.parse(await readFile(path.join(root,'manifest.json'),'utf8'));
 const PLUGIN_CAPABILITIES=new Set(['host.theme.read','host.window.control','host.session.read','host.audio.read','host.audio.control','host.chat.send','host.directory.read']);
 if(![2,3].includes(manifest.apiVersion)||manifest.permissions!==undefined)throw new Error('Application runtime manifest v2 or v3 required; obsolete permissions field is unsupported');
+if(manifest.apiVersion===2&&manifest.capabilities!==undefined)throw new Error('apiVersion 2 does not support capabilities; use apiVersion 3');
 if(manifest.apiVersion===3&&(!Array.isArray(manifest.capabilities)||manifest.capabilities.length>32||new Set(manifest.capabilities).size!==manifest.capabilities.length||!manifest.capabilities.every(value=>PLUGIN_CAPABILITIES.has(value))))throw new Error('apiVersion 3 requires a bounded list of known capabilities');
 const validPath=value=>typeof value==='string'&&value.length<=500&&value.split('/').every(s=>/^[A-Za-z0-9._@+~-]+$/.test(s)&&!['.','..'].includes(s)&&!s.endsWith('.')&&!/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s));
 const files=Object.create(null);let total=0;

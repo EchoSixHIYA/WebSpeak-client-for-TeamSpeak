@@ -212,8 +212,8 @@ export class SkinPluginKv {
     const store = this.read();
     const values = { ...store.values };
     for (const mutation of mutations) {
-      if (!mutation || typeof mutation !== "object" || !isValidSkinPluginStorageKey(mutation.key)) {
-        invalid("SKIN_PLUGIN_STORAGE_KEY_INVALID", "The storage key is invalid.");
+      if (!mutation || typeof mutation !== "object" || !isWasmSkinPluginStorageKeyAllowed(mutation.key)) {
+        invalid("SKIN_PLUGIN_STORAGE_KEY_INVALID", "The storage key is invalid or host-managed.");
       }
       if ("delete" in mutation && mutation.delete === true) {
         delete values[mutation.key];

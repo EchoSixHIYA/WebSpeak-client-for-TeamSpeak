@@ -275,8 +275,8 @@
             {{ t("diagnosticsEventsEmpty") }}
           </p>
           <article
-            v-for="item in filteredTraceEvents"
-            :key="`${item.at}-${item.event}`"
+            v-for="(item, index) in filteredTraceEvents"
+            :key="`${item.at}-${item.event}-${index}`"
             class="performance-event-row"
             :data-level="eventLevel(item.event)"
             data-ws-part="voice.performance.trace-row"
@@ -321,6 +321,7 @@ const eventCategory = ref("all");
 const autoScrollEvents = ref(true);
 const eventListRef = ref<HTMLElement | null>(null);
 const copyState = ref<"idle" | "copied" | "failed">("idle");
+let copyResetTimer: number | undefined;
 
 const performanceTabs = computed(() => [
   { id: "status" as const, label: t("diagnosticsTabStatus") },
@@ -340,8 +341,8 @@ const filteredTraceEvents = computed(() => {
 });
 
 const copyEventsLabel = computed(() => {
-  if (copyState.value === "copied") return t("copiedToast");
-  if (copyState.value === "failed") return t("copyFailedToast");
+  if (copyState.value === "copied") return t("diagnosticsCopyEventsCopied");
+  if (copyState.value === "failed") return t("diagnosticsCopyEventsFailed");
   return t("diagnosticsCopyEvents");
 });
 
@@ -375,7 +376,11 @@ async function copyEvents(): Promise<void> {
   } catch {
     copyState.value = "failed";
   }
-  window.setTimeout(() => { copyState.value = "idle"; }, 1800);
+  if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer);
+  copyResetTimer = window.setTimeout(() => {
+    copyState.value = "idle";
+    copyResetTimer = undefined;
+  }, 1800);
 }
 
 watch([filteredTraceEvents, activeTab, autoScrollEvents], async () => {
@@ -405,6 +410,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer);
   document.removeEventListener("pointerdown", onOutsidePointerDown, true);
   document.removeEventListener("keydown", onEscape, true);
 });

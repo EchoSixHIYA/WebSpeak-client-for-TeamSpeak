@@ -101,6 +101,47 @@ test("Wasm storage wire format reserves host-managed component state keys", () =
   assert.throws(() => decodeSkinPluginStorageMutations(bytes), /host-managed/);
 });
 
+test("storage mutations reject host-managed component state keys", () => {
+  const kv = new SkinPluginKv("skin-a", "plugin-a", new MemoryStorage());
+  assert.throws(() => kv.applyMutations([{ key: "ui-state:rail", value: {} }]), /host-managed/);
+  kv.set("keep", 1);
+  assert.equal(kv.get("ui-state:rail"), undefined);
+});
+
+test("skin plugin KV enforces the 64 entry limit and keeps failed batches atomic", () => {
+  const kv = new SkinPluginKv("skin-a", "plugin-a", new MemoryStorage());
+  for (let index = 0; index < 64; index += 1) kv.set(`key-${index}`, index);
+  assert.equal(kv.keys().length, 64);
+  assert.throws(() => kv.set("key-64", 64), /too many stored keys/);
+  assert.throws(() => kv.applyMutations([
+    { key: "key-0", delete: true },
+    { key: "key-64", value: 64 },
+    { key: "key-65", value: 65 },
+  ]), /too many stored keys/);
+  assert.equal(kv.get("key-0"), 0);
+  assert.equal(kv.get("key-64"), undefined);
+  kv.applyMutations([{ key: "key-0", delete: true }, { key: "key-64", value: 64 }].map((item) =>
+    "delete" in item ? { key: item.key, delete: true as const } : item));
+  assert.equal(kv.keys().length, 64);
+});
+
+test("skin plugin KV rejects invalid value shapes and oversized batches without writing", () => {
+  const backend = new MemoryStorage();
+  const kv = new SkinPluginKv("skin-a", "plugin-a", backend);
+  kv.set("stable", 1);
+  let deep: unknown = 1;
+  for (let index = 0; index < 10; index += 1) deep = [deep];
+  assert.throws(() => kv.set("deep", deep as never), SkinPluginStorageError);
+  assert.throws(() => kv.set("wide", Array.from({ length: 129 }, (_, index) => index) as never), SkinPluginStorageError);
+  assert.throws(() => kv.set("bad key", 1), SkinPluginStorageError);
+  assert.throws(() => kv.applyMutations([
+    { key: "new", value: 2 },
+    { key: "oops", value: "x".repeat(5000) },
+  ]), /per-entry quota/);
+  assert.equal(kv.get("new"), undefined);
+  assert.equal(kv.get("stable"), 1);
+});
+
 test("storage wire format round-trips JSON snapshot entries", () => {
   const bytes = encodeSkinPluginStorageSnapshot({ volume: 0.5, enabled: true, label: "Lobby" });
   const mutations = decodeSkinPluginStorageMutations(bytes);

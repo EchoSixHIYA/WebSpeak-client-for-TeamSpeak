@@ -57,6 +57,26 @@
 }
 
 .ws-skin-root {
+  /* Theme-token bridge: optional skin theme.json values override these, and the
+     rest of the semantic scale below derives from them. Defaults match :root. */
+  --ws-radius-control: 8px;
+  --ws-radius-card: 12px;
+  --ws-radius-overlay: 16px;
+  --ws-space-base: 4px;
+  --ws-radius-xs: calc(var(--ws-radius-control) * 0.75);
+  --ws-radius-sm: var(--ws-radius-control);
+  --ws-radius-md: calc(var(--ws-radius-control) * 1.25);
+  --ws-radius-lg: var(--ws-radius-card);
+  --ws-radius-xl: calc(var(--ws-radius-card) * 4 / 3);
+  --ws-space-1: var(--ws-space-base);
+  --ws-space-2: calc(var(--ws-space-base) * 2);
+  --ws-space-3: calc(var(--ws-space-base) * 3);
+  --ws-space-4: calc(var(--ws-space-base) * 4);
+  --ws-space-5: calc(var(--ws-space-base) * 5);
+  --ws-space-6: calc(var(--ws-space-base) * 6);
+  --ws-space-8: calc(var(--ws-space-base) * 8);
+  --ws-font-family: var(--ws-font-sans);
+
   --ws-color-canvas: var(--ws-page-bg, var(--surface-0, #f5f7f8));
   --ws-color-surface: var(--ws-surface-1, var(--surface-1, #ffffff));
   --ws-color-surface-raised: var(--ws-surface-raised, var(--ws-surface-1, var(--surface-1, #ffffff)));
@@ -90,7 +110,7 @@
   --ws-color-info-soft: color-mix(in srgb, var(--ws-color-info) 12%, var(--ws-color-surface));
 
   color-scheme: light;
-  font-family: var(--ws-font-sans);
+  font-family: var(--ws-font-family, var(--ws-font-sans));
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

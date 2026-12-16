@@ -134,7 +134,9 @@ export async function importSkinPack(file: File): Promise<InstalledSkin> {
       throw new SkinPackError("The package contains an unsafe file path.", "SKIN_PATH_INVALID");
     }
     const bytes = unpacked[entry.path];
-    if (!bytes || bytes.byteLength !== entry.expandedSize) throw new SkinPackError("A package file failed its size check.", "SKIN_ZIP_INVALID");
+    if (!bytes || bytes.byteLength !== entry.expandedSize || crc32(bytes) !== entry.crc) {
+      throw new SkinPackError("A package file failed its integrity check.", "SKIN_ZIP_INVALID");
+    }
     files.set(path, bytes);
   }
 
@@ -607,4 +609,20 @@ function assetMimeType(path: string): string | null {
     case "woff2": return "font/woff2";
     default: return null;
   }
+}
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < table.length; index += 1) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    table[index] = value >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let value = 0xffffffff;
+  for (const byte of bytes) value = CRC32_TABLE[(value ^ byte) & 0xff] ^ (value >>> 8);
+  return (value ^ 0xffffffff) >>> 0;
 }

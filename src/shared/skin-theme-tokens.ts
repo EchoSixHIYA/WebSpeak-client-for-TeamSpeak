@@ -71,7 +71,7 @@ const FONT_FAMILY_VALUE = /^[\p{L}\p{N}\s,'"._-]+(?:\s*,\s*[\p{L}\p{N}\s,'"._-]+
 const COLOR_VARIABLES: Record<SkinThemeColorToken, readonly string[]> = {
   canvas: ["--ws-color-canvas", "--ws-page-bg", "--surface-0"],
   surface: ["--ws-color-surface", "--ws-surface-1", "--surface-1"],
-  surfaceRaised: ["--ws-color-surface-raised", "--ws-surface-2", "--surface-2"],
+  surfaceRaised: ["--ws-color-surface-raised", "--ws-surface-raised", "--surface-raised"],
   field: ["--ws-color-field"],
   textPrimary: ["--ws-color-text-primary", "--ws-text", "--text-primary"],
   textSecondary: ["--ws-color-text-secondary", "--ws-text-muted", "--text-muted"],
@@ -99,8 +99,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function reject(message: string): never {
-  throw new SkinThemeTokenError(message);
+function reject(message: string, code = "SKIN_THEME_TOKEN_INVALID"): never {
+  throw new SkinThemeTokenError(message, code);
 }
 
 function assertBoundedString(value: unknown, field: string, max: number): asserts value is string {

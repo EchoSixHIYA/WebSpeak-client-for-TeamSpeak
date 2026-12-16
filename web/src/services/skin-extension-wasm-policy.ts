@@ -459,6 +459,9 @@ export function validateSkinExtensionWasmImportsAndExports(
   if (usesSessionStatus && !grantedPermissions.includes("session.status.read")) {
     throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_PERMISSION_INVALID", "The module imports session status without an approved session.status.read capability.");
   }
+  if (usesUiInput && !grantedPermissions.includes("ui.input.read")) {
+    throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_PERMISSION_INVALID", "The module imports UI input without an approved ui.input.read capability.");
+  }
   if (usesStorage && !grantedPermissions.includes("plugin.storage.local")) {
     throw new SkinExtensionWasmPolicyError("SKIN_EXTENSION_WASM_PERMISSION_INVALID", "The module imports isolated storage without an approved plugin.storage.local capability.");
   }

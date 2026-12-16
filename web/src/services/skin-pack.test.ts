@@ -1238,3 +1238,36 @@ test("open skin CSS cannot escape the host scope or hide essential controls", as
     (error: unknown) => error instanceof SkinPackError && /must remain available/.test(error.message),
   );
 });
+
+test("skin package import rejects entries whose CRC does not match the archive directory", async () => {
+  const valid = makeSkin(".x { color: red; }");
+  const bytes = new Uint8Array(await valid.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  const text = new TextDecoder();
+  let mutated = 0;
+  for (let offset = 0; offset + 46 <= bytes.length; offset += 1) {
+    const signature = view.getUint32(offset, true);
+    if (signature === 0x02014b50) {
+      const nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true);
+      const commentLength = view.getUint16(offset + 32, true);
+      const name = text.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+      if (name === "skin.css") {
+        view.setUint32(offset + 16, view.getUint32(offset + 16, true) ^ 1, true);
+        mutated += 1;
+      }
+      offset += 46 + nameLength + extraLength + commentLength - 1;
+    } else if (signature === 0x04034b50) {
+      const nameLength = view.getUint16(offset + 26, true);
+      const extraLength = view.getUint16(offset + 28, true);
+      const name = text.decode(bytes.subarray(offset + 30, offset + 30 + nameLength));
+      if (name === "skin.css") {
+        view.setUint32(offset + 14, view.getUint32(offset + 14, true) ^ 1, true);
+        mutated += 1;
+      }
+    }
+  }
+  assert.equal(mutated, 2);
+  const corrupted = new File([bytes.slice().buffer as ArrayBuffer], "skin.wskin", { type: "application/octet-stream" });
+  await assert.rejects(importSkinPack(corrupted), (error: unknown) => error instanceof SkinPackError && error.code === "SKIN_ZIP_INVALID");
+});

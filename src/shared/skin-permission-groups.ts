@@ -13,7 +13,7 @@ export interface SkinPermissionGroup {
   id: SkinPermissionGroupId;
   title: string;
   description: string;
-  permissions: SkinPluginPermission[];
+  permissions: readonly SkinPluginPermission[];
 }
 
 export interface SkinPermissionDiff {

@@ -4,6 +4,7 @@ import { parsePluginManifest } from "./plugins.js";
 import {
   isPluginRpcRequest,
   parsePluginCapabilities,
+  pluginHostCapabilityGranted,
   PluginRpcRateLimiter,
   PLUGIN_RPC_REQUEST_TYPE,
   validatePluginRpcArgs,
@@ -44,6 +45,17 @@ test("plugin manifests keep v2 legacy behavior and require explicit v3 capabilit
     () => parsePluginManifest({ ...baseManifest, apiVersion: 4 }),
     /PLUGIN_API_UNSUPPORTED/,
   );
+  assert.throws(
+    () => parsePluginManifest({ ...baseManifest, apiVersion: 2, capabilities: ["host.chat.send"] }),
+    /PLUGIN_CAPABILITIES_UNSUPPORTED/,
+  );
+  assert.throws(
+    () => parsePluginManifest({ ...baseManifest, apiVersion: 2, capabilities: [] }),
+    /PLUGIN_CAPABILITIES_UNSUPPORTED/,
+  );
+  assert.equal(pluginHostCapabilityGranted({ apiVersion: 2, capabilities: ["host.chat.send"] }, "host.chat.send"), false);
+  assert.equal(pluginHostCapabilityGranted({ apiVersion: 3, capabilities: ["host.chat.send"] }, "host.chat.send"), true);
+  assert.equal(pluginHostCapabilityGranted({ apiVersion: 3, capabilities: ["host.theme.read"] }, "host.chat.send"), false);
 });
 
 test("RPC requests are bounded and capability arguments are strictly shaped", () => {
@@ -57,12 +69,20 @@ test("RPC requests are bounded and capability arguments are strictly shaped", ()
   };
   assert.equal(isPluginRpcRequest(request, "app-12345678"), true);
   assert.equal(isPluginRpcRequest({ ...request, appId: "other" }, "app-12345678"), false);
+  assert.equal(isPluginRpcRequest({ ...request, appId: "short" }), false);
+  assert.equal(isPluginRpcRequest({ ...request, requestId: "bad id" }), false);
   assert.equal(isPluginRpcRequest({ ...request, args: { nested: { x: 1 } } }), false);
+  assert.equal(isPluginRpcRequest({ ...request, args: { a: null } }), false);
+  assert.equal(isPluginRpcRequest({ ...request, args: Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`k${index}`, 1])) }), false);
 
   assert.equal(validatePluginRpcArgs("host.audio.control", { action: "toggleMicrophone" }), null);
   assert.equal(validatePluginRpcArgs("host.audio.control", { action: "rm" }), "PLUGIN_RPC_ARGS_INVALID");
+  assert.equal(validatePluginRpcArgs("host.window.control", { action: "minimize", extra: 1 }), "PLUGIN_RPC_ARGS_INVALID");
   assert.equal(validatePluginRpcArgs("host.chat.send", { text: "hi" }), null);
   assert.equal(validatePluginRpcArgs("host.chat.send", { text: "" }), "PLUGIN_RPC_ARGS_INVALID");
+  assert.equal(validatePluginRpcArgs("host.chat.send", { text: "x".repeat(1001) }), "PLUGIN_RPC_ARGS_INVALID");
+  assert.equal(validatePluginRpcArgs("host.chat.send", { text: "hi\u0000there" }), "PLUGIN_RPC_ARGS_INVALID");
+  assert.equal(validatePluginRpcArgs("host.chat.send", { text: "hi", extra: 1 }), "PLUGIN_RPC_ARGS_INVALID");
   assert.equal(validatePluginRpcArgs("host.theme.read", {}), null);
   assert.equal(validatePluginRpcArgs("host.theme.read", { unexpected: 1 }), "PLUGIN_RPC_ARGS_INVALID");
 });

@@ -522,8 +522,15 @@ export default defineComponent({
       refresh.value += 1;
     }
 
+    watch(() => [props.skinId, props.componentNamespace] as const, () => {
+      kvStores.clear();
+      persistenceMeta.clear();
+    });
+
     onUnmounted(() => {
       if (statePersistTimer !== undefined) window.clearTimeout(statePersistTimer);
+      kvStores.clear();
+      persistenceMeta.clear();
       assetUrls.clear();
     });
 

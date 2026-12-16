@@ -81,6 +81,7 @@ import { createPluginAppClient, type AvailablePluginApp, type PluginAppClient } 
 import { type PluginAppLaunch, pluginRecord } from '../../../src/shared/plugins.js';
 import {
   isPluginRpcRequest,
+  pluginHostCapabilityGranted,
   pluginRpcResponse,
   PluginRpcRateLimiter,
   validatePluginRpcArgs,
@@ -156,7 +157,7 @@ const THEME_TOKEN_NAMES = [
   '--ws-color-border', '--ws-color-border-strong', '--ws-color-accent', '--ws-color-accent-hover',
   '--ws-color-on-accent', '--ws-color-accent-soft', '--ws-color-success', '--ws-color-warning',
   '--ws-color-danger', '--ws-color-info', '--ws-radius-control', '--ws-radius-card', '--ws-radius-overlay',
-  '--ws-font-family', '--surface-0', '--surface-1', '--surface-2', '--text-primary', '--text-muted',
+  '--ws-space-base', '--ws-font-family', '--surface-0', '--surface-1', '--surface-2', '--text-primary', '--text-muted',
   '--accent', '--border',
 ] as const;
 function collectThemeTokens(): Record<string, string> {
@@ -304,7 +305,7 @@ async function message(event: MessageEvent) {
     respond({ ok: false, code: 'PLUGIN_RPC_RATE_LIMITED' });
     return;
   }
-  if (!current.value.manifest.capabilities?.includes(request.capability)) {
+  if (!pluginHostCapabilityGranted(current.value.manifest, request.capability)) {
     respond({ ok: false, code: 'PLUGIN_CAPABILITY_DENIED' });
     return;
   }

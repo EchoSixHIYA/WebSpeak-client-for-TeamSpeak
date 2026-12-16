@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   compileSkinThemeCss,
   parseSkinThemeJson,
@@ -53,6 +55,46 @@ test("theme parser rejects unknown tokens and unsafe values", () => {
     schemaVersion: 2,
     color: { canvas: "#fff" },
   })), SkinThemeTokenError);
+});
+
+test("surfaceRaised bridges to raised legacy aliases without rewriting the field slot", () => {
+  const theme = parseSkinThemeJson(JSON.stringify({
+    schemaVersion: 1,
+    color: { surfaceRaised: "#ffffff" },
+  }));
+  const css = compileSkinThemeCss("community.demo", theme);
+  assert.match(css, /--ws-color-surface-raised: #ffffff;/);
+  assert.match(css, /--ws-surface-raised: #ffffff;/);
+  assert.match(css, /--surface-raised: #ffffff;/);
+  assert.doesNotMatch(css, /--ws-surface-2:/);
+  assert.doesNotMatch(css, /--surface-2:/);
+});
+
+test("compiled theme dimension and font tokens stay wired to the host stylesheet and host token whitelist", () => {
+  const stylesheet = readFileSync(
+    fileURLToPath(new URL("../../web/src/styles/design-tokens.css", import.meta.url)),
+    "utf8",
+  );
+  for (const variable of [
+    "--ws-radius-control",
+    "--ws-radius-card",
+    "--ws-radius-overlay",
+    "--ws-space-base",
+    "--ws-font-family",
+  ]) {
+    assert.match(stylesheet, new RegExp(`${variable}:`));
+  }
+  assert.match(stylesheet, /font-family:\s*var\(--ws-font-family/);
+  assert.match(stylesheet, /--ws-radius-sm:\s*var\(--ws-radius-control\)/);
+  assert.match(stylesheet, /--ws-space-4:\s*calc\(var\(--ws-space-base\) \* 4\)/);
+
+  const panel = readFileSync(
+    fileURLToPath(new URL("../../web/src/components/PluginPanel.vue", import.meta.url)),
+    "utf8",
+  );
+  for (const variable of ["--ws-radius-control", "--ws-radius-card", "--ws-radius-overlay", "--ws-space-base", "--ws-font-family"]) {
+    assert.ok(panel.includes(`'${variable}'`), `PluginPanel must export ${variable}`);
+  }
 });
 
 test("theme compiler refuses unsafe skin ids", () => {
