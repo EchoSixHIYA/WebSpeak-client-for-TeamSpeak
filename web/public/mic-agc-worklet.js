@@ -4,6 +4,9 @@
 // a short-time level, a minimum-statistics noise floor that only noise-like
 // windows may update, and a per-sample output limiter. It never looks at future
 // samples, so it adds no buffering or scheduling delay.
+//
+// After speech ends, positive gain releases toward unity so room tone is not
+// left amplified. Digital silence cannot pull the noise floor to -inf.
 
 const TARGET_DBFS = -20;
 const MAX_BOOST_DB = 30;
@@ -12,12 +15,15 @@ const PEAK_CEILING_DBFS = -3;
 const PEAK_CEILING = Math.pow(10, PEAK_CEILING_DBFS / 20);
 const NOISE_CAP_DBFS = -50;
 const NOISE_INITIAL_DBFS = -84;
+const MIN_NOISE_FLOOR_DBFS = NOISE_INITIAL_DBFS;
 const CONTROL_SECONDS = 0.01;
 const NOISE_PERIOD_SECONDS = 5;
 const SPEECH_MARGIN_DB = 6;
 const SPEECH_WINDOWS = 3;
+const HANGOVER_WINDOWS = 30; // ~320 ms at 48 kHz / 512-sample control
 const BOOST_DB_PER_SECOND = 12;
 const CUT_DB_PER_SECOND = 60;
+const IDLE_RELEASE_DB_PER_SECOND = 16; // post-speech boost release (not a hard gate)
 const RELEASE_DB_PER_SECOND = 120;
 const ATTACK_INTERPOLATION_POWER = 8;
 const SPEECH_FLATNESS = 0.35;
@@ -85,6 +91,9 @@ class WebSpeakMicAgcProcessor extends AudioWorkletProcessor {
     this.gainDb = 0;
     this.lastGain = 1;
     this.speechWindows = 0;
+    this.hangoverRemaining = 0;
+    this.lastNoiseLike = true;
+    this.lastLevelDb = SILENCE_DBFS;
     this.windowSamples = 0;
     this.windowSumSq = 0;
     this.noiseFloorDb = NOISE_INITIAL_DBFS;
@@ -164,8 +173,13 @@ class WebSpeakMicAgcProcessor extends AudioWorkletProcessor {
     // Silence is always noise-like; a broadband spectrum is noise-like. A
     // tonal or voiced window is speech-like and must not lift the floor.
     const noiseLike = db <= SILENCE_DBFS || flatness >= SPEECH_FLATNESS;
+    this.lastNoiseLike = noiseLike;
+    this.lastLevelDb = db;
     if (noiseLike) {
-      this.preliminaryNoiseDb = Math.min(this.preliminaryNoiseDb, db);
+      // Digital silence must not drag the floor to -inf; that would open the
+      // full +30 dB boost budget and leave later room tone amplified.
+      const observed = Math.max(db, MIN_NOISE_FLOOR_DBFS);
+      this.preliminaryNoiseDb = Math.min(this.preliminaryNoiseDb, observed);
       // During the first observation period, follow the minimum immediately:
       // these windows are already known to be noise, so this converges without
       // waiting five seconds. Speech never enters this branch.
@@ -189,10 +203,24 @@ class WebSpeakMicAgcProcessor extends AudioWorkletProcessor {
         }
         this.firstNoisePeriod = false;
       }
+      this.noiseFloorDb = Math.max(this.noiseFloorDb, MIN_NOISE_FLOOR_DBFS);
       this.preliminaryNoiseDb = Infinity;
       this.noiseWindowCount = 0;
     }
     return speechLike;
+  }
+
+  floorForCap() {
+    // Committed floor, clamped. Audible noise in the current window can tighten
+    // the boost cap immediately without waiting for the 5 s period to close.
+    let floor = Math.max(this.noiseFloorDb, MIN_NOISE_FLOOR_DBFS);
+    if (this.lastNoiseLike && this.lastLevelDb > SILENCE_DBFS) {
+      floor = Math.max(floor, this.lastLevelDb);
+    }
+    if (this.preliminaryNoiseDb !== Infinity) {
+      floor = Math.max(floor, this.preliminaryNoiseDb);
+    }
+    return floor;
   }
 
   updateControl(samples) {
@@ -200,17 +228,29 @@ class WebSpeakMicAgcProcessor extends AudioWorkletProcessor {
     const rms = Math.sqrt(this.windowSumSq / samples);
     const db = 20 * Math.log10(Math.max(rms, 1e-9));
     const flatness = this.spectralFlatness();
-    this.updateNoiseFloor(db, flatness);
+    const speechLike = this.updateNoiseFloor(db, flatness);
 
-    let target = Math.max(-MAX_CUT_DB, Math.min(MAX_BOOST_DB, TARGET_DBFS - db));
-    // Noise limit only restricts boost: a noisy room must not make the speaker
-    // quieter than they already are.
-    target = Math.min(target, Math.max(0, NOISE_CAP_DBFS - this.noiseFloorDb));
-    // A single click or door slam must not start a boost ramp.
-    if (target > this.gainDb && this.speechWindows < SPEECH_WINDOWS) target = this.gainDb;
+    if (speechLike) this.hangoverRemaining = HANGOVER_WINDOWS;
+    else if (this.hangoverRemaining > 0) this.hangoverRemaining--;
+    const holdSpeech = speechLike || this.hangoverRemaining > 0;
+
+    const floor = this.floorForCap();
+    let target;
+    if (holdSpeech) {
+      target = Math.max(-MAX_CUT_DB, Math.min(MAX_BOOST_DB, TARGET_DBFS - db));
+      // Noise limit only restricts boost: a noisy room must not make the speaker
+      // quieter than they already are.
+      target = Math.min(target, Math.max(0, NOISE_CAP_DBFS - floor));
+      // A single click or door slam must not start a boost ramp.
+      if (target > this.gainDb && this.speechWindows < SPEECH_WINDOWS) target = this.gainDb;
+    } else {
+      // After hangover, release toward unity. Do not chase TARGET_DBFS on
+      // noise-only windows — that is what left 底噪 amplified.
+      target = 0;
+    }
 
     const maxRise = BOOST_DB_PER_SECOND * this.windowSeconds;
-    const maxFall = CUT_DB_PER_SECOND * this.windowSeconds;
+    const maxFall = (holdSpeech ? CUT_DB_PER_SECOND : IDLE_RELEASE_DB_PER_SECOND) * this.windowSeconds;
     if (target > this.gainDb) this.gainDb = Math.min(target, this.gainDb + maxRise);
     else this.gainDb = Math.max(target, this.gainDb - maxFall);
   }

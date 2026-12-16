@@ -173,13 +173,54 @@ test("a transient does not step gain at the block boundary", () => {
   assert.ok(processor.lastGain <= afterAttack * maxRelease + 1e-9, `release is rate-limited, got ${processor.lastGain}`);
 });
 
-test("gain holds through silence instead of decaying", () => {
+test("positive gain releases after a short hangover instead of holding forever", () => {
   const processor = new Processor();
   feed(processor, speech(4, -45));
-  const held = processor.gainDb;
-  const output = feed(processor, new Float32Array(SAMPLE_RATE * 2));
-  assert.ok(Math.abs(processor.gainDb - held) < 0.001, "gain is unchanged during silence");
-  assert.ok(peak(output) === 0, "silence remains silent");
+  // End on an active speech burst so hangover is freshly armed.
+  feed(processor, tone(0.25, -45));
+  const boosted = processor.gainDb;
+  assert.ok(boosted > 15, "quiet speech built boost, got " + boosted.toFixed(2));
+
+  // Inside hangover (~320 ms): boost should still be held.
+  feed(processor, new Float32Array(Math.round(SAMPLE_RATE * 0.15)));
+  assert.ok(processor.gainDb > boosted - 1.5, "hangover still holds boost, got " + processor.gainDb.toFixed(2));
+
+  // After hangover, idle release pulls positive gain toward unity.
+  const after = feed(processor, new Float32Array(SAMPLE_RATE * 3));
+  assert.ok(processor.gainDb < 1.5, "gain released toward unity after hangover, got " + processor.gainDb.toFixed(2));
+  assert.ok(peak(after) === 0, "digital silence remains silent");
+});
+
+test("post-speech room tone is not left elevated", () => {
+  const speechAmp = amplitudeFor(-45);
+  const noiseAmp = Math.sqrt(3) * Math.pow(10, -55 / 20);
+  let seed = 0x11111111;
+  const input = makeSignal(8, (time) => {
+    if (time < 5) {
+      return (time % 0.5 < 0.3) ? speechAmp * Math.sin(2 * Math.PI * 220 * time) : 0;
+    }
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return (seed / 0x100000000 * 2 - 1) * noiseAmp;
+  });
+
+  const on = new Processor();
+  const outOn = feed(on, input);
+  const off = new Processor();
+  off.port.onmessage({ data: { type: "enabled", value: false } });
+  const outOff = feed(off, input);
+
+  const early = dbfs(sliceSeconds(outOn, 5.0, 5.2)) - dbfs(sliceSeconds(outOff, 5.0, 5.2));
+  const mid = dbfs(sliceSeconds(outOn, 5.8, 6.3)) - dbfs(sliceSeconds(outOff, 5.8, 6.3));
+  const late = dbfs(sliceSeconds(outOn, 6.8, 7.8)) - dbfs(sliceSeconds(outOff, 6.8, 7.8));
+  assert.ok(on.gainDb < 1.5, "gain near unity in late pause, got " + on.gainDb.toFixed(2));
+  assert.ok(late > -1.5 && late < 1.5, "late pause floor delta within ±1.5 dB, got " + late.toFixed(2));
+  assert.ok(mid < early - 3 || mid < 8, "mid pause has released vs early, early=" + early.toFixed(2) + " mid=" + mid.toFixed(2));
+});
+
+test("noise floor is not dragged to -inf by digital silence", () => {
+  const processor = new Processor();
+  feed(processor, speech(6, -45));
+  assert.ok(processor.noiseFloorDb >= -84.001, `floor clamped, got ${processor.noiseFloorDb.toFixed(2)}`);
 });
 
 test("noise limit restricts boost but never adds attenuation", () => {
@@ -205,7 +246,7 @@ test("one isolated click does not start a boost ramp", () => {
 test("boost and cut stay inside their clamps", () => {
   const boost = new Processor();
   feed(boost, speech(8, -70));
-  assert.ok(boost.gainDb <= 30.001 && boost.gainDb > 29.5, `boost clamped at ${boost.gainDb.toFixed(2)} dB`);
+  assert.ok(boost.gainDb <= 30.001 && boost.gainDb > 28.5, "boost clamped at " + boost.gainDb.toFixed(2) + " dB");
 
   const cut = new Processor();
   feed(cut, speech(4, -3, -3));
