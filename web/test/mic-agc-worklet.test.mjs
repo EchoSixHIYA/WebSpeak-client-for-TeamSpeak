@@ -253,6 +253,20 @@ test("boost and cut stay inside their clamps", () => {
   assert.ok(cut.gainDb >= -12.001 && cut.gainDb <= -11.5, `cut clamped at ${cut.gainDb.toFixed(2)} dB`);
 });
 
+test("a non-finite input block cannot poison AGC during speech", () => {
+  for (const invalid of [NaN, Infinity, -Infinity]) {
+    const processor = new Processor();
+    const signal = tone(0.32, -35);
+    feed(processor, signal);
+    const badBlock = signal.slice(0, BLOCK);
+    badBlock[1] = invalid;
+    const output = feed(processor, badBlock);
+    const recovered = feed(processor, signal);
+    assert.ok(recovered.every(Number.isFinite) && rms(recovered) > 0);
+    assert.ok(output.every(Number.isFinite));
+  }
+});
+
 test("disabled AGC is a sample-exact pass-through", () => {
   const processor = new Processor();
   processor.port.onmessage({ data: { type: "enabled", value: false } });

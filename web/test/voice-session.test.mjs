@@ -2683,6 +2683,24 @@ test("a queued old microphone meter tick cannot read or change a replacement ses
   assert.ok(meter.cleared.includes(meter.intervals[0]));
 });
 
+test("WebRTC metering and speaking detection follow the manual microphone gain", async t => {
+  const meter = enableMicrophoneMeter(t);
+  await connectWebRtc();
+  voice.setVoxThreshold(0.04);
+  voice.setInputVolume(0.25);
+  meter.intervals[0].callback();
+  assert.ok(Math.abs(voice.micLevel.value - 0.15) < 0.00001);
+  assert.equal(voice.speakingIds.has(1), false);
+  voice.setInputVolume(1);
+  meter.intervals[0].callback();
+  assert.ok(Math.abs(voice.micLevel.value - 0.6) < 0.00001);
+  assert.equal(voice.speakingIds.has(1), true);
+  voice.setInputVolume(0);
+  meter.intervals[0].callback();
+  assert.equal(voice.micLevel.value, 0);
+  assert.equal(voice.speakingIds.has(1), false);
+});
+
 test("a microphone analyser read failure stops only the meter and clears its level", async t => {
   const meter = enableMicrophoneMeter(t);
   const { peer } = await connectWebRtc();
@@ -4007,6 +4025,64 @@ test("a rejected default output fallback preserves the last preference and repor
   assert.equal(voice.selectedOutputDeviceId.value, "speaker-a");
   assert.equal(localStorage.getItem("webspeak:output-device"), "speaker-a");
   assert.equal(voice.state.audioNoticeCode, "OUTPUT_DEVICE_UNAVAILABLE");
+});
+
+function installCaptureWorklets(ctx, addModule = async () => {}) {
+  const nodes = [];
+  replaceGlobal("AudioWorkletNode", class extends AudioNodeStub {
+    port = { postMessage() {}, closed: false, close() { this.closed = true; } };
+    constructor(_, name) { super(); this.name = name; nodes.push(this); }
+  });
+  ctx.audioWorklet = { addModule };
+  return nodes;
+}
+
+test("AGC processor failure bypasses only AGC for both microphone outputs", async t => {
+  navigator.mediaDevices.enumerateDevices = async () => availableDevices;
+  await voice.ensureMicrophone();
+  const ctx = AudioContextStub.instances.at(-1);
+  const nodes = installCaptureWorklets(ctx);
+  const source = new AudioNodeStub();
+  const outputs = new Set();
+  source.connect = node => outputs.add(node);
+  source.disconnect = node => node ? outputs.delete(node) : outputs.clear();
+  t.mock.method(ctx, "createMediaStreamSource", () => source);
+  voice.setInputVolume(0.25);
+  await voice.setInputDevice("mic-a");
+  const agc = nodes.find(node => node.name === "webspeak-mic-agc");
+  const [dry, processed] = AudioContextStub.destinations.slice(-2);
+  const gain = AudioContextStub.gains.at(-2);
+  assert.equal(voice.microphoneProcessing.agcActive, true);
+  assert.ok(outputs.has(dry) && outputs.has(agc));
+  const fail = agc.onprocessorerror;
+  fail();
+  assert.equal(agc.port.closed, true);
+  assert.equal(agc.onprocessorerror, null);
+  assert.equal(voice.microphoneProcessing.agcActive, false);
+  assert.ok(outputs.has(dry) && outputs.has(processed) && outputs.has(gain));
+  assert.equal(outputs.has(agc), false);
+  assert.equal(gain.gain.value, 0.25);
+  assert.equal(processed.stream.track.readyState, "live");
+  await voice.setInputDevice("mic-b");
+  fail();
+  assert.equal(voice.microphoneProcessing.agcActive, true);
+  voice.disconnect();
+  assert.equal(outputs.size, 0);
+});
+
+test("disconnect during AGC loading leaves no worklet port open", async t => {
+  navigator.mediaDevices.enumerateDevices = async () => availableDevices;
+  await voice.ensureMicrophone();
+  const module = deferred();
+  const nodes = installCaptureWorklets(AudioContextStub.instances.at(-1),
+    url => url === "/mic-agc-worklet.js" ? module.promise : Promise.resolve());
+  const pending = voice.setInputDevice("mic-a");
+  t.after(() => module.resolve());
+  await nextTurn();
+  voice.disconnect();
+  module.resolve();
+  await pending;
+  assert.ok(nodes.every(node => node.port.closed));
 });
 
 test("an AudioWorklet capture sends PCM and ignores late port messages after teardown", async () => {

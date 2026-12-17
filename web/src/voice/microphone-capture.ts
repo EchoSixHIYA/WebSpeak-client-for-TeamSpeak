@@ -11,8 +11,8 @@ export interface MicrophoneProcessingSettings {
   echoCancellation: boolean | null;
   noiseSuppression: boolean | null;
   autoGainControl: boolean | null;
-  /** The microphone AGC worklet is in the graph (independent of its switch). */
-  agcActive: boolean;
+  /** Whether the AGC node is in the graph, or null before capture starts. */
+  agcActive: boolean | null;
   /** Engine that actually ran, after capability/load fallbacks. */
   engine: DenoiseEngine;
   /** Engine the user asked for before fallbacks. */
@@ -43,6 +43,7 @@ interface CaptureOptions {
   agc: boolean;
   signal: AbortSignal;
   assertCurrent(): void;
+  onAgcUnavailable?(): void;
   onSamples(input: Float32Array, rms?: number): void;
 }
 
@@ -117,8 +118,7 @@ export function createMicrophoneCaptureFactory() {
     let worklet: AudioWorkletNode | null = null;
     let script: ScriptProcessorNode | null = null;
     let agc: AudioWorkletNode | null = null;
-    let captureSource: AudioNode | null = null;
-    let processedSource: AudioNode | null = null;
+    let processedSource: AudioNode;
     let active = false;
     let captureConnected = false;
     let disposed = false;
@@ -135,16 +135,21 @@ export function createMicrophoneCaptureFactory() {
       if (silent) clean(() => silent!.disconnect());
       captureConnected = false;
     }
+    function releaseAgc() {
+      const node = agc;
+      if (!node) return;
+      agc = null;
+      node.onprocessorerror = null;
+      clean(() => processedSource.disconnect(node));
+      clean(() => node.port.close());
+      clean(() => node.disconnect());
+    }
     function dispose() {
       if (disposed) return;
       disposed = true;
       stopCapture();
       if (worklet) clean(() => worklet!.port.close());
-      if (agc) {
-        if (processedSource) clean(() => processedSource!.disconnect(agc!));
-        clean(() => agc!.port.close());
-        clean(() => agc!.disconnect());
-      }
+      releaseAgc();
       if (denoiser) { clean(() => denoiser!.destroy()); clean(() => denoiser!.disconnect()); }
       if (highpass) clean(() => highpass!.disconnect());
       if (source) clean(() => source!.disconnect());
@@ -207,30 +212,39 @@ export function createMicrophoneCaptureFactory() {
       destination = ctx.createMediaStreamDestination();
       destination.channelCount = 1;
       destination.channelCountMode = "explicit";
-      // AGC sits before the split so the WebRTC destination and the compatibility
-      // PCM route share one gain decision. It processes each 128-sample block in
-      // place and never accumulates a frame.
-      captureSource = processedSource;
+      gain = ctx.createGain();
+      gain.gain.value = options.volume;
+      // Keep both outputs and the raw recording tap stable when bypassing AGC.
+      const connectOutputs = (node: AudioNode) => {
+        node.connect(destination!);
+        node.connect(gain!);
+      };
       if (supportsWorklet) {
-        const agcNode = await createMicrophoneAgcWorklet(
+        agc = await createMicrophoneAgcWorklet(
           ctx,
           () => loadModule(ctx, "/mic-agc-worklet.js"),
           options.agc,
         );
-        if (agcNode) {
-          agc = agcNode;
-          assertCurrent();
-          processedSource!.connect(agc);
-          captureSource = agc;
-        } else {
-          assertCurrent();
-          agc = null;
-          captureSource = processedSource;
+        // Abort can dispose the graph while the module is still loading.
+        if (disposed) releaseAgc();
+        assertCurrent();
+        if (agc) {
+          // A failed processor outputs silence permanently, even in pass-through mode.
+          agc.onprocessorerror = () => {
+            if (disposed || !agc) return;
+            releaseAgc();
+            connectOutputs(processedSource);
+            options.onAgcUnavailable?.();
+          };
+          try {
+            processedSource.connect(agc);
+            connectOutputs(agc);
+          } catch {
+            releaseAgc();
+          }
         }
       }
-      captureSource!.connect(destination);
-      gain = ctx.createGain();
-      gain.gain.value = options.volume;
+      if (!agc) connectOutputs(processedSource);
       silent = ctx.createGain();
       silent.gain.value = 0;
       if (supportsWorklet) {
@@ -253,7 +267,6 @@ export function createMicrophoneCaptureFactory() {
         script = ctx.createScriptProcessor(1024, 1, 1);
         script.onaudioprocess = event => onSamples(event.inputBuffer.getChannelData(0));
       }
-      captureSource!.connect(gain);
       const capture = worklet ?? script!;
       gain.connect(capture);
       capture.connect(silent);
@@ -268,7 +281,7 @@ export function createMicrophoneCaptureFactory() {
           echoCancellation: typeof settings.echoCancellation === "boolean" ? settings.echoCancellation : null,
           noiseSuppression: typeof settings.noiseSuppression === "boolean" ? settings.noiseSuppression : null,
           autoGainControl: typeof settings.autoGainControl === "boolean" ? settings.autoGainControl : null,
-          agcActive: agc !== null,
+          get agcActive() { return agc !== null; },
           engine: activeEngine,
           requestedEngine: options.plan.mode,
           fallback,
@@ -277,7 +290,6 @@ export function createMicrophoneCaptureFactory() {
         activate() {
           if (disposed || !(worklet || script)) return;
           if (!captureConnected) {
-            captureSource!.connect(gain!);
             gain!.connect(capture);
             capture.connect(silent!);
             silent!.connect(ctx.destination);

@@ -434,7 +434,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     echoCancellation: null,
     noiseSuppression: null,
     autoGainControl: null,
-    agcActive: false,
+    agcActive: null,
     engine: "off",
     requestedEngine: "gtcrn",
     fallback: null,
@@ -550,8 +550,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     },
     releaseAccompaniment: () => accompaniment.stop(),
     onLevel(rms, track) {
-      micLevel.value = rms === null ? 0 : Math.min(1, rms * 6);
-      if (rms !== null && !microphoneMuted.value && track.enabled && rms >= voxThreshold.value) markSpeaking(state.tsClientId);
+      // The meter taps the microphone before manual gain and accompaniment.
+      // Native background capture bypasses the software volume control.
+      const level = rms === null || microphoneMuted.value || !track.enabled
+        ? 0 : rms * (backgroundCallActive.value ? 1 : inputVolume.value);
+      micLevel.value = Math.min(1, level * 6);
+      if (level >= voxThreshold.value) markSpeaking(state.tsClientId);
       else if (state.tsClientId) clearSpeaking(state.tsClientId);
     },
     onReady() {
@@ -1302,6 +1306,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       nextCapture = await microphoneCaptureFactory.prepare({
         context: ctx!, stream: nextStream, signal: controller.signal, assertCurrent,
         plan, volume: inputVolume.value, agc: microphoneAgc.value, onSamples: handleCaptureChunk,
+        onAgcUnavailable() {
+          if (nextCapture && microphoneCapture === nextCapture) microphoneProcessing.agcActive = false;
+        },
       });
       assertCurrent();
       // Commit only a complete graph. Permission and node failures leave the
@@ -1437,6 +1444,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (micStream) sessionTrace.record("microphone.track", { state: "released" });
     microphoneCapture?.dispose();
     microphoneCapture = null;
+    microphoneProcessing.agcActive = null;
     backgroundCallInterrupted.value = false;
     webrtc.releaseInput();
     micStream = null;

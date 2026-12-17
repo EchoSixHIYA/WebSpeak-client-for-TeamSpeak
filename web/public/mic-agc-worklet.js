@@ -272,8 +272,6 @@ class WebSpeakMicAgcProcessor extends AudioWorkletProcessor {
       return true;
     }
 
-    this.appendAnalysis(input.subarray(0, length));
-
     let sumSq = 0;
     let peak = 0;
     for (let index = 0; index < length; index++) {
@@ -282,6 +280,13 @@ class WebSpeakMicAgcProcessor extends AudioWorkletProcessor {
       const magnitude = sample < 0 ? -sample : sample;
       if (magnitude > peak) peak = magnitude;
     }
+    // A single invalid sample would otherwise leave the gain and every
+    // subsequent block NaN. Keep the last valid analysis and skip this block.
+    if (!Number.isFinite(sumSq)) {
+      output.fill(0);
+      return true;
+    }
+    this.appendAnalysis(length === input.length ? input : input.subarray(0, length));
     this.windowSumSq += sumSq;
     this.windowSamples += length;
     if (this.windowSamples >= this.controlSamples) {

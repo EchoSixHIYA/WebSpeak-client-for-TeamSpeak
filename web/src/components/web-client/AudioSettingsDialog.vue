@@ -111,10 +111,14 @@
                 ><input
                   type="checkbox"
                   :checked="microphoneAgc"
+                  :disabled="backgroundCallActive"
                   :aria-label="t('microphoneAgc')"
                   @change="onMicrophoneAgc"
               /></label
-              ><p v-if="microphoneProcessing.autoGainControl === true" class="settings-hint">{{ t("microphoneAgcSystemWarning") }}</p
+              ><template v-if="microphoneAgc && !backgroundCallActive">
+                <p v-if="microphoneProcessing.agcActive === false" class="settings-hint">{{ t("microphoneAgcUnavailable") }}</p>
+                <p v-else-if="microphoneProcessing.agcActive && microphoneProcessing.autoGainControl" class="settings-hint">{{ t("microphoneAgcSystemWarning") }}</p>
+              </template
               ><div class="settings-form-row settings-range-form-row"
                 ><label class="settings-label">{{ t("inputVolume") }}</label
                 ><div class="settings-form-control"
