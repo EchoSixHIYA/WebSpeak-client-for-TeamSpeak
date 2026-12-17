@@ -5,11 +5,14 @@ import rnnoiseSimdWasmUrl from "@sapphi-red/web-noise-suppressor/rnnoise_simd.wa
 import rnnoiseWasmUrl from "@sapphi-red/web-noise-suppressor/rnnoise.wasm?url";
 import rnnoiseWorkletUrl from "@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js?url";
 import { isNeuralDenoiseEngine, type DenoiseEngine, type DenoiseFallback, type DenoisePlan } from "./noise-suppression.js";
+import { createMicrophoneAgcWorklet } from "./microphone-agc.js";
 
 export interface MicrophoneProcessingSettings {
   echoCancellation: boolean | null;
   noiseSuppression: boolean | null;
   autoGainControl: boolean | null;
+  /** The microphone AGC worklet is in the graph (independent of its switch). */
+  agcActive: boolean;
   /** Engine that actually ran, after capability/load fallbacks. */
   engine: DenoiseEngine;
   /** Engine the user asked for before fallbacks. */
@@ -26,6 +29,8 @@ export interface MicrophoneCapture {
   processing: MicrophoneProcessingSettings;
   activate(): void;
   setVolume(value: number): void;
+  /** Switch the AGC between processing and sample-exact pass-through. */
+  setAgcEnabled(value: boolean): void;
   stopCapture(): void;
   dispose(): void;
 }
@@ -35,6 +40,7 @@ interface CaptureOptions {
   stream: MediaStream;
   plan: DenoisePlan;
   volume: number;
+  agc: boolean;
   signal: AbortSignal;
   assertCurrent(): void;
   onSamples(input: Float32Array, rms?: number): void;
@@ -110,6 +116,9 @@ export function createMicrophoneCaptureFactory() {
     let silent: GainNode | null = null;
     let worklet: AudioWorkletNode | null = null;
     let script: ScriptProcessorNode | null = null;
+    let agc: AudioWorkletNode | null = null;
+    let captureSource: AudioNode | null = null;
+    let processedSource: AudioNode | null = null;
     let active = false;
     let captureConnected = false;
     let disposed = false;
@@ -131,6 +140,11 @@ export function createMicrophoneCaptureFactory() {
       disposed = true;
       stopCapture();
       if (worklet) clean(() => worklet!.port.close());
+      if (agc) {
+        if (processedSource) clean(() => processedSource!.disconnect(agc!));
+        clean(() => agc!.port.close());
+        clean(() => agc!.disconnect());
+      }
       if (denoiser) { clean(() => denoiser!.destroy()); clean(() => denoiser!.disconnect()); }
       if (highpass) clean(() => highpass!.disconnect());
       if (source) clean(() => source!.disconnect());
@@ -173,7 +187,7 @@ export function createMicrophoneCaptureFactory() {
           fallback = "load-failed";
         }
       }
-      let processedSource: AudioNode = source;
+      processedSource = source;
       if (denoiser) {
         highpass = ctx.createBiquadFilter();
         highpass.type = "highpass";
@@ -193,7 +207,28 @@ export function createMicrophoneCaptureFactory() {
       destination = ctx.createMediaStreamDestination();
       destination.channelCount = 1;
       destination.channelCountMode = "explicit";
-      processedSource.connect(destination);
+      // AGC sits before the split so the WebRTC destination and the compatibility
+      // PCM route share one gain decision. It processes each 128-sample block in
+      // place and never accumulates a frame.
+      captureSource = processedSource;
+      if (supportsWorklet) {
+        const agcNode = await createMicrophoneAgcWorklet(
+          ctx,
+          () => loadModule(ctx, "/mic-agc-worklet.js"),
+          options.agc,
+        );
+        if (agcNode) {
+          agc = agcNode;
+          assertCurrent();
+          processedSource!.connect(agc);
+          captureSource = agc;
+        } else {
+          assertCurrent();
+          agc = null;
+          captureSource = processedSource;
+        }
+      }
+      captureSource!.connect(destination);
       gain = ctx.createGain();
       gain.gain.value = options.volume;
       silent = ctx.createGain();
@@ -218,7 +253,7 @@ export function createMicrophoneCaptureFactory() {
         script = ctx.createScriptProcessor(1024, 1, 1);
         script.onaudioprocess = event => onSamples(event.inputBuffer.getChannelData(0));
       }
-      processedSource.connect(gain);
+      captureSource!.connect(gain);
       const capture = worklet ?? script!;
       gain.connect(capture);
       capture.connect(silent);
@@ -233,6 +268,7 @@ export function createMicrophoneCaptureFactory() {
           echoCancellation: typeof settings.echoCancellation === "boolean" ? settings.echoCancellation : null,
           noiseSuppression: typeof settings.noiseSuppression === "boolean" ? settings.noiseSuppression : null,
           autoGainControl: typeof settings.autoGainControl === "boolean" ? settings.autoGainControl : null,
+          agcActive: agc !== null,
           engine: activeEngine,
           requestedEngine: options.plan.mode,
           fallback,
@@ -241,7 +277,7 @@ export function createMicrophoneCaptureFactory() {
         activate() {
           if (disposed || !(worklet || script)) return;
           if (!captureConnected) {
-            processedSource.connect(gain!);
+            captureSource!.connect(gain!);
             gain!.connect(capture);
             capture.connect(silent!);
             silent!.connect(ctx.destination);
@@ -250,6 +286,7 @@ export function createMicrophoneCaptureFactory() {
           active = true;
         },
         setVolume(value) { if (gain) gain.gain.value = value; },
+        setAgcEnabled(value) { if (!disposed) agc?.port.postMessage({ type: "enabled", value }); },
         stopCapture,
         dispose,
       };

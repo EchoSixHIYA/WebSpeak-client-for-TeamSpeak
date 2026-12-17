@@ -147,6 +147,25 @@ test("a profile without the notification switch keeps its prompts on", async () 
   assert.equal(preferences.notificationSoundsEnabled, undefined, "an older profile has no key, so the caller defaults to on");
   assert.equal(preferences.notificationVolume, 0.4);
 });
+
+test("the microphone AGC switch survives a preference round trip", async () => {
+  const write = saveLocalPreferences({ schemaVersion: 1, microphoneAgc: false });
+  await nextTurn(); const tx = transactions[0]!;
+  tx.read({ schemaVersion: 1, inputGain: 0.5 });
+  assert.deepEqual(tx.written, {
+    id: "singleton",
+    schemaVersion: 1,
+    inputGain: 0.5,
+    microphoneAgc: false,
+    volumesByUid: {},
+  });
+  tx.writtenSuccessfully(); tx.commit(); await write;
+
+  const read = loadLocalPreferences();
+  await nextTurn(); const readTx = transactions[1]!;
+  readTx.read(tx.written); readTx.commit();
+  assert.equal((await read).microphoneAgc, false);
+});
 test("noise suppression mode is stored beside the legacy level for older builds", async () => {
   const pending = saveLocalPreferences({
     schemaVersion: 1,

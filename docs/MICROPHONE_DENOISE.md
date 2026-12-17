@@ -20,6 +20,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式)
   → MediaStreamSource
   → [模型模式] BiquadFilter(highpass, 80 Hz, Q=0.707)
   → [模型模式] GTCRN / RNNoise (AudioWorklet)
+  → mic-agc-worklet (AGC，见 MICROPHONE_AGC.md)
   → GainNode
   → MediaStreamDestination (WebRTC) + capture worklet (兼容 PCM)
 ```
