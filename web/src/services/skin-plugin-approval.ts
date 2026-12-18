@@ -52,6 +52,20 @@ export function isSkinPluginComponentApproved(skinId: string, skinVersion: strin
     || isSkinPluginPermissionApproved(grant, pluginId, permission));
 }
 
+/** Finds the newest stored grant for the same page/component across skin versions for consent diffing. */
+export function findStoredSkinPluginPermissions(
+  skinId: string,
+  component: SkinPluginComponent,
+): readonly string[] {
+  const suffix = `/${component.page}/${component.id}`;
+  const prefix = `${skinId}@`;
+  const grants = Object.entries(readStore().grants)
+    .filter(([key]) => key.startsWith(prefix) && key.endsWith(suffix))
+    .map(([, grant]) => grant);
+  const latest = grants.sort((a, b) => a.pluginId.localeCompare(b.pluginId, undefined, { numeric: true })).at(-1);
+  return latest ? Object.keys(latest.policyVersions) : [];
+}
+
 export function approveSkinPluginComponents(skinId: string, skinVersion: string, components: readonly SkinPluginComponent[]): void {
   const store = readStore();
   for (const component of components) {

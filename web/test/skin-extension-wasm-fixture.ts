@@ -290,3 +290,38 @@ export function createSkinExtensionWasmOversizedElementVectorProbe(): Uint8Array
 export function createSkinExtensionWasmPrefixByteImmediateProbe(): Uint8Array {
   return singleRunModule([0, 0x41, 0xfb, 0x00, 0x0b]); // i32.const 123
 }
+
+/** Imports env.storage_get once and returns 1; used to test storage permission policy. */
+export function createSkinExtensionWasmStorageProbe(): Uint8Array {
+  const body = [0, 0x41, 1, 0x0b];
+  return Uint8Array.from([
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+    ...section(1, [2, 0x60, 4, 0x7f, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 0, 1, 0x7f]),
+    ...section(2, [
+      2,
+      ...name("env"), ...name("memory"), 0x02, 0x01, 1, 64,
+      ...name("env"), ...name("storage_get"), 0x00, 0,
+    ]),
+    ...section(3, [1, 1]),
+    ...section(7, [1, ...name("run"), 0, 1]),
+    ...section(10, [1, body.length, ...body]),
+  ]);
+}
+
+/** Imports env.storage_get twice; policy must reject duplicate storage imports. */
+export function createSkinExtensionWasmDuplicateStorageProbe(): Uint8Array {
+  const body = [0, 0x41, 1, 0x0b];
+  return Uint8Array.from([
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+    ...section(1, [2, 0x60, 4, 0x7f, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 0, 1, 0x7f]),
+    ...section(2, [
+      3,
+      ...name("env"), ...name("memory"), 0x02, 0x01, 1, 64,
+      ...name("env"), ...name("storage_get"), 0x00, 0,
+      ...name("env"), ...name("storage_get"), 0x00, 0,
+    ]),
+    ...section(3, [1, 1]),
+    ...section(7, [1, ...name("run"), 0, 2]),
+    ...section(10, [1, body.length, ...body]),
+  ]);
+}

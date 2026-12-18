@@ -81,14 +81,15 @@
             :size="14"
         /></button>
       </div>
-      <strong data-ws-part="voice.member.name">{{
+      <strong v-if="stageLayout" data-ws-part="voice.member.name">{{ member.nickname }}<small v-if="member.isSelf">{{ t("you") }}</small></strong>
+      <strong v-else data-ws-part="voice.member.name">{{
         member.isSelf ? t("you") : member.nickname
       }}</strong
       ><span data-ws-part="voice.member.status">{{
-        isSpeaking(member) ? t("speaking") : member.isSelf ? t("connectedYou") : t("connected")
+        memberStatus(member)
       }}</span>
       <div
-        v-if="screenShareStreamForMember(member) || (member.isSelf && screenShareStatusEnabled)"
+        v-if="(!stageLayout || !member.isSelf) && (screenShareStreamForMember(member) || (member.isSelf && screenShareStatusEnabled))"
         class="screen-share-card-actions"
         data-ws-part="voice.member.share-actions"
       >
@@ -144,6 +145,19 @@
         >
       </div>
     </article>
+    <div
+      v-if="stageLayout && screenShareStatusEnabled && !screenShareActive && currentMembers.some(member => member.isSelf)"
+      key="start-share"
+      class="stage-share"
+    >
+      <button type="button" :disabled="screenShareStarting" @click="startScreenShareWithSettings">
+        <Icon name="monitor" :size="21" />
+        {{ t("startScreenShare") }}
+      </button>
+      <button type="button" :aria-label="t('screenShareSettings')" :title="t('screenShareSettings')" :aria-expanded="screenShareSettingsOpen" @click="toggleScreenShareSettings">
+        <Icon name="settings" :size="15" />
+      </button>
+    </div>
   </TransitionGroup>
   <div
     v-else
@@ -165,6 +179,7 @@ import type { ChannelMember, useVoiceWebSocket } from "../../composables/useVoic
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
 const props = withDefaults(defineProps<{
   currentMembers: ChannelMember[]; isMobileViewport: boolean; showMemberActions?: boolean;
+  stageLayout?: boolean;
   showScreenShare?: boolean;
   sharing?: Pick<ReturnType<typeof useVoiceWebSocket>, "screenShareActive" | "screenShareStarting" | "screenShareViewingStreamId"> & Pick<ReturnType<typeof useWebClientScreenShare>, "settingsOpen">;
   controls?: Pick<ReturnType<typeof useWebClientScreenShare>, "streamForMember" | "toggleForMember" | "startWithSettings">;
@@ -179,13 +194,27 @@ const screenShareStarting = computed(() => screenShareStatusEnabled.value && Boo
 const screenShareViewingStreamId = computed(() => screenShareStatusEnabled.value ? props.sharing?.screenShareViewingStreamId.value ?? null : null);
 const screenShareSettingsOpen = computed(() => screenShareStatusEnabled.value && Boolean(props.sharing?.settingsOpen.value));
 const screenShareStreamForMember = (member: ChannelMember) => screenShareControlsEnabled.value ? props.controls?.streamForMember(member) ?? null : null;
-const toggleScreenShareForMember = (member: ChannelMember) => { if (screenShareControlsEnabled.value) props.controls?.toggleForMember(member); };
+function memberStatus(member: ChannelMember) {
+  if (props.stageLayout && member.away) return props.t("away");
+  if (props.isSpeaking(member)) return props.t("speaking");
+  if (props.stageLayout && member.inputMuted) return props.t("inputMuted");
+  return props.t(member.isSelf && !props.stageLayout ? "connectedYou" : "connected");
+}
+function toggleScreenShareForMember(member: ChannelMember) {
+  if (!screenShareControlsEnabled.value) return;
+  const stream = screenShareStreamForMember(member);
+  if (props.stageLayout && stream && stream.streamId === screenShareViewingStreamId.value) {
+    emit("showScreen");
+    return;
+  }
+  props.controls?.toggleForMember(member);
+}
 const startScreenShareWithSettings = () => { if (screenShareStatusEnabled.value) void props.controls?.startWithSettings(); };
 function toggleScreenShareSettings() {
   if (!screenShareStatusEnabled.value || !props.sharing) return;
   props.sharing.settingsOpen.value = !props.sharing.settingsOpen.value;
 }
-const emit = defineEmits<{ memberActions: [member: ChannelMember, event: MouseEvent]; stopShare: [] }>();
+const emit = defineEmits<{ memberActions: [member: ChannelMember, event: MouseEvent]; stopShare: []; showScreen: [] }>();
 const screenShareIndicatorBars = [5, 10, 7, 12, 8, 10];
 
 function handleMemberContextMenu(member: ChannelMember, event: MouseEvent): void {

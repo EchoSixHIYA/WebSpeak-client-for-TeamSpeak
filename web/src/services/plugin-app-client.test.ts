@@ -27,3 +27,12 @@ test('pending open cancellation remains a separate operation and status errors a
  await client.cancelOpen('operation-123');assert.match(requests[0],/^DELETE .*\/opening\/operation-123$/);
  await assert.rejects(createPluginAppClient('http://localhost:3040',token,async()=>Response.json({code:'<secret error body>'},{status:500})).list(),/PLUGIN_RUNTIME_FAILED/);
 });
+
+test('directory accepts only a bundled bounded PNG data URL and falls back for unsafe or old icons',async()=>{
+ const valid='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAk0lEQVR4nO3awQ3AIAiFYQforD127i7Q6AYcgOYJ/iYcJe9L8IRjGOd67rlDWRm3De3CqMOFEOpQIYQ6TBihDnI2QB0ijFAHAOC59M7vlwIAAACAQwGeHll9ALQYIQAABI8vqw+AFiMEAIDg8WX1AdBihAAAAAAAQNmqD6i8pemxI2sBqIgova0v/V/CDL8rxsq4AMdBIKCog5YGAAAAAElFTkSuQmCC';const withIcon={...manifest,icon:'client/icon.png'};
+ const client=createPluginAppClient('http://localhost:3040',token,async()=>Response.json({plugins:[
+  {manifest:withIcon,iconDataUrl:valid,scope:'instance',toolbarPinned:true,runtime:{state:'client'}},
+  {manifest:withIcon,iconDataUrl:'https://tracker.invalid/icon.png',scope:'instance',runtime:{state:'client'}},
+  {manifest,iconDataUrl:valid,scope:'instance',runtime:{state:'client'}},
+ ]}));const entries=await client.list();assert.equal(entries[0].iconDataUrl,valid);assert.equal(entries[1].iconDataUrl,undefined);assert.equal(entries[2].iconDataUrl,undefined);
+});

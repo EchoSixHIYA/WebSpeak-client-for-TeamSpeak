@@ -8,6 +8,11 @@ export const SKIN_EXTENSION_PERMISSION_DEFINITIONS = Object.freeze({
     risk: "low",
     description: "Read a minimal snapshot of the current voice session status.",
   }),
+  "ui.input.read": Object.freeze({
+    policyVersion: 1,
+    risk: "low",
+    description: "Read the bounded local UI state and event supplied to this plugin's own runtime job.",
+  }),
 } as const);
 
 export type SkinExtensionPermissionId = keyof typeof SKIN_EXTENSION_PERMISSION_DEFINITIONS;

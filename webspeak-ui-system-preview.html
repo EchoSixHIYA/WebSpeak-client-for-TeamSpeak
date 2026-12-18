@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WebSpeak UI System Preview</title>
+<style>
+:root{
+  --font:"SF Pro Text","Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","PingFang SC",Inter,system-ui,sans-serif;
+  --mono:"Cascadia Code","SFMono-Regular",Consolas,monospace;
+  --canvas:#f5f7f8; --canvas-2:#eef2f3; --surface:#fff; --surface-2:#f8fafb; --field:#f0f3f4; --raised:#fff;
+  --text:#172024; --text-2:#5e6b70; --text-3:#8a969b; --border:#e2e8ea; --border-soft:#edf1f2; --line:rgba(23,32,36,.08);
+  --accent:#0c766e; --accent-2:#0a665f; --on-accent:#fff; --accent-soft:#e6f4f2; --accent-line:#bfe2dd;
+  --green:#168a4a; --green-soft:#e8f6ee; --amber:#a96b00; --amber-soft:#fbf2dd; --red:#cf3d3d; --red-soft:#fdecec; --blue:#2563eb; --blue-soft:#eaf1ff;
+  --shadow-card:0 1px 2px rgba(16,24,40,.04); --shadow-raised:0 18px 44px -22px rgba(16,24,40,.22),0 4px 12px -8px rgba(16,24,40,.10); --shadow-overlay:0 28px 72px -24px rgba(16,24,40,.34);
+  --r-sm:8px; --r:11px; --r-lg:16px; --r-xl:22px; --r-2xl:28px;
+  --focus:0 0 0 3px rgba(12,118,110,.18);
+}
+html[data-theme="dark"]{
+  --canvas:#0e1214; --canvas-2:#0b0f11; --surface:#151b1e; --surface-2:#192125; --field:#1a2226; --raised:#20292d;
+  --text:#edf3f3; --text-2:#a7b4b8; --text-3:#718086; --border:#2a3337; --border-soft:#222b2f; --line:rgba(237,243,243,.08);
+  --accent:#62d4c7; --accent-2:#7be2d7; --on-accent:#05231f; --accent-soft:rgba(98,212,199,.13); --accent-line:rgba(98,212,199,.24);
+  --green:#65d691; --green-soft:rgba(101,214,145,.12); --amber:#e1b45c; --amber-soft:rgba(225,180,92,.12); --red:#ff8585; --red-soft:rgba(255,133,133,.12); --blue:#8fb4ff; --blue-soft:rgba(143,180,255,.12);
+  --shadow-card:0 1px 2px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.025); --shadow-raised:0 20px 52px -24px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.035); --shadow-overlay:0 32px 80px -24px rgba(0,0,0,.82),inset 0 1px 0 rgba(255,255,255,.04);
+}
+*{box-sizing:border-box} html,body{margin:0;min-height:100%;background:var(--canvas);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased} body{font-size:14px;line-height:1.5} b,strong{font-weight:750} b+small{display:block} button,input,select,textarea{font:inherit;color:inherit} button,a{cursor:pointer} a{color:inherit;text-decoration:none} svg{width:18px;height:18px;flex:none}
+::selection{background:var(--accent-soft)}
+.prototype{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow:auto;padding:22px 14px;border-right:1px solid var(--border-soft);background:color-mix(in srgb,var(--surface) 88%,transparent)}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px}.logo{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,var(--accent),color-mix(in srgb,var(--accent) 58%,#2aa7c8));color:var(--on-accent);box-shadow:0 10px 22px -12px var(--accent)}.brand b{display:block;font-size:15px;letter-spacing:-.02em}.brand small{display:block;color:var(--text-3);font-size:11px;margin-top:1px}
+.nav-group{margin-top:16px}.nav-title{padding:0 10px 7px;color:var(--text-3);font-size:10.5px;font-weight:750;letter-spacing:.11em;text-transform:uppercase}.nav-item{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;margin:1px 0;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--text-2);text-align:left;font-size:13px;font-weight:620}.nav-item svg{width:16px;height:16px;opacity:.82}.nav-item:hover{background:var(--surface-2);color:var(--text)}.nav-item.active{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.main{min-width:0}.topbar{position:sticky;top:0;z-index:20;height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 28px;border-bottom:1px solid var(--border-soft);background:color-mix(in srgb,var(--canvas) 84%,transparent);backdrop-filter:blur(14px)}.crumbs{display:flex;align-items:center;gap:9px;min-width:0}.crumbs b{font-size:15px;letter-spacing:-.02em}.crumbs span{color:var(--text-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top-actions{display:flex;align-items:center;gap:8px}.seg{display:inline-flex;padding:3px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}.seg button{border:0;background:transparent;padding:6px 10px;border-radius:7px;color:var(--text-2);font-size:12px;font-weight:650}.seg button.active{background:var(--accent-soft);color:var(--accent);box-shadow:var(--shadow-card)}
+.icon-btn{width:34px;height:34px;display:inline-grid;place-items:center;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text-2)}.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.stage{padding:26px 28px 44px}.view{display:none;animation:fade .18s ease-out}.view.active{display:block}@keyframes fade{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
+.screen{overflow:hidden;border:1px solid var(--border);border-radius:var(--r-2xl);background:var(--canvas);box-shadow:var(--shadow-raised)}
+.pad{padding:24px}.screen-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}.h1{margin:0;font-size:26px;line-height:1.15;letter-spacing:-.035em;font-weight:780}.h2{margin:0;font-size:18px;letter-spacing:-.025em;font-weight:740}.sub{margin:6px 0 0;color:var(--text-2);font-size:13px;line-height:1.6}.tiny{font-size:11px;color:var(--text-3)}.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.btn{height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:12.5px;font-weight:680;white-space:nowrap}.btn:hover{background:var(--surface-2)}.btn.primary{border-color:transparent;background:var(--accent);color:var(--on-accent);box-shadow:0 10px 22px -14px var(--accent)}.btn.primary:hover{background:var(--accent-2)}.btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 28%,var(--border));background:var(--red-soft)}.btn.ghost{border-color:transparent;background:transparent}.btn.sm{height:29px;padding:0 9px;border-radius:8px;font-size:11.5px}.btn.block{width:100%}.btn:disabled,.btn.disabled{opacity:.52;pointer-events:none}
+.input,.select,textarea.input{width:100%;min-height:38px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--field);color:var(--text);outline:none;font-size:13px}.input:focus,.select:focus,textarea.input:focus{border-color:color-mix(in srgb,var(--accent) 48%,var(--border));box-shadow:var(--focus);background:var(--surface)}label.field{display:grid;gap:7px}.field-label{display:flex;justify-content:space-between;color:var(--text-2);font-size:12px;font-weight:680}.hint{color:var(--text-3);font-size:11.5px}.error-text{color:var(--red);font-size:11.5px}
+.card{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow-card)}.card.pad{padding:18px}.card-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.card-title h3{margin:0;font-size:14px;font-weight:740}.card-title p{margin:3px 0 0;color:var(--text-3);font-size:11.5px}
+.grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.split{grid-template-columns:minmax(0,1.05fr) minmax(420px,.95fr)}
+.badge,.pill{display:inline-flex;align-items:center;gap:6px;height:23px;padding:0 8px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);color:var(--text-2);font-size:11px;font-weight:680}.badge.ok{color:var(--green);background:var(--green-soft);border-color:transparent}.badge.warn{color:var(--amber);background:var(--amber-soft);border-color:transparent}.badge.err{color:var(--red);background:var(--red-soft);border-color:transparent}.badge.info{color:var(--blue);background:var(--blue-soft);border-color:transparent}.dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent)}
+.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 70%,#7aa),var(--accent));color:var(--on-accent);font-size:12px;font-weight:800;flex:none}.avatar.sm{width:26px;height:26px;font-size:10px}.avatar.lg{width:46px;height:46px;font-size:15px}.avatar.gray{background:var(--field);color:var(--text-2)}
+.table{width:100%;border-collapse:collapse;font-size:12.5px}.table th{padding:10px 14px;text-align:left;color:var(--text-3);font-size:11px;font-weight:720;letter-spacing:.03em;background:var(--surface-2);border-bottom:1px solid var(--border-soft)}.table td{padding:12px 14px;border-bottom:1px solid var(--border-soft);vertical-align:middle}.table tr:last-child td{border-bottom:0}.table .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.row-main{display:flex;align-items:center;gap:10px;min-width:0}.row-main b{display:block;font-size:12.5px}.row-main small{display:block;color:var(--text-3);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--border);border-radius:11px;background:var(--surface);width:max-content;max-width:100%;overflow:auto}.tabs button{border:0;background:transparent;padding:7px 12px;border-radius:8px;color:var(--text-2);font-size:12px;font-weight:680;white-space:nowrap}.tabs button.active{background:var(--accent-soft);color:var(--accent)}
+.kpi{padding:17px 18px}.kpi .label{display:flex;justify-content:space-between;color:var(--text-2);font-size:12px;font-weight:650}.kpi .value{margin-top:9px;font-size:27px;line-height:1;letter-spacing:-.04em;font-weight:780;font-variant-numeric:tabular-nums}.kpi .foot{margin-top:8px;color:var(--text-3);font-size:11.5px}.trend.up{color:var(--green)}.trend.down{color:var(--red)}
+.progress{height:7px;border-radius:99px;background:var(--field);overflow:hidden}.progress i{display:block;height:100%;border-radius:inherit;background:var(--accent)}.progress.warn i{background:var(--amber)}.progress.err i{background:var(--red)}
+.list{display:grid}.list-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--border-soft)}.list-row:last-child{border-bottom:0}.list-row b{font-size:12.5px}.list-row small{display:block;color:var(--text-3);margin-top:2px}
+.notice{display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface-2);color:var(--text-2);font-size:12px;line-height:1.55}.notice.warn{background:var(--amber-soft);border-color:color-mix(in srgb,var(--amber) 18%,transparent);color:color-mix(in srgb,var(--amber) 78%,var(--text))}.notice.err{background:var(--red-soft);border-color:color-mix(in srgb,var(--red) 18%,transparent);color:color-mix(in srgb,var(--red) 80%,var(--text))}.notice.ok{background:var(--green-soft);border-color:color-mix(in srgb,var(--green) 18%,transparent);color:color-mix(in srgb,var(--green) 78%,var(--text))}
+.code{padding:13px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--canvas-2);color:var(--text-2);font-family:var(--mono);font-size:11.5px;line-height:1.7;white-space:pre-wrap;overflow:auto}.code .ok{color:var(--green)}.code .warn{color:var(--amber)}.code .err{color:var(--red)}
+.modal-backdrop{position:relative;min-height:520px;display:grid;place-items:center;padding:34px;border-radius:var(--r-xl);background:color-mix(in srgb,var(--text) 34%,transparent);overflow:hidden}.modal{width:min(460px,100%);border:1px solid var(--border);border-radius:var(--r-xl);background:var(--surface);box-shadow:var(--shadow-overlay);overflow:hidden}.modal.wide{width:min(720px,100%)}.modal-head{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 21px 12px}.modal-head h3{margin:0;font-size:17px;letter-spacing:-.02em}.modal-head p{margin:5px 0 0;color:var(--text-3);font-size:12px}.modal-body{padding:8px 21px 18px;display:grid;gap:13px}.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:14px 21px 19px;border-top:1px solid var(--border-soft);background:var(--surface-2)}
+.switch{width:38px;height:22px;border-radius:99px;background:var(--border);position:relative;flex:none}.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}.switch.on{background:var(--accent)}.switch.on::after{left:19px}
+.check{display:flex;align-items:center;gap:9px;color:var(--text-2);font-size:12.5px}.checkbox{width:16px;height:16px;border:1px solid var(--border);border-radius:5px;background:var(--field);display:grid;place-items:center;color:transparent;font-size:11px}.checkbox.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.hr{height:1px;background:var(--border-soft);margin:16px 0}
+.prototype-note{margin-top:14px;color:var(--text-3);font-size:12px}
+/* ===== connect ===== */
+.connect{min-height:100vh;display:grid;grid-template-rows:66px minmax(0,1fr) 46px;background:var(--surface)}.home-grid{display:grid;grid-template-columns:1.04fr .96fr;min-height:0}.site-header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 28px;border-bottom:1px solid var(--border-soft);background:var(--surface)}.site-nav{display:flex;align-items:center;gap:4px}.site-nav button{border:0;background:transparent;color:var(--text-2);font-size:12.5px;font-weight:620;padding:7px 10px;border-radius:9px}.site-nav button:hover{background:var(--surface-2);color:var(--text)}.site-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 28px;border-top:1px solid var(--border-soft);color:var(--text-3);font-size:11.5px}.site-footer .footer-links{display:flex;gap:2px}.site-footer button{border:0;background:transparent;color:var(--text-3);padding:4px 8px;font-size:11.5px}.site-footer button:hover{color:var(--text)}.exit-preview{display:none;position:fixed;left:16px;bottom:16px;z-index:80;height:32px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--text-3);box-shadow:var(--shadow-card);font-size:11.5px;font-weight:680;backdrop-filter:blur(10px)}.exit-preview:hover{color:var(--text);background:var(--surface)}.hero{position:relative;padding:42px 58px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--border-soft);background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 6%,var(--surface)),var(--surface) 64%);overflow:hidden}.hero::before{content:"";position:absolute;width:430px;height:430px;right:-210px;top:-230px;border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 13%,transparent);box-shadow:0 0 0 54px color-mix(in srgb,var(--accent) 3%,transparent),0 0 0 108px color-mix(in srgb,var(--accent) 1.8%,transparent)}.hero>*{position:relative;z-index:1}.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-size:11.5px;font-weight:760;letter-spacing:.08em}.hero h1{margin:22px 0 0;max-width:650px;font-size:clamp(42px,4vw,62px);line-height:1.04;letter-spacing:-.055em;font-weight:820}.hero h1 em{font-style:normal;color:var(--accent)}.hero p.lead{max-width:520px;margin:21px 0 0;color:var(--text-2);font-size:15.5px;line-height:1.75}.feature-row{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-top:30px}.feature{padding:14px;border:1px solid var(--border-soft);border-radius:14px;background:color-mix(in srgb,var(--surface) 82%,transparent)}.feature .fi{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:10px}.feature b{display:block;font-size:12.5px}.feature small{display:block;color:var(--text-3);font-size:11px;line-height:1.45;margin-top:3px}.visitor{display:flex;align-items:center;gap:11px;margin-top:18px;padding:12px 14px;border:1px solid var(--border-soft);border-radius:14px;background:color-mix(in srgb,var(--surface) 88%,transparent);width:max-content;max-width:100%}.visitor .divider{width:1px;height:22px;background:var(--border)}.visitor b{font-size:12.5px}.visitor small{color:var(--text-3)}
+.form-side{display:grid;place-items:center;padding:34px 54px;overflow:auto}.form-card{width:min(420px,100%)}.form-card h2{margin:0;font-size:31px;letter-spacing:-.04em}.form-card>p{margin:8px 0 26px;color:var(--text-2);font-size:13px}.form-grid{display:grid;gap:16px}.identity{border:1px solid var(--border);border-radius:12px;background:var(--field);padding:13px 14px;display:flex;justify-content:space-between;align-items:center}.identity b{font-size:12.5px}.identity small{display:block;color:var(--text-3);margin-top:2px}.secure{display:flex;justify-content:center;gap:7px;color:var(--text-3);font-size:11.5px;margin-top:15px}
+/* ===== app workspace ===== */
+.app{height:820px;display:grid;grid-template-columns:68px 248px minmax(0,1fr) 286px;background:var(--canvas)}.rail{background:var(--surface);border-right:1px solid var(--border-soft);padding:14px 9px;display:flex;flex-direction:column;align-items:center;gap:8px}.rail .logo{width:40px;height:40px;margin-bottom:10px}.rail-btn{width:42px;height:42px;border:0;border-radius:13px;background:transparent;color:var(--text-3);display:grid;place-items:center}.rail-btn.active{background:var(--accent-soft);color:var(--accent)}.rail-spacer{flex:1}.server{background:var(--surface);border-right:1px solid var(--border-soft);display:flex;flex-direction:column;min-height:0}.server-head{height:58px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-soft)}.server-head b{font-size:13.5px}.channel-scroll{padding:14px 10px;overflow:auto}.ch-group{display:flex;justify-content:space-between;padding:8px 8px 6px;color:var(--text-3);font-size:10.5px;font-weight:800;letter-spacing:.08em}.ch{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;color:var(--text-2);font-size:12.5px;margin:1px 0}.ch:hover{background:var(--surface-2)}.ch.active{background:var(--accent-soft);color:var(--accent);font-weight:720}.ch .count{margin-left:auto;color:var(--text-3);font-size:10.5px}.voice-user{display:flex;align-items:center;gap:8px;padding:6px 9px 6px 25px;border-radius:9px;color:var(--text-2);font-size:12px}.voice-user.speaking{background:color-mix(in srgb,var(--green) 9%,transparent);box-shadow:inset 2px 0 var(--green)}.voice-user .state{margin-left:auto;color:var(--text-3);display:flex;gap:4px}.voice-user .state .on{color:var(--red)}
+.workspace{min-width:0;display:grid;grid-template-rows:58px minmax(0,1fr) auto;background:var(--canvas)}.room-head{display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--border-soft);background:color-mix(in srgb,var(--surface) 72%,transparent)}.room-title{display:flex;align-items:center;gap:9px}.room-title b{font-size:14px}.room-title small{color:var(--text-3)}.head-actions{display:flex;gap:7px}.chat{overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px}.msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:11px}.msg .meta{display:flex;gap:8px;align-items:baseline}.msg .meta b{font-size:12.5px}.msg .meta time{color:var(--text-3);font-size:10.5px}.msg p{margin:3px 0 0;color:var(--text-2);font-size:13px;line-height:1.65}.msg.compact{grid-template-columns:36px 1fr}.msg.compact .avatar{visibility:hidden}.composer{padding:0 18px 16px}.composer-box{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow-card)}.composer-box input{border:0;background:transparent;outline:0;flex:1;min-width:0}.dock{display:flex;align-items:center;gap:9px;padding:11px 14px;border-top:1px solid var(--border-soft);background:var(--surface)}.dock .me{display:flex;align-items:center;gap:9px;min-width:150px}.dock .me b{font-size:12px}.dock .me small{display:block;color:var(--green);font-size:10.5px}.dock-controls{display:flex;gap:7px;margin-left:auto}.round-btn{width:36px;height:36px;border-radius:11px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);display:grid;place-items:center}.round-btn.danger{color:var(--red);background:var(--red-soft)}.round-btn.on{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
+.members{background:var(--surface);border-left:1px solid var(--border-soft);padding:15px 12px;overflow:auto}.members h4{margin:4px 8px 9px;color:var(--text-3);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}.member{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:10px}.member:hover{background:var(--surface-2)}.member b{font-size:12px}.member small{display:block;color:var(--text-3);font-size:10.5px}.member .vol{margin-left:auto;width:42px;height:4px;border-radius:99px;background:var(--field);overflow:hidden}.member .vol i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.diagnostics{display:grid;grid-template-columns:210px 1fr;min-height:680px;background:var(--surface)}.diag-nav{border-right:1px solid var(--border-soft);padding:18px 12px;background:var(--surface-2)}.diag-nav .nav-item{font-size:12.5px}.diag-body{padding:22px;overflow:auto}.chart{height:170px;display:flex;align-items:flex-end;gap:8px;padding:16px;border:1px solid var(--border-soft);border-radius:var(--r-lg);background:var(--surface)}.bar{flex:1;border-radius:7px 7px 4px 4px;background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 45%,var(--field)));min-height:12%}.bar.warn{background:linear-gradient(180deg,var(--amber),var(--amber-soft))}
+/* ===== admin ===== */
+.admin{min-height:840px;display:grid;grid-template-columns:246px 1fr;background:var(--canvas)}.admin-side{background:var(--surface);border-right:1px solid var(--border-soft);padding:20px 14px;display:flex;flex-direction:column}.admin-nav{margin-top:20px;display:grid;gap:3px}.admin-nav .group{padding:14px 10px 7px;color:var(--text-3);font-size:10.5px;font-weight:800;letter-spacing:.1em}.admin-main{min-width:0;display:grid;grid-template-rows:62px 1fr}.admin-top{display:flex;align-items:center;justify-content:space-between;padding:0 26px;border-bottom:1px solid var(--border-soft);background:color-mix(in srgb,var(--surface) 72%,transparent)}.admin-content{padding:24px 26px;overflow:auto}.admin-login{min-height:760px;display:grid;grid-template-columns:.9fr 1.1fr}.login-hero{padding:58px 70px;color:#e9fffb;background:radial-gradient(circle at 18% 0,rgba(98,212,199,.25),transparent 32rem),#073d39;display:flex;flex-direction:column;justify-content:center;gap:26px}.login-hero h1{font-size:52px;line-height:1.05;letter-spacing:-.055em;margin:auto 0 20px;max-width:520px}.login-hero p{color:#a9d4cd;max-width:500px;line-height:1.75}.login-panel{display:grid;place-items:center;padding:50px;background:var(--canvas)}.login-card{width:min(410px,100%);padding:32px;border:1px solid var(--border);border-radius:22px;background:var(--surface);box-shadow:var(--shadow-raised)}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--border-soft)}.switch-row:last-child{border-bottom:0}.switch-row b{font-size:12.5px}.switch-row small{display:block;color:var(--text-3);margin-top:2px}
+.skin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.skin-preview{height:132px;border-bottom:1px solid var(--border-soft);position:relative;overflow:hidden;background:linear-gradient(145deg,var(--canvas),var(--surface));}.skin-preview .mock-side{position:absolute;left:0;top:0;bottom:0;width:28%;background:var(--surface-2);border-right:1px solid var(--border-soft)}.skin-preview .mock-line{height:8px;border-radius:99px;background:var(--border);margin:12px}.skin-preview .mock-block{position:absolute;left:36%;right:14%;top:24px;height:54px;border-radius:12px;background:var(--accent-soft)}.skin-preview .mock-line.w1{left:36%;top:94px;width:48%}.skin-preview .mock-line.w2{left:36%;top:112px;width:68%}.skin-body{padding:14px}.skin-body .row{display:flex;align-items:center;justify-content:space-between;gap:10px}.skin-body b{font-size:13px}.skin-body small{color:var(--text-3);font-size:11px}
+.plugin-card{padding:17px}.plugin-head{display:flex;gap:12px;align-items:center}.plugin-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:850}.plugin-head .actions{margin-left:auto;display:flex;gap:7px}.perm-chips{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0}.perm{padding:5px 8px;border:1px solid var(--border);border-radius:8px;color:var(--text-2);background:var(--surface-2);font-size:11px}.plugin-foot{display:flex;justify-content:space-between;color:var(--text-3);font-size:11px}
+/* ===== extensions / mobile ===== */
+.ext-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.floating-plugin{height:520px;border-radius:var(--r-xl);border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-raised);overflow:hidden;display:flex;flex-direction:column}.fp-head{display:flex;align-items:center;gap:9px;padding:13px 15px;border-bottom:1px solid var(--border-soft);background:var(--surface-2)}.fp-body{flex:1;padding:15px;display:grid;gap:11px;align-content:start}.server-tile{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--border-soft);border-radius:13px;background:var(--surface)}.server-tile:hover{border-color:var(--accent-line);background:var(--accent-soft)}.server-tile .status{margin-left:auto;text-align:right}.consent{padding:24px}.perm-group{border:1px solid var(--border-soft);border-radius:14px;padding:14px;margin-top:11px;background:var(--surface)}.perm-group h4{margin:0 0 9px;display:flex;align-items:center;gap:8px;font-size:13px}.perm-item{display:flex;gap:9px;align-items:flex-start;padding:7px 0;color:var(--text-2);font-size:12px}.perm-item .checkbox{margin-top:2px}.diff{display:grid;gap:7px;margin-top:12px}.diff .add{color:var(--green);background:var(--green-soft);border-radius:9px;padding:8px 10px;font-size:11.5px}.diff .remove{color:var(--red);background:var(--red-soft);border-radius:9px;padding:8px 10px;font-size:11.5px}
+.device-row{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}.phone{width:390px;height:820px;border:10px solid #20272b;border-radius:38px;overflow:hidden;background:var(--canvas);box-shadow:var(--shadow-overlay);display:flex;flex-direction:column}.phone .p-status{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:10.5px;color:var(--text-2)}.phone .p-head{padding:8px 16px 12px;display:flex;align-items:center;gap:10px}.phone .p-content{flex:1;overflow:hidden;padding:0 13px 13px;display:flex;flex-direction:column}.phone .p-content>.composer-box{margin-top:auto}.p-card{border:1px solid var(--border);border-radius:18px;background:var(--surface);padding:18px;margin-bottom:12px}.p-nav{height:66px;border-top:1px solid var(--border-soft);background:var(--surface);display:grid;grid-template-columns:repeat(4,1fr);align-items:center}.p-nav button{border:0;background:transparent;color:var(--text-3);display:grid;justify-items:center;gap:3px;font-size:10px}.p-nav button.active{color:var(--accent)}
+.style-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.swatch{height:88px;border-radius:14px;border:1px solid var(--border);padding:11px;display:flex;flex-direction:column;justify-content:space-between}.swatch b{font-size:11.5px}.swatch code{font-size:10px;opacity:.72}
+body.immersive .prototype{grid-template-columns:minmax(0,1fr)}body.immersive .side,body.immersive .topbar{display:none}body.immersive .stage{padding:0}body.immersive .view{animation:none}body.immersive .screen{border:0;border-radius:0;box-shadow:none}body.immersive .exit-preview{display:inline-flex}body.immersive .site-footer{padding-left:132px}
+@media(max-width:900px){.connect{grid-template-rows:58px minmax(0,1fr) auto}.site-nav{display:none}.home-grid{grid-template-columns:1fr}.hero{display:none}.form-side{padding:28px 20px}.site-footer{padding:0 16px}.site-footer .footer-links{display:none}}
+@media(max-width:1180px){.prototype{grid-template-columns:220px 1fr}.stage{padding:18px}.split,.g3,.g4,.skin-grid,.ext-grid{grid-template-columns:1fr 1fr}.app{grid-template-columns:60px 220px 1fr}.members{display:none}}
+/* ===== 实机预览运行时 ===== */
+body .prototype{grid-template-columns:minmax(0,1fr)}
+body .side,body .topbar{display:none!important}
+body .stage{padding:0}
+body .view{min-height:100vh;background:var(--canvas)}
+body .screen{border:0!important;border-radius:0!important;box-shadow:none!important}
+#view-system .screen,#view-extensions .screen{min-height:100vh}
+#view-connect .connect,#view-workspace .app,#view-diagnostics .diagnostics,#view-admin-login .admin-login{height:100vh;min-height:100vh}
+#view-admin-overview .admin,#view-admin-server .admin,#view-admin-operations .admin,#view-admin-content .admin,#view-admin-plugins .admin,#view-admin-ts .admin{height:100vh;min-height:100vh}
+.admin-main{min-height:0}.admin-content{overflow:auto}
+.preview-dock{position:fixed;left:14px;bottom:14px;z-index:120;font-family:var(--font)}.preview-dock .dock-fab{transition:opacity .18s ease,transform .18s ease}.preview-dock.is-idle:not(.open) .dock-fab{opacity:0;transform:translateY(8px);pointer-events:none}.dock-hotzone{position:fixed;left:0;bottom:0;width:30px;height:30px;z-index:119}
+.dock-fab{height:32px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:color-mix(in srgb,var(--surface) 82%,transparent);color:var(--text-3);box-shadow:var(--shadow-card);backdrop-filter:blur(12px);font-size:11.5px;font-weight:720}
+.dock-fab:hover{color:var(--text);background:var(--surface)}
+.preview-dock.open .dock-fab{display:none}
+.dock-card{display:none;width:304px;max-height:min(72vh,620px);padding:13px;border:1px solid var(--border);border-radius:16px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:var(--shadow-overlay);backdrop-filter:blur(18px)}
+.preview-dock.open .dock-card{display:block;animation:fade .16s ease-out}
+.dock-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.dock-head b{font-size:13px}.dock-head button{border:0;background:transparent;color:var(--text-3);font-size:16px;line-height:1}
+.dock-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;overflow:auto;max-height:42vh;padding-right:2px}.dock-grid button{border:1px solid transparent;background:transparent;color:var(--text-2);border-radius:9px;padding:8px 9px;text-align:left;font-size:11.5px;font-weight:650}.dock-grid button:hover{background:var(--surface-2);color:var(--text)}.dock-grid button.active{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.dock-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid var(--border-soft)}.dock-foot .seg{padding:2px}.dock-foot .seg button{padding:5px 9px}
+.dialog-lab{height:100vh;padding:0!important;display:flex;flex-direction:column;background:var(--canvas)}.dialog-toolbar{height:58px;margin:0!important;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 20px;border-bottom:1px solid var(--border-soft);background:var(--surface)}.dialog-toolbar h1{font-size:17px}.dialog-toolbar .sub{display:none}.dialog-toolbar b{font-size:14px}.dialog-stage{flex:1;min-height:0;display:block!important;padding:0!important}.dialog-stage>.modal-backdrop{display:none;height:100%;min-height:0;border-radius:0}.dialog-stage>.modal-backdrop.active{display:grid}
+.mobile-lab{height:100vh;padding:0!important;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--accent) 9%,transparent),transparent 34rem),var(--canvas-2);overflow:hidden}.mobile-toolbar{height:58px;margin:0!important;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 20px;border-bottom:1px solid var(--border-soft);background:color-mix(in srgb,var(--surface) 82%,transparent)}.mobile-toolbar h1{font-size:17px}.mobile-toolbar .sub{display:none}.mobile-toolbar b{font-size:14px}.device-stage{flex:1;min-height:0;display:grid;place-items:center;padding:14px}.mobile-lab .device-row{display:block}.mobile-lab .phone{display:none;margin:0;transform-origin:center center}.mobile-lab .phone.active{display:flex}
+@media(max-width:700px){.preview-dock{left:10px;bottom:10px}.dock-card{width:calc(100vw - 20px);max-width:340px}.dock-grid{grid-template-columns:1fr 1fr}.dialog-toolbar{padding:0 12px}.mobile-toolbar{padding:0 12px}}
+/* ===== 语音工作台实机修正 ===== */
+#view-workspace .screen.app{position:relative;overflow:hidden}
+#view-workspace .workspace{grid-template-rows:58px minmax(0,1fr) auto auto;min-height:0}
+#view-workspace .rail,#view-workspace .server,#view-workspace .members{min-height:0}
+#view-workspace .workspace{overflow:hidden}
+#view-workspace .chat{justify-content:flex-end;min-width:0}
+#view-workspace .chat>*{min-width:0;max-width:100%}
+#view-workspace .msg p{overflow-wrap:anywhere}
+#view-workspace .room-title{min-width:0}
+#view-workspace .room-title small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view-workspace .chat::before{content:"";margin-top:auto}
+.app-overlay{position:absolute;inset:0;z-index:30;display:none;place-items:center;padding:28px;background:color-mix(in srgb,var(--text) 34%,transparent);backdrop-filter:blur(3px)}
+.app-overlay.open{display:grid;animation:fade .16s ease-out}
+.app-overlay .modal{max-height:calc(100vh - 56px);overflow:auto}
+@media(max-width:900px){#view-workspace .members{display:none}#view-workspace .app{grid-template-columns:60px 210px minmax(0,1fr)}}
+@media(max-width:680px){#view-workspace .server{display:none}#view-workspace .app{grid-template-columns:58px minmax(0,1fr)}#view-workspace .room-head{padding:0 12px}#view-workspace .head-actions .btn:not(:last-child){display:none}#view-workspace .chat{padding:14px 12px}#view-workspace .composer{padding:0 12px 10px}#view-workspace .composer-box,#view-workspace .composer-box input{min-width:0}#view-workspace .dock{padding:10px 12px}.dock .me{min-width:0;flex:1}.dock .me small{display:none}.dock-controls{gap:5px;min-width:0;flex:none}.round-btn{width:34px;height:34px}}
+@media(max-width:430px){#view-workspace .rail{width:52px;padding-left:6px;padding-right:6px}#view-workspace .app{grid-template-columns:52px minmax(0,1fr)}#view-workspace .dock .me{display:none}#view-workspace .dock-controls{width:100%;justify-content:space-between}#view-workspace .msg{grid-template-columns:30px minmax(0,1fr);gap:8px}#view-workspace .msg .avatar{width:30px;height:30px;font-size:10px}}
+</style>
+</head>
+<body>
+<div class="prototype">
+  <aside class="side">
+    <div class="brand"><div class="logo">WS</div><div><b>WebSpeak</b><small>UI System Preview</small></div></div>
+    <div class="nav-group">
+      <div class="nav-title">Foundations</div>
+      <button class="nav-item active" data-view="system">设计系统</button>
+      <button class="nav-item" data-view="connect">连接首页</button>
+      <button class="nav-item" data-view="connect-dialogs">连接弹窗</button>
+      <button class="nav-item" data-view="workspace">语音工作台</button>
+      <button class="nav-item" data-view="diagnostics">诊断控制台</button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-title">Admin</div>
+      <button class="nav-item" data-view="admin-login">登录 / 改密</button>
+      <button class="nav-item" data-view="admin-overview">总览</button>
+      <button class="nav-item" data-view="admin-server">实例设置</button>
+      <button class="nav-item" data-view="admin-operations">运营与日志</button>
+      <button class="nav-item" data-view="admin-content">皮肤 / 音效</button>
+      <button class="nav-item" data-view="admin-plugins">插件商店</button>
+      <button class="nav-item" data-view="admin-ts">TeamSpeak</button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-title">Extensions</div>
+      <button class="nav-item" data-view="extensions">插件与授权</button>
+      <button class="nav-item" data-view="mobile">移动端</button>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumbs"><b id="viewTitle">设计系统</b><span>高保真静态稿 · 示例数据 · 不连接后端</span></div>
+      <div class="top-actions">
+        <div class="seg theme-switch" id="themeSeg"><button class="active" data-theme="light">亮色</button><button data-theme="dark">暗色</button></div>
+        <button class="icon-btn" title="预览说明">?</button>
+      </div>
+    </header>
+    <section class="stage">
+<!-- ===== 设计系统 ===== -->
+<div class="view active" id="view-system">
+  <div class="screen pad">
+    <div class="screen-head">
+      <div><h1 class="h1">克制、清晰、可信赖的实时语音系统</h1><p class="sub">统一 Web、管理后台、插件宿主与移动端的视觉语言：低饱和品牌色、明确层级、紧凑但不拥挤。</p></div>
+      <div style="display:flex;gap:9px"><button class="btn">查看组件</button><button class="btn primary">开始连接</button></div>
+    </div>
+    <div class="grid g4">
+      <div class="card kpi"><div class="label">在线成员 <span class="badge ok"><i class="dot"></i>正常</span></div><div class="value">128</div><div class="foot trend up">▲ 12 较昨日同时段</div></div>
+      <div class="card kpi"><div class="label">语音延迟</div><div class="value">38<span style="font-size:14px;color:var(--text-3)"> ms</span></div><div class="foot">P95 76ms · 区域：西安</div></div>
+      <div class="card kpi"><div class="label">丢包率</div><div class="value">0.42<span style="font-size:14px;color:var(--text-3)">%</span></div><div class="foot trend down">▼ 0.08%</div></div>
+      <div class="card kpi"><div class="label">CPU / 内存</div><div class="value">21<span style="font-size:14px;color:var(--text-3)">%</span></div><div class="progress" style="margin-top:12px"><i style="width:21%"></i></div></div>
+    </div>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card pad">
+        <div class="card-title"><div><h3>颜色令牌</h3><p>亮暗主题使用同一组语义变量，不直接写死色值。</p></div><span class="badge">Light / Dark</span></div>
+        <div class="style-grid">
+          <div class="swatch" style="background:var(--canvas)"><b>canvas</b><code>页面底色</code></div>
+          <div class="swatch" style="background:var(--surface)"><b>surface</b><code>卡片表面</code></div>
+          <div class="swatch" style="background:var(--field)"><b>field</b><code>输入控件</code></div>
+          <div class="swatch" style="background:var(--accent);color:var(--on-accent)"><b>accent</b><code>主操作</code></div>
+          <div class="swatch" style="background:var(--accent-soft);color:var(--accent)"><b>accent-soft</b><code>选中背景</code></div>
+          <div class="swatch" style="background:var(--green-soft);color:var(--green)"><b>success</b><code>连接正常</code></div>
+          <div class="swatch" style="background:var(--amber-soft);color:var(--amber)"><b>warning</b><code>需要注意</code></div>
+          <div class="swatch" style="background:var(--red-soft);color:var(--red)"><b>danger</b><code>错误/移除</code></div>
+        </div>
+      </div>
+      <div class="card pad">
+        <div class="card-title"><div><h3>基础组件</h3><p>按钮、表单、状态、Tabs 与开关保持一致高度和圆角。</p></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:9px;margin-bottom:16px">
+          <button class="btn primary">主要按钮</button><button class="btn">次要按钮</button><button class="btn ghost">幽灵按钮</button><button class="btn danger">危险操作</button><button class="btn primary" disabled>禁用状态</button>
+        </div>
+        <div class="grid g2">
+          <label class="field"><span class="field-label">服务器地址 <span>必填</span></span><input class="input" value="ts.example.com:9987"></label>
+          <label class="field"><span class="field-label">昵称</span><input class="input" placeholder="输入显示名称"></label>
+          <label class="field"><span class="field-label">身份模式</span><select class="select"><option>访客身份</option><option>TeamSpeak 身份</option><option>导入身份</option></select></label>
+          <label class="field"><span class="field-label">服务器密码</span><input class="input" type="password" value="secret"></label>
+        </div>
+        <div style="display:flex;align-items:center;gap:16px;margin-top:15px;flex-wrap:wrap">
+          <span class="badge ok"><i class="dot"></i>已连接</span><span class="badge warn">重连中</span><span class="badge err">鉴权失败</span><span class="badge info">更新可用</span>
+          <span class="check"><span class="checkbox on">✓</span>记住服务器</span><span class="switch on"></span>
+        </div>
+        <div class="tabs" style="margin-top:17px"><button class="active">概览</button><button>成员</button><button>权限</button><button>日志</button></div>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card pad"><div class="card-title"><h3>空状态</h3></div><div style="text-align:center;padding:24px 10px"><div class="avatar lg gray" style="margin:0 auto 12px">⌁</div><b>暂无收藏服务器</b><p class="sub" style="margin:6px 0 15px">输入地址后可保存为常用入口。</p><button class="btn primary sm">添加服务器</button></div></div>
+      <div class="card pad"><div class="card-title"><h3>加载骨架</h3></div><div style="display:grid;gap:11px"><div style="height:38px;border-radius:11px;background:linear-gradient(90deg,var(--field),var(--surface-2),var(--field));background-size:200% 100%"></div><div style="height:12px;width:82%;border-radius:99px;background:var(--field)"></div><div style="height:12px;width:64%;border-radius:99px;background:var(--field)"></div><div style="height:72px;border-radius:14px;background:var(--field)"></div></div></div>
+      <div class="card pad"><div class="card-title"><h3>反馈提示</h3></div><div class="notice ok" style="margin-bottom:10px">身份已安全保存，下次可直接连接。</div><div class="notice warn" style="margin-bottom:10px">麦克风权限未授予，当前只能收听。</div><div class="notice err">服务器拒绝连接：密码错误或身份不在允许列表。</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 连接首页 ===== -->
+<div class="view" id="view-connect">
+  <div class="screen connect">
+    <header class="site-header">
+      <div class="brand" style="padding:0"><div class="logo">WS</div><div><b>WebSpeak</b><small>Browser Voice Client</small></div></div>
+      <nav class="site-nav"><button>更新日志</button><button>GitHub</button><button>QQ 群</button><button>Bilibili</button><button data-goto="admin-login">管理控制台</button></nav>
+      <div class="seg theme-switch"><button class="active" data-theme="light">亮色</button><button data-theme="dark">暗色</button></div>
+    </header>
+    <div class="home-grid">
+    <section class="hero">
+      <span class="eyebrow"><i class="dot"></i> WEB SPEAK · LOW LATENCY VOICE</span>
+      <h1>打开浏览器，<br><em>进入你的语音频道。</em></h1>
+      <p class="lead">无需安装客户端，保留 TeamSpeak 频道、身份与权限体系；针对弱网、锁屏后台和移动端进行了专门优化。</p>
+      <div class="feature-row">
+        <div class="feature"><div class="fi">◌</div><b>快速连接</b><small>收藏、邀请链接与服务器参数自动识别。</small></div>
+        <div class="feature"><div class="fi">▱</div><b>清晰语音</b><small>降噪、回声消除、码率与抖动缓冲可视化。</small></div>
+        <div class="feature"><div class="fi">◇</div><b>皮肤扩展</b><small>亮暗主题、音效包与受控插件运行时。</small></div>
+      </div>
+      <div class="visitor"><div class="avatar">范</div><div><b>访客身份</b><small>本机临时昵称 · 可导入 TeamSpeak 身份</small></div><div class="divider"></div><button class="btn sm">切换</button></div>
+    </section>
+    <section class="form-side">
+      <div class="form-card">
+        <h2>连接服务器</h2><p>输入地址，或从收藏与邀请链接继续。</p>
+        <div class="form-grid">
+          <label class="field"><span class="field-label">服务器地址 <span class="hint">支持域名 / IP / ts3server://</span></span><input class="input" value="voice.webspeak.dev" /></label>
+          <div class="grid g2">
+            <label class="field"><span class="field-label">端口</span><input class="input mono" value="9987" /></label>
+            <label class="field"><span class="field-label">昵称</span><input class="input" value="Fan Wei" /></label>
+          </div>
+          <label class="field"><span class="field-label">服务器密码 <span class="hint">可选</span></span><input class="input" type="password" placeholder="未设置密码可留空" /></label>
+          <div class="identity"><div class="row-main"><div class="avatar sm gray">ID</div><div><b>使用已保存身份</b><small>UID、安全令牌与昵称配置仅保存在本机</small></div></div><button class="btn sm">管理</button></div>
+          <div class="notice"><span>ⓘ</span><span>连接前将检查服务器兼容性、加密策略与实例访问授权。</span></div>
+          <button class="btn primary block" style="height:42px;font-size:13.5px">连接到频道</button>
+          <div style="display:flex;justify-content:space-between;gap:10px"><button class="btn ghost sm">收藏服务器</button><button class="btn ghost sm">导入邀请</button><button class="btn ghost sm">QQ 群入口</button></div>
+        </div>
+        <div class="secure">WebRTC / WSS 加密传输 · 不收集服务器密码</div>
+      </div>
+    </section>
+    </div>
+    <footer class="site-footer">
+      <span>© 2026 WebSpeak · 浏览器语音客户端</span>
+      <div class="footer-links"><button>使用文档</button><button>隐私说明</button><button>服务状态</button></div>
+      <span class="mono">v4.2.0</span>
+    </footer>
+  </div>
+</div>
+
+<!-- ===== 连接前弹窗 ===== -->
+<div class="view" id="view-connect-dialogs">
+  <div class="screen pad">
+    <div class="screen-head"><div><h1 class="h1">连接前弹窗</h1><p class="sub">密码、身份导入与实例授权等关键任务保持同一套对话框结构。</p></div></div>
+    <div class="grid g3">
+      <div class="modal-backdrop"><div class="modal"><div class="modal-head"><div><h3>需要服务器密码</h3><p>该服务器或目标频道受密码保护。</p></div><button class="icon-btn">×</button></div><div class="modal-body"><label class="field"><span class="field-label">频道密码</span><input class="input" type="password" placeholder="输入密码" /></label><label class="check"><span class="checkbox on">✓</span>保存到当前收藏</label></div><div class="modal-foot"><button class="btn">取消</button><button class="btn primary">加入频道</button></div></div></div>
+      <div class="modal-backdrop"><div class="modal"><div class="modal-head"><div><h3>导入 TeamSpeak 身份</h3><p>选择导出的身份文件，或粘贴身份令牌。</p></div><button class="icon-btn">×</button></div><div class="modal-body"><div class="code">已检测到 1 个身份<br>UID: <span class="ok">8Kx...Q2mP</span><br>安全令牌: <span class="ok">已包含</span><br>默认昵称: Fan Wei</div><label class="check"><span class="checkbox on">✓</span>仅保存在当前浏览器</label></div><div class="modal-foot"><button class="btn">选择文件</button><button class="btn primary">导入并使用</button></div></div></div>
+      <div class="modal-backdrop"><div class="modal"><div class="modal-head"><div><h3>实例访问授权</h3><p>管理员限制了可访问该 Web 实例的来源。</p></div><button class="icon-btn">×</button></div><div class="modal-body"><div class="notice warn">当前设备尚未获得授权，可向管理员申请一次性访问码。</div><label class="field"><span class="field-label">访问码</span><input class="input mono" placeholder="WS-XXXX-XXXX" /></label></div><div class="modal-foot"><button class="btn">申请授权</button><button class="btn primary">验证并继续</button></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 语音工作台 ===== -->
+<div class="view" id="view-workspace">
+  <div class="screen app">
+    <nav class="rail">
+      <div class="logo">WS</div>
+      <button class="rail-btn active" title="语音">◉</button><button class="rail-btn" title="聊天">▤</button><button class="rail-btn" title="成员">♙</button><button class="rail-btn" title="插件">◈</button>
+      <div class="rail-spacer"></div><button class="rail-btn" title="设置">⚙</button><div class="avatar sm">范</div>
+    </nav>
+    <aside class="server">
+      <div class="server-head"><div class="row-main"><div class="avatar sm">W</div><div><b>WebSpeak Lab</b><small><span class="badge ok" style="height:18px">已连接</span></small></div></div><button class="icon-btn sm">⋯</button></div>
+      <div class="channel-scroll">
+        <div class="ch-group">大厅 <span>12</span></div>
+        <div class="ch active">▾ 综合交流 <span class="count">8</span></div>
+        <div class="voice-user speaking"><div class="avatar sm">范</div><span>Fan Wei</span><span class="state"><span>🎙</span></span></div>
+        <div class="voice-user"><div class="avatar sm gray">L</div><span>Lin</span><span class="state"><span>🔇</span></span></div>
+        <div class="voice-user"><div class="avatar sm gray">Z</div><span>Zhao</span></div>
+        <div class="ch">▸ 科研摸鱼 <span class="count">3</span></div>
+        <div class="ch">▸ 开黑房间 <span class="count">16</span></div>
+        <div class="ch-group">协作频道 <span>4</span></div>
+        <div class="ch">▸ 前端评审</div><div class="ch">▸ 后端 / Wasm</div><div class="ch">▸ 音乐房</div>
+      </div>
+    </aside>
+    <section class="workspace">
+      <header class="room-head"><div class="room-title"><span>▾</span><b>综合交流</b><small>8 人 · 42ms · 稳定</small></div><div class="head-actions"><button class="btn sm">邀请</button><button class="btn sm">成员</button><button class="btn sm">诊断</button><button class="icon-btn sm" data-open-audio title="音频设置">⚙</button></div></header>
+      <div class="chat">
+        <div class="msg"><div class="avatar">L</div><div><div class="meta"><b>Lin</b><time>21:08</time></div><p>新版频道树的密度合适，暗色层级也比之前清楚。</p></div></div>
+        <div class="msg"><div class="avatar">Z</div><div><div class="meta"><b>Zhao</b><time>21:09</time></div><p>移动端锁屏后 WebRTC 保活还需要观察后台限制，建议把重连状态放到系统通知。</p></div></div>
+        <div class="msg"><div class="avatar">范</div><div><div class="meta"><b>Fan Wei</b><time>21:10</time><span class="badge info">你</span></div><p>先完成高保真系统稿，确认后再迁移真实组件，避免直接改 Vue 后返工。</p></div></div>
+        <div class="msg compact"><div class="avatar">范</div><div><p style="color:var(--text-3)">21:11 · 已连接，麦克风降噪开启</p></div></div>
+      </div>
+      <div class="composer"><div class="composer-box"><span style="color:var(--text-3)">＋</span><input placeholder="发送消息到 综合交流" /><button class="btn primary sm">发送</button></div></div>
+      <footer class="dock">
+        <div class="me"><div class="avatar">范</div><div><b>Fan Wei</b><small><i class="dot"></i> 语音活跃</small></div></div>
+        <div class="dock-controls"><button class="round-btn on" title="麦克风">🎙</button><button class="round-btn" title="扬声器">🔊</button><button class="round-btn" title="屏幕共享">▣</button><button class="round-btn" title="降噪">✦</button><button class="round-btn danger" title="断开">✕</button></div>
+      </footer>
+    </section>
+    <aside class="members">
+      <h4>成员 — 8</h4>
+      <div class="member"><div class="avatar sm">范</div><div><b>Fan Wei</b><small>管理员 · 正在说话</small></div><div class="vol"><i style="width:72%"></i></div></div>
+      <div class="member"><div class="avatar sm gray">L</div><div><b>Lin</b><small>语音激活</small></div><div class="vol"><i style="width:38%"></i></div></div>
+      <div class="member"><div class="avatar sm gray">Z</div><div><b>Zhao</b><small>麦克风静音</small></div><div class="vol"><i style="width:12%"></i></div></div>
+      <div class="member"><div class="avatar sm gray">K</div><div><b>Kai</b><small>收听中</small></div><div class="vol"><i style="width:24%"></i></div></div>
+      <h4 style="margin-top:18px">机器人</h4>
+      <div class="member"><div class="avatar sm" style="background:var(--blue-soft);color:var(--blue)">♫</div><div><b>Music</b><small>高音质播放</small></div></div>
+    </aside>
+  </div>
+    <div class="app-overlay" id="audioOverlay" role="dialog" aria-modal="true" aria-label="音频设置">
+      <div class="modal wide">
+        <div class="modal-head"><div><h3>音频设置</h3><p>输入设备、降噪、回声消除与音量控制。</p></div><button class="icon-btn" data-close-audio aria-label="关闭">×</button></div>
+        <div class="modal-body">
+          <div class="grid g2">
+            <label class="field"><span class="field-label">输入设备</span><select class="select"><option>默认麦克风</option><option>Array Microphone</option></select></label>
+            <label class="field"><span class="field-label">输出设备</span><select class="select"><option>默认扬声器</option></select></label>
+          </div>
+          <div class="switch-row"><div><b>浏览器降噪</b><small>降低键盘、风扇和环境噪声。</small></div><span class="switch on"></span></div>
+          <div class="switch-row"><div><b>回声消除</b><small>使用扬声器外放时建议开启。</small></div><span class="switch on"></span></div>
+          <div class="switch-row"><div><b>自动增益</b><small>自动平衡不同成员音量。</small></div><span class="switch"></span></div>
+          <label class="field"><span class="field-label">麦克风阈值 <span class="hint">-42 dB</span></span><div class="progress"><i style="width:58%"></i></div></label>
+        </div>
+        <div class="modal-foot"><button class="btn">恢复默认</button><button class="btn primary" data-close-audio>完成</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 诊断 ===== -->
+<div class="view" id="view-diagnostics">
+  <div class="screen diagnostics">
+    <aside class="diag-nav">
+      <div class="nav-title">Diagnostics</div>
+      <button class="nav-item active">实时指标</button><button class="nav-item">连接事件</button><button class="nav-item">WebRTC 统计</button><button class="nav-item">音频管线</button><button class="nav-item">存储与插件</button><button class="nav-item">导出报告</button>
+    </aside>
+    <section class="diag-body">
+      <div class="screen-head"><div><h2 class="h2">诊断控制台</h2><p class="sub">连接、音频、Worker、Wasm 与持久化状态集中可见。</p></div><div style="display:flex;gap:8px"><button class="btn">暂停刷新</button><button class="btn primary">导出诊断包</button></div></div>
+      <div class="grid g4">
+        <div class="card kpi"><div class="label">RTT</div><div class="value">38<span style="font-size:13px;color:var(--text-3)">ms</span></div><div class="foot">抖动 4.2ms</div></div>
+        <div class="card kpi"><div class="label">丢包</div><div class="value">0.42%</div><div class="foot">上行 0.18 / 下行 0.24</div></div>
+        <div class="card kpi"><div class="label">抖动缓冲</div><div class="value">120<span style="font-size:13px;color:var(--text-3)">ms</span></div><div class="foot">目标 80–160ms</div></div>
+        <div class="card kpi"><div class="label">音频电平</div><div class="value">-24<span style="font-size:13px;color:var(--text-3)">dB</span></div><div class="progress"><i style="width:62%"></i></div></div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card pad"><div class="card-title"><h3>连接事件</h3><span class="badge ok">已恢复</span></div><div class="code">[21:01:08] <span class="ok">SOCKET_OPEN</span> wss://voice.example.com<br>[21:01:09] AUTH_OK uid=8Kx...Q2mP<br>[21:01:10] CHANNEL_JOINED 综合交流<br>[21:08:44] <span class="warn">ICE_RECONNECT</span> rtt=184ms<br>[21:08:47] <span class="ok">ICE_CONNECTED</span> candidate=relay<br>[21:10:02] AUDIO_PROCESSOR_READY noiseSuppression=true</div></div>
+        <div class="card pad"><div class="card-title"><h3>插件隔离 KV</h3><span class="badge info">skin.dark · now-playing</span></div><div class="list">
+          <div class="list-row"><div><b>ui-state:panel</b><small>宿主声明式组件状态，不进入 Wasm 快照</small></div><span class="badge">保留前缀</span></div>
+          <div class="list-row"><div><b>volume</b><small>JSON number · 32 bytes</small></div><span class="badge ok">已提交</span></div>
+          <div class="list-row"><div><b>recent</b><small>JSON array · 1.2 KiB / 4 KiB</small></div><span class="badge">3 项</span></div>
+          <div class="list-row"><div><b>cache:tracks</b><small>超过单值配额，整批未提交</small></div><span class="badge err">QUOTA_EXCEEDED</span></div>
+        </div><button class="btn sm" style="margin-top:12px">导出存储快照</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+<!-- ===== 管理登录 ===== -->
+<div class="view" id="view-admin-login">
+  <div class="screen admin-login">
+    <section class="login-hero">
+      <div class="brand" style="padding:0"><div class="logo">WS</div><b style="color:#fff">WebSpeak Admin</b></div>
+      <div><h1>实例运行状态，<br>尽在掌握。</h1><p>频道、会话、邀请、日志、备份、皮肤、插件与 TeamSpeak 服务统一管理。所有敏感操作均要求二次确认并记录审计日志。</p></div>
+      <div class="tiny" style="color:#7fb8b0">WebSpeak Control Plane · v4.2.0</div>
+    </section>
+    <section class="login-panel">
+      <form class="login-card" onsubmit="return false">
+        <h2 class="h2">登录管理后台</h2><p class="sub" style="margin-bottom:24px">使用管理员账号或初始化密码继续。</p>
+        <div class="grid" style="gap:15px">
+          <label class="field"><span class="field-label">管理员账号</span><input class="input" value="admin"></label>
+          <label class="field"><span class="field-label">密码</span><input class="input" type="password" placeholder="输入密码"></label>
+          <div class="notice err">密码错误次数较多，已启用短时限速。</div>
+          <button class="btn primary block" style="height:41px">登录</button>
+          <button class="btn ghost block">使用恢复码重置密码</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- ===== 管理总览 ===== -->
+<div class="view" id="view-admin-overview"><div class="screen"><div class="admin">
+  <aside class="admin-side" data-active="overview"></aside>
+  <main class="admin-main"><header class="admin-top"><div><b>总览</b><span class="tiny" style="margin-left:10px">实例运行正常</span></div><div style="display:flex;gap:8px"><button class="btn sm">刷新</button><button class="btn primary sm">创建邀请</button></div></header>
+  <div class="admin-content">
+    <div class="grid g4">
+      <div class="card kpi"><div class="label">当前会话</div><div class="value">128</div><div class="foot"><span class="trend up">▲ 12%</span> · 峰值 184</div></div>
+      <div class="card kpi"><div class="label">在线语音</div><div class="value">76</div><div class="foot">18 个频道 · 3 个机器人</div></div>
+      <div class="card kpi"><div class="label">今日邀请</div><div class="value">42</div><div class="foot">已使用 31 · 过期 4</div></div>
+      <div class="card kpi"><div class="label">存储占用</div><div class="value">1.8<span style="font-size:14px;color:var(--text-3)"> GB</span></div><div class="progress warn" style="margin-top:12px"><i style="width:64%"></i></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card pad"><div class="card-title"><div><h3>连接趋势</h3><p>最近 24 小时并发会话</p></div><div class="tabs"><button class="active">24h</button><button>7d</button><button>30d</button></div></div><div class="chart"><i class="bar" style="height:28%"></i><i class="bar" style="height:35%"></i><i class="bar" style="height:31%"></i><i class="bar" style="height:44%"></i><i class="bar" style="height:39%"></i><i class="bar" style="height:57%"></i><i class="bar" style="height:64%"></i><i class="bar" style="height:52%"></i><i class="bar" style="height:72%"></i><i class="bar" style="height:68%"></i><i class="bar" style="height:81%"></i><i class="bar" style="height:76%"></i></div></div>
+      <div class="card pad"><div class="card-title"><h3>服务状态</h3><span class="badge ok">全部正常</span></div><div class="list">
+        <div class="list-row"><div><b>Web 网关</b><small>WSS / HTTPS · 42ms</small></div><span class="badge ok">运行中</span></div>
+        <div class="list-row"><div><b>TeamSpeak ServerQuery</b><small>127.0.0.1:10011</small></div><span class="badge ok">已连接</span></div>
+        <div class="list-row"><div><b>数据库</b><small>SQLite · 最近备份 02:00</small></div><span class="badge ok">正常</span></div>
+        <div class="list-row"><div><b>Wasm 插件运行时</b><small>2 个插件 · 配额正常</small></div><span class="badge warn">1 个待授权</span></div>
+      </div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><div class="card pad" style="padding-bottom:8px"><div class="card-title"><h3>最近管理操作</h3><button class="btn sm ghost">查看审计日志</button></div></div><table class="table"><thead><tr><th>时间</th><th>管理员</th><th>操作</th><th>对象</th><th>结果</th></tr></thead><tbody>
+      <tr><td class="mono">21:14:08</td><td>admin</td><td>更新服务器欢迎语</td><td>default</td><td><span class="badge ok">成功</span></td></tr>
+      <tr><td class="mono">20:58:31</td><td>fanwei</td><td>审批插件权限</td><td>Now Playing</td><td><span class="badge info">新增 storage</span></td></tr>
+      <tr><td class="mono">20:31:19</td><td>admin</td><td>吊销邀请码</td><td>INV-82F2</td><td><span class="badge warn">已吊销</span></td></tr>
+    </tbody></table></div>
+  </div>
+</main></div></div></div>
+
+<!-- ===== 实例设置 ===== -->
+<div class="view" id="view-admin-server"><div class="screen"><div class="admin">
+  <aside class="admin-side" data-active="server"></aside>
+  <main class="admin-main"><header class="admin-top"><div><b>实例设置</b><span class="tiny" style="margin-left:10px">连接、安全、访问控制与公告</span></div><div><button class="btn">放弃更改</button><button class="btn primary">保存设置</button></div></header>
+  <div class="admin-content"><div class="grid g2">
+    <div class="card pad"><div class="card-title"><h3>基础信息</h3></div><div class="grid" style="gap:14px">
+      <label class="field"><span class="field-label">实例名称</span><input class="input" value="WebSpeak Lab"></label>
+      <label class="field"><span class="field-label">公开地址</span><input class="input mono" value="https://voice.example.com"></label>
+      <label class="field"><span class="field-label">默认服务器地址</span><input class="input mono" value="127.0.0.1:9987"></label>
+      <label class="field"><span class="field-label">欢迎语</span><textarea class="input" rows="3">欢迎加入 WebSpeak Lab，请遵守频道规则。</textarea></label>
+    </div></div>
+    <div class="card pad"><div class="card-title"><h3>访问安全</h3><span class="badge ok">推荐策略已启用</span></div>
+      <div class="switch-row"><div><b>实例授权码</b><small>首次访问需要管理员发放的授权码。</small></div><span class="switch on"></span></div>
+      <div class="switch-row"><div><b>仅允许已保存身份</b><small>禁止未导入 TeamSpeak 身份的访客连接。</small></div><span class="switch"></span></div>
+      <div class="switch-row"><div><b>管理后台 IP 白名单</b><small>仅允许指定网段访问 /admin。</small></div><span class="switch on"></span></div>
+      <div class="switch-row"><div><b>审计日志</b><small>记录登录、邀请、权限和配置变更。</small></div><span class="switch on"></span></div>
+      <label class="field" style="margin-top:14px"><span class="field-label">会话有效期</span><select class="select"><option>12 小时</option><option>7 天</option><option>30 天</option></select></label>
+    </div>
+    <div class="card pad"><div class="card-title"><h3>公告与入口</h3></div><div class="grid" style="gap:13px"><label class="field"><span class="field-label">首页公告</span><input class="input" value="今晚 22:00 进行网络优化维护"></label><div class="grid g3"><label class="field"><span class="field-label">QQ 群</span><input class="input" value="820000000"></label><label class="field"><span class="field-label">GitHub</span><input class="input" value="webspeak"></label><label class="field"><span class="field-label">更新日志</span><input class="input" value="/changelog"></label></div></div></div>
+    <div class="card pad"><div class="card-title"><h3>危险操作</h3><span class="badge err">不可逆</span></div><div class="notice err" style="margin-bottom:13px">重置实例配置会清除访问策略、邀请与管理会话，但不会删除语音服务器数据。</div><div style="display:flex;gap:9px"><button class="btn danger">重置配置</button><button class="btn">导出配置备份</button></div></div>
+  </div></div>
+</main></div></div></div>
+
+<!-- ===== 运营与日志 ===== -->
+<div class="view" id="view-admin-operations"><div class="screen"><div class="admin">
+  <aside class="admin-side" data-active="operations"></aside>
+  <main class="admin-main"><header class="admin-top"><div class="tabs"><button class="active">会话</button><button>邀请</button><button>日志诊断</button><button>备份更新</button></div><button class="btn primary sm">新建邀请</button></header>
+  <div class="admin-content">
+    <div class="grid g4" style="margin-bottom:16px"><div class="card kpi"><div class="label">活跃会话</div><div class="value">128</div></div><div class="card kpi"><div class="label">今日新身份</div><div class="value">9</div></div><div class="card kpi"><div class="label">邀请使用率</div><div class="value">74%</div></div><div class="card kpi"><div class="label">错误日志</div><div class="value">3</div><div class="foot">最近 1 小时</div></div></div>
+    <div class="card"><div class="card pad" style="padding-bottom:10px"><div class="card-title"><div><h3>邀请与访问码</h3><p>限制使用次数、过期时间和目标频道。</p></div><div style="display:flex;gap:8px"><input class="input sm" style="height:31px;width:210px" placeholder="搜索邀请码 / 备注"><button class="btn sm">筛选</button></div></div></div>
+      <table class="table"><thead><tr><th>邀请码</th><th>目标</th><th>使用</th><th>过期时间</th><th>状态</th><th class="num">操作</th></tr></thead><tbody>
+        <tr><td class="mono">INV-82F2</td><td>综合交流</td><td>12 / 20</td><td>2026-12-20 22:00</td><td><span class="badge ok">有效</span></td><td class="num"><button class="btn sm ghost">复制</button><button class="btn sm danger">吊销</button></td></tr>
+        <tr><td class="mono">INV-19A7</td><td>前端评审</td><td>5 / 5</td><td>2026-12-14 18:00</td><td><span class="badge">已用完</span></td><td class="num"><button class="btn sm ghost">复制</button></td></tr>
+        <tr><td class="mono">INV-77Q0</td><td>开黑房间</td><td>0 / 50</td><td>2026-12-10 00:00</td><td><span class="badge err">已过期</span></td><td class="num"><button class="btn sm">续期</button></td></tr>
+      </tbody></table>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card pad"><div class="card-title"><h3>实时服务日志</h3><span class="badge ok">LIVE</span></div><div class="code">[21:14:01] <span class="ok">INFO</span> session joined user=Fan Wei channel=1<br>[21:14:09] INFO token refreshed subject=admin<br>[21:15:22] <span class="warn">WARN</span> rate-limit hit ip=203.0.113.8<br>[21:16:03] <span class="err">ERROR</span> query timeout host=127.0.0.1:10011</div></div>
+      <div class="card pad"><div class="card-title"><h3>备份与更新</h3><button class="btn sm">立即备份</button></div><div class="list"><div class="list-row"><div><b>自动备份</b><small>每日 02:00 · 保留最近 14 份</small></div><span class="switch on"></span></div><div class="list-row"><div><b>当前版本</b><small>v4.2.0 · 数据库 schema 18</small></div><span class="badge ok">最新</span></div><div class="list-row"><div><b>更新通道</b><small>稳定版 · 更新前自动备份</small></div><button class="btn sm">切换</button></div></div>
+    </div>
+  </div>
+</main></div></div></div>
+
+<!-- ===== 皮肤音效 ===== -->
+<div class="view" id="view-admin-content"><div class="screen"><div class="admin">
+  <aside class="admin-side" data-active="content"></aside>
+  <main class="admin-main"><header class="admin-top"><div class="tabs"><button class="active">皮肤库</button><button>音效包</button><button>自定义资源</button></div><button class="btn primary sm">上传皮肤</button></header>
+  <div class="admin-content">
+    <div class="skin-grid">
+      <div class="card"><div class="skin-preview"><div class="mock-side"></div><i class="mock-line w1"></i><i class="mock-line w2"></i><div class="mock-block"></div></div><div class="skin-body"><div class="row"><div><b>WebSpeak Light</b><small>官方亮色 · v4.2</small></div><span class="badge ok">启用中</span></div><div style="display:flex;gap:7px;margin-top:12px"><button class="btn sm block">预览</button><button class="btn sm block">配置</button></div></div></div>
+      <div class="card"><div class="skin-preview" style="background:#101719"><div class="mock-side" style="background:#172024;border-color:#263034"></div><div class="mock-block" style="background:rgba(98,212,199,.18)"></div><i class="mock-line" style="background:#2a3539"></i><i class="mock-line w1" style="background:#2a3539"></i><i class="mock-line w2" style="background:#2a3539"></i></div><div class="skin-body"><div class="row"><div><b>WebSpeak Dark</b><small>官方暗色 · v4.2</small></div><button class="btn sm primary">启用</button></div></div></div>
+      <div class="card"><div class="skin-preview" style="background:linear-gradient(145deg,#f4f1ff,#eef8ff)"><div class="mock-side" style="background:rgba(255,255,255,.7)"></div><div class="mock-block" style="background:#ded8ff"></div><i class="mock-line w1"></i><i class="mock-line w2"></i></div><div class="skin-body"><div class="row"><div><b>Quiet Violet</b><small>社区皮肤 · 12.4k 次使用</small></div><button class="btn sm">安装</button></div></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card pad"><div class="card-title"><h3>音效包</h3><button class="btn sm">上传音效包</button></div><table class="table"><thead><tr><th>名称</th><th>事件</th><th>大小</th><th>状态</th></tr></thead><tbody>
+        <tr><td>Classic</td><td>加入 / 离开 / 消息</td><td>184 KB</td><td><span class="badge ok">默认</span></td></tr>
+        <tr><td>Soft Glass</td><td>加入 / 静音 / 错误</td><td>620 KB</td><td><button class="btn sm">启用</button></td></tr>
+        <tr><td>Minimal Click</td><td>全量事件</td><td>96 KB</td><td><button class="btn sm">启用</button></td></tr>
+      </tbody></table></div>
+      <div class="card pad"><div class="card-title"><h3>资源策略</h3></div><div class="switch-row"><div><b>允许第三方字体</b><small>仅允许内置镜像字体，禁止远程追踪资源。</small></div><span class="switch on"></span></div><div class="switch-row"><div><b>皮肤 Wasm 插件</b><small>在隔离沙箱中执行，禁止直接访问网络。</small></div><span class="switch on"></span></div><div class="switch-row"><div><b>管理员提示音自定义</b><small>管理事件可覆盖普通成员音效。</small></div><span class="switch"></span></div></div>
+    </div>
+  </div>
+</main></div></div></div>
+
+<!-- ===== 插件商店 ===== -->
+<div class="view" id="view-admin-plugins"><div class="screen"><div class="admin">
+  <aside class="admin-side" data-active="plugins"></aside>
+  <main class="admin-main"><header class="admin-top"><div class="tabs"><button class="active">已安装</button><button>商店</button><button>权限策略</button><button>开发工具</button></div><button class="btn primary sm">安装插件包</button></header>
+  <div class="admin-content">
+    <div class="grid g3">
+      <div class="card plugin-card"><div class="plugin-head"><div class="plugin-icon">NP</div><div><b>Now Playing</b><small>v1.8.2 · 官方</small></div><div class="actions"><span class="switch on"></span></div></div><div class="perm-chips"><span class="perm">界面插槽</span><span class="perm">频道状态</span><span class="perm">本地存储</span></div><div class="plugin-foot"><span>已授权 3 组权限</span><button class="btn sm">配置</button></div></div>
+      <div class="card plugin-card"><div class="plugin-head"><div class="plugin-icon" style="background:var(--amber-soft);color:var(--amber)">AU</div><div><b>Audio Stats</b><small>v0.9.1 · 社区</small></div><div class="actions"><span class="switch on"></span></div></div><div class="perm-chips"><span class="perm">语音诊断</span><span class="perm">音频指标</span></div><div class="plugin-foot"><span>Wasm 沙箱 · 无网络</span><button class="btn sm">详情</button></div></div>
+      <div class="card plugin-card"><div class="plugin-head"><div class="plugin-icon" style="background:var(--blue-soft);color:var(--blue)">MO</div><div><b>Moderation</b><small>v2.1.0 · 管理工具</small></div><div class="actions"><span class="switch"></span></div></div><div class="perm-chips"><span class="perm">成员管理</span><span class="perm">服务器操作</span><span class="perm">审计日志</span></div><div class="plugin-foot"><span class="badge warn">权限待复核</span><button class="btn sm primary">审批</button></div></div>
+    </div>
+    <div class="card pad" style="margin-top:16px"><div class="card-title"><div><h3>插件配置</h3><p>Now Playing · 仅当前实例生效</p></div><button class="btn primary sm">保存</button></div><div class="grid g2">
+      <label class="field"><span class="field-label">显示位置</span><select class="select"><option>频道头部</option><option>成员侧栏</option><option>浮动面板</option></select></label>
+      <label class="field"><span class="field-label">刷新频率</span><select class="select"><option>5 秒</option><option>15 秒</option><option>30 秒</option></select></label>
+      <div class="switch-row"><div><b>允许写入本地 KV</b><small>最多 64 个键、单值 4 KiB、总量 16 KiB。</small></div><span class="switch on"></span></div>
+      <div class="switch-row"><div><b>展示封面与进度</b><small>使用宿主声明式组件渲染，不注入任意 HTML。</small></div><span class="switch on"></span></div>
+    </div></div>
+  </div>
+</main></div></div></div>
+
+<!-- ===== TeamSpeak ===== -->
+<div class="view" id="view-admin-ts"><div class="screen"><div class="admin">
+  <aside class="admin-side" data-active="ts"></aside>
+  <main class="admin-main"><header class="admin-top"><div><b>TeamSpeak 服务管理</b><span class="badge ok" style="margin-left:10px">Query 已连接</span></div><div><button class="btn">重启实例</button><button class="btn primary">保存连接</button></div></header>
+  <div class="admin-content"><div class="grid g2">
+    <div class="card pad"><div class="card-title"><h3>ServerQuery 连接</h3></div><div class="grid" style="gap:13px"><div class="grid g2"><label class="field"><span class="field-label">主机</span><input class="input mono" value="127.0.0.1"></label><label class="field"><span class="field-label">端口</span><input class="input mono" value="10011"></label></div><div class="grid g2"><label class="field"><span class="field-label">用户名</span><input class="input" value="serveradmin"></label><label class="field"><span class="field-label">密码</span><input class="input" type="password" value="********"></label></div><label class="field"><span class="field-label">虚拟服务器 ID</span><input class="input mono" value="1"></label><div class="notice ok">最近心跳 2 秒前，在线 128 人。</div></div></div>
+    <div class="card pad"><div class="card-title"><h3>同步策略</h3></div><div class="switch-row"><div><b>频道树实时同步</b><small>订阅频道创建、删除、移动与权限变更事件。</small></div><span class="switch on"></span></div><div class="switch-row"><div><b>成员昵称同步</b><small>以 TeamSpeak 昵称作为权威显示名称。</small></div><span class="switch on"></span></div><div class="switch-row"><div><b>权限映射缓存</b><small>减少 Query 调用，权限变更后主动失效。</small></div><span class="switch on"></span></div><div class="switch-row"><div><b>允许 Web 端管理操作</b><small>踢人、封禁、移动频道等需独立权限。</small></div><span class="switch"></span></div></div>
+    <div class="card" style="grid-column:1/-1"><div class="card pad" style="padding-bottom:8px"><div class="card-title"><h3>频道概览</h3><button class="btn sm">刷新</button></div></div><table class="table"><thead><tr><th>频道</th><th>在线</th><th>编码质量</th><th>权限</th><th class="num">操作</th></tr></thead><tbody><tr><td>综合交流</td><td>8 / 40</td><td>Opus Music · 48kHz</td><td>访客可加入</td><td class="num"><button class="btn sm">编辑</button><button class="btn sm">移动</button></td></tr><tr><td>前端评审</td><td>4 / 12</td><td>Opus Voice</td><td>密码保护</td><td class="num"><button class="btn sm">编辑</button><button class="btn sm">移动</button></td></tr><tr><td>开黑房间</td><td>16 / 30</td><td>Opus Music</td><td>成员可发言</td><td class="num"><button class="btn sm">编辑</button><button class="btn sm danger">封禁</button></td></tr></tbody></table></div>
+  </div></div>
+</main></div></div></div>
+<!-- ===== 插件与授权 ===== -->
+<div class="view" id="view-extensions">
+  <div class="screen pad">
+    <div class="screen-head"><div><h1 class="h1">插件、皮肤与权限</h1><p class="sub">所有扩展按能力分组授权；版本升级时明确展示新增、移除和未变化权限。</p></div><div style="display:flex;gap:8px"><button class="btn">打开插件目录</button><button class="btn primary">创建皮肤扩展</button></div></div>
+    <div class="ext-grid">
+      <div class="floating-plugin">
+        <div class="fp-head"><div class="avatar sm" style="background:var(--accent-soft);color:var(--accent)">NP</div><b>Now Playing</b><span class="badge ok" style="margin-left:auto">运行中</span><button class="icon-btn sm">×</button></div>
+        <div class="fp-body">
+          <div class="server-tile"><div class="plugin-icon">♫</div><div><b>Night Drive</b><small>Synthwave Radio · 82.4k listeners</small></div><div class="status"><span class="badge ok">LIVE</span><div class="tiny">128 kbps</div></div></div>
+          <div class="card pad" style="box-shadow:none"><div class="card-title" style="margin-bottom:9px"><h3>播放队列</h3><span class="tiny">3 首</span></div><div class="list-row"><div><b>01 · Midnight Circuit</b><small>Neon Fields</small></div><span>03:42</span></div><div class="list-row"><div><b>02 · Static Bloom</b><small>Vela</small></div><span>04:18</span></div><div class="list-row"><div><b>03 · After Rain</b><small>Kairo</small></div><span>02:57</span></div></div>
+          <div style="display:flex;gap:8px;margin-top:auto"><button class="btn block">上一首</button><button class="btn primary block">暂停</button><button class="btn block">下一首</button></div>
+        </div>
+      </div>
+
+      <div class="modal consent" style="box-shadow:none;border-color:var(--border)">
+        <div class="modal-head" style="padding:0 0 8px"><div><h3>插件权限确认</h3><p>Now Playing v1.9.0 请求以下能力。授权与皮肤、插件版本摘要绑定。</p></div></div>
+        <div class="perm-group"><h4>◈ 界面扩展 <span class="badge">2 项</span></h4><div class="perm-item"><span class="checkbox on">✓</span><div><b>注册频道头部插槽</b><br><span class="hint">在频道标题下方显示播放状态。</span></div></div><div class="perm-item"><span class="checkbox on">✓</span><div><b>显示浮动面板</b><br><span class="hint">允许用户打开播放控制界面。</span></div></div></div>
+        <div class="perm-group"><h4>▤ 会话与社区 <span class="badge">1 项</span></h4><div class="perm-item"><span class="checkbox on">✓</span><div><b>读取当前频道与成员摘要</b><br><span class="hint">不包含成员 IP、唯一标识或私聊内容。</span></div></div></div>
+        <div class="perm-group" style="border-color:var(--accent-line);background:var(--accent-soft)"><h4>▦ 本地存储 <span class="badge info">本版新增</span></h4><div class="perm-item"><span class="checkbox on">✓</span><div><b>保存播放偏好与最近队列</b><br><span class="hint">独立 KV 命名空间，最多 16 KiB；不暴露原始 localStorage。</span></div></div></div>
+        <div class="diff"><div class="add">＋ 新增权限：plugin.storage.local（本地键值存储）</div><div class="remove">－ 移除权限：network.fetch（远程封面改由宿主代理）</div><div class="tiny">其余 4 项权限保持不变。</div></div>
+        <div style="display:flex;justify-content:flex-end;gap:9px;margin-top:16px"><button class="btn">仅允许本版本</button><button class="btn primary">确认授权</button></div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card pad"><div class="card-title"><div><h3>皮肤编辑器</h3><p>实时预览 token、自定义 CSS 与 Wasm 扩展入口。</p></div><div class="tabs"><button class="active">颜色</button><button>CSS</button><button>Wasm</button><button>清单</button></div></div>
+        <div class="grid g2">
+          <label class="field"><span class="field-label">主色</span><input class="input mono" value="#0C766E"></label>
+          <label class="field"><span class="field-label">页面底色</span><input class="input mono" value="#F5F7F8"></label>
+          <label class="field"><span class="field-label">圆角</span><input class="input mono" value="14px"></label>
+          <label class="field"><span class="field-label">密度</span><select class="select"><option>舒适</option><option>紧凑</option></select></label>
+        </div>
+        <div class="code" style="margin-top:13px">[skin]
+id = "community.quiet-violet"
+name = "Quiet Violet"
+version = "1.4.0"
+engine = "webspell-skin/v4"
+
+[capabilities]
+declarative_ui = true
+wasm_sandbox = true
+storage_kv = true</div>
+      </div>
+      <div class="card pad"><div class="card-title"><div><h3>运行时隔离</h3><span class="badge ok">Wasm 解释器就绪</span></div></div><div class="list">
+        <div class="list-row"><div><b>网络访问</b><small>默认禁止，不提供 fetch / WebSocket 导入。</small></div><span class="badge err">拒绝</span></div>
+        <div class="list-row"><div><b>宿主状态</b><small>仅通过声明式组件和受限事件通信。</small></div><span class="badge info">受控</span></div>
+        <div class="list-row"><div><b>存储提交</b><small>任务成功后原子提交脏键，失败整批回滚。</small></div><span class="badge ok">KV v1</span></div>
+        <div class="list-row"><div><b>UI 保留前缀</b><small>ui-state: 不进入 Wasm 快照或变更接口。</small></div><span class="badge">隔离</span></div>
+      </div><div class="notice" style="margin-top:13px">权限摘要会绑定 skin/plugin 版本、入口文件、样式、资源与文件哈希；更新后需要重新确认。</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 移动端 ===== -->
+<div class="view" id="view-mobile">
+  <div class="screen pad">
+    <div class="screen-head"><div><h1 class="h1">移动端与窄屏</h1><p class="sub">连接表单优先，语音操作集中在底部；后台表格降级为卡片，避免横向挤压。</p></div><div class="seg"><button class="active">390 × 844</button><button>1024</button></div></div>
+    <div class="device-row">
+      <div class="phone">
+        <div class="p-status"><span>21:18</span><span>● ● ●</span></div>
+        <div class="p-head"><div class="avatar sm">W</div><b>连接 WebSpeak</b><button class="icon-btn sm" style="margin-left:auto">☾</button></div>
+        <div class="p-content">
+          <div class="p-card"><h3 style="margin:0 0 12px;font-size:20px;letter-spacing:-.03em">进入语音频道</h3><div class="grid" style="gap:10px"><input class="input" value="voice.example.com"><div class="grid g2"><input class="input mono" value="9987"><input class="input" value="Fan Wei"></div><button class="btn primary block">连接</button></div></div>
+          <div class="p-card"><div class="list-row"><div><b>WebSpeak Lab</b><small>8 人在线 · 42ms</small></div><span class="badge ok">收藏</span></div><div class="list-row"><div><b>科研摸鱼</b><small>3 人在线</small></div><span class="badge">频道</span></div></div>
+          <div class="notice">锁屏后将尝试保持语音会话，系统限制可能导致后台重连。</div>
+        </div>
+        <div class="p-nav"><button class="active">◉<span>连接</span></button><button>▤<span>消息</span></button><button>♙<span>成员</span></button><button>⚙<span>设置</span></button></div>
+      </div>
+
+      <div class="phone">
+        <div class="p-status"><span>21:18</span><span>● ● ●</span></div>
+        <div class="p-head"><button class="icon-btn sm">‹</button><div><b>综合交流</b><div class="tiny">8 人 · 稳定</div></div><button class="icon-btn sm" style="margin-left:auto">⋯</button></div>
+        <div class="p-content">
+          <div class="p-card" style="padding:13px"><div class="voice-user speaking" style="padding-left:0"><div class="avatar sm">范</div><b>Fan Wei</b><span class="state" style="margin-left:auto;color:var(--green)">🎙</span></div><div class="voice-user" style="padding-left:0"><div class="avatar sm gray">L</div><b>Lin</b><span class="state" style="margin-left:auto">🔇</span></div></div>
+          <div class="msg" style="grid-template-columns:30px 1fr;margin-bottom:13px"><div class="avatar sm">L</div><div><b style="font-size:11.5px">Lin</b><p style="font-size:12px">移动端频道切换放在底部更顺手。</p></div></div>
+          <div class="msg" style="grid-template-columns:30px 1fr"><div class="avatar sm">范</div><div><b style="font-size:11.5px">Fan Wei</b><p style="font-size:12px">同意，音频 Dock 保持常驻。</p></div></div>
+          <div class="composer-box" style="margin-top:auto"><input placeholder="消息"><button class="btn primary sm">发</button></div>
+        </div>
+        <div style="display:flex;gap:8px;padding:0 13px 12px"><button class="round-btn on">🎙</button><button class="round-btn">🔊</button><button class="round-btn">✦</button><button class="round-btn danger" style="margin-left:auto" title="断开">✕</button></div>
+      </div>
+
+      <div class="phone">
+        <div class="p-status"><span>21:18</span><span>● ● ●</span></div>
+        <div class="p-head"><b>管理总览</b><button class="icon-btn sm" style="margin-left:auto">☰</button></div>
+        <div class="p-content">
+          <div class="grid g2" style="gap:10px"><div class="p-card" style="margin:0"><div class="tiny">会话</div><b style="font-size:23px">128</b></div><div class="p-card" style="margin:0"><div class="tiny">延迟</div><b style="font-size:23px">38ms</b></div></div>
+          <div class="p-card"><div class="card-title"><h3>邀请码</h3><button class="btn sm primary">新建</button></div><div class="list-row"><div><b>INV-82F2</b><small>12/20 · 有效</small></div><span class="badge ok">正常</span></div><div class="list-row"><div><b>INV-19A7</b><small>已用完</small></div><span class="badge">结束</span></div></div>
+          <div class="p-card"><b>服务状态</b><div class="list-row"><small>Web 网关</small><span class="badge ok">正常</span></div><div class="list-row"><small>Query</small><span class="badge ok">连接</span></div></div>
+        </div>
+        <div class="p-nav"><button class="active">▦<span>概览</span></button><button>▤<span>运营</span></button><button>◈<span>扩展</span></button><button>⚙<span>设置</span></button></div>
+      </div>
+    </div>
+  </div>
+</div>
+    </section>
+  </main>
+</div>
+<div class="dock-hotzone" id="dockHotzone" title="界面导航"></div>
+<div class="preview-dock" id="previewDock">
+  <button class="dock-fab" id="dockFab">▦ 界面</button>
+  <div class="dock-card">
+    <div class="dock-head"><b>界面索引</b><button id="dockClose" aria-label="收起">×</button></div>
+    <div class="dock-grid" id="dockGrid"></div>
+    <div class="dock-foot">
+      <span class="tiny">高保真示例数据</span>
+      <div class="seg theme-switch"><button class="active" data-theme="light">亮色</button><button data-theme="dark">暗色</button></div>
+    </div>
+  </div>
+</div>
+<script>
+const titles={system:"设计系统",connect:"连接首页", "connect-dialogs":"连接弹窗",workspace:"语音工作台",diagnostics:"诊断控制台","admin-login":"管理登录","admin-overview":"管理总览","admin-server":"实例设置","admin-operations":"运营与日志","admin-content":"皮肤与音效","admin-plugins":"插件商店","admin-ts":"TeamSpeak 管理",extensions:"插件系统",mobile:"移动端"};
+function showView(name){
+  const target=document.querySelector(`.side [data-view="${name}"]`);
+  if(target) target.click();
+}
+document.querySelectorAll(".side [data-view]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll(".nav-item").forEach(x=>x.classList.remove("active")); btn.classList.add("active");
+  document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
+  document.getElementById("view-"+btn.dataset.view).classList.add("active");
+  document.getElementById("viewTitle").textContent=titles[btn.dataset.view];
+  document.body.classList.toggle("immersive",btn.dataset.view==="connect");
+}));
+document.querySelectorAll(".theme-switch button").forEach(btn=>btn.addEventListener("click",()=>{
+  const theme=btn.dataset.theme;
+  document.documentElement.dataset.theme=theme;
+  document.querySelectorAll(".theme-switch").forEach(group=>group.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.theme===theme)));
+}));
+document.addEventListener("click",e=>{
+  const goto=e.target.closest("[data-goto]");
+  if(goto) showView(goto.dataset.goto);
+});
+document.addEventListener("click",e=>{
+  const tab=e.target.closest(".tabs button"); if(tab){tab.parentElement.querySelectorAll("button").forEach(x=>x.classList.remove("active"));tab.classList.add("active")}
+  const sw=e.target.closest(".switch"); if(sw)sw.classList.toggle("on");
+  const cb=e.target.closest(".checkbox"); if(cb){cb.classList.toggle("on");cb.textContent=cb.classList.contains("on")?"✓":""}
+});
+const adminGroups=[
+  {title:"控制面",items:[["overview","总览","▦"],["server","实例设置","⚙"],["operations","运营与日志","▤"]]},
+  {title:"资源与扩展",items:[["content","皮肤 / 音效","◐"],["plugins","插件商店","◈"],["ts","TeamSpeak","♙"]]}
+];
+document.querySelectorAll(".admin-side").forEach(side=>{
+  const active=side.dataset.active;
+  side.innerHTML=`<div class="brand" style="padding:0 8px 16px"><div class="logo">WS</div><div><b>WebSpeak</b><small>管理控制台</small></div></div><nav class="admin-nav">`+
+    adminGroups.map(g=>`<div class="group">${g.title}</div>`+g.items.map(([id,label,icon])=>`<button class="nav-item ${id===active?"active":""}" data-view="admin-${id}"><span>${icon}</span><span>${label}</span></button>`).join("")).join("")+
+    `</nav><div style="margin-top:auto" class="notice"><span class="dot" style="color:var(--green)"></span><span>服务运行正常<br><small>v4.2.0 · 128 sessions</small></span></div>`;
+  side.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>document.querySelector(`.side [data-view="${btn.dataset.view}"]`)?.click()));
+});
+const params=new URLSearchParams(location.search);
+const initialView=params.get("view")||location.hash.replace("#","")||"connect";
+if(initialView && titles[initialView]) document.querySelector(`.side [data-view="${initialView}"]`)?.click();
+if(params.get("theme")==="dark") document.querySelector('#themeSeg [data-theme="dark"]').click();
+
+/* 浮动界面索引：原型导航不占用真实页面布局 */
+const dock=document.getElementById("previewDock");
+const dockGrid=document.getElementById("dockGrid");
+const dockLabels={
+  system:"设计系统",connect:"连接首页","connect-dialogs":"连接弹窗",workspace:"语音工作台",diagnostics:"诊断控制台",
+  "admin-login":"管理登录","admin-overview":"管理总览","admin-server":"实例设置","admin-operations":"运营日志",
+  "admin-content":"皮肤音效","admin-plugins":"插件商店","admin-ts":"TeamSpeak",extensions:"插件授权",mobile:"移动端"
+};
+Object.entries(dockLabels).forEach(([id,label])=>{
+  const b=document.createElement("button");
+  b.dataset.dockView=id;b.textContent=label;
+  b.addEventListener("click",()=>{showView(id);dock.classList.remove("open");});
+  dockGrid.appendChild(b);
+});
+function syncDockActive(name){dockGrid.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.dockView===name));}
+document.querySelectorAll(".side [data-view]").forEach(btn=>btn.addEventListener("click",()=>syncDockActive(btn.dataset.view)));
+document.getElementById("dockFab").addEventListener("click",()=>dock.classList.add("open"));
+document.getElementById("dockClose").addEventListener("click",()=>dock.classList.remove("open"));
+let dockIdleTimer;
+function wakeDock(){
+  dock.classList.remove("is-idle");
+  clearTimeout(dockIdleTimer);
+  dockIdleTimer=setTimeout(()=>{if(!dock.classList.contains("open")) dock.classList.add("is-idle");},2200);
+}
+document.getElementById("dockHotzone").addEventListener("click",()=>{wakeDock();dock.classList.add("open");});
+document.addEventListener("mousemove",e=>{if(e.clientX<150 && window.innerHeight-e.clientY<130) wakeDock();});
+document.addEventListener("keydown",e=>{if(e.altKey && e.key.toLowerCase()==="p"){wakeDock();dock.classList.toggle("open");}});
+dock.addEventListener("click",wakeDock);
+wakeDock();
+syncDockActive(params.get("view")||"connect");
+
+/* 连接弹窗：一次只模拟一个真实模态层 */
+const dialogView=document.getElementById("view-connect-dialogs");
+if(dialogView){
+  const screen=dialogView.querySelector(".screen");
+  const head=screen.querySelector(".screen-head");
+  const stage=screen.querySelector(".grid.g3");
+  screen.classList.add("dialog-lab");
+  head.classList.add("dialog-toolbar");
+  const tabs=document.createElement("div");tabs.className="tabs";
+  const cases=[...stage.children];
+  const labels=["服务器密码","身份导入","访问授权"];
+  cases.forEach((node,i)=>{
+    node.classList.toggle("active",i===0);
+    const b=document.createElement("button");b.textContent=labels[i]||`弹窗 ${i+1}`;b.classList.toggle("active",i===0);
+    b.addEventListener("click",()=>{
+      tabs.querySelectorAll("button").forEach(x=>x.classList.remove("active"));b.classList.add("active");
+      cases.forEach(x=>x.classList.remove("active"));node.classList.add("active");
+    });
+    tabs.appendChild(b);
+  });
+  head.appendChild(tabs);
+  stage.classList.add("dialog-stage");
+}
+
+/* 移动端：单设备实机模拟，可切换三个关键屏幕 */
+const mobileView=document.getElementById("view-mobile");
+if(mobileView){
+  const screen=mobileView.querySelector(".screen");
+  const head=screen.querySelector(".screen-head");
+  const row=screen.querySelector(".device-row");
+  const phones=[...row.querySelectorAll(".phone")];
+  screen.classList.add("mobile-lab");
+  head.classList.add("mobile-toolbar");
+  head.querySelector(".seg")?.remove();
+  const tabs=document.createElement("div");tabs.className="tabs";
+  ["连接页","通话页","管理页"].forEach((label,i)=>{
+    const b=document.createElement("button");b.textContent=label;b.classList.toggle("active",i===0);
+    b.addEventListener("click",()=>{
+      tabs.querySelectorAll("button").forEach(x=>x.classList.remove("active"));b.classList.add("active");
+      phones.forEach((p,j)=>p.classList.toggle("active",i===j));
+      scalePhones();
+    });
+    tabs.appendChild(b);
+  });
+  head.appendChild(tabs);
+  const stage=document.createElement("div");stage.className="device-stage";
+  row.parentNode.insertBefore(stage,row);stage.appendChild(row);
+  phones[0]?.classList.add("active");
+  function scalePhones(){
+    const scale=Math.min(1,(window.innerHeight-142)/844,(window.innerWidth-32)/410);
+    phones.forEach(p=>{p.style.zoom=String(Math.max(.55,scale));});
+  }
+  window.addEventListener("resize",scalePhones);scalePhones();
+}
+
+/* 工作台音频设置弹层 */
+const audioOverlay=document.getElementById("audioOverlay");
+if(audioOverlay){
+  document.addEventListener("click",e=>{
+    if(e.target.closest("[data-open-audio]")) audioOverlay.classList.add("open");
+    if(e.target.closest("[data-close-audio]") || e.target===audioOverlay) audioOverlay.classList.remove("open");
+  });
+  document.addEventListener("keydown",e=>{if(e.key==="Escape") audioOverlay.classList.remove("open");});
+}
+</script>
+</body>
+</html>

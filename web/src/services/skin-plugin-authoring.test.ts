@@ -136,7 +136,7 @@ test("component editor rejects unsafe markup and invalid permission/action combi
     id: "unsafe", name: "Unsafe", page: "voice", accessibleName: "Unsafe",
     permissions: [], actions: { disconnect: { type: "voice.disconnect", args: {} } },
     root: { tag: "button", events: { click: "disconnect" } },
-  }), /requires voice.disconnect/i);
+  }), /requires one of: voice\.disconnect/i);
   assert.throws(() => removeSkinPluginNode(document(), "voice-panel", []), /root cannot be removed/i);
   assert.throws(() => moveSkinPluginNode(document(), "voice-panel", [1.5], -1), /no longer exists/i);
 });

@@ -11,7 +11,7 @@
       :actions="skinPluginActions"
     />
     <header class="demo-header" data-ws-part="demo.header">
-      <div class="demo-brand" data-ws-part="demo.brand"><span><Icon name="waveform" :size="21" /></span><div><strong>WebSpeak</strong><small>{{ copy.browserClient }}</small></div></div>
+      <div class="demo-brand" data-ws-part="demo.brand"><span><img v-if="activeSkinId.startsWith('builtin.')" class="demo-brand-image" src="/webspeak-icon.jpg" alt="" /><Icon v-else name="waveform" :size="21" /></span><div><strong>WebSpeak</strong><small>{{ copy.browserClient }}</small></div></div>
       <div class="demo-tools" data-ws-part="demo.header-tools"><span class="demo-badge" data-ws-part="demo.badge">{{ copy.demoBadge }}</span><SkinSwitcher v-model="activeSkinId" data-ws-part="demo.skin-switcher" :menu-label="copy.skinSelector" :options="skinOptions" @change="onSkinChange" /><LanguageSwitcher skin-icon v-model="language" data-ws-part="demo.language-switcher" :menu-label="copy.languageMenu" @change="persistLanguage" /><a href="/" data-ws-part="demo.home-link">{{ copy.back }}</a></div>
     </header>
 

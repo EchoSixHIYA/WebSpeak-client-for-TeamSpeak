@@ -9,6 +9,7 @@ import {
   validateSkinChromeAssets,
 } from "../shared/skin-chrome.js";
 import { listSkinPluginAssetPaths, parseSkinPluginJson, type SkinPluginDocument } from "../shared/skin-plugin.js";
+import { parseSkinThemeJson, SKIN_THEME_MAX_BYTES, SkinThemeTokenError } from "../shared/skin-theme-tokens.js";
 import {
   listSkinRuntimePluginFilePaths,
   parseSkinRuntimePluginJson,
@@ -66,6 +67,7 @@ type ParsedSkinManifest = Omit<SkinCatalogEntry, "installedAt" | "previewUrl" | 
   components?: string;
   plugins?: string;
   chrome?: string;
+  theme?: string;
   workspace?: SkinWorkspacePolicy;
   preview?: string;
 };
@@ -255,7 +257,7 @@ export function validateSkinArchive(bytes: Buffer, expectedId?: string): { manif
   }
   const runtimePluginPaths = runtimePlugins ? listSkinRuntimePluginFilePaths(runtimePlugins) : [];
   const runtimePluginPathSet = new Set(runtimePluginPaths.map((packagePath) => packagePath.toLowerCase()));
-  const manifestPathSet = ["manifest.json", manifest.entry, manifest.layout, manifest.content, manifest.components, manifest.plugins, manifest.chrome, manifest.preview]
+  const manifestPathSet = ["manifest.json", manifest.entry, manifest.layout, manifest.content, manifest.components, manifest.plugins, manifest.chrome, manifest.theme, manifest.preview]
     .filter((packagePath): packagePath is string => Boolean(packagePath)).map((packagePath) => packagePath.toLowerCase());
   if (runtimePluginPaths.some((packagePath) => manifestPathSet.includes(packagePath))) {
     throw new SkinRegistryError("Plugin files cannot reuse skin manifest, CSS, content, component, or preview paths.", "SKIN_RUNTIME_PLUGIN_FILE_DUPLICATE");
@@ -283,7 +285,7 @@ export function validateSkinArchive(bytes: Buffer, expectedId?: string): { manif
   let previewBytes: Buffer | undefined;
   let previewMime: string | undefined;
   for (const [packagePath, data] of fileBytes) {
-    if (["manifest.json", manifest.entry, manifest.layout, manifest.content, manifest.components, manifest.plugins, manifest.chrome, manifest.preview].includes(packagePath)
+    if (["manifest.json", manifest.entry, manifest.layout, manifest.content, manifest.components, manifest.plugins, manifest.chrome, manifest.theme, manifest.preview].includes(packagePath)
       || runtimePluginPathSet.has(packagePath.toLowerCase())) continue;
     const mimeType = imageMime(packagePath) ?? (packagePath.toLowerCase().endsWith(".woff2") ? "font/woff2" : null);
     if (!mimeType) throw new SkinRegistryError(`Unsupported package file: ${packagePath}`, "SKIN_FILE_UNSUPPORTED");
@@ -312,6 +314,20 @@ export function validateSkinArchive(bytes: Buffer, expectedId?: string): { manif
         ? error
         : new SkinChromeError(error instanceof Error ? error.message : "Invalid chrome.json.", "SKIN_CHROME_INVALID");
       throw new SkinRegistryError(chromeError.message, chromeError.code);
+    }
+  }
+  if (manifest.theme) {
+    const themeBytes = fileBytes.get(manifest.theme);
+    if (!themeBytes || !themeBytes.byteLength || themeBytes.byteLength > SKIN_THEME_MAX_BYTES) {
+      throw new SkinRegistryError("theme.json is missing or exceeds 16 KiB.", "SKIN_THEME_SIZE");
+    }
+    try {
+      parseSkinThemeJson(decodeUtf8(themeBytes, "theme.json is not valid UTF-8."));
+    } catch (error) {
+      const themeError = error instanceof SkinThemeTokenError
+        ? error
+        : new SkinThemeTokenError(error instanceof Error ? error.message : "Invalid theme.json.");
+      throw new SkinRegistryError(themeError.message, themeError.code);
     }
   }
   for (const plugin of runtimePlugins?.plugins ?? []) {
@@ -502,7 +518,7 @@ function parseManifest(bytes: Buffer): ParsedSkinManifest {
   if (schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3 && schemaVersion !== 4) throw new SkinRegistryError("The skin schema version or ID is unsupported.", "SKIN_SCHEMA_VERSION");
   if (schemaVersion >= 2) {
     const fields = new Set(["schemaVersion", "packageType", "id", "name", "version", "author", "license", "description", "entry", "layout", "permissions", "content", "minAppVersion", "preview"]);
-    if (schemaVersion >= 3) { fields.delete("permissions"); fields.add("components"); fields.add("workspace"); fields.add("chrome"); }
+    if (schemaVersion >= 3) { fields.delete("permissions"); fields.add("components"); fields.add("workspace"); fields.add("chrome"); fields.add("theme"); }
     if (schemaVersion === 4) fields.add("plugins");
     const unknown = Object.keys(value).find((key) => !fields.has(key));
     if (unknown) throw new SkinRegistryError(`Version 2 skin manifest contains an unsupported field: ${unknown}.`, "SKIN_MANIFEST_INVALID");
@@ -522,8 +538,8 @@ function parseManifest(bytes: Buffer): ParsedSkinManifest {
   }
   if (schemaVersion === 3 && value.packageType !== "open-skin") throw new SkinRegistryError("Version 3 skin packages must declare the open-skin type.", "SKIN_MANIFEST_INVALID");
   if (schemaVersion === 4 && value.packageType !== "open-skin") throw new SkinRegistryError("Version 4 skin packages must declare the open-skin type.", "SKIN_MANIFEST_INVALID");
-  if (schemaVersion === 1 && (value.layout !== undefined || value.packageType !== undefined || value.permissions !== undefined || value.components !== undefined || value.plugins !== undefined || value.chrome !== undefined)) {
-    throw new SkinRegistryError("Version 1 skin packages cannot declare layout, chrome or plugin fields.", "SKIN_SCHEMA_VERSION");
+  if (schemaVersion === 1 && (value.layout !== undefined || value.packageType !== undefined || value.permissions !== undefined || value.components !== undefined || value.plugins !== undefined || value.chrome !== undefined || value.theme !== undefined)) {
+    throw new SkinRegistryError("Version 1 skin packages cannot declare layout, chrome, theme or plugin fields.", "SKIN_SCHEMA_VERSION");
   }
   const version = read("version", 32);
   const minAppVersion = read("minAppVersion", 32);
@@ -535,13 +551,14 @@ function parseManifest(bytes: Buffer): ParsedSkinManifest {
   const components = schemaVersion >= 3 && value.components != null ? read("components", 120) : undefined;
   const plugins = schemaVersion === 4 ? read("plugins", 120) : undefined;
   const chrome = schemaVersion >= 3 && value.chrome != null ? read("chrome", 120) : undefined;
+  const theme = schemaVersion >= 3 && value.theme != null ? read("theme", 120) : undefined;
   const preview = readOptional("preview", 120);
-  for (const candidate of [entry, layout, content, components, plugins, chrome, preview].filter((item): item is string => Boolean(item))) if (!isSafePackagePath(candidate)) throw new SkinRegistryError("The manifest references an unsafe path.", "SKIN_PATH_INVALID");
-  if (!entry.toLowerCase().endsWith(".css") || (layout && !layout.toLowerCase().endsWith(".json")) || (content && !content.toLowerCase().endsWith(".json")) || (components && !components.toLowerCase().endsWith(".json")) || (plugins && !plugins.toLowerCase().endsWith(".json")) || (chrome && !chrome.toLowerCase().endsWith(".json")) || (preview && !imageMime(preview))) throw new SkinRegistryError("The CSS entry, layout, content, chrome, plugin, or preview path is invalid.", "SKIN_MANIFEST_INVALID");
-  const declaredFiles = ["manifest.json", entry, ...(layout ? [layout] : []), ...(content ? [content] : []), ...(components ? [components] : []), ...(plugins ? [plugins] : []), ...(chrome ? [chrome] : []), ...(preview ? [preview] : [])].map((item) => item.toLowerCase());
+  for (const candidate of [entry, layout, content, components, plugins, chrome, theme, preview].filter((item): item is string => Boolean(item))) if (!isSafePackagePath(candidate)) throw new SkinRegistryError("The manifest references an unsafe path.", "SKIN_PATH_INVALID");
+  if (!entry.toLowerCase().endsWith(".css") || (layout && !layout.toLowerCase().endsWith(".json")) || (content && !content.toLowerCase().endsWith(".json")) || (components && !components.toLowerCase().endsWith(".json")) || (plugins && !plugins.toLowerCase().endsWith(".json")) || (chrome && !chrome.toLowerCase().endsWith(".json")) || (theme && !theme.toLowerCase().endsWith(".json")) || (preview && !imageMime(preview))) throw new SkinRegistryError("The CSS entry, layout, content, chrome, theme, plugin, or preview path is invalid.", "SKIN_MANIFEST_INVALID");
+  const declaredFiles = ["manifest.json", entry, ...(layout ? [layout] : []), ...(content ? [content] : []), ...(components ? [components] : []), ...(plugins ? [plugins] : []), ...(chrome ? [chrome] : []), ...(theme ? [theme] : []), ...(preview ? [preview] : [])].map((item) => item.toLowerCase());
   if (new Set(declaredFiles).size !== declaredFiles.length) throw new SkinRegistryError("Manifest files must use separate package paths.", "SKIN_MANIFEST_INVALID");
   const description = readOptional("description", 400);
-  return { schemaVersion, ...(workspace ? { workspace } : {}), ...(schemaVersion === 2 ? { packageType: "layout-skin" as const } : schemaVersion >= 3 ? { packageType: "open-skin" as const } : {}), id, name: read("name", 80), version, author: read("author", 80), license: read("license", 80), minAppVersion, entry, ...(layout ? { layout } : {}), ...(content ? { content } : {}), ...(components ? { components } : {}), ...(plugins ? { plugins } : {}), ...(chrome ? { chrome } : {}), ...(preview ? { preview } : {}), ...(description ? { description } : {}) };
+  return { schemaVersion, ...(workspace ? { workspace } : {}), ...(schemaVersion === 2 ? { packageType: "layout-skin" as const } : schemaVersion >= 3 ? { packageType: "open-skin" as const } : {}), id, name: read("name", 80), version, author: read("author", 80), license: read("license", 80), minAppVersion, entry, ...(layout ? { layout } : {}), ...(content ? { content } : {}), ...(components ? { components } : {}), ...(plugins ? { plugins } : {}), ...(chrome ? { chrome } : {}), ...(theme ? { theme } : {}), ...(preview ? { preview } : {}), ...(description ? { description } : {}) };
 }
 
 function singleRootPrefix(paths: string[]): string {

@@ -58,6 +58,53 @@ test("pinned plugin shortcuts survive hidden launchers, minimization and skin ra
   }
 });
 
+
+test("open skins mount stage tabs and content, preserving a plugin between author layouts", { skip: !CHROME && "google-chrome is not installed" }, async t => {
+  const example = await readFile(new URL("../../docs/examples/stage-surface.wskin", import.meta.url));
+  const { zipSync, strToU8 } = await import("fflate");
+  const optIn = zipSync({
+    "manifest.json": strToU8(JSON.stringify({schemaVersion:3,packageType:"open-skin",id:"test.css-stage",name:"CSS stage",version:"1.0.0",author:"Fixture",license:"MIT",entry:"skin.css",minAppVersion:"0.3.5",workspace:{apiVersion:1,stage:"tabs"}})),
+    "skin.css": strToU8('[data-ws-part="voice.stage"] { min-height: 300px; }'),
+  });
+  const apps = createHttpServer((_request, response) => {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end("<!doctype html><title>Separate stage plugin</title><style>html{color-scheme:light dark}body{font:15px system-ui;padding:20px}</style><h2>Shared notes</h2><textarea style='width:100%;height:180px'>Plugin draft</textarea>");
+  });
+  await new Promise(resolve => apps.listen(0,"127.0.0.1",resolve));
+  t.after(() => new Promise(resolve => apps.close(resolve)));
+  const reports = new Map();
+  const server = await createServer({root:webRoot,configFile:path.join(webRoot,"vite.config.ts"),logLevel:"silent",
+    plugins:[{
+      name:"skin-stage-fixture",enforce:"pre",
+      transform(code,id) {
+        if (!id.replaceAll("\\","/").endsWith("/src/views/WebClient.vue")) return;
+        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,screenShareStreams,screenShareViewingStreamId};");
+      },
+      configureServer(server) {
+        server.middlewares.use("/__skin_stage_package",(request,response)=>{
+          const id=new URL(request.url,"http://localhost").searchParams.get("id");
+          if(id!=="community.stage-surface"&&id!=="test.css-stage"){response.statusCode=404;response.end();return;}
+          response.setHeader("content-type","application/zip");response.end(id==="community.stage-surface"?example:Buffer.from(optIn));
+        });
+        server.middlewares.use("/__plugin_shortcut_result",(request,response)=>{
+          const id=new URL(request.url,"http://localhost").searchParams.get("id");
+          let body="";request.setEncoding("utf8");
+          request.on("data",chunk=>{body+=chunk;if(body.length>16384)request.destroy();});
+          request.on("end",()=>{try{const payload=JSON.parse(body);response.once("finish",()=>reports.get(id)?.(payload));response.end("ok");}catch{response.statusCode=400;response.end();}});
+        });
+      },
+    }],
+    server:{host:"127.0.0.1",port:0,strictPort:false,hmr:false,ws:false}
+  });
+  t.after(()=>server.close());await server.listen();
+  const appOrigin=encodeURIComponent(`http://127.0.0.1:${apps.address().port}`);
+  for(const [id,width,params] of [["home-wide",1440,"&layout=1"],["home-dark",1920,"&layout=1&dark=1"],["home-mobile",480,"&layout=1&dark=1"],["console-light",1280,"&expanded=1"],["console-dark-mobile",480,"&expanded=1&dark=1"],["1280",1280,""],["1024-dark",1024,"&dark=1"],["900",900,""],["480",480,""],["rail-light",1280,"&rail=1"],["rail-dark",1280,"&rail=1&dark=1"],["rail-mobile",480,"&rail=1&dark=1"]]){
+    const reported=new Promise(resolve=>reports.set(id,resolve));
+    const payload=await waitForPluginReport(t,`http://127.0.0.1:${server.httpServer.address().port}/test/fixtures/${params.includes("expanded=1")?"official-expanded":"skin-stage"}.html?appOrigin=${appOrigin}&report=${id}${params}`,width,reported);
+    reports.delete(id);assert.equal(payload.error,undefined,`${width}px: ${payload.error}`);assert.equal(payload.ok,true);
+  }
+});
+
 async function waitForPluginReport(t, url, width, reported) {
   const profile = await mkdtemp(path.join(tmpdir(), "webspeak-plugin-browser-"));
   t.after(async () => {

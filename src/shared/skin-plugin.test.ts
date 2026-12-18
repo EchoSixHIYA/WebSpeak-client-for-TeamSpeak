@@ -855,3 +855,58 @@ test("skin plugin enforces each component's node and nesting limits", () => {
   tooMany.components[0].root.children = Array.from({ length: 3 }, () => branch(5));
   errorCode(() => parseSkinPluginDocument(tooMany), "SKIN_PLUGIN_COMPLEXITY_LIMIT");
 });
+
+test("schema v3 skin actions can show a host toast and export diagnostics with explicit consent", () => {
+  const document = validDocument();
+  document.schemaVersion = 3;
+  document.components[0].permissions = ["ui.toast.show", "diagnostics.export", "member.volume.control"];
+  document.components[0].actions = {
+    notify: { type: "ui.showToast", args: { message: "Saved by skin" } },
+    "export-trace": { type: "diagnostics.exportTrace", args: {} },
+    "set-volume": { type: "member.setVolume", args: { memberId: "42", volume: 0.5 } },
+  };
+  document.components[0].root = {
+    tag: "div",
+    children: [
+      { tag: "button", attributes: { type: "button" }, events: { click: "notify" }, children: [{ text: "Notify" }] },
+      { tag: "button", attributes: { type: "button" }, events: { click: "export-trace" }, children: [{ text: "Export" }] },
+    ],
+  };
+
+  const parsed = parseSkinPluginDocument(document);
+  assert.equal(parsed.components[0].actions.notify.type, "ui.showToast");
+  assert.equal(parsed.components[0].actions["export-trace"].type, "diagnostics.exportTrace");
+  assert.equal(parsed.components[0].actions["set-volume"].type, "member.setVolume");
+
+  const missingToastPermission = structuredClone(document);
+  missingToastPermission.components[0].permissions = ["diagnostics.export"];
+  errorCode(() => parseSkinPluginDocument(missingToastPermission), "SKIN_PLUGIN_PERMISSION_MISSING");
+
+  const emptyMessage = structuredClone(document);
+  emptyMessage.components[0].actions.notify.args.message = "   ";
+  errorCode(() => parseSkinPluginDocument(emptyMessage), "SKIN_PLUGIN_ACTION_INVALID");
+});
+
+test("noise suppression has a narrow permission while legacy microphone approval stays compatible", () => {
+  const noiseOnly = validDocument();
+  noiseOnly.schemaVersion = 3;
+  noiseOnly.components[0].permissions = ["audio.noise.control"];
+  noiseOnly.components[0].actions = {
+    noise: { type: "audio.toggleNoiseSuppression", args: {} },
+  };
+  noiseOnly.components[0].root = {
+    tag: "button",
+    attributes: { type: "button" },
+    events: { click: "noise" },
+    children: [{ text: "Noise" }],
+  };
+  assert.equal(parseSkinPluginDocument(noiseOnly).components[0].actions.noise.type, "audio.toggleNoiseSuppression");
+
+  const legacyMicrophone = structuredClone(noiseOnly);
+  legacyMicrophone.components[0].permissions = ["audio.microphone.control"];
+  assert.equal(parseSkinPluginDocument(legacyMicrophone).components[0].actions.noise.type, "audio.toggleNoiseSuppression");
+
+  const denied = structuredClone(noiseOnly);
+  denied.components[0].permissions = [];
+  errorCode(() => parseSkinPluginDocument(denied), "SKIN_PLUGIN_PERMISSION_MISSING");
+});

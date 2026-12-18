@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PluginRegistry } from './registry.js';
 import { PluginProcess } from './process.js';
-import { parsePluginPackage, parsePluginJson, pluginPath, pluginFileBytes, type PluginPackage, type PluginAppContext } from '../shared/plugins.js';
+import { parsePluginPackage, parsePluginJson, pluginPath, pluginFileBytes, pluginIconDataUrl, parsePluginIconDataUrl, type PluginPackage, type PluginAppContext } from '../shared/plugins.js';
 import { createLogger } from '../logger.js';
 
 export const fixturePackage = (server?:string):PluginPackage => parsePluginPackage({manifest:{apiVersion:2,id:'test.application',name:'Application',version:'1.0.0',author:'Tests',license:'MIT',description:'Independent application fixture',scopes:['server','instance'],client:{entry:'client/index.html'},...(server?{server:{entry:'server/main.mjs'}}:{})},files:{'client/index.html':{encoding:'utf8',data:'<!doctype html><html><head></head><body><script type="module" src="./app.js"></script></body></html>'},'client/app.js':{encoding:'utf8',data:'document.body.dataset.ready="yes"'},...(server?{'server/main.mjs':{encoding:'utf8',data:server}}:{})}});
@@ -17,6 +17,19 @@ test('v2 accepts ordinary application assets and rejects the obsolete room proto
  assert.throws(()=>parsePluginPackage({...pack,manifest:{...pack.manifest,permissions:['room.read']}}),/PLUGIN_API_UNSUPPORTED/);
  const binary=parsePluginPackage({...pack,files:{...pack.files,'client/asset.bin':{encoding:'base64',data:'AAEC/w=='}}});assert.deepEqual([...pluginFileBytes(binary.files['client/asset.bin'])],[0,1,2,255]);
  assert.throws(()=>parsePluginPackage({...pack,files:{...pack.files,'client/asset.bin':{encoding:'base64',data:'!notbase64'}}}));
+});
+test('bundled PNG icons are optional, bounded, static and survive registry reload and replacement',async t=>{
+ const old=fixturePackage(),pathName='client/icon.png',data='iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAk0lEQVR4nO3awQ3AIAiFYQforD127i7Q6AYcgOYJ/iYcJe9L8IRjGOd67rlDWRm3De3CqMOFEOpQIYQ6TBihDnI2QB0ijFAHAOC59M7vlwIAAACAQwGeHll9ALQYIQAABI8vqw+AFiMEAIDg8WX1AdBihAAAAAAAQNmqD6i8pemxI2sBqIgova0v/V/CDL8rxsq4AMdBIKCog5YGAAAAAElFTkSuQmCC';
+ const pack=parsePluginPackage({...old,manifest:{...old.manifest,icon:pathName},files:{...old.files,[pathName]:{encoding:'base64',data}}});
+ const url='data:image/png;base64,'+data;
+ assert.equal(pluginIconDataUrl(pack),url);assert.equal(pluginIconDataUrl(old),undefined);
+ for(const icon of ['https://example.com/icon.png','client/../icon.png','server/icon.png','client/icon.svg','client/missing.png'])assert.throws(()=>parsePluginPackage({...pack,manifest:{...pack.manifest,icon}}),/PLUGIN_ICON_INVALID/);
+ const tooWide=Buffer.from(data,'base64');tooWide.writeUInt32BE(513,16);
+ for(const bad of ['https://example.com/icon.png','data:image/svg+xml;base64,AAAA','data:image/png;base64,AAAA','data:image/png;base64,'+tooWide.toString('base64'),'data:image/png;base64,'+'A'.repeat(90000)])assert.equal(parsePluginIconDataUrl(bad),undefined);
+ const animated=Buffer.from(data,'base64');animated.write('acTL',37,'ascii');assert.equal(parsePluginIconDataUrl('data:image/png;base64,'+animated.toString('base64')),undefined);
+ const {value:r,directory}=await registry(t);const first=await r.install(pack,null);assert.equal(r.icon(pack.manifest.id),url);
+ const restarted=new PluginRegistry(directory,Buffer.alloc(32,7));await restarted.initialize();assert.equal(restarted.icon(pack.manifest.id),url);
+ const update=await restarted.install({...old,manifest:{...old.manifest,version:'1.1.0'}},first.revision);assert.equal(restarted.icon(pack.manifest.id),undefined);await restarted.remove(pack.manifest.id,update.revision);assert.equal(restarted.icon(pack.manifest.id),undefined);
 });
 test('package paths reject traversal, Windows special names, case collisions and file-directory aliases',()=>{
  for(const name of ['../a','client/../a','client/a\\b','client/CON.txt','client/aux','client/a.','/client/a'])assert.equal(pluginPath(name),false,name);

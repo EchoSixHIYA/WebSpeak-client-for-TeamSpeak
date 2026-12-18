@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en" data-ws-route="webclient">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{--ui-scale:1}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}</style></head>
+<body><div id="app"></div><pre id="result" hidden>pending</pre>
+<script>
+const darkMode = new URLSearchParams(location.search).get("dark") === "1";
+localStorage.setItem("webspeak:theme", darkMode ? "dark" : "light");
+localStorage.setItem("webspeak:active-skin", darkMode ? "builtin.dark" : "builtin.light");
+localStorage.setItem("webspeak:skin-choice", darkMode ? "builtin.dark" : "builtin.light");
+localStorage.setItem("webspeak:language", "en");
+localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({schemaVersion:1,allowed:true}));
+</script>
+<script type="module">
+import { createApp, nextTick } from "vue";
+import { createPinia } from "pinia";
+import { createRouter, createMemoryHistory } from "vue-router";
+import WebClient from "/src/views/WebClient.vue";
+import "/src/styles/design-tokens.css";
+import "/src/styles/builtin-polish.css";
+import "/src/styles/official-ui.css";
+
+const query = new URLSearchParams(location.search);
+const realFetch = window.fetch.bind(window);
+const manifest = {apiVersion:2,id:"test.notes",name:"Shared notes",version:"1.0.0",author:"Test",license:"MIT",description:"Stage test",scopes:["instance"],client:{entry:"client/index.html"}};
+const railReview=query.get("rail")==="1";
+const iconDataUrl="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAk0lEQVR4nO3awQ3AIAiFYQforD127i7Q6AYcgOYJ/iYcJe9L8IRjGOd67rlDWRm3De3CqMOFEOpQIYQ6TBihDnI2QB0ijFAHAOC59M7vlwIAAACAQwGeHll9ALQYIQAABI8vqw+AFiMEAIDg8WX1AdBihAAAAAAAQNmqD6i8pemxI2sBqIgova0v/V/CDL8rxsq4AMdBIKCog5YGAAAAAElFTkSuQmCC";
+const names=["Music player","Whiteboard","Polls","Game room","Meeting agenda","Files","News","Timer","Radio","Calendar","Tasks","Focus","Recorder","Quiz","Drawing","Weather","Transcription","Bookmarks"];
+const catalog=railReview?[{manifest:{...manifest,icon:"client/icon.png"},iconDataUrl,scope:"instance",toolbarPinned:true,runtime:{state:"client"}},...names.map((name,i)=>({manifest:{...manifest,id:"test.app"+i,name},scope:"instance",toolbarPinned:true,runtime:{state:"client"}})),...['Other app alpha','Other app beta'].map((name,i)=>({manifest:{...manifest,id:"test.other"+i,name},scope:"instance",toolbarPinned:false,runtime:{state:"client"}}))]:[{manifest,scope:"instance",toolbarPinned:true,runtime:{state:"client"}}];
+const skins = ["community.stage-surface","test.css-stage"].map(id => ({id,version:"1.0.0",name:id,author:"Fixture",license:"MIT",minAppVersion:"0.3.5",enabled:true}));
+let opens = 0, cancels = 0;
+window.fetch = (input, init) => {
+  const p = new URL(String(input), location.href).pathname;
+  if (p === "/api/public-config") return Promise.resolve(Response.json({initialized:true,version:"0.3.5",siteName:"WebSpeak",target:"voice.example:9987",accessMode:"open"}));
+  if (p === "/api/skins") return Promise.resolve(Response.json({skins,defaultSkinId:query.get("dark")==="1"?"builtin.dark":"builtin.light"}));
+  if (p.startsWith("/api/skins/") && p.endsWith("/package")) return realFetch("/__skin_stage_package?id="+encodeURIComponent(p.split("/")[3]), init);
+  if (p === "/api/plugins") return Promise.resolve(Response.json({plugins:catalog}));
+  if (p.endsWith("/open")) {
+    opens++;
+    const id="b".repeat(43);
+    return Promise.resolve(Response.json({id,manifest,url:query.get("appOrigin")+"/apps/"+id+"/client/index.html"}));
+  }
+  if (p.startsWith("/api/plugins/") && init?.method === "DELETE") cancels++;
+  if (p.startsWith("/api/")) return Promise.resolve(Response.json({ok:true}));
+  return realFetch(input,init);
+};
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const until=async (fn,label)=>{for(let i=0;i<200;i++){const value=fn();if(value)return value;await sleep(50)}throw Error("Timed out: "+label)};
+const expect=(condition,message)=>{if(!condition)throw Error(message)};
+const result=document.querySelector("#result");
+async function publish(value) {
+  result.textContent=JSON.stringify(value);
+  const report=query.get("report");
+  if(report) await realFetch("/__plugin_shortcut_result?id="+encodeURIComponent(report),{method:"POST",body:result.textContent});
+}
+const selector = (s) => document.querySelector(s);
+const frameNode = () => selector(".ws-plugin-browser iframe");
+const visible = (e) => e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0;
+const docked = () => selector(".ws-plugin-docked");
+const panel = () => selector(".ws-plugin-window");
+const rect = (el) => { const r=el.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round); };
+const sameRect=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=1);
+const selected=(prefix, id)=>selector("#"+prefix+"-tab-"+id)?.getAttribute("aria-selected")==="true";
+
+try {
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:"/",component:WebClient}]});
+  const app=createApp(WebClient);app.use(createPinia());app.use(router);await router.push("/");app.mount("#app");
+  const f=await until(()=>window.__voiceStageFixture?.skinReady.value&&window.__voiceStageFixture,"built-in skin");
+  if (query.get("layout")==="1") {
+    const content=await until(()=>{const el=selector('.join-content');return visible(el)?el:null;}, "join page");
+    const copy=selector('.join-copy'),card=selector('.join-card');
+    const inside=(el)=>{const r=el.getBoundingClientRect();return r.left>=-1 && r.right<=innerWidth+1 && r.top>=-1 && r.bottom<=innerHeight+1;};
+    if(innerWidth>=981){
+      const a=copy.getBoundingClientRect(),b=card.getBoundingClientRect(),body=content.getBoundingClientRect(),header=selector('.join-header').getBoundingClientRect();
+      expect(Math.abs(body.width-Math.min(innerWidth,1088))<=2,"home body must retain the original compact width");
+      expect(Math.abs(body.left-(innerWidth-body.right))<=2 && b.left>=a.right-1,"home columns must be centered and not overlap");
+      expect(Math.abs(header.width-Math.min(innerWidth,1800))<=2,"current wide header must be preserved");
+      const bili=selector(".join-header .bilibili-button");
+      expect(visible(bili)&&visible(bili.querySelector(".bilibili-glyph svg rect"))&&bili.getAttribute("aria-label"),"Bilibili icon or accessible link missing");
+      expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
+    }else expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
+    const identity=await until(()=>selector('.identity-options'),'join form ready');
+    identity.querySelector('summary').click(); await nextTick();
+    expect(identity.open&&visible(selector('.identity-controls')),"identity disclosure did not open");
+    selector('[data-ws-part="home.identity-import.open"]').scrollIntoView({block:'center'});
+    selector('[data-ws-part="home.identity-import.open"]').click();
+    const modal=await until(()=>{const el=selector('.identity-import-modal');return visible(el)?el:null;},"identity import");
+    expect(inside(modal),"identity import escapes viewport");
+    selector('.identity-import-close').click();await nextTick();
+    identity.querySelector('summary').click();content.scrollTop=0;
+    for(const kind of ['skin','language']){
+      selector('.join-header .'+kind+'-trigger').click();
+      const menu=await until(()=>selector('.'+kind+'-dropdown'),kind+' menu');
+      expect(inside(menu),kind+' dropdown escapes viewport');
+      expect(getComputedStyle(menu.querySelector('.selected')).backgroundImage==='none',kind+' selected row still uses legacy gradient');
+      if(kind==='skin')selector('.join-header .skin-trigger').click();
+      else if(query.get('layoutVisual')!=='menu')selector('.join-header .language-trigger').click();
+    }
+    if(query.get('layoutVisual')==='identity'){identity.querySelector('summary').click();await nextTick();}
+    await publish({ok:true,content:rect(content),copy:rect(copy),card:rect(card),viewport:innerWidth});
+  } else {
+  const people=[{id:1,nickname:"Lin",isSelf:true},{id:2,nickname:"Kael",inputMuted:true},{id:3,nickname:"Faye"},{id:4,nickname:"Momo"}];
+  f.nickname.value="Lin";f.members.push(...people);f.channels.push({id:"1",parentID:"0",name:"Lobby",members:people},{id:"2",parentID:"0",name:"Gaming",members:[]});
+  f.voiceState.tsClientId=1;f.pluginSession.value="a".repeat(43);f.pluginVoiceSocket.value={url:location.origin};f.voiceState.connected=true;f.speakingIds.add(1);f.mobileSection.value="voice";
+  const memberCard=await until(()=>{const el=selector('.stage-panel-voice .voice-card');return visible(el)?el:null;},'member card');
+  const memberAvatar=memberCard.querySelector('.voice-avatar'),shareCard=selector('.stage-panel-voice .stage-share');
+  expect(memberCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"member card did not grow");
+  expect(memberAvatar.getBoundingClientRect().width>=(innerWidth<=740?60:64)-1,"member avatar did not grow");
+  expect(shareCard&&shareCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"share card must match member-card height");
+  if (railReview) {
+    const items=await until(()=>{const list=[...document.querySelectorAll('[data-ws-part="voice.plugin-rail.app"]')];return list.length===19?list:null},"19 pinned apps");
+    const rail=selector('.favorite-server-rail'), list=selector('.ws-plugin-rail'), add=selector('.favorite-server-add');
+    const launcher=await until(()=>selector('[data-ws-part="host.plugins.launcher"]'),"library launcher");
+    if(visible(rail)) {
+      expect(rail.getBoundingClientRect().bottom <= innerHeight+1 && add.getBoundingClientRect().bottom <= innerHeight+1,"plugin rail overflow enlarged the workspace");
+      expect(list.scrollHeight > list.clientHeight,"plugin shortcuts have no scroll area");
+      const serverList=selector(".favorite-server-rail-list"),firstServer=serverList?.querySelector(".favorite-server-button");
+      const centered=(outer,inner)=>{const a=outer.getBoundingClientRect(),b=inner.getBoundingClientRect();return Math.abs(a.left+a.width/2-b.left-b.width/2)<=1&&Math.abs(a.top+a.height/2-b.top-b.height/2)<=1&&b.width<=a.width-2&&b.height<=a.height-2;};
+      if(firstServer){const item=firstServer.getBoundingClientRect(),area=serverList.getBoundingClientRect();expect(item.top>=area.top-1&&item.bottom<=area.bottom+1,"plugin shortcuts clipped the first server icon");expect(centered(firstServer,firstServer.querySelector('.favorite-server-avatar')),"server avatar is not centered");}
+      expect(items.every(item=>centered(item,item.querySelector('.ws-plugin-rail-mark'))),"plugin icon is not centered");
+      const railBox=rail.getBoundingClientRect();
+      expect(items.every(item=>Math.abs(item.getBoundingClientRect().left+item.getBoundingClientRect().width/2-railBox.left-railBox.width/2)<=1),"scrollbar shifts plugin rail off center");
+      const initialStage=rect(selector('.workspace-header'));
+      list.scrollTop=list.scrollHeight;await sleep(80);
+      const last=items.at(-1).getBoundingClientRect(),bounds=list.getBoundingClientRect();
+      expect(list.scrollTop>0&&last.bottom<=bounds.bottom+1&&last.top>=bounds.top-1,"last pinned shortcut is not reachable by scrolling");
+      expect(sameRect(initialStage,rect(selector('.workspace-header')))&&add.getBoundingClientRect().bottom<=innerHeight+1,"scrolling shortcuts moved the main workspace");
+      list.scrollTop=0;await sleep(100);
+      const img=items[0].querySelector('img');await until(()=>img?.complete&&img.naturalWidth===48,"bundled PNG in sidebar");
+      expect(items[1].querySelector('[data-ws-part="voice.plugin-icon"]').textContent.trim()==='M',"old plugin lost its initial fallback");
+      items[0].click();await until(()=>frameNode()&&visible(panel()),"pinned plugin launch");
+      const frame=frameNode(),browsingContext=frame.contentWindow;
+      selector('#stage-tab-voice').click();await nextTick();expect(!visible(panel())&&items[0].getAttribute('data-ws-state')==='minimized',"rail running state not retained");
+      items[0].click();await until(()=>visible(panel()),"pinned plugin restore");expect(frameNode()===frame&&frame.contentWindow===browsingContext&&opens===1,"rail scroll/restore reloaded the plugin");
+    }
+    launcher.click();await until(()=>selector('.ws-plugin-drawer')&&selector('.ws-plugin-drawer ul[data-ws-state="pinned"]'),"grouped library");
+    const drawer=selector('.ws-plugin-drawer');
+    expect(drawer.querySelectorAll('ul[data-ws-state="pinned"] button').length===19&&drawer.querySelectorAll('ul[data-ws-state="other"] button').length===2,"pinned and other groups are not separate");
+    const icon=drawer.querySelector('img');await until(()=>icon?.complete&&icon.naturalWidth===48,"bundled PNG in library");
+    const search=drawer.querySelector('input');search.value='Other app';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();expect(drawer.querySelectorAll('.ws-plugin-drawer-app').length===2,"grouped library search is incorrect");
+    search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();
+    if(!visible(rail)&&query.get('visual')!=='1') {drawer.querySelector('.ws-plugin-drawer-app').click();await until(()=>frameNode()&&visible(panel()),"mobile pinned launch");expect(opens===1,"mobile app did not open");}
+    if (visible(rail) && query.get('visual')!=='1') {
+      const frame=frameNode(),context=frame.contentWindow;
+      await f.onSkinChange('test.css-stage');await until(()=>f.activeSkinId.value==='test.css-stage'&&selector('.ws-plugin-rail-app'), 'CSS skin with many pinned plugins');
+      await sleep(100);
+      const customRail=selector('.favorite-server-rail'),customList=selector('.ws-plugin-rail'),customAdd=selector('.favorite-server-add');
+      expect(customRail.getBoundingClientRect().bottom<=innerHeight+1&&customAdd.getBoundingClientRect().bottom<=innerHeight+1&&customList.scrollHeight>customList.clientHeight,'standard rail in CSS skin does not scroll');
+      expect(frameNode()===frame&&frame.contentWindow===context&&opens===1,'CSS skin switch recreated plugin');
+    }
+    await publish({ok:true,rail:rect(rail),list:rect(list),add:rect(add),count:items.length,opens,drawerGroups:2});
+  } else {
+  const shortcut=await until(()=>selector('[data-ws-part="voice.plugin-rail.app"]')||selector('[data-ws-part="voice.plugin-launcher.shortcut"]'),"plugin shortcut");
+  shortcut.click();
+  const frame=await until(()=>frameNode(),"plugin iframe");const browsingContext=frame.contentWindow;await sleep(200);
+  const checkSame=()=>expect(frameNode()===frame&&frame.contentWindow===browsingContext&&opens===1,"skin or tab switch reloaded the plugin");
+  const checkStage=async(prefix)=>{
+    await until(()=>docked()&&selected(prefix,"plugin")&&visible(panel()),"docked plugin "+prefix);
+    await sleep(150);
+    const host=selector("#"+prefix+"-plugin .stage-plugin-host");
+    expect(host&&sameRect(rect(frame),rect(host)), "plugin does not fill its host: "+JSON.stringify({frame:rect(frame),host:host&&rect(host)}));
+    expect(getComputedStyle(selector(".ws-plugin-titlebar")).display==="none","inner titlebar survived docking");
+    checkSame();
+  };
+  await checkStage("stage");
+  if (innerWidth >= 981) {
+    const side = selector('.member-panel'), voice = selector('.voice-section'), dock = selector('.stage-dock');
+    const audio = selector('.desktop-audio-dock'), host = selector('#stage-plugin .stage-plugin-host');
+    expect(side.contains(dock) && dock.contains(audio) && !voice.contains(dock), 'plugin tab did not move the existing audio dock into the channel tree footer');
+    expect(Math.abs(host.getBoundingClientRect().bottom - voice.getBoundingClientRect().bottom) <= 1, 'audio dock still reserves space in the plugin stage');
+    const tree = selector('.member-tree'), footer = selector('.stage-sidebar-dock-host');
+    expect(tree.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1 && footer.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom + 1, 'channel list and audio footer overlap or overflow');
+    const mic = dock.querySelector('.microphone-header-toggle');
+    mic.focus();await sleep(200);
+    const popover = selector('.dock-microphone-panel'), bounds = popover.getBoundingClientRect();
+    expect(getComputedStyle(popover).visibility === 'visible' && popover.contains(document.elementFromPoint(bounds.right-12,bounds.top+20)), 'sidebar microphone popover is clipped or covered by the plugin');
+    mic.blur();
+    selector('#stage-tab-voice').click();await until(()=>voice.contains(dock) && dock.contains(audio),'floating voice audio dock');
+    expect(!visible(panel()) && selected('stage','voice'), 'switching back to voice did not hide plugin');checkSame();
+    selector('#stage-tab-plugin').click();await checkStage('stage');
+    expect(side.contains(dock) && dock.contains(audio) && selector('.desktop-audio-dock')===audio, 'audio dock remounted on stage switch');
+  } else if (innerWidth <= 740) {
+    expect(!selector('.stage-dock-sidebar') && visible(selector('.mobile-voice-controls')), 'mobile audio controls were displaced');
+  } else {
+    expect(selector('.voice-section').contains(selector('.stage-dock')), 'tablet audio dock was displaced');
+  }
+  if (query.get('audioVisual') === '1') {
+    await publish({ok:true,frame:rect(frame),footer:rect(selector('.stage-sidebar-dock-host'))});
+  } else {
+  await f.onSkinChange("community.stage-surface");
+  await until(()=>f.activeSkinId.value==="community.stage-surface"&&selector('[data-ws-plugin-widget="voice.stage-content"]'),"example surface");
+  await checkStage("skin-stage");
+  expect(selector('[data-ws-plugin-widget="voice.stage-tabs"]')?.contains(selector("#skin-stage-tab-plugin")),"tabs not mounted in author-selected widget");
+  selector("#skin-stage-tab-voice").click();await nextTick();
+  expect(!visible(panel())&&selected("skin-stage","voice"),"voice tab did not hide the iframe");
+  selector("#skin-stage-tab-plugin").click();await checkStage("skin-stage");
+  // The layout author can move the stage to its own clipped scroll container.
+  const stageWrapper=selector('[data-ws-plugin-widget="voice.stage-content"]');
+  stageWrapper.style.overflow="hidden";stageWrapper.style.padding="0 0 0 24px";
+  await checkStage("skin-stage");
+  stageWrapper.style.transform="translate(28px,16px)";
+  await checkStage("skin-stage");
+  stageWrapper.style.opacity="0";
+  await until(()=>!visible(panel()),"hidden stage must also hide the body-mounted iframe");
+  checkSame();stageWrapper.style.opacity="";await checkStage("skin-stage");
+  stageWrapper.style.transform="";await checkStage("skin-stage");
+  stageWrapper.style.padding=""; stageWrapper.style.overflow="";
+  f.screenShareStreams.push({streamId:"sample",ownerPeerId:"p2",ownerClientId:2,ownerNickname:"Kael",source:"browser",viewers:[],viewerCount:1});
+  f.screenShareViewingStreamId.value="sample";await nextTick();
+  await until(()=>selected("skin-stage","screen")&&visible(selector("#skin-stage-screen")),"screen-share tab");
+  selector("#skin-stage-tab-plugin").click();await checkStage("skin-stage");
+  if (query.get("visual")==="1") {
+    await publish({ok:true,skin:f.activeSkinId.value,frame:rect(frame),host:rect(selector("#skin-stage-plugin .stage-plugin-host"))});
+  } else {
+    await f.onSkinChange("test.css-stage");
+    await until(()=>f.activeSkinId.value==="test.css-stage"&&selector("#stage-tab-plugin"),"manifest opt-in");
+    await checkStage("stage");
+    await f.onSkinChange("community.ts3-classic-console");
+    await until(()=>f.activeSkinId.value==="community.ts3-classic-console"&&!docked()&&visible(panel()),"legacy floating skin");
+    expect(visible(selector(".ws-plugin-titlebar")),"floating skin lost its titlebar");
+    checkSame();
+    await f.onSkinChange("builtin.dark");
+    await checkStage("stage");
+    selector(".stage-close").click();await nextTick();await sleep(50);
+    expect(!frameNode()&&selected("stage","voice")&&cancels===1,"close from stage did not retire one plugin session");
+    await publish({ok:true,opens,cancels});
+  }
+  }
+  }
+  }
+} catch(error) { await publish({error:String(error?.stack||error)}); }
+</script>
+</body></html>

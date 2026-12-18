@@ -8,6 +8,7 @@ import {
 } from "./skin-runtime-plugin-approval.js";
 import { computeSkinRuntimePluginDigest } from "../../../src/shared/skin-runtime-plugin-approval.js";
 import { parseSkinRuntimePluginDocument } from "../../../src/shared/skin-runtime-plugins.js";
+import { skinPluginStorageNamespace } from "../../../src/shared/skin-plugin-storage.js";
 
 const STORAGE_KEY = "webspeak:skin-runtime-plugin-approvals";
 function memoryStorage(initial?: string) {
@@ -15,7 +16,8 @@ function memoryStorage(initial?: string) {
   return {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => { values.set(key, value); },
-    read: () => values.get(STORAGE_KEY),
+    removeItem: (key: string) => { values.delete(key); },
+    read: (key: string) => values.get(key),
   };
 }
 
@@ -59,14 +61,20 @@ test("plugin approval revocation can target a skin plugin or every plugin in a s
   approveSkinRuntimePlugin("community.sample", "2.0.0", plugin, digest, storage);
   approveSkinRuntimePlugin("community.sample", "2.0.0", other, otherDigest, storage);
   approveSkinRuntimePlugin("community.other", "2.0.0", plugin, digest, storage);
+  storage.setItem(skinPluginStorageNamespace("community.sample", plugin.id), "{\"schemaVersion\":1,\"values\":{}}");
+  storage.setItem(skinPluginStorageNamespace("community.sample", other.id), "{\"schemaVersion\":1,\"values\":{}}");
+  storage.setItem(skinPluginStorageNamespace("community.other", plugin.id), "{\"schemaVersion\":1,\"values\":{}}");
 
   revokeSkinRuntimePluginApprovals("community.sample", plugin.id, storage);
   assert.equal(getSkinRuntimePluginApproval("community.sample", "2.0.0", plugin, digest, storage), null);
-  assert.ok(getSkinRuntimePluginApproval("community.sample", "2.0.0", other, otherDigest, storage));
+  assert.equal(storage.read(skinPluginStorageNamespace("community.sample", plugin.id)), undefined);
+  assert.ok(storage.read(skinPluginStorageNamespace("community.sample", other.id)));
   assert.ok(getSkinRuntimePluginApproval("community.other", "2.0.0", plugin, digest, storage));
   revokeSkinRuntimePluginApprovals("community.sample", undefined, storage);
   assert.equal(getSkinRuntimePluginApproval("community.sample", "2.0.0", other, otherDigest, storage), null);
+  assert.equal(storage.read(skinPluginStorageNamespace("community.sample", other.id)), undefined);
   assert.ok(getSkinRuntimePluginApproval("community.other", "2.0.0", plugin, digest, storage));
+  assert.ok(storage.read(skinPluginStorageNamespace("community.other", plugin.id)));
 });
 
 test("corrupt local grant data fails closed and failed persistence cannot create an in-memory grant", async () => {
