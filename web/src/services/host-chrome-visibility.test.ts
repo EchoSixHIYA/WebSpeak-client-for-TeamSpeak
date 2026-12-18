@@ -3,6 +3,7 @@ import test from "node:test";
 import { parseSkinChromeDocument } from "../../../src/shared/skin-chrome.js";
 import {
   activeHostSlot,
+  isMobileRecoveryMenuReachable,
   setHostChromeActiveSkin,
   setSkinHostChromeParts,
 } from "./host-chrome.js";
@@ -68,6 +69,52 @@ test("replacement layouts and declared slots keep a visible recovery entry", () 
   // Never show a recovery entry without authorization.
   assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, skinNeedsRecovery: true }), false);
   assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, launcherHiddenByConfig: true }), false);
+});
+
+test("normal mobile More menu replaces the floating recovery box, without removing fallback", () => {
+  const mobile = { connected: true, thirdPartyAllowed: true, skinNeedsRecovery: true,
+    launcherHiddenByConfig: true, launcherReachable: false, mobileRecoveryMenuReachable: true };
+  assert.equal(shouldShowRecovery(mobile), false, "reachable More menu offers reset and library");
+  assert.equal(shouldShowRecovery({ ...mobile, mobileRecoveryMenuReachable: false }), true,
+    "a missing, covered or inaccessible More menu must restore the trusted escape hatch");
+  assert.equal(shouldShowRecovery({ ...mobile, mobileRecoveryMenuReachable: undefined }), true,
+    "desktop or replacement skin surfaces retain their original recovery behavior");
+});
+
+test("the mobile menu is checked for visibility and real hit targets before recovery is suppressed", () => {
+  const oldDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const style = { display: "flex", visibility: "visible", opacity: "1", pointerEvents: "auto", clipPath: "none", clip: "auto" };
+  function button(top: number) {
+    return { disabled: false, shown: true, covered: false, closest: () => null,
+      checkVisibility() { return this.shown; },
+      getBoundingClientRect: () => ({ width: 100, height: 44, left: 20, top, right: 120, bottom: top + 44 }),
+      contains(hit: unknown) { return hit === this; }, style };
+  }
+  const more = button(600), skin = button(260);
+  try {
+    Object.defineProperty(globalThis, "window", { configurable: true, value: {
+      innerWidth: 390, innerHeight: 700, getComputedStyle: () => style,
+    } });
+    Object.defineProperty(globalThis, "document", { configurable: true, value: {
+      querySelector: (selector: string) => selector.includes("data-ws-mobile-more") ? more : skin,
+      elementFromPoint: (_x: number, y: number) => { const target = y > 500 ? more : skin; return target.covered ? {} : target; },
+    } });
+    assert.equal(isMobileRecoveryMenuReachable(false), true);
+    assert.equal(isMobileRecoveryMenuReachable(true), true);
+    skin.shown = false;
+    assert.equal(isMobileRecoveryMenuReachable(false), true, "the skin trigger only mounts on More");
+    assert.equal(isMobileRecoveryMenuReachable(true), false, "More itself is not enough when its menu is hidden");
+    skin.shown = true;
+    more.covered = true;
+    assert.equal(isMobileRecoveryMenuReachable(false), false, "a covered navigation item cannot suppress the trusted fallback");
+    more.covered = false;
+    more.disabled = true;
+    assert.equal(isMobileRecoveryMenuReachable(false), false);
+  } finally {
+    if (oldDocument) Object.defineProperty(globalThis, "document", oldDocument); else Reflect.deleteProperty(globalThis, "document");
+    if (oldWindow) Object.defineProperty(globalThis, "window", oldWindow); else Reflect.deleteProperty(globalThis, "window");
+  }
 });
 
 test("toolbar and per-action recovery slots remain available across skin IDs", () => {

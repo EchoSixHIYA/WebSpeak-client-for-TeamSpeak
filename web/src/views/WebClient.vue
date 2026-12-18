@@ -323,6 +323,7 @@
       :class="['app-shell', `mobile-view-${mobileSection}`]"
       :style="workspaceSizingStyle"
       :data-ws-resizing="workspaceResizing ? 'true' : undefined"
+      :data-ws-stage-layout="standardStageEnabled ? 'true' : undefined"
       :data-performance-open="performancePanelOpen ? 'true' : 'false'"
       :data-favorite-rail="'true'"
       data-ws-part="voice.shell"
@@ -450,16 +451,19 @@
 
       <main
         class="workspace"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' && mobileSection !== 'chat' ? 'true' : undefined"
         data-ws-part="voice.workspace"
       >
         <header
           class="workspace-header"
+          :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' ? 'true' : undefined"
           :class="{ 'stage-header-multiple': standardStageEnabled && stageTabs.length > 1 }"
           data-ws-part="voice.header"
         >
           <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.before"></div>
           <VoiceStageTabs
             v-if="standardStageEnabled"
+            :data-ws-mobile-inactive="isMobileViewport && stageTabs.length === 1 ? 'true' : undefined"
             v-bind="stageTabProps"
             @select="selectStage"
             @close="closeStagePlugin"
@@ -507,18 +511,6 @@
             ><Icon name="star" :size="18" /></button>
             <button
               v-if="isMobileViewport"
-              class="header-action microphone-header-toggle"
-              :class="{ muted: microphoneMuted }"
-              :title="microphoneMuted ? t('unmuteMic') : t('muteMic')"
-              :aria-label="microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
-              :aria-pressed="!microphoneMuted"
-              @click="toggleMicrophone"
-              ><Icon
-                :name="microphoneMuted ? 'mic-off' : 'mic'"
-                :size="18"
-            /></button>
-            <button
-              v-if="isMobileViewport"
               class="header-action"
               :title="t('audioSettings')"
               :aria-label="t('audioSettings')"
@@ -543,6 +535,7 @@
             />
             <button
               class="disconnect-button"
+              :data-ws-mobile-inactive="isMobileViewport ? 'true' : undefined"
               :aria-label="t('exit')"
               @click="leaveVoiceWorkspace"
             ><Icon
@@ -654,6 +647,7 @@
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.activity.before"></div>
             <section
               :class="['voice-section', { 'mobile-section-hidden': mobileSection !== 'voice' }]"
+              :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' ? 'true' : undefined"
               data-ws-part="voice.activity"
               :data-ws-stage="standardStageEnabled ? activeStage : undefined"
             >
@@ -757,7 +751,7 @@
                   @clear="clearWhisperTargets"
                 />
               </template>
-              <div class="mobile-voice-controls">
+              <div v-if="!isMobileViewport || mobileSection === 'voice'" class="mobile-voice-controls" role="toolbar" :aria-label="t('desktopAudioControls')">
                 <button
                   type="button"
                   class="mobile-voice-toggle"
@@ -806,6 +800,7 @@
               :t="t"
               :current-channel-name="currentChannelName"
               :mobile-hidden="mobileSection !== 'chat'"
+              :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'chat' ? 'true' : undefined"
               :server-events="serverEvents"
               :avatar-style="avatarStyle"
               :avatar-initial="avatarInitial"
@@ -828,6 +823,7 @@
         :filtered-member-channels="filteredMemberChannels"
         :current-channel-id="currentChannel?.id"
         :mobile-visible="mobileSection === 'channels'"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'channels' ? 'true' : undefined"
         :is-mobile-viewport="isMobileViewport"
         :volumes="volumes"
         :avatar-style="avatarStyle"
@@ -838,7 +834,7 @@
         @volume-input="onVolInput"
       >
         <div v-if="builtinWorkspace && wideWorkspace" v-show="sidebarDockActive" ref="sidebarDockTarget" class="stage-sidebar-dock-host"></div>
-        <div v-if="isMobileViewport" class="mobile-member-controls" role="toolbar" :aria-label="t('desktopAudioControls')">
+        <div v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls" role="toolbar" :aria-label="t('desktopAudioControls')">
           <button type="button" class="mobile-voice-toggle" :class="{ muted: microphoneMuted }" :aria-label="t('microphone')" :title="microphoneMuted ? t('microphoneMuted') : t('microphoneActive')" :aria-pressed="!microphoneMuted" @click="toggleMicrophone"><Icon :name="microphoneMuted ? 'mic-off' : 'mic'" :size="20" /><span>{{ t('microphone') }}</span></button>
           <button type="button" class="mobile-voice-toggle" :class="{ muted: outputMuted }" :aria-label="t('speaker')" :title="outputMuted ? t('outputMuted') : t('speaker')" :aria-pressed="!outputMuted" @click="toggleOutputMute"><Icon :name="outputMuted ? 'volume-off' : 'volume'" :size="20" /><span>{{ t('speaker') }}</span></button>
           <button type="button" class="mobile-member-leave" :aria-label="t('exit')" :title="t('exit')" @click="leaveVoiceWorkspace"><Icon name="door" :size="18" /></button>
@@ -864,7 +860,7 @@
         @change="workspaceSizing.persist" @reset="workspaceSizing.reset('channels')" />
 
       <section
-        v-if="mobileSection === 'more'"
+        v-if="isMobileViewport && mobileSection === 'more'"
         class="mobile-more-panel"
         data-ws-part="voice.mobile-more"
       >
@@ -899,7 +895,7 @@
         />
         <div class="language-menu-row"
           ><Icon
-            name="globe"
+            name="translate"
             :size="18" /><span>{{ t("languageMenu") }}</span
           ><LanguageSwitcher skin-icon
             v-model="language"
@@ -957,6 +953,7 @@
         <button
           type="button"
           :class="{ active: mobileSection === 'more' }"
+          data-ws-mobile-more
           :aria-current="mobileSection === 'more' ? 'page' : undefined"
           @click="selectMobileSection('more')"
         ><Icon
@@ -970,7 +967,7 @@
     </div>
 
     <PluginPanel ref="pluginPanelRef" :stage-target="stagePluginTarget" @stage="onPluginStage" :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="resolvedPluginRailTarget" :grouped-rail="builtinWorkspace" :presentation="skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')" :on-host-invoke="invokePluginHostCapability" />
-    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-mounted="Boolean(skinPluginToolbar)" :skin-surface-active="skinPluginSurfaceActive || skinRuntimePluginSurfaceActive" />
+    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-mounted="Boolean(skinPluginToolbar)" :skin-surface-active="skinPluginSurfaceActive || skinRuntimePluginSurfaceActive" :mobile-menu-section="isMobileViewport && showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive ? mobileSection : undefined" />
     <IdentityImportDialog
       v-if="identityImportOpen"
       v-model="identityImportText"

@@ -287,3 +287,17 @@ test("the classic independent welcome body is restored without overriding the ne
   assert.match(css, /var\(--ws-channel-width,/);
   assert.match(css, /var\(--ws-chat-width,/);
 });
+
+
+test("mobile shell page selection cannot be overridden by stage display rules", async () => {
+  const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/styles/web-client-mobile.css", import.meta.url), "utf8");
+  assert.match(source, /class="workspace-header"\s+:data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice'/);
+  assert.match(source, /:data-ws-mobile-inactive="isMobileViewport && stageTabs.length === 1/);
+  assert.match(source, /:data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' \? 'true' : undefined"\s+data-ws-part="voice.activity"/);
+  assert.match(source, /v-if="!isMobileViewport \|\| mobileSection === 'voice'" class="mobile-voice-controls"/);
+  assert.match(source, /v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls"/);
+  assert.match(css, /\[data-ws-mobile-inactive="true"\]\) \{ display: none !important; \}/);
+  assert.match(css, /\.mobile-member-controls \.mobile-member-leave,\s+\.mobile-voice-controls \.mobile-voice-leave \{\s+display: grid;\s+place-items: center;/);
+  assert.match(source, /:mobile-menu-section="isMobileViewport && showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive \? mobileSection : undefined"/);
+});

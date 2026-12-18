@@ -17,6 +17,7 @@ import { createApp, nextTick } from "vue";
 import { createPinia } from "pinia";
 import { createRouter, createMemoryHistory } from "vue-router";
 import WebClient from "/src/views/WebClient.vue";
+import { hostOwnedLayers } from "/src/services/host-owned-layer.ts";
 import "/src/styles/design-tokens.css";
 import "/src/styles/builtin-polish.css";
 import "/src/styles/official-ui.css";
@@ -126,6 +127,38 @@ try {
   expect(memberCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"member card did not grow");
   expect(memberAvatar.getBoundingClientRect().width>=(innerWidth<=740?60:64)-1,"member avatar did not grow");
   expect(shareCard&&shareCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"share card must match member-card height");
+  if (innerWidth <= 740) {
+    const recoveryVisible=()=>{
+      const layer=hostOwnedLayers().find(item=>item.name==='recovery');
+      return Boolean(layer && [...layer.container.querySelectorAll('[data-ws-host-recovery], [data-ws-host-recovery-toolbar]')].some(visible));
+    };
+    const nav=()=>[...document.querySelectorAll('.mobile-nav > button')];
+    const go=async (index,name)=>{nav()[index].click();await until(()=>selector('.app-shell').classList.contains('mobile-view-'+name),name+' mobile page');await nextTick();};
+    const oneDock=()=>[...document.querySelectorAll('.mobile-member-controls,.mobile-voice-controls')].filter(visible).length;
+    expect(!visible(selector('.workspace-header .stage-header')), 'single voice tab wastes a mobile toolbar row');
+    expect(oneDock()===1&&!visible(selector('.workspace-actions .disconnect-button')),'voice has duplicate audio or exit controls');
+    await go(0,'channels');
+    const leave=selector('.mobile-member-leave'), icon=leave.querySelector('svg'), buttonRect=rect(leave), iconRect=rect(icon);
+    expect(visible(selector('.member-panel'))&&!visible(selector('.workspace'))&&oneDock()===1,'channels page has overlapping workspace or duplicate dock');
+    expect(buttonRect[2]>=44&&buttonRect[3]>=44&&Math.abs(buttonRect[0]+buttonRect[2]/2-iconRect[0]-iconRect[2]/2)<=2&&Math.abs(buttonRect[1]+buttonRect[3]/2-iconRect[1]-iconRect[3]/2)<=2,'channel exit icon is not centered in its touch target');
+    await go(1,'chat');
+    expect(visible(selector('.chat-panel'))&&!visible(selector('.voice-section'))&&!visible(selector('.workspace-header'))&&oneDock()===0,'chat contains hidden-stage chrome or duplicate audio controls');
+    const composer=selector('.message-composer').getBoundingClientRect(), navTop=selector('.mobile-nav').getBoundingClientRect().top;
+    expect(composer.height>0&&composer.bottom<=navTop+1,'message composer overlaps mobile navigation');
+    await go(3,'more');
+    expect(visible(selector('.mobile-more-panel'))&&!visible(selector('.workspace'))&&!visible(selector('.member-panel'))&&oneDock()===0,'More overlaps other pages');
+    await until(()=>!recoveryVisible(),'floating recovery suppressed by accessible More menu');
+    const trigger=selector('.mobile-more-panel .skin-trigger');trigger.click();
+    await until(()=>visible(selector('.mobile-more-panel .skin-library')),'application library in More > Skin');
+    expect(selector('.mobile-more-panel [data-ws-skin-id="builtin.light"]')&&selector('.mobile-more-panel [data-ws-skin-id="builtin.dark"]'),'built-in skin reset is missing from the mobile menu');
+    trigger.click();await nextTick();
+    // If a skin hides More, the trusted recovery path must still be available.
+    const more=nav()[3];more.style.display='none';
+    await until(()=>recoveryVisible(),'trusted recovery after More is hidden');
+    more.style.display='';await until(()=>!recoveryVisible(),'floating recovery dismissed after normal navigation is restored');
+    await go(2,'voice');
+    expect(oneDock()===1&&visible(selector('.stage-panel-voice')),'voice did not recover after navigating the other mobile pages');
+  }
   if (railReview) {
     const items=await until(()=>{const list=[...document.querySelectorAll('[data-ws-part="voice.plugin-rail.app"]')];return list.length===19?list:null},"19 pinned apps");
     const rail=selector('.favorite-server-rail'), list=selector('.ws-plugin-rail'), add=selector('.favorite-server-add');
@@ -268,6 +301,15 @@ try {
     await f.onSkinChange("test.css-stage");
     await until(()=>f.activeSkinId.value==="test.css-stage"&&selector("#stage-tab-plugin"),"manifest opt-in");
     await checkStage("stage");
+    if (innerWidth<=740) {
+      const nav=()=>[...document.querySelectorAll('.mobile-nav > button')];
+      nav()[1].click();await until(()=>visible(selector('.chat-panel'))&&!visible(selector('.voice-section'))&&!visible(panel()),'CSS stage skin hides the plugin while chatting');
+      checkSame();
+      nav()[3].click();await until(()=>visible(selector('.mobile-more-panel')),'CSS stage skin More page');
+      const recovery=hostOwnedLayers().find(layer=>layer.name==='recovery');
+      await until(()=>![...recovery.container.querySelectorAll('[data-ws-host-recovery], [data-ws-host-recovery-toolbar]')].some(visible),'CSS stage skin uses normal mobile recovery menu');
+      checkSame();nav()[2].click();await checkStage('stage');
+    }
     await f.onSkinChange("community.ts3-classic-console");
     await until(()=>f.activeSkinId.value==="community.ts3-classic-console"&&!docked()&&visible(panel()),"legacy floating skin");
     expect(visible(selector(".ws-plugin-titlebar")),"floating skin lost its titlebar");

@@ -68,11 +68,14 @@ export interface RecoveryVisibilityInput {
   launcherHiddenByConfig: boolean;
   /** The launcher element is currently rendered and reachable in the DOM. */
   launcherReachable: boolean;
+  /** The default mobile shell has a reachable More -> Skin menu containing both actions. */
+  mobileRecoveryMenuReachable?: boolean;
 }
 
 /** Keep a reset control for replacement layouts and fall back if the launcher is unavailable. */
 export function shouldShowRecovery(input: RecoveryVisibilityInput): boolean {
   if (!input.thirdPartyAllowed) return false;
+  if (input.mobileRecoveryMenuReachable) return false;
   if (input.skinNeedsRecovery) return true;
   return input.connected && (input.launcherHiddenByConfig || !input.launcherReachable);
 }
