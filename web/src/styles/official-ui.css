@@ -779,8 +779,57 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
   }
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-favorite-rail="true"] {
-    grid-template-columns: 64px clamp(220px, 20vw, 292px) minmax(0, 1fr);
+    grid-template-columns: 64px var(--ws-channel-width, clamp(220px, 20vw, 292px)) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
+  }
+
+  /* Overlay the column boundaries rather than consuming stage space. */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter {
+    position: relative;
+    z-index: 16;
+    grid-row: 1;
+    grid-column: 2;
+    width: 10px;
+    min-width: 0;
+    height: 100%;
+    align-self: stretch;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter-channels { justify-self: end; transform: translateX(50%); }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter-chat { justify-self: start; transform: translateX(-50%); }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter::before {
+    content: "";
+    position: absolute;
+    inset: 0 4px;
+    pointer-events: none;
+    background: transparent;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 3px;
+    height: 28px;
+    border-radius: 3px;
+    transform: translate(-50%, -50%);
+    background: var(--ws-color-border-strong);
+    pointer-events: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter:is(:hover, :focus-visible, [data-dragging="true"])::before,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter:is(:hover, :focus-visible, [data-dragging="true"])::after {
+    background: var(--ws-color-accent);
+  }
+  html[data-ws-route="webclient"]:has(.app-shell[data-ws-resizing="true"]) {
+    cursor: col-resize;
+    user-select: none;
+  }
+  /* Docked plugins are body-mounted; they must not intercept a drag. */
+  html[data-ws-route="webclient"]:has(.app-shell[data-ws-resizing="true"]) .ws-plugin-docked :is(.ws-plugin-window, iframe) {
+    pointer-events: none !important;
   }
 
   /* Keep the viewport fixed: only the two shortcut lists may scroll. */
@@ -840,7 +889,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-content {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(286px, 26vw, 420px);
+    grid-template-columns: minmax(0, 1fr) var(--ws-chat-width, clamp(286px, 26vw, 420px));
     grid-template-rows: minmax(0, 1fr);
     width: 100%;
     max-width: none;
@@ -1149,6 +1198,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-c
   color: var(--ws-color-text-secondary);
   cursor: pointer;
 }
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tabs > .stage-close {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  border-radius: 5px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tab.stage-tab-closable { padding-inline-end: calc(var(--stage-close-size, 26px) + 10px); }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-close:hover {
   color: var(--ws-color-danger);
   background: color-mix(in srgb, var(--ws-color-danger) 10%, transparent);

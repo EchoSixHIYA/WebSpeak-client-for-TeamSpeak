@@ -9,6 +9,7 @@ localStorage.setItem("webspeak:theme", darkMode ? "dark" : "light");
 localStorage.setItem("webspeak:active-skin", darkMode ? "builtin.dark" : "builtin.light");
 localStorage.setItem("webspeak:skin-choice", darkMode ? "builtin.dark" : "builtin.light");
 localStorage.setItem("webspeak:language", "en");
+localStorage.removeItem("webspeak:workspace-panel-widths");
 localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({schemaVersion:1,allowed:true}));
 </script>
 <script type="module">
@@ -170,6 +171,40 @@ try {
     expect(Math.abs(host.getBoundingClientRect().bottom - voice.getBoundingClientRect().bottom) <= 1, 'audio dock still reserves space in the plugin stage');
     const tree = selector('.member-tree'), footer = selector('.stage-sidebar-dock-host');
     expect(tree.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1 && footer.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom + 1, 'channel list and audio footer overlap or overflow');
+    const chat = selector('.chat-panel'), left = selector('.workspace-splitter-channels'), right = selector('.workspace-splitter-chat');
+    expect(left && right, 'desktop splitters unavailable');
+    const original = { side:rect(side)[2], chat:rect(chat)[2], stage:rect(host)[2] };
+    const key = (element, value) => element.dispatchEvent(new KeyboardEvent('keydown', {key:value,bubbles:true,cancelable:true}));
+    key(left, 'Home');
+    await until(()=>rect(side)[2] < original.side && rect(host)[2] > original.stage, 'channel width did not enlarge plugin stage');
+    expect(Math.abs(rect(chat)[2]-original.chat)<=1, 'resizing channels changed chat width');
+    await checkStage('stage');
+    const stageAfterLeft = rect(host)[2];
+    key(right, 'Home');
+    await until(()=>rect(chat)[2] < original.chat && rect(host)[2] > stageAfterLeft, 'chat width did not enlarge plugin stage');
+    await checkStage('stage');
+    left.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+    right.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+    await until(()=>Math.abs(rect(side)[2]-original.side)<=1 && Math.abs(rect(chat)[2]-original.chat)<=1, 'double-click did not reset widths');
+    await checkStage('stage');
+    if (query.get('pointerDrag') === '1') {
+      for (const [handle, direction, panel] of [[left, 1, side], [right, -1, chat]]) {
+        const before = {panel:rect(panel)[2], stage:rect(host)[2]};
+        const box = handle.getBoundingClientRect();
+        window.__workspaceDragFixture = {side:handle.dataset.wsSide, x:box.x + box.width/2, y:box.y + box.height/2, direction};
+        await until(()=>handle.dataset.dragging === 'true', 'mouse capture never started');
+        expect(getComputedStyle(frame).pointerEvents === 'none', 'plugin input is not suppressed while dragging');
+        window.__workspaceDragFixture.captured = true;
+        await until(()=>handle.dataset.dragging === 'false' && rect(panel)[2] > before.panel + 10, 'mouse drag did not resize the requested panel');
+        expect(rect(host)[2] < before.stage - 10, 'mouse drag did not resize the plugin stage');
+        expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after mouse release');
+        await checkStage('stage');
+        handle.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+        await until(()=>Math.abs(rect(panel)[2]-before.panel)<=1, 'drag reset did not restore original width');
+        window.__workspaceDragFixture = null;
+      }
+      await checkStage('stage');
+    }
     const mic = dock.querySelector('.microphone-header-toggle');
     mic.focus();await sleep(200);
     const popover = selector('.dock-microphone-panel'), bounds = popover.getBoundingClientRect();
@@ -221,7 +256,13 @@ try {
     checkSame();
     await f.onSkinChange("builtin.dark");
     await checkStage("stage");
-    selector(".stage-close").click();await nextTick();await sleep(50);
+    const close = selector(".stage-close"), pluginTab = selector("#stage-tab-plugin");
+    expect(close.parentElement === pluginTab.parentElement && pluginTab.nextElementSibling === close, "legacy skin tab selector or close placement changed");
+    const closeBox = close.getBoundingClientRect(), tabBox = pluginTab.getBoundingClientRect();
+    expect(closeBox.left >= tabBox.left && closeBox.right <= tabBox.right + 1 && closeBox.top >= tabBox.top && closeBox.bottom <= tabBox.bottom + 1, "close control must be visually inside the plugin tab");
+    selector("#stage-tab-voice").click();await nextTick();
+    expect(close.isConnected && visible(close), "inactive plugin tab lost its close control");
+    close.click();await nextTick();await sleep(50);
     expect(!frameNode()&&selected("stage","voice")&&cancels===1,"close from stage did not retire one plugin session");
     await publish({ok:true,opens,cancels});
   }

@@ -319,7 +319,10 @@
     <!-- Connected application shell -->
     <div
       v-else-if="showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive"
+      ref="workspaceShell"
       :class="['app-shell', `mobile-view-${mobileSection}`]"
+      :style="workspaceSizingStyle"
+      :data-ws-resizing="workspaceResizing ? 'true' : undefined"
       :data-performance-open="performancePanelOpen ? 'true' : 'false'"
       :data-favorite-rail="'true'"
       data-ws-part="voice.shell"
@@ -810,6 +813,10 @@
               :format-time="formatTime"
             />
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.chat.after"></div>
+            <WorkspaceSplitter v-if="workspaceSizingEnabled" side="chat" :value="workspaceWidths.chat"
+              :min="workspaceSizing.min.chat" :max="workspaceSizing.max('chat')" :label="t('resizeChatPanel')"
+              @resize="workspaceSizing.resize('chat', $event)" @dragging="workspaceResizing = $event"
+              @change="workspaceSizing.persist" @reset="workspaceSizing.reset('chat')" />
           </div>
         </div>
       </main>
@@ -851,6 +858,10 @@
         <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.audio-dock.after"></div>
       </ChannelMemberPanel>
       <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.channel-panel.after"></div>
+      <WorkspaceSplitter v-if="workspaceSizingEnabled" side="channels" :value="workspaceWidths.channels"
+        :min="workspaceSizing.min.channels" :max="workspaceSizing.max('channels')" :label="t('resizeChannelPanel')"
+        @resize="workspaceSizing.resize('channels', $event)" @dragging="workspaceResizing = $event"
+        @change="workspaceSizing.persist" @reset="workspaceSizing.reset('channels')" />
 
       <section
         v-if="mobileSection === 'more'"
@@ -1067,6 +1078,8 @@ import SkinRuntimePluginHost from "../components/SkinRuntimePluginHost.js";
 import SkinLoadRecoveryNotice from "../components/SkinLoadRecoveryNotice.vue";
 import VoiceMemberCards from "../components/web-client/VoiceMemberCards.vue";
 import VoiceStageTabs from "../components/web-client/VoiceStageTabs.vue";
+import WorkspaceSplitter from "../components/web-client/WorkspaceSplitter.vue";
+import { useWorkspacePanelWidths } from "../composables/useWorkspacePanelWidths.js";
 import VoiceStagePanels from "../components/web-client/VoiceStagePanels.vue";
 import VoicePerformancePanel from "../components/web-client/VoicePerformancePanel.vue";
 import VoiceChannelTree from "../components/web-client/VoiceChannelTree.vue";
@@ -1296,6 +1309,10 @@ const pluginPanelRef = ref<InstanceType<typeof PluginPanel> | null>(null);
 const stageDock = ref<HTMLElement | null>(null);
 const sidebarDockTarget = ref<HTMLElement | null>(null);
 const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."));
+const workspaceShell = ref<HTMLElement | null>(null);
+const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
+const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
+const { widths: workspaceWidths, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
 const selfMember = computed(() => currentMembers.value.find(member => member.isSelf));
 const stagePluginHost = ref<HTMLElement | null>(null);
 const skinStagePluginHost = shallowRef<HTMLElement | null>(null);
@@ -2530,6 +2547,7 @@ async function clearBrowserData(): Promise<void> {
   publicSkin.cancel();
   voiceWorkspace.reset();
   await clearStoredLocalData();
+  workspaceSizing.clear();
   for (const key of ["webspeak:nickname", "webspeak:language", "webspeak:theme", "webspeak:active-skin", "webspeak:skin-choice", "webspeak:input-device", "webspeak:output-device", "webspeak:remember-identity"]) localStorage.removeItem(key);
   await publicSkin.reset();
   identityMaterial.value = "";

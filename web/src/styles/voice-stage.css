@@ -1,17 +1,28 @@
 /* Host stage widgets are shared by built-in and open skins. Keep structural
  * defaults low-specificity so an author can choose the layout and appearance. */
 :where(.stage-header) { display: flex; align-items: center; min-width: 0; gap: 4px; }
-:where(.stage-tabs) { display: flex; align-items: center; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+:where(.stage-tabs) { --stage-tab-gap: 4px; --stage-close-size: 26px; display: flex; align-items: center; min-width: 0; gap: var(--stage-tab-gap); overflow-x: auto; scrollbar-width: none; padding: 3px; }
 :where(.stage-tab, .stage-close) {
   display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px;
   min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px;
   background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
+/* Keep the tab buttons direct children for older skins. The standalone
+ * close button overlaps the reserved padding of the preceding plugin tab. */
 :where(.stage-tab) { max-width: 220px; white-space: nowrap; }
+:where(.stage-tab-closable) { padding-inline-end: calc(var(--stage-close-size, 26px) + 10px); }
+:where(.stage-tabs > .stage-close) {
+  position: relative; z-index: 1;
+  flex: 0 0 var(--stage-close-size, 26px);
+  width: var(--stage-close-size, 26px); height: var(--stage-close-size, 26px);
+  min-height: var(--stage-close-size, 26px); border-radius: 5px;
+  margin-inline-start: calc(0px - var(--stage-close-size, 26px) - var(--stage-tab-gap, 4px) - 4px);
+  margin-inline-end: 4px;
+}
 :where(.stage-tab span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.stage-tab.active) { color: var(--accent, #0c766e); background: color-mix(in srgb, var(--accent, #0c766e) 14%, transparent); }
 :where(.stage-tab:hover, .stage-close:hover) { background: color-mix(in srgb, currentColor 9%, transparent); }
-:where(.stage-close) { padding: 0; width: 36px; }
+:where(.stage-close) { padding: 0; }
 :where(.stage-tab, .stage-close):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 :where(.ws-voice-stage) { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; }
 :where(.ws-voice-stage .stage-panel) { flex: 1 1 0; width: 100%; min-width: 0; min-height: 0; overflow: auto; }

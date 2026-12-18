@@ -1,22 +1,25 @@
 <template>
   <div class="stage-header" data-ws-part="voice.stage-header">
     <div ref="tabList" class="stage-tabs" role="tablist" :aria-label="label" data-ws-part="voice.stage-tabs" @keydown="onKey">
-      <button v-for="tab in tabs" :key="tab.id" type="button" role="tab"
-        :id="prefix + '-tab-' + tab.id"
-        :aria-controls="prefix + '-' + tab.id"
-        :title="tab.label" :tabindex="active === tab.id ? 0 : -1"
-        :aria-selected="active === tab.id"
-        :class="['stage-tab', { active: active === tab.id }]"
-        data-ws-part="voice.stage-tab" :data-ws-state="active === tab.id ? 'active' : 'idle'"
-        :data-ws-stage="tab.id" @click="emit('select', tab.id)">
-        <Icon :name="tab.icon" :size="15" /><span>{{ tab.label }}</span>
-      </button>
+      <template v-for="tab in tabs" :key="tab.id">
+        <button type="button" role="tab"
+          :id="prefix + '-tab-' + tab.id"
+          :aria-controls="prefix + '-' + tab.id"
+          :title="tab.label" :tabindex="active === tab.id ? 0 : -1"
+          :aria-selected="active === tab.id"
+          :class="['stage-tab', { active: active === tab.id, 'stage-tab-closable': tab.id === 'plugin' && pluginOpen }]"
+          data-ws-part="voice.stage-tab" :data-ws-state="active === tab.id ? 'active' : 'idle'"
+          :data-ws-stage="tab.id" @click="emit('select', tab.id)">
+          <Icon :name="tab.icon" :size="15" /><span>{{ tab.label }}</span>
+        </button>
+        <button v-if="tab.id === 'plugin' && pluginOpen" type="button"
+          class="stage-close" data-ws-part="voice.stage-close"
+          :title="closeLabel" :aria-label="closeLabel + ': ' + tab.label"
+          :tabindex="active === 'plugin' ? 0 : -1" @click.stop="closePlugin">
+          <Icon name="close" :size="15" />
+        </button>
+      </template>
     </div>
-    <button v-if="active === 'plugin' && pluginOpen" type="button"
-      class="stage-close" data-ws-part="voice.stage-close"
-      :title="closeLabel" :aria-label="closeLabel" @click="closePlugin">
-      <Icon name="close" :size="16" />
-    </button>
   </div>
 </template>
 <script setup lang="ts">
@@ -44,6 +47,13 @@ function revealTab() {
 }
 watch([() => props.active, () => props.tabs, tabList], revealTab, { flush: "post" });
 function onKey(event: KeyboardEvent) {
+  const tab = (event.target as HTMLElement | null)?.closest('[role="tab"]');
+  if (!tab) return;
+  if (event.key === "Delete" && props.active === "plugin" && props.pluginOpen) {
+    event.preventDefault();
+    closePlugin();
+    return;
+  }
   const tabs = props.tabs;
   if (!tabs.length) return;
   const index = tabs.findIndex(tab => tab.id === props.active);

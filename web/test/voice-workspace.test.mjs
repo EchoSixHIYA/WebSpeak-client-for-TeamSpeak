@@ -133,17 +133,78 @@ test("the center pane preserves inactive windows and only falls back when the se
   assert.equal(active(), "voice");
 });
 
-test("built-in stages use header tabs, external plugin close, and original brand artwork", async () => {
+test("built-in stages use header tabs, an inner plugin close control, and original brand artwork", async () => {
   const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
   const header = source.slice(source.indexOf('class="workspace-header"'), source.indexOf('</header>', source.indexOf('class="workspace-header"')));
   assert.match(header, /<VoiceStageTabs/);
   assert.match(header, /@close="closeStagePlugin"/);
   const tabs = await readFile(new URL("../src/components/web-client/VoiceStageTabs.vue", import.meta.url), "utf8");
   assert.match(tabs, /data-ws-part="voice.stage-tabs"/);
+  assert.match(tabs, /<template v-for="tab in tabs"[\s\S]*?role="tab"[\s\S]*?<\/button>\s*<button v-if="tab.id === 'plugin' && pluginOpen"[\s\S]*?voice.stage-close/);
+  assert.match(tabs, /event.key === "Delete"/);
   assert.ok(source.includes('class="rail-brand" src="/webspeak-icon.jpg"'));
   assert.ok(source.includes('@plugin-target="stagePluginHost = $event"'));
   assert.ok(source.includes('activeSkin.value?.workspace?.stage === "tabs"'));
   assert.ok(source.includes('"voice.stage-tabs": renderSkinStageTabs'));
   assert.ok(source.includes('"voice.stage-content": renderSkinStageContent'));
   assert.ok(source.includes("pluginPanelRef.value?.close()"));
+});
+
+test("workspace widths are independently adjustable and preserve enough stage space", async () => {
+  const { defaultWorkspaceWidths, fitWorkspaceWidths, resizeWorkspaceWidth, workspaceWidthLimit, parseWorkspaceWidths } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
+  const base = defaultWorkspaceWidths(1440);
+  assert.deepEqual(base, {channels:288, chat:374});
+  assert.deepEqual(resizeWorkspaceWidth(1440, "channels", base, 220), {channels:220, chat:374});
+  assert.deepEqual(resizeWorkspaceWidth(1440, "chat", base, 240), {channels:288, chat:240});
+  assert.equal(resizeWorkspaceWidth(1440, "channels", base, -100).channels, 200);
+  assert.equal(resizeWorkspaceWidth(1440, "chat", base, 999).chat, 560);
+  const preferred = {channels:480, chat:560};
+  const fitted = fitWorkspaceWidths(981, preferred);
+  assert.equal(fitted.channels + fitted.chat, 981 - 64 - 340);
+  assert.ok(fitted.channels >= 200 && fitted.chat >= 240);
+  assert.equal(workspaceWidthLimit(981, "channels", fitted), fitted.channels);
+  assert.deepEqual(fitWorkspaceWidths(1600, preferred), preferred);
+  assert.deepEqual(parseWorkspaceWidths({channels:-10,chat:10000}), {channels:200,chat:560});
+  assert.equal(parseWorkspaceWidths({channels:NaN,chat:300}), null);
+  assert.equal(parseWorkspaceWidths({channels:"300",chat:300}), null);
+});
+test("desktop splitters are opt-in to the built-in workspace and preserve skin hooks", async () => {
+  const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
+  const splitter = await readFile(new URL("../src/components/web-client/WorkspaceSplitter.vue", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8");
+  assert.match(source, /workspaceSizingEnabled = computed\(\(\) => builtinWorkspace.value && wideWorkspace.value\)/);
+  assert.match(source, /<WorkspaceSplitter v-if="workspaceSizingEnabled" side="channels"/);
+  assert.match(source, /<WorkspaceSplitter v-if="workspaceSizingEnabled" side="chat"/);
+  assert.match(splitter, /role="separator" tabindex="0"/);
+  assert.match(splitter, /setPointerCapture/);
+  assert.match(splitter, /@dblclick.stop.prevent="emit\('reset'\)"/);
+  assert.match(css, /var\(--ws-channel-width,/);
+  assert.match(css, /var\(--ws-chat-width,/);
+  assert.match(css, /data-ws-resizing="true"[^\n]*ws-plugin-docked[^\n]*\{\s*pointer-events: none !important/);
+});
+
+test("changing a constrained side preserves the other saved width across viewport changes and reloads", async () => {
+  const { resolveWorkspaceWidths, updateWorkspaceWidth, parseWorkspaceWidthState } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
+  const initial = parseWorkspaceWidthState({channels:480,chat:560});
+  const narrow = resolveWorkspaceWidths(981, initial);
+  const resized = updateWorkspaceWidth(981, initial, "chat", 240);
+  assert.deepEqual(resized.preferred, {channels:480,chat:240});
+  assert.deepEqual(resolveWorkspaceWidths(981, resized), {channels:narrow.channels,chat:240});
+  const reloaded = parseWorkspaceWidthState(JSON.parse(JSON.stringify({...resized.preferred,applied:resized.applied})));
+  assert.deepEqual(resolveWorkspaceWidths(981, reloaded), {channels:narrow.channels,chat:240});
+  assert.deepEqual(resolveWorkspaceWidths(1600, reloaded), {channels:480,chat:240});
+  assert.equal(updateWorkspaceWidth(981, initial, "channels", narrow.channels), initial, "a no-op drag must not replace a larger preference");
+});
+test("reset clears only one customization and restores responsive defaults", async () => {
+  const { resolveWorkspaceWidths, updateWorkspaceWidth, parseWorkspaceWidthState, defaultWorkspaceWidths } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
+  const initial = parseWorkspaceWidthState({channels:480,chat:560});
+  const reset = updateWorkspaceWidth(1100, initial, "channels", null);
+  assert.deepEqual(reset.preferred, {chat:560});
+  assert.deepEqual(resolveWorkspaceWidths(1920, reset), {channels:292,chat:560});
+  assert.deepEqual(parseWorkspaceWidthState({chat:560}).preferred, {chat:560});
+  const both = updateWorkspaceWidth(1100, reset, "chat", null);
+  assert.deepEqual(both, {preferred:{}});
+  assert.deepEqual(resolveWorkspaceWidths(1920, both), defaultWorkspaceWidths(1920));
+  const malformed = parseWorkspaceWidthState({channels:300,applied:{width:981,widths:{channels:480,chat:560}}});
+  assert.equal(malformed.applied, undefined);
 });

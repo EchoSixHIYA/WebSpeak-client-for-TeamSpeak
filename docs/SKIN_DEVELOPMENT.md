@@ -367,11 +367,13 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 | `voice.stage-header` | 包含标签和关闭按钮的容器 |
 | `voice.stage-tabs` | 可横向滚动的标签栏 |
 | `voice.stage-tab` | 窗口标签，`data-ws-state="active"` 表示已选中 |
-| `voice.stage-close` | 关闭当前插件的宿主按钮 |
+| `voice.stage-close` | 位于插件标签内的宿主关闭按钮（包括未选中的插件标签） |
 | `voice.stage` | 整个内容舞台 |
 | `voice.stage-panel` | 单个面板，`data-ws-stage` 为 voice、preview、screen 或 plugin |
 | `host.plugins.stage` | 插件预留的内容区域，由宿主对齐 iframe |
 | `[data-ws-part="host.plugins.overlay"][data-ws-state="docked"]` | 嵌入式插件内容宿主，仍遵循宿主外壳样式约束 |
+
+标签按钮仍是标签列表的直接子元素，关闭按钮是独立的相邻按钮。如果自定义标签间距或关闭按钮大小，可在 `voice.stage-tabs` 上设置 `--stage-tab-gap` 和 `--stage-close-size` 以保持关闭按钮与标签对齐。
 
 例如：
 
