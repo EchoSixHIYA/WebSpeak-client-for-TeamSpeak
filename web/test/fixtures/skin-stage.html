@@ -112,6 +112,7 @@ try {
     const rail=selector('.favorite-server-rail'), list=selector('.ws-plugin-rail'), add=selector('.favorite-server-add');
     const launcher=await until(()=>selector('[data-ws-part="host.plugins.launcher"]'),"library launcher");
     if(visible(rail)) {
+      await until(()=>selector('.favorite-server-rail-list .favorite-server-button'),'recent server shortcut');
       expect(rail.getBoundingClientRect().bottom <= innerHeight+1 && add.getBoundingClientRect().bottom <= innerHeight+1,"plugin rail overflow enlarged the workspace");
       expect(list.scrollHeight > list.clientHeight,"plugin shortcuts have no scroll area");
       const serverList=selector(".favorite-server-rail-list"),firstServer=serverList?.querySelector(".favorite-server-button");
