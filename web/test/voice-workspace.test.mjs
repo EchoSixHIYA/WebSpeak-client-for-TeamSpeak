@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { effectScope, ref } from "vue";
+import { effectScope, nextTick, ref } from "vue";
 let vite, useVoiceWorkspace;
 before(async () => {
   vite = await createServer({ configFile: false, root: fileURLToPath(new URL("../", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom" });
@@ -75,4 +76,74 @@ test("retired restoration cannot apply target or language preferences to a repla
   load.resolve(snapshot({hasConnected:true,lastNickname:'Retired'}));
   await pending;
   assert.deepEqual(applied, []);
+});
+
+test("the center pane preserves inactive windows and only falls back when the selected window ends", async t => {
+  const { useVoiceStage } = await vite.ssrLoadModule("/src/composables/useVoiceStage.ts");
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const screenSharePreview = ref(null), screenShareViewingStreamId = ref("");
+  let visible = false, page = "chat";
+  const pluginPanelRef = ref({
+    reveal() { visible = true; },
+    hideStage() { visible = false; },
+  });
+  const stage = scope.run(() => useVoiceStage({
+    screenSharePreview, screenShareViewingStreamId, pluginPanelRef,
+    t: key => key, pluginLabel: () => "Plugins", showVoicePage() { page = "voice"; },
+  }));
+  const ids = () => stage.stageTabs.value.map(tab => tab.id);
+  const active = () => stage.activeStage.value;
+  assert.deepEqual(ids(), ["voice"]);
+  stage.onPluginStage({ open: true, visible: true, title: "" });
+  assert.equal(page, "voice");
+  page = "chat";
+  stage.onPluginStage({ open: true, visible: true, title: "Notes" });
+  assert.equal(page, "chat", "async plugin metadata cannot override mobile navigation");
+  assert.equal(active(), "plugin");
+  assert.equal(stage.stageTabs.value.at(-1).label, "Notes");
+  stage.selectStage("voice");
+  assert.equal(visible, false);
+  stage.onPluginStage({ open: true, visible: false, title: "Notes" });
+  assert.deepEqual(ids(), ["voice", "plugin"]);
+  stage.selectStage("plugin");
+  assert.equal(visible, true);
+  screenShareViewingStreamId.value = "first";
+  await nextTick();
+  assert.equal(active(), "screen");
+  assert.equal(visible, false);
+  screenSharePreview.value = {};
+  await nextTick();
+  assert.equal(active(), "preview");
+  assert.deepEqual(ids(), ["voice", "preview", "screen", "plugin"]);
+  stage.selectStage("plugin");
+  screenSharePreview.value = null;
+  await nextTick();
+  assert.equal(active(), "plugin");
+  screenShareViewingStreamId.value = "second";
+  await nextTick();
+  assert.equal(active(), "screen");
+  stage.onPluginStage({ open: false, visible: false, title: "" });
+  assert.equal(active(), "screen");
+  screenShareViewingStreamId.value = "";
+  await nextTick();
+  assert.deepEqual(ids(), ["voice"]);
+  assert.equal(active(), "voice");
+  stage.selectStage("plugin");
+  assert.equal(active(), "voice");
+});
+
+test("built-in stages use header tabs, external plugin close, and original brand artwork", async () => {
+  const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
+  const header = source.slice(source.indexOf('class="workspace-header"'), source.indexOf('</header>', source.indexOf('class="workspace-header"')));
+  assert.match(header, /<VoiceStageTabs/);
+  assert.match(header, /@close="closeStagePlugin"/);
+  const tabs = await readFile(new URL("../src/components/web-client/VoiceStageTabs.vue", import.meta.url), "utf8");
+  assert.match(tabs, /data-ws-part="voice.stage-tabs"/);
+  assert.ok(source.includes('class="rail-brand" src="/webspeak-icon.jpg"'));
+  assert.ok(source.includes('@plugin-target="stagePluginHost = $event"'));
+  assert.ok(source.includes('activeSkin.value?.workspace?.stage === "tabs"'));
+  assert.ok(source.includes('"voice.stage-tabs": renderSkinStageTabs'));
+  assert.ok(source.includes('"voice.stage-content": renderSkinStageContent'));
+  assert.ok(source.includes("pluginPanelRef.value?.close()"));
 });

@@ -51,6 +51,14 @@ test('application control authenticates users and serves real modules on a separ
  assert.equal((await env.call('/apps/'+launch.id,'DELETE')).status,200);assert.equal((await fetch(launch.url)).status,403);
 });
 
+test('bundled plugin icon is exposed only in the authorized application directory',async t=>{
+ const env=await environment(t),old=await application();const data='iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAk0lEQVR4nO3awQ3AIAiFYQforD127i7Q6AYcgOYJ/iYcJe9L8IRjGOd67rlDWRm3De3CqMOFEOpQIYQ6TBihDnI2QB0ijFAHAOC59M7vlwIAAACAQwGeHll9ALQYIQAABI8vqw+AFiMEAIDg8WX1AdBihAAAAAAAQNmqD6i8pemxI2sBqIgova0v/V/CDL8rxsq4AMdBIKCog5YGAAAAAElFTkSuQmCC',icon='client/icon.png';
+ const pack=parsePluginPackage({...old,manifest:{...old.manifest,icon},files:{...old.files,[icon]:{encoding:'base64',data}}});
+ await env.install(false,'server',pack);
+ const allowed=await(await env.call('/')).json();assert.equal(allowed.plugins[0].manifest.icon,icon);assert.equal(allowed.plugins[0].iconDataUrl,'data:image/png;base64,'+data);
+ const denied=await(await env.call('/','GET',undefined,'b'.repeat(43))).json();assert.deepEqual(denied.plugins,[]);
+ assert.equal((await env.call('/','GET',undefined,'z'.repeat(43))).status,401);
+});
 test('v3 plugins receive a minimal browser context until session or directory capabilities are declared',async t=>{
  const env=await environment(t);
  const pack=await application();

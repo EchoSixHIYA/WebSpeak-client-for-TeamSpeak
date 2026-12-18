@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 3,
+  "components": [
+    {
+      "id": "stage-workspace",
+      "name": "Stage workspace",
+      "page": "voice",
+      "mode": "surface",
+      "accessibleName": "Stage workspace",
+      "permissions": [
+        "ui.surface.replace",
+        "session.channels.read",
+        "session.members.read",
+        "session.memberAvatars.read",
+        "session.channel.join",
+        "voice.screenShare.read",
+        "voice.screenShare.control",
+        "chat.channel.read",
+        "chat.channel.send",
+        "audio.status.read",
+        "audio.microphone.control",
+        "audio.output.control",
+        "voice.disconnect"
+      ],
+      "actions": {},
+      "root": {
+        "tag": "main",
+        "part": "workspace",
+        "children": [
+          {
+            "tag": "header",
+            "part": "header",
+            "children": [
+              {
+                "tag": "strong",
+                "part": "brand",
+                "children": [
+                  {
+                    "text": "Stage Space"
+                  }
+                ]
+              },
+              {
+                "widget": "voice.stage-tabs",
+                "part": "tabs"
+              },
+              {
+                "widget": "voice.plugin-launcher",
+                "part": "apps",
+                "options": {
+                  "pluginPresentation": "drawer-below"
+                }
+              },
+              {
+                "widget": "app.skin-switcher",
+                "part": "skins"
+              },
+              {
+                "widget": "voice.disconnect-control",
+                "part": "disconnect"
+              }
+            ]
+          },
+          {
+            "tag": "aside",
+            "part": "channels",
+            "children": [
+              {
+                "tag": "h2",
+                "children": [
+                  {
+                    "text": "Channels"
+                  }
+                ]
+              },
+              {
+                "widget": "voice.channel-tree",
+                "part": "tree"
+              },
+              {
+                "widget": "voice.plugin-rail",
+                "part": "pinned"
+              }
+            ]
+          },
+          {
+            "widget": "voice.stage-content",
+            "part": "stage"
+          },
+          {
+            "widget": "voice.chat-panel",
+            "part": "chat"
+          },
+          {
+            "widget": "voice.audio-controls",
+            "part": "audio"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -251,3 +251,23 @@ test("share settings submit the selected resolution and frame rate", async t => 
     assert.equal(f.ui.settingsOpen.value, false); assert.equal(f.storage.get("webspeak:screen-share-framerate"), "30");
   } finally { f.app.unmount(); }
 });
+
+test("the built-in voice grid has one dedicated share action and keeps the member name", async () => {
+  const props = {
+    stageLayout: true, currentMembers: [{ id: 1, nickname: "Lin", isSelf: true }],
+    isMobileViewport: false, isSpeaking: () => false,
+    avatarStyle: () => ({}), avatarInitial: name => name[0], t: key => key,
+    controls: { streamForMember: () => null },
+    sharing: { screenShareActive: shallowRef(false), screenShareStarting: shallowRef(false),
+      screenShareViewingStreamId: shallowRef(""), settingsOpen: shallowRef(false) },
+  };
+  const render = () => renderToString(createSSRApp(VoiceMemberCards, props));
+  const html = await render();
+  assert.match(html, /class="stage-share"/);
+  assert.match(html, /Lin<small[^>]*>you/);
+  assert.equal(html.match(/startScreenShare/g)?.length, 1);
+  props.sharing.screenShareActive.value = true;
+  const live = await render();
+  assert.doesNotMatch(live, /class="stage-share"/);
+  assert.match(live, /voice.member.stop-share/);
+});

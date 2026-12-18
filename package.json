@@ -15,6 +15,7 @@
     "verify": "npm test && npm run build && npm run web:build",
     "skin:harbor:build": "node web/scripts/build-harbor-voice-skin.mjs",
     "skin:open-voice:build": "node web/scripts/build-open-voice-surface-skin.mjs",
+    "skin:stage:build": "node web/scripts/build-stage-surface-skin.mjs",
     "skin:host-chrome:build": "node web/scripts/build-host-chrome-demo-skin.mjs",
     "skin:kaak:build": "node web/scripts/build-kaak-voice-skin.mjs",
     "skin:classic:build": "node web/scripts/build-classic-skin.mjs",

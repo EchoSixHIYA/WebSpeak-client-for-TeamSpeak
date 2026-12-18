@@ -147,6 +147,7 @@ function describeError(code:string) {
   if(code==='PLUGIN_ICE_URL_INVALID')return tr('iceInvalid');
   if(code==='PLUGIN_CHECKSUM')return tr('storeChecksum');
   if(code==='PLUGIN_PACKAGE_MISMATCH')return tr('storeMismatch');
+  if(code==='PLUGIN_ICON_INVALID')return tr('iconInvalid');
   return `${tr('error')} (${code})`;
 }
 const tab=ref<'store'|'installed'>('store'),search=ref(''),expanded=ref(''),notice=ref(''),fileInput=ref<HTMLInputElement|null>(null);

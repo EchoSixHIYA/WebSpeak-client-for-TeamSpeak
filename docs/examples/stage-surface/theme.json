@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "color": {
+    "canvas": "#171a27",
+    "surface": "#202435",
+    "surfaceRaised": "#2b3045",
+    "field": "#272c40",
+    "textPrimary": "#edf0ff",
+    "textSecondary": "#bdc3db",
+    "textTertiary": "#929bb8",
+    "border": "#363c54",
+    "borderStrong": "#59617e",
+    "accent": "#b7a3ff",
+    "accentHover": "#d2c5ff",
+    "onAccent": "#211a35",
+    "accentSoft": "#322d4f",
+    "success": "#79d8b5",
+    "warning": "#efc07f",
+    "danger": "#ff9caa",
+    "info": "#a1c6ff"
+  },
+  "dimension": {
+    "radiusControl": "8px",
+    "radiusCard": "12px",
+    "radiusOverlay": "12px"
+  }
+}

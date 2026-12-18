@@ -7,7 +7,7 @@
       </button>
       <template v-if="inlinePinnedApps.length">
         <button v-for="entry in inlinePinnedApps" :key="entry.manifest.id" type="button" class="header-action ws-plugin-toolbar-shortcut" :class="{ active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id) }" data-ws-part="voice.plugin-launcher.shortcut" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @click="toggleShortcut(entry.manifest.id)">
-          <span class="ws-plugin-drawer-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</span>
+          <PluginAppIcon class="ws-plugin-drawer-mark" :name="entry.manifest.name" :src="entry.iconDataUrl" />
           <span v-if="presentation === 'drawer-side'">{{ entry.manifest.name }}</span>
         </button>
       </template>
@@ -16,39 +16,44 @@
         <p v-if="error" role="alert">{{ error }}</p>
         <p v-else-if="busy && !available.length" role="status">{{ tr('loading') }}</p>
         <p v-else-if="!filtered.length">{{ available.length ? ui.noResults : tr('empty') }}</p>
-        <ul v-if="filtered.length">
-          <li v-for="entry in filtered" :key="entry.manifest.id">
-            <button type="button" class="ws-plugin-drawer-app" data-ws-part="voice.plugin-drawer.app" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" @click="launch(entry.manifest.id)">
-              <span class="ws-plugin-drawer-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</span>
-              <span>{{ entry.manifest.name }}</span><span v-if="entry.toolbarPinned" aria-hidden="true">★</span>
+        <template v-for="group in libraryGroups" :key="group.id">
+          <h3 v-if="group.label" class="ws-plugin-group-label" data-ws-part="voice.plugin-drawer.group">{{ group.label }}</h3>
+          <ul :data-ws-state="group.id">
+          <li v-for="entry in group.entries" :key="entry.manifest.id">
+            <button type="button" class="ws-plugin-drawer-app" data-ws-part="voice.plugin-drawer.app" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" @click="launch(entry.manifest.id)">
+              <PluginAppIcon class="ws-plugin-drawer-mark" :name="entry.manifest.name" :src="entry.iconDataUrl" />
+              <span>{{ entry.manifest.name }}</span><span v-if="isAppRunning(entry.manifest.id)" class="ws-plugin-library-running-dot" aria-hidden="true" /><span v-else-if="entry.toolbarPinned && !group.label" aria-hidden="true">★</span>
             </button>
           </li>
-        </ul>
+          </ul>
+        </template>
       </section>
     </div>
   </Teleport>
   <Teleport v-if="railTarget" :to="railTarget">
     <div v-if="thirdPartyAllowed && connected && sessionToken && pinnedApps.length" class="ws-plugin-rail" data-ws-part="voice.plugin-rail.list" :data-theme="theme" role="group" :aria-label="tr('title')">
+      <span v-if="groupedRail" class="ws-plugin-rail-heading" data-ws-part="voice.plugin-rail.heading" :title="ui.railApps">{{ ui.railApps }}</span>
       <button v-for="entry in pinnedApps" :key="entry.manifest.id" type="button" class="ws-plugin-rail-app" :class="{ active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id) }" data-ws-part="voice.plugin-rail.app" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @click="toggleShortcut(entry.manifest.id)">
-        <span class="ws-plugin-rail-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</span>
+        <PluginAppIcon class="ws-plugin-rail-mark" :name="entry.manifest.name" :src="entry.iconDataUrl" />
         <span v-if="isAppRunning(entry.manifest.id)" class="ws-plugin-rail-dot" aria-hidden="true" />
         <span class="ws-plugin-rail-tooltip" aria-hidden="true"><strong>{{ entry.manifest.name }}</strong></span>
       </button>
     </div>
   </Teleport>
   <Teleport to="body">
-    <div v-if="thirdPartyAllowed && connected && sessionToken" class="ws-plugin-overlay" :data-plugin-theme="theme">
-      <section v-show="visible" ref="windowElement" class="ws-plugin-window" data-ws-part="host.plugins.overlay" :class="{ 'is-maximized': maximized, 'is-dragging': dragging }" :style="position" role="dialog" :aria-label="current && appView ? current.manifest.name : tr('title')" tabindex="-1" @keydown.esc.stop="minimize">
-        <header ref="titlebarElement" class="ws-plugin-titlebar" :title="maximized ? undefined : ui.move" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" @lostpointercapture="endDrag" @dblclick="toggleMaximize">
+    <div v-if="thirdPartyAllowed && connected && sessionToken" class="ws-plugin-overlay" :style="dockStyle" :class="{ 'ws-plugin-docked': docked }" :data-plugin-theme="theme">
+      <section v-show="visible" ref="windowElement" id="ws-plugin-window" class="ws-plugin-window" data-ws-part="host.plugins.overlay" :data-ws-state="docked ? 'docked' : 'floating'" :class="{ 'is-maximized': !docked && maximized, 'is-dragging': dragging }" :style="docked ? undefined : position" :role="docked ? 'region' : 'dialog'" :aria-label="current && appView ? current.manifest.name : tr('title')" tabindex="-1" @keydown.esc.stop="minimize">
+        <header v-show="!docked" ref="titlebarElement" class="ws-plugin-titlebar" :title="docked || maximized ? undefined : ui.move" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" @lostpointercapture="endDrag" @dblclick="toggleMaximize">
           <span class="ws-plugin-mark" aria-hidden="true">◈</span>
-          <div class="ws-plugin-window-title"><strong>{{ current && appView ? current.manifest.name : tr('title') }}</strong><small>WebSpeak</small></div>
+          <div class="ws-plugin-window-title"><strong>{{ current && appView ? current.manifest.name : tr('title') }}</strong><small>{{ current && appView ? `v${current.manifest.version}` : "WebSpeak" }}</small></div>
           <div class="ws-plugin-window-controls" @pointerdown.stop @dblclick.stop>
             <button type="button" :title="ui.minimize" :aria-label="ui.minimize" @click="minimize"><svg viewBox="0 0 24 24"><path d="M5 17h14" /></svg></button>
-            <button type="button" :title="maximized ? ui.restore : ui.maximize" :aria-label="maximized ? ui.restore : ui.maximize" @click="toggleMaximize"><svg viewBox="0 0 24 24"><path :d="maximized ? 'M8 4h12v12M4 8h12v12H4z' : 'M5 5h14v14H5z'" /></svg></button>
+            <button v-if="!docked" type="button" :title="maximized ? ui.restore : ui.maximize" :aria-label="maximized ? ui.restore : ui.maximize" @click="toggleMaximize"><svg viewBox="0 0 24 24"><path :d="maximized ? 'M8 4h12v12M4 8h12v12H4z' : 'M5 5h14v14H5z'" /></svg></button>
             <button class="ws-plugin-close" type="button" :title="tr('close')" :aria-label="tr('close')" @click="close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
           </div>
         </header>
-        <nav v-if="dialogLibrary" class="ws-plugin-navigation" :aria-label="tr('title')">
+        <p v-if="busy && !current && !dialogLibrary" role="status" class="ws-plugin-empty">{{ tr('loading') }}</p>
+        <nav v-if="dialogLibrary && (!docked || !appView)" class="ws-plugin-navigation" :aria-label="tr('title')">
           <button type="button" :class="{ active: !appView }" @click="appView = false">{{ ui.workspace }}</button>
           <button v-if="current" type="button" :class="{ active: appView }" @click="appView = true">{{ current.manifest.name }}</button>
           <span v-if="current && appView" class="ws-plugin-version">v{{ current.manifest.version }}</span>
@@ -59,12 +64,15 @@
           <input v-model="search" class="ws-plugin-search" type="search" :placeholder="ui.search" :aria-label="ui.search" />
           <p v-if="!busy && !filtered.length" class="ws-plugin-empty">{{ available.length ? ui.noResults : tr('empty') }}</p>
           <div class="ws-plugin-grid">
-            <article v-for="entry in filtered" :key="entry.manifest.id" class="ws-plugin-entry">
-              <div class="ws-plugin-app-mark" aria-hidden="true">{{ entry.manifest.name.slice(0, 1).toUpperCase() }}</div>
+            <template v-for="group in libraryGroups" :key="group.id">
+            <h3 v-if="group.label" class="ws-plugin-group-label ws-plugin-library-group" data-ws-part="voice.plugin-drawer.group">{{ group.label }}</h3>
+            <article v-for="entry in group.entries" :key="entry.manifest.id" class="ws-plugin-entry">
+              <PluginAppIcon class="ws-plugin-app-mark" :name="entry.manifest.name" :src="entry.iconDataUrl" />
               <div class="ws-plugin-entry-copy"><h3>{{ entry.manifest.name }}</h3><small>v{{ entry.manifest.version }} · {{ entry.scope === 'server' ? tr('server') : tr('instance') }}</small><p>{{ entry.manifest.description }}</p></div>
               <p v-if="entry.runtime.state === 'failed'" class="ws-plugin-entry-error">{{ entry.runtime.error }}</p>
               <button type="button" :disabled="busy || entry.runtime.state === 'failed'" @click="launch(entry.manifest.id)">{{ tr('open') }} <span aria-hidden="true">↗</span></button>
             </article>
+            </template>
           </div>
         </div>
         <div v-show="appView && current" class="ws-plugin-browser">
@@ -77,6 +85,7 @@
 </template>
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import PluginAppIcon from './web-client/PluginAppIcon.vue';
 import { createPluginAppClient, type AvailablePluginApp, type PluginAppClient } from '../services/plugin-app-client.js';
 import { type PluginAppLaunch, pluginRecord } from '../../../src/shared/plugins.js';
 import {
@@ -102,9 +111,14 @@ const props = defineProps<{
   language: SiteLanguage;
   toolbarTarget: HTMLElement | null;
   railTarget?: HTMLElement | null;
+  groupedRail?: boolean;
   presentation: NonNullable<SkinPluginWidgetOptions['pluginPresentation']>;
+  stageTarget?: HTMLElement | null;
   onHostInvoke?: (capability: PluginHostCapability, args: Record<string, string | number | boolean>) => Promise<unknown> | unknown;
 }>();
+const emit = defineEmits<{ stage: [state: { open: boolean; title: string; visible: boolean }] }>();
+const docked = computed(() => Boolean(props.stageTarget));
+const dockStyle = shallowRef<Record<string, string>>();
 const tr = (key: PluginTextKey) => pluginTranslations[props.language][key];
 const ui = computed(() => pluginWindowTranslations[props.language]);
 const windowElement = ref<HTMLElement | null>(null), titlebarElement = ref<HTMLElement | null>(null), launcher = ref<HTMLButtonElement | null>(null), frame = ref<HTMLIFrameElement | null>(null);
@@ -125,10 +139,94 @@ const dialogLibrary = ref(false);
 const busy = ref(false), error = ref(''), theme = ref<'light' | 'dark'>('light');
 const visible = ref(false), maximized = ref(false), appView = ref(false), dragging = ref(false), search = ref('');
 const position = ref<Record<string, string>>({});
+
+// Keep the iframe under body for its entire lifetime. Moving even an unchanged
+// iframe between a skin and the built-in workspace reloads its document.
+watch([() => props.stageTarget, visible], ([target, shown], _, cleanup) => {
+  if (!target || !shown) { dockStyle.value = undefined; return; }
+  // A skin may put the stage in its own scrolling or clipped column.
+  // Mirror the visible intersection while keeping the iframe's full size.
+  const ancestors: HTMLElement[] = [];
+  for (let parent = target.parentElement; parent; parent = parent.parentElement) ancestors.push(parent);
+  const clips = (value: string) => /^(auto|scroll|hidden|clip|overlay)$/.test(value);
+  function applyDockStyle(style: Record<string, string>) {
+    const previous = dockStyle.value;
+    if (!previous || Object.keys(previous).length !== Object.keys(style).length || Object.entries(style).some(([key, value]) => previous[key] !== value)) {
+      dockStyle.value = style;
+    }
+  }
+  function align(box: DOMRect) {
+    if (!target?.isConnected) { applyDockStyle({ display: 'none' }); return; }
+    const targetStyle = getComputedStyle(target);
+    if (!box.width || !box.height || targetStyle.visibility !== 'visible' || targetStyle.opacity === '0') {
+      applyDockStyle({ display: 'none' }); return;
+    }
+    let left = Math.max(0, box.left), top = Math.max(0, box.top);
+    let right = Math.min(innerWidth, box.right), bottom = Math.min(innerHeight, box.bottom);
+    for (const parent of ancestors) {
+      const style = getComputedStyle(parent);
+      if (style.opacity === '0') { applyDockStyle({ display: 'none' }); return; }
+      if (!clips(style.overflowX) && !clips(style.overflowY)) continue;
+      const bounds = parent.getBoundingClientRect();
+      if (clips(style.overflowX)) { left = Math.max(left, bounds.left); right = Math.min(right, bounds.right); }
+      if (clips(style.overflowY)) { top = Math.max(top, bounds.top); bottom = Math.min(bottom, bounds.bottom); }
+    }
+    if (right <= left || bottom <= top) { applyDockStyle({ display: 'none' }); return; }
+    applyDockStyle({
+      left: box.left + 'px', top: box.top + 'px',
+      width: box.width + 'px', height: box.height + 'px',
+      clipPath: `inset(${top - box.top}px ${box.right - right}px ${box.bottom - bottom}px ${left - box.left}px)`,
+    });
+  }
+  // ResizeObserver alone misses position-only changes (for example a skin
+  // translating the stage, or a sibling dock moving). Track the target while
+  // the plugin is shown, but avoid rewriting an unchanged iframe's style.
+  let update = 0, dirty = true, lastAlign = 0;
+  let lastBox: DOMRect | undefined;
+  const invalidate = () => { dirty = true; };
+  function track(now: number) {
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    if (dirty || !lastBox || box.x !== lastBox.x || box.y !== lastBox.y || box.width !== lastBox.width || box.height !== lastBox.height || now - lastAlign >= 100) {
+      align(box);
+      lastBox = box;
+      lastAlign = now;
+      dirty = false;
+    }
+    update = requestAnimationFrame(track);
+  }
+  const observer = new ResizeObserver(invalidate);
+  const mutations = new MutationObserver(invalidate);
+  observer.observe(target);
+  for (const ancestor of ancestors) observer.observe(ancestor);
+  for (const element of [target, ...ancestors]) mutations.observe(element, { attributes: true });
+  window.addEventListener('resize', invalidate);
+  window.addEventListener('scroll', invalidate, true);
+  align(target.getBoundingClientRect());
+  update = requestAnimationFrame(track);
+  // The parent can select the plugin tab in response to our visibility event.
+  // Measure once more after v-show has committed, before the next paint.
+  if (!target.offsetWidth) void nextTick(() => {
+    if (props.stageTarget === target && visible.value) align(target.getBoundingClientRect());
+  });
+  cleanup(() => {
+    cancelAnimationFrame(update);
+    observer.disconnect();
+    mutations.disconnect();
+    window.removeEventListener('resize', invalidate);
+    window.removeEventListener('scroll', invalidate, true);
+  });
+}, { flush: 'post' });
 const filtered = computed(() => available.value
   .filter(entry => `${entry.manifest.name} ${entry.manifest.description}`.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))
   .sort((a, b) => Number(b.toolbarPinned) - Number(a.toolbarPinned)));
 const pinnedApps = computed(() => available.value.filter(entry => entry.toolbarPinned));
+const libraryGroups = computed(() => {
+  const pinned = filtered.value.filter(entry => entry.toolbarPinned);
+  const other = filtered.value.filter(entry => !entry.toolbarPinned);
+  if (!pinned.length) return other.length ? [{ id: 'all', label: '', entries: other }] : [];
+  return [{ id: 'pinned', label: ui.value.pinned, entries: pinned }, ...(other.length ? [{ id: 'other', label: ui.value.otherApps, entries: other }] : [])];
+});
 const inlinePinnedApps = computed(() => (props.railTarget || props.presentation === 'drawer-side' ? [] : pinnedApps.value));
 let epoch = 0, pending: AbortController | undefined, opening: { client: PluginAppClient; key: string } | undefined, observer: MutationObserver | undefined;
 let drag: { id: number; x: number; y: number; left: number; top: number; handle: HTMLElement; moved: boolean } | undefined;
@@ -188,7 +286,7 @@ async function refresh() {
 }
 function toggle() {
   if (props.presentation === 'dialog') {
-    if (visible.value && dialogLibrary.value) { minimize(); return; }
+    if (visible.value && dialogLibrary.value && (!docked.value || !appView.value)) { minimize(); return; }
     openLibraryDialog();
     return;
   }
@@ -198,7 +296,7 @@ function toggle() {
 function openDrawer() {
   drawerOpen.value = true;
   detectTheme();
-  visible.value = false;
+  if (!docked.value) visible.value = false;
   search.value = '';
   if (!busy.value) void refresh();
   void nextTick(() => { fitDrawer(); drawerSearch.value?.focus({ preventScroll: true }); });
@@ -286,8 +384,26 @@ async function launch(id: string) {
   } finally { if (owner === epoch) { busy.value = false; pending = undefined; } }
 }
 function focusAppWindow() {
-  void nextTick(() => { fitWindow(); windowElement.value?.focus(); });
+  if (!docked.value) void nextTick(() => { fitWindow(); windowElement.value?.focus(); });
 }
+function reveal() {
+  visible.value = true;
+  appView.value = Boolean(current.value);
+  focusAppWindow();
+}
+// Hiding a tab leaves its iframe, RPC channel and launch session intact.
+function hideStage() {
+  if (docked.value && visible.value) visible.value = false;
+}
+defineExpose({ reveal, hideStage, close });
+const stageTitle = computed(() => appView.value ? current.value?.manifest.name ?? '' : '');
+watch([docked, current, visible, stageTitle, error], () => {
+  emit('stage', {
+    open: docked.value && Boolean(current.value || visible.value || opening),
+    title: stageTitle.value,
+    visible: docked.value && visible.value,
+  });
+});
 watch([() => props.toolbarTarget, () => props.presentation], () => { drawerOpen.value = false; });
 async function message(event: MessageEvent) {
   if (!current.value || event.source !== frame.value?.contentWindow || event.origin !== new URL(current.value.url).origin || !pluginRecord(event.data)) return;
@@ -297,7 +413,7 @@ async function message(event: MessageEvent) {
   const request = event.data;
   const respond = (result: { ok: true; value: unknown } | { ok: false; code: string }) => {
     if (event.source && current.value?.id === request.appId) {
-      event.source.postMessage(pluginRpcResponse(request.appId, request.requestId, result), event.origin);
+      (event.source as Window).postMessage(pluginRpcResponse(request.appId, request.requestId, result), event.origin);
     }
   };
 
@@ -345,7 +461,7 @@ function titlebarReachHeight() {
   return height && Number.isFinite(height) && height > 0 ? height : 62;
 }
 function fitWindow() {
-  if (!visible.value || maximized.value || !windowElement.value || isNarrowViewport()) return;
+  if (docked.value || !visible.value || maximized.value || !windowElement.value || isNarrowViewport()) return;
   const box = windowElement.value.getBoundingClientRect();
   if (box.width <= 0 || box.height <= 0) return;
   const next = hasCustomPosition
@@ -353,9 +469,9 @@ function fitWindow() {
     : clampInitialPluginWindowPosition(box, { width: innerWidth, height: innerHeight });
   position.value = { left: `${next.left}px`, top: `${next.top}px`, transform: 'none' };
 }
-function toggleMaximize() { endDrag(); maximized.value = !maximized.value; if (!maximized.value) void nextTick(fitWindow); }
+function toggleMaximize() { if (docked.value) return; endDrag(); maximized.value = !maximized.value; if (!maximized.value) void nextTick(fitWindow); }
 function startDrag(event: PointerEvent) {
-  if (event.button !== 0 || maximized.value || isNarrowViewport() || (event.target as HTMLElement).closest('button')) return;
+  if (docked.value || event.button !== 0 || maximized.value || isNarrowViewport() || (event.target as HTMLElement).closest('button')) return;
   const box = windowElement.value?.getBoundingClientRect(); if (!box) return;
   event.preventDefault(); const handle = event.currentTarget as HTMLElement;
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: box.left, top: box.top, handle, moved: false }; dragging.value = true;
@@ -379,7 +495,12 @@ function endDrag() {
   const old = drag; drag = undefined; dragging.value = false;
   try { if (old?.handle.hasPointerCapture(old.id)) old.handle.releasePointerCapture(old.id); } catch {}
 }
-watch(windowElement, element => { resizeObserver?.disconnect(); if (element) { resizeObserver = new ResizeObserver(fitWindow); resizeObserver.observe(element); } });
+watch([windowElement, docked], ([element, embedded]) => {
+  resizeObserver?.disconnect();
+  if (!element || embedded) return;
+  resizeObserver = new ResizeObserver(fitWindow);
+  resizeObserver.observe(element);
+});
 watch(() => [props.sessionToken, props.gatewayUrl, props.connected] as const, () => {
   resetSession();
   if (props.connected && thirdPartyAllowed.value) void refresh();

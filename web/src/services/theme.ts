@@ -37,6 +37,7 @@ export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: bo
   // Keep data-theme for the admin console's independent appearance rules.
   // Built-in skin CSS is scoped to public roots and can never restyle /admin.
   root.dataset.theme = theme;
+  root.dataset.wsAppearance = dark ? "dark" : "light";
   if (root.style) root.style.colorScheme = dark ? "dark" : "light";
   if (typeof document.querySelector === "function" && typeof document.createElement === "function" && document.head) {
     let themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

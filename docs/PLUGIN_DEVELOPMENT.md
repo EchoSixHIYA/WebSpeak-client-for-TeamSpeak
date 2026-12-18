@@ -67,6 +67,12 @@ my-app/
 
 纯前端应用删除 `server` 声明。前端框架产物放入 `client/`，静态引用使用相对路径，不能假设根路径为 `/`。后端入口支持 `.mjs/.cjs`，依赖放在 `server/` 内或打包为自包含文件。宿主不会执行 `npm install`、安装脚本或原生编译；原生依赖需匹配目标 Node ABI/操作系统，不一定跨平台。运行环境为宿主 Node，当前项目要求 Node 22 或更高。
 
+### 插件图标 / Application icon
+
+可选地在 manifest.json 中加入 `"icon": "client/assets/icon.png"`，并将对应 PNG 文件打包到该路径。建议使用透明背景的 128×128 PNG，单文件不超过 64 KiB、宽高各不超过 512px。只支持静态 PNG；远程 URL、SVG、APNG、目录越界和缺失文件会在打包或导入时被拒绝。无需新增 capabilities，也不需要修改 API 版本。宿主在侧栏、工具栏快捷入口、应用库中使用图标；未声明图标的旧插件、无效或无法解码的运行时图标继续显示名称首字母。
+
+管理员启用「固定到语音工具栏」后，插件进入桌面侧栏及应用库的「常用插件」分组。移动端可以直接从常用插件组打开应用；未固定应用仍在「其他插件」中可搜索和使用。图标会随插件包版本更新。
+
 ```sh
 node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 ```
@@ -173,11 +179,23 @@ export default async function activate({ dataDir, config, publicConfig, events, 
 
 ## 插件入口与应用窗口 / Plugin launcher and application window
 
-插件入口由宿主管理。WebSpeak 0.3.2 起，完整语音皮肤可以把 `voice.plugin-launcher` 放到工具栏或侧栏，并选择抽屉或对话框。管理员勾选“固定到语音工具栏”（`toolbarPinned`）的应用会在默认工作区左侧栏或皮肤放置的 `voice.plugin-rail` 挂载点生成一键快捷入口（当皮肤替换工具栏且不渲染默认左侧栏、也未放置 `voice.plugin-rail`、且未使用 `drawer-side` 固定槽位时，则排在 `voice.plugin-launcher` 旁），再次点击已打开的快捷入口可最小化或恢复窗口。布局缺少可用插槽时会显示宿主的应用库入口。应用库和应用内容使用非模态窗口：打开后仍可操作工作台；标题栏可拖动（在较窄视口下仍支持横向移开以露出工作区内容并保持标题栏可触达），支持最小化、最大化、还原和关闭，小屏幕自动限制在可视区域内。宿主窗口优先读取标准 `color-scheme` 来选择日间/夜间配色，不继承皮肤组件样式。
+插件入口由宿主管理。WebSpeak 0.3.2 起，完整语音皮肤可以把 `voice.plugin-launcher` 放到工具栏或侧栏，并选择抽屉或对话框。管理员勾选“固定到语音工具栏”（`toolbarPinned`）的应用会在默认工作区左侧栏或皮肤放置的 `voice.plugin-rail` 挂载点生成一键快捷入口（当皮肤替换工具栏且不渲染默认左侧栏、也未放置 `voice.plugin-rail`、且未使用 `drawer-side` 固定槽位时，则排在 `voice.plugin-launcher` 旁），再次点击已打开的快捷入口可最小化或恢复窗口。布局缺少可用插槽时会显示宿主的应用库入口。第三方皮肤中的应用库和应用内容使用非模态窗口：打开后仍可操作工作台；标题栏可拖动（在较窄视口下仍支持横向移开以露出工作区内容并保持标题栏可触达），支持最小化、最大化、还原和关闭，小屏幕自动限制在可视区域内。宿主窗口优先读取标准 `color-scheme` 来选择日间/夜间配色，不继承皮肤组件样式。
 
 最小化、切换到应用库、再返回当前应用均保留同一个 iframe 与会话，传输、播放等任务不会因收起窗口而重置。关闭窗口、切换至另一个应用或语音会话撤销时，宿主结束当前应用会话。当前同时承载一个前端应用；不要把窗口最小化当成退出事件。
 
 应用只负责 iframe 内部内容，使用自身响应式日间/夜间样式和上下文中的主题、语言。不读取或改写皮肤 DOM，不绘制覆盖宿主的全屏遮罩，不自行重复宿主的标题栏、最小化和关闭按钮。需要自有导航时可在内容区实现。应用界面优先显示功能与实际状态，不重复运行环境、权限或免责说明；管理员启用时的信任与权限信息保留在管理流程中。
+
+### 共享中央舞台 / Shared workspace stage
+
+应用原有的前端入口（例如 `client/index.html`）就是中央舞台的开发入口。内置日间、夜间皮肤以及主动启用共享舞台的开放皮肤在语音页为正在运行的应用生成标签，标签切换时完整保留 iframe。应用提供的 HTML、CSS、JavaScript 直接填满中央可用区域，宿主在顶部提供标签切换和关闭操作，不再绘制内嵌浮窗的标题栏或边框。无须修改插件 manifest、API 版本或授权权限，现有应用自动适配。
+
+- 使用响应式布局、`width: 100%`、`height: 100%` 或 iframe 内的视口单位；使用 CSS 媒体查询或 ResizeObserver 适配可用宽高变化，不要假设整个浏览器窗口的尺寸。
+- 切换到语音、共享等标签只是隐藏 iframe，应用状态和后端会话继续保留；需要释放资源时仍可通过 `webspeak.signal` 监听会话终止。
+- `host.window.control` 的最小化与关闭行为维持不变，内置舞台已经占满中栏，最大化为无操作。未启用舞台的第三方皮肤浮窗仍支持原来的拖动和最大化。
+- 仍通过 `webspeak.ready`、上下文订阅和已授权的 host RPC 访问公开功能。应用不可直接操纵宿主页面、替换其他标签或获取未授权数据。
+- 协作白板、共享文档、音乐控制台和自定义游戏可直接开发为应用页面，既可以只包含客户端资源，也可以使用现有 Node 后端扩展。
+
+The existing manifest client entry is the stage surface. Built-in skins show its isolated iframe edge to edge in the available center pane, with tabs and close controls in the host header. Existing packages and host capabilities are unchanged. Use responsive HTML/CSS; switching tabs retains the frame and its session. Open skins may opt in to the same stage using their workspace policy or stage widgets. Other custom skins retain the floating window. Maximize is a no-op in the built-in stage; minimize and close keep their existing semantics.
 
 ## 实例级用户授权
 

@@ -24,5 +24,20 @@ async function collect(directory){
 await collect('client');if(manifest.server)await collect('server');
 if(!validPath(manifest.client?.entry)||!manifest.client.entry.startsWith('client/')||files[manifest.client.entry]?.encoding!=='utf8')throw new Error('Missing HTML client entry');
 if(manifest.server&&(!validPath(manifest.server.entry)||!manifest.server.entry.startsWith('server/')||files[manifest.server.entry]?.encoding!=='utf8'))throw new Error('Missing bundled server entry');
+if(manifest.icon!==undefined){
+ const name=manifest.icon;
+ if(!validPath(name)||!name.startsWith('client/')||!/\.png$/i.test(name)||files[name]?.encoding!=='base64')throw new Error('Icon must be a bundled client/ PNG');
+ const icon=Buffer.from(files[name].data,'base64');
+ if(icon.length<33||icon.length>64*1024||!icon.subarray(0,16).equals(Buffer.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]))||![icon.readUInt32BE(16),icon.readUInt32BE(20)].every(n=>n>0&&n<=512))throw new Error('Icon must be a static PNG, at most 64 KiB and 512 x 512');
+ let seenImage=false,valid=false;
+ for(let i=8;i+12<=icon.length;){
+  const length=icon.readUInt32BE(i),type=icon.toString('ascii',i+4,i+8),next=i+12+length;
+  if(next>icon.length||['acTL','fcTL','fdAT'].includes(type)||(i!==8&&type==='IHDR'))break;
+  if(type==='IDAT')seenImage=true;
+  if(type==='IEND'){valid=length===0&&next===icon.length&&seenImage;break;}
+  i=next;
+ }
+ if(!valid)throw new Error('Invalid or animated PNG icon');
+}
 const bytes=JSON.stringify({manifest,files});if(Buffer.byteLength(bytes)>48*1024*1024)throw new Error('Package size limit');
 await writeFile(output,bytes);console.log(`${manifest.id} v${manifest.version} -> ${output}`);

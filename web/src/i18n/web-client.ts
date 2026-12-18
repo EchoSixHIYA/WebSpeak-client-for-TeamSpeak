@@ -87,6 +87,8 @@ export const webClientTranslations: Record<string, Record<string, string>> = {
     localPersistenceUnavailable: "当前浏览器无法使用持久化存储，本次将使用临时身份。",
     favoriteServers: "常用服务器",
     quickServers: "快速连接",
+
+    railServers: "服务器",
     addFavoriteServer: "添加服务器",
     serverFeatureAdminDisabled: "该功能已被管理员关闭",
     serverSwitchRestricted: "管理员不允许切换TS服务器",
@@ -217,6 +219,8 @@ export const webClientTranslations: Record<string, Record<string, string>> = {
     voiceSettings: "语音设置",
     serverWelcome: "服务器欢迎语",
     speakingNow: "正在语音中",
+    stageVoice: "语音状态",
+    stageWindows: "切换窗口",
     onlineShort: "{{count}} 在线",
     you: "你",
     selfSuffix: "（你）",
@@ -564,6 +568,8 @@ export const webClientTranslations: Record<string, Record<string, string>> = {
     localPersistenceUnavailable: "Persistent browser storage is unavailable; this session will use an ephemeral identity.",
     favoriteServers: "Favorites",
     quickServers: "Quick servers",
+
+    railServers: "Servers",
     addFavoriteServer: "Add server",
     serverFeatureAdminDisabled: "This feature has been disabled by the administrator.",
     serverSwitchRestricted: "The administrator does not allow switching TS servers.",
@@ -694,6 +700,8 @@ export const webClientTranslations: Record<string, Record<string, string>> = {
     voiceSettings: "Voice settings",
     serverWelcome: "Server welcome",
     speakingNow: "Speaking now",
+    stageVoice: "Voice",
+    stageWindows: "Switch windows",
     onlineShort: "{{count}} online",
     you: "You",
     selfSuffix: " (You)",
@@ -1043,6 +1051,8 @@ webClientTranslations.de = {
   localPersistenceUnavailable: "Dauerhafter Browserspeicher ist nicht verfügbar; diese Sitzung verwendet eine temporäre Identität.",
   favoriteServers: "Favoriten",
   quickServers: "Schnellverbindungen",
+
+  railServers: "Server",
   addFavoriteServer: "Server hinzufügen",
   serverFeatureAdminDisabled: "Diese Funktion wurde vom Administrator deaktiviert.",
   serverSwitchRestricted: "Der Administrator erlaubt keinen Wechsel des TeamSpeak-Servers.",
@@ -1164,6 +1174,8 @@ webClientTranslations.de = {
   voiceSettings: "Spracheinstellungen",
   serverWelcome: "Server-Willkommen",
   speakingNow: "Spricht gerade",
+  stageVoice: "Sprache",
+  stageWindows: "Fenster wechseln",
   onlineShort: "{{count}} online",
   you: "Du",
   selfSuffix: " (Du)",
@@ -1428,6 +1440,8 @@ webClientTranslations.de = {
 
 webClientTranslations.ru = {
   ...webClientTranslations.en,
+  stageVoice: "Голос",
+  stageWindows: "Переключить окно",
   identityProviderLogin: "Войти через {{provider}}",
   identityProviderInDevelopment: "Вход через {{provider}} ещё разрабатывается",
   identityProviderLoginFailed: "Не удалось запустить вход через {{provider}}. Повторите попытку позже.",
@@ -1611,6 +1625,8 @@ webClientTranslations.ru = {
   recentServers: "Недавние серверы",
   favoriteServers: "Избранное",
   quickServers: "Быстрый доступ",
+
+  railServers: "Серверы",
   addFavoriteServer: "Добавить сервер",
   serverFeatureAdminDisabled: "Эта функция отключена администратором.",
   serverSwitchRestricted: "Администратор запретил переключение серверов TeamSpeak.",
@@ -1695,6 +1711,8 @@ webClientTranslations.ru = {
 
 webClientTranslations.ja = {
   ...webClientTranslations.en,
+  stageVoice: "音声",
+  stageWindows: "ウィンドウを切り替え",
   identityProviderLogin: "{{provider}}でログイン",
   identityProviderInDevelopment: "{{provider}}でのログインは開発中です",
   identityProviderLoginFailed: "{{provider}}でのログインを開始できませんでした。後でもう一度お試しください。",
@@ -1878,6 +1896,8 @@ webClientTranslations.ja = {
   recentServers: "最近のサーバー",
   favoriteServers: "お気に入り",
   quickServers: "クイック接続",
+
+  railServers: "サーバー",
   addFavoriteServer: "サーバーを追加",
   serverFeatureAdminDisabled: "この機能は管理者によって無効にされています。",
   serverSwitchRestricted: "管理者はTeamSpeakサーバーの切り替えを許可していません。",

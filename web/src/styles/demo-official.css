@@ -1,0 +1,574 @@
+/*
+ * WebSpeak official Demo layer. Scoped to the standalone /demo preview so
+ * the production WebClient and third-party skins keep their own styles.
+ */
+
+/* ------------------------------------------------------------------ */
+/* 1. Demo workspace                                                   */
+/* ------------------------------------------------------------------ */
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] {
+  --demo-canvas: #f5f5f7;
+  --demo-on-accent: white;
+  --demo-surface: #ffffff;
+  --demo-field: #f2f3f5;
+  --demo-border: #e7e8eb;
+  --demo-border-subtle: #ecefee;
+  --demo-text: #1d1d1f;
+  --demo-text-secondary: #5c636a;
+  --demo-text-tertiary: #737b84;
+  --demo-accent: #0c766e;
+  --demo-accent-soft: #e4f2f0;
+  --demo-success: #157f45;
+  min-height: 100dvh;
+  padding: 0;
+  background: var(--demo-canvas);
+  color: var(--demo-text);
+  font-family: var(--ws-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."][data-ws-skin="builtin.dark"] {
+  --demo-canvas: #0d1012;
+  --demo-on-accent: #05231f;
+  --demo-surface: #161a1d;
+  --demo-field: #1d2327;
+  --demo-border: #2a3435;
+  --demo-border-subtle: #202a2b;
+  --demo-text: #f1f4f4;
+  --demo-text-secondary: #9ba6ab;
+  --demo-text-tertiary: #87938f;
+  --demo-accent: #34bdb1;
+  --demo-accent-soft: rgba(99, 214, 200, 0.13);
+  --demo-success: #46c47c;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-header {
+  width: 100%;
+  max-width: none;
+  min-height: 64px;
+  margin: 0;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-brand > span {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  box-shadow: none;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-brand strong {
+  color: var(--demo-text);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-brand small {
+  display: block;
+  color: var(--demo-text-tertiary);
+  font-size: 11px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools {
+  gap: 4px;
+  color: var(--demo-text-secondary);
+  font-size: 12px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools button,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--demo-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: none;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools button:hover,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools a:hover {
+  background: var(--demo-field);
+  color: var(--demo-text);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--demo-field);
+  color: var(--demo-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .skin-trigger,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .language-trigger {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .skin-trigger > span,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .skin-trigger > svg:last-child,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .language-current-flag,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .language-current-code,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .language-trigger > svg:last-child {
+  display: none;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .language-current-icon {
+  display: block;
+  width: 18px !important;
+  height: 18px !important;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools .demo-home-link {
+  padding: 0 12px;
+  border-color: var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text-secondary);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-shell {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - 64px);
+  margin: 0;
+  grid-template-columns: 280px minmax(0, 1fr) 300px;
+  gap: 0;
+  background: var(--demo-canvas);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel-panel,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-actions-panel {
+  padding: 20px 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--demo-surface);
+  box-shadow: none;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel-panel {
+  border-right: 1px solid var(--demo-border);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-actions-panel {
+  border-left: 1px solid var(--demo-border);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 24px 28px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--demo-canvas);
+  box-shadow: none;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-panel-title {
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-panel-title span,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-section-heading span,
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-chat-head span {
+  color: var(--demo-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-panel-title strong {
+  color: var(--demo-text);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel {
+  margin: 2px -8px 8px;
+  padding: 2px 8px 6px;
+  border-radius: 8px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel.active {
+  background: var(--demo-accent-soft);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel > button {
+  gap: 8px;
+  padding: 7px 0;
+  color: var(--demo-text-secondary);
+  font-size: 13px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel.active > button {
+  color: var(--demo-accent);
+  font-weight: 600;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel button small {
+  color: var(--demo-text-tertiary);
+  font-size: 11px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel-members {
+  gap: 5px;
+  padding-left: 24px;
+  color: var(--demo-text-secondary);
+  font-size: 12px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel-members span.speaking i {
+  box-shadow: 0 0 0 2px var(--demo-accent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-hero {
+  display: block;
+  min-height: 0;
+  padding: 0 0 18px;
+  overflow: visible;
+  border-bottom: 1px solid var(--demo-border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-wave {
+  display: none;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-live {
+  gap: 6px;
+  padding: 3px 8px;
+  background: var(--demo-accent-soft);
+  color: var(--demo-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-live i {
+  width: 6px;
+  height: 6px;
+  background: var(--demo-success);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-hero h1 {
+  gap: 8px;
+  margin: 12px 0 6px;
+  color: var(--demo-text);
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-hero h1 svg {
+  width: 20px;
+  height: 20px;
+  color: var(--demo-accent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-hero p {
+  margin: 0 0 8px;
+  color: var(--demo-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-hero small {
+  color: var(--demo-text-tertiary);
+  font-size: 12px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-section-heading {
+  gap: 2px;
+  margin: 18px 0 12px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-section-heading strong {
+  color: var(--demo-text);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-grid {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card {
+  gap: 6px;
+  min-height: 140px;
+  padding: 12px 8px;
+  border: 1px solid var(--demo-border-subtle);
+  border-radius: 10px;
+  background: var(--demo-surface);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card > i {
+  width: 56px;
+  height: 56px;
+  font-size: 18px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card strong {
+  color: var(--demo-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card span {
+  color: var(--demo-text-tertiary);
+  font-size: 11px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card.speaking {
+  border-color: color-mix(in srgb, var(--demo-accent) 44%, var(--demo-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--demo-accent) 12%, transparent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card.speaking span {
+  color: var(--demo-accent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-chat-head {
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--demo-border);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-chat-head strong {
+  margin-top: 2px;
+  color: var(--demo-text);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tabs button {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--demo-field);
+  color: var(--demo-text-secondary);
+  font-size: 12px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tabs button.active {
+  background: var(--demo-accent-soft);
+  color: var(--demo-accent);
+  font-weight: 600;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-messages {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin-top: 12px;
+  padding: 4px 0;
+  gap: 12px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message {
+  gap: 8px;
+  max-width: 78%;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message > i {
+  width: 28px;
+  height: 28px;
+  font-size: 10px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message small {
+  color: var(--demo-text-tertiary);
+  font-size: 11px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message p {
+  margin-top: 3px;
+  padding: 7px 10px;
+  border-radius: 4px 10px 10px 10px;
+  background: var(--demo-field);
+  color: var(--demo-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message.mine p {
+  border-radius: 10px 4px 10px 10px;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-composer {
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--demo-field);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-composer:focus-within {
+  border-color: color-mix(in srgb, var(--demo-accent) 52%, var(--demo-border));
+  background: var(--demo-surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--demo-accent) 18%, transparent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-composer input {
+  color: var(--demo-text);
+  font-size: 13px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-composer button {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: var(--demo-accent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-actions-panel > button {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--demo-field);
+  color: var(--demo-text-secondary);
+  font-size: 13px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-actions-panel > button:hover {
+  border-color: var(--demo-border);
+  color: var(--demo-accent);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-note {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--demo-accent-soft);
+  color: var(--demo-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-user {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--demo-border);
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-user > i {
+  width: 34px;
+  height: 34px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-user strong {
+  display: block;
+  color: var(--demo-text);
+  font-size: 13px;
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-user small {
+  color: var(--demo-text-tertiary);
+  font-size: 11px;
+}
+
+@media (max-width: 1080px) {
+  html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-shell {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-actions-panel {
+    grid-column: 1 / -1;
+    min-height: 0;
+    border-top: 1px solid var(--demo-border);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-header {
+    min-height: 56px;
+    padding: 0 16px;
+  }
+
+  html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-shell {
+    display: block;
+    min-height: 0;
+  }
+
+  html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel-panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--demo-border);
+  }
+
+  html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-main {
+    padding: 16px 12px;
+    overflow: visible;
+  }
+
+  html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-messages {
+    max-height: 320px;
+  }
+}
+
+@media (min-width: 1081px) {
+  html[data-ws-route="demo"] body:has(.skin-editor-mode-trigger) .demo-page[data-ws-skin^="builtin."] .demo-actions-panel .demo-user {
+    margin-bottom: 54px;
+  }
+}
+
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-brand > span:has(.demo-brand-image) { padding: 0; background: transparent; overflow: hidden; }
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-brand-image { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+
+/* Keep the demo's secondary controls and expanded switchers visually
+   consistent with the main client, without changing community skin demos. */
+html[data-ws-route="demo"] .demo-page[data-ws-skin^="builtin."] {
+  .demo-header { gap: 12px; flex-wrap: wrap; }
+  .demo-shell, .demo-channel-panel, .demo-main, .demo-actions-panel { min-width: 0; }
+  .demo-actions-panel :is(button, a) { min-width: 0; overflow-wrap: anywhere; }
+  .demo-actions-panel :is(button, a):focus-visible { outline: 2px solid var(--demo-accent); outline-offset: 2px; }
+  .demo-note { border: 1px solid var(--demo-border); }
+  .demo-channel-panel :is(button, a) svg, .demo-actions-panel > button svg { flex: none; }
+  .demo-user strong { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* The demo header can wrap at phone widths. Anchor both menus to the
+   header's right edge instead of a trigger that may now be near the left. */
+@media (max-width: 740px) {
+  html[data-ws-route="demo"] .demo-page[data-ws-skin^="builtin."] .demo-tools :is(.skin-switcher, .language-switcher) {
+    position: static;
+  }
+  html[data-ws-route="demo"] .demo-page[data-ws-skin^="builtin."] .demo-tools :is(.skin-dropdown, .language-dropdown) {
+    top: calc(100% + 6px);
+    right: 16px;
+    left: auto;
+    width: min(252px, calc(100vw - 32px));
+  }
+}

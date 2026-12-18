@@ -74,8 +74,12 @@ export const SKIN_PLUGIN_HOST_WIDGETS = Object.freeze([
   "voice.disconnect-control",
   "voice.plugin-launcher",
   "voice.plugin-rail",
+  "voice.stage",
+  "voice.stage-tabs",
+  "voice.stage-content",
 ] as const);
 export type SkinPluginHostWidget = typeof SKIN_PLUGIN_HOST_WIDGETS[number];
+const isVoiceStageWidget = (widget: string) => widget === "voice.stage" || widget === "voice.stage-tabs" || widget === "voice.stage-content";
 export interface SkinPluginWidgetOptions {
   /** Hide screen-share UI and its stream details for widgets that support it. */
   screenShare?: boolean;
@@ -107,6 +111,9 @@ export const SKIN_PLUGIN_HOST_WIDGET_PERMISSIONS: Partial<Record<SkinPluginHostW
   "voice.member-cards": widgetPermissions("session.members.read", "session.memberAvatars.read", "voice.screenShare.read", "voice.screenShare.control"),
   "voice.screen-share-player": widgetPermissions("voice.screenShare.read", "voice.screenShare.control"),
   "voice.screen-share-start": widgetPermissions("voice.screenShare.control"),
+  "voice.stage": widgetPermissions("session.members.read", "session.memberAvatars.read", "voice.screenShare.read", "voice.screenShare.control"),
+  "voice.stage-tabs": widgetPermissions("voice.screenShare.read", "voice.screenShare.control"),
+  "voice.stage-content": widgetPermissions("session.members.read", "session.memberAvatars.read", "voice.screenShare.read", "voice.screenShare.control"),
   "voice.whisper-controls": widgetPermissions("voice.whisper.status.read", "voice.whisper.control"),
 });
 export function skinPluginWidgetPermissions(
@@ -511,6 +518,9 @@ export function parseSkinPluginDocument(input: unknown): SkinPluginDocument {
         if (rawNode.widget === "home.visitor-count" && page !== "home") fail("SKIN_PLUGIN_WIDGET_INVALID", "The visitor count widget is available only on the home page.");
         if (rawNode.widget === "voice.plugin-launcher" && page !== "voice") fail("SKIN_PLUGIN_WIDGET_INVALID", "The plugin launcher is available only on the voice page.");
         if (rawNode.widget === "voice.plugin-rail" && page !== "voice") fail("SKIN_PLUGIN_WIDGET_INVALID", "The plugin rail is available only on the voice page.");
+        if (isVoiceStageWidget(rawNode.widget) && (inputSchemaVersion < 3 || page !== "voice" || mode !== "surface")) {
+          fail("SKIN_PLUGIN_WIDGET_INVALID", "Voice stage widgets require a schema v3 voice surface.");
+        }
         if (rawNode.options !== undefined && inputSchemaVersion < 3) fail("SKIN_PLUGIN_SCHEMA_UNSUPPORTED", "Host widget options require components schema version 3.");
         // Preserve existing schema v2 packages; newly authored v3 widgets must declare every
         // permission needed by the trusted host UI they embed. Screen-share start was already gated.
@@ -709,15 +719,27 @@ export function parseSkinPluginDocument(input: unknown): SkinPluginDocument {
       surfaces.add(component.page);
     }
     const pageWidgets = widgetsByPage.get(component.page) ?? new Set<SkinPluginHostWidget>();
-    const visit = (node: SkinPluginNode) => {
+    const visit = (node: SkinPluginNode, conditional = false) => {
+      const variable = conditional || Boolean(node.repeat || node.when);
       if (node.widget) {
+        if (isVoiceStageWidget(node.widget) && variable) fail("SKIN_PLUGIN_WIDGET_INVALID", "Voice stage widgets must be mounted once in an unconditional container.");
         if (pageWidgets.has(node.widget)) fail("SKIN_PLUGIN_WIDGET_DUPLICATE", "A skin may mount each stateful host widget only once per page.");
         pageWidgets.add(node.widget);
       }
-      node.children?.forEach(visit);
+      node.children?.forEach(child => visit(child, variable));
     };
     visit(component.root);
     widgetsByPage.set(component.page, pageWidgets);
+  }
+  const voiceWidgets = widgetsByPage.get("voice");
+  const combined = voiceWidgets?.has("voice.stage");
+  const tabs = voiceWidgets?.has("voice.stage-tabs");
+  const content = voiceWidgets?.has("voice.stage-content");
+  if ((combined && (tabs || content)) || Boolean(tabs) !== Boolean(content)) {
+    fail("SKIN_PLUGIN_WIDGET_INVALID", "Use voice.stage alone, or mount voice.stage-tabs with voice.stage-content.");
+  }
+  if ((combined || content) && voiceWidgets?.has("voice.screen-share-player")) {
+    fail("SKIN_PLUGIN_WIDGET_INVALID", "The stage already contains the screen share player.");
   }
   return { schemaVersion: inputSchemaVersion, components };
 }

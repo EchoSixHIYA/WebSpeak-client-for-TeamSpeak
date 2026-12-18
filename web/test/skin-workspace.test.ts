@@ -35,3 +35,47 @@ test('connecting uses an explicit dedicated permission and accepts no target or 
  assert.throws(()=>parseSkinPluginRuntimeAction({type:'voice.connect',args:{target:'127.0.0.1'}},['voice.connect']));
  assert.throws(()=>parseSkinPluginRuntimeAction({type:'voice.connect',args:{}},[]));
 });
+
+test("stage policy is independent of persistent workspace and is preserved by both importers", async () => {
+  for (const policy of [{apiVersion:1,stage:"tabs"}, {apiVersion:1,mode:"persistent",stage:"tabs"}]) {
+    const bytes = archive(policy);
+    const browser = await importSkinPack(new File([bytes.buffer as ArrayBuffer], "stage.wskin"));
+    const server = validateSkinArchive(Buffer.from(bytes));
+    assert.deepEqual(browser.workspace, policy);
+    assert.deepEqual(server.manifest.workspace, policy);
+  }
+  for (const value of [{apiVersion:1}, {apiVersion:1,stage:"arbitrary"}, {apiVersion:2,stage:"tabs"}, {apiVersion:1,stage:"tabs",autoConnect:true}]) {
+    assert.throws(() => parseSkinWorkspacePolicy(value, 3));
+  }
+  assert.throws(() => parseSkinWorkspacePolicy({apiVersion:1,stage:"tabs"}, 2));
+});
+
+test("custom voice surfaces mount either a combined stage or a separated pair with explicit permissions", () => {
+  const permissions = ["ui.surface.replace", "session.members.read", "session.memberAvatars.read", "voice.screenShare.read", "voice.screenShare.control"];
+  const parse = (children: unknown[], overrides = {}) => parseSkinPluginDocument({
+    schemaVersion: 3, components: [{ id:"stage", name:"Stage", page:"voice", mode:"surface",
+      accessibleName:"Stage", permissions, actions:{}, root:{tag:"main",children}, ...overrides }],
+  });
+  const combined = {widget:"voice.stage"}, tabs = {widget:"voice.stage-tabs"}, content = {widget:"voice.stage-content"};
+  assert.doesNotThrow(() => parse([combined]));
+  assert.doesNotThrow(() => parse([tabs,content]));
+  for (const children of [[tabs], [content], [combined,tabs,content], [combined,combined], [combined,{widget:"voice.screen-share-player"}],
+    [{tag:"section",repeat:{path:"session.members",as:"member"},children:[combined]}]]) {
+    assert.throws(() => parse(children));
+  }
+  assert.throws(() => parse([combined], {mode:"widget"}));
+  assert.throws(() => parse([combined], {page:"home"}));
+  assert.throws(() => parse([tabs,content], {permissions:permissions.filter(p=>p!=="session.memberAvatars.read")}));
+});
+
+test("the example stage surface package imports in the browser and gateway", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const bytes = await readFile(new URL("../../docs/examples/stage-surface.wskin", import.meta.url));
+  const browser = await importSkinPack(new File([new Uint8Array(bytes)], "stage-surface.wskin"));
+  const gateway = validateSkinArchive(bytes);
+  assert.equal(browser.id, "community.stage-surface");
+  assert.equal(gateway.manifest.id, browser.id);
+  const source = JSON.stringify(browser.pluginData);
+  assert.match(source, /voice.stage-tabs/);
+  assert.match(source, /voice.stage-content/);
+});

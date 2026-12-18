@@ -4,12 +4,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { parseTeamSpeakTarget, teamSpeakTargetKey } from "../domain/teamspeak-target.js";
 import { encryptSecret, decryptSecret } from "../security/secret-crypto.js";
 import { loadOrCreateMasterSecret } from "../security/master-secret.js";
-import { parsePluginPackage, parsePluginManifest, parsePluginJson, pluginAssert, pluginId, pluginRecord, pluginFileBytes, PluginError, PLUGIN_LIMIT_BYTES,
+import { parsePluginPackage, parsePluginManifest, parsePluginJson, pluginAssert, pluginId, pluginRecord, pluginFileBytes, pluginIconDataUrl, PluginError, PLUGIN_LIMIT_BYTES,
   type InstalledPlugin, type PluginPackage, type PluginSettings, type JsonValue } from "../shared/plugins.js";
 
 interface StoredPlugin extends InstalledPlugin { schemaVersion: 2; packageDigest: string; serverConfigCiphertext: string }
 export class PluginRegistry {
   private readonly records = new Map<string, StoredPlugin>();
+  private readonly icons = new Map<string, string>();
   private queue: Promise<unknown> = Promise.resolve();
   private readonly masterKey: Buffer;
   readonly listeners = new Set<(id: string) => void>();
@@ -39,6 +40,11 @@ export class PluginRegistry {
         } else {
           record.revision=this.hash(record);pluginAssert(record.revision===v.revision);this.records.set(manifest.id,record);
         }
+        if (manifest.icon) {
+          // Read and verify the immutable package only once on startup.
+          try { const icon = pluginIconDataUrl(await this.getPackage(manifest.id)); if (icon) this.icons.set(manifest.id, icon); }
+          catch { /* an unavailable image must not break application discovery */ }
+        }
       } catch { /* Invalid or obsolete packages are never executed. */ }
     }
   }
@@ -47,6 +53,7 @@ export class PluginRegistry {
   }
   list(): InstalledPlugin[] { return [...this.records.values()].map(record=>this.public(record)); }
   policy(id: string): InstalledPlugin | undefined { const record=this.records.get(id);return record?this.public(record):undefined; }
+  icon(id: string): string | undefined { return this.icons.get(id); }
   private hash(record: Omit<StoredPlugin,'revision'> | StoredPlugin): string {
     return createHash('sha256').update(JSON.stringify({manifest:record.manifest,settings:record.settings,packageDigest:record.packageDigest,serverConfigCiphertext:record.serverConfigCiphertext,installedAt:record.installedAt})).digest('hex');
   }
@@ -77,7 +84,9 @@ export class PluginRegistry {
     try{await writeFile(file,bytes,{flag:'wx',mode:0o600});}catch(error){if(!(error&&typeof error==='object'&&'code'in error&&error.code==='EEXIST'))throw error;}
     const old=previous?.settings;
     const settings={enabled:false,trusted:false,toolbarPinned:old?.toolbarPinned??false,scope:old&&pack.manifest.scopes.includes(old.scope)?old.scope:pack.manifest.scopes[0],targets:old?.targets??[],config:old?.config??{},hasServerConfig:!!previous?.serverConfigCiphertext};
-    return this.commit({schemaVersion:2,manifest:pack.manifest,settings,packageDigest:digest,serverConfigCiphertext:previous?.serverConfigCiphertext??'',installedAt:previous?.installedAt??Date.now(),revision:''});
+    const result = await this.commit({schemaVersion:2,manifest:pack.manifest,settings,packageDigest:digest,serverConfigCiphertext:previous?.serverConfigCiphertext??'',installedAt:previous?.installedAt??Date.now(),revision:''});
+    const icon = pluginIconDataUrl(pack); if (icon) this.icons.set(pack.manifest.id, icon); else this.icons.delete(pack.manifest.id);
+    return result;
   });}
   configure(id:string,input:unknown,revision:string):Promise<InstalledPlugin>{return this.mutate(async()=>{
     const record=this.records.get(id);pluginAssert(record,'PLUGIN_NOT_FOUND');pluginAssert(record.revision===revision,'PLUGIN_CHANGED');pluginAssert(pluginRecord(input));
@@ -103,6 +112,6 @@ export class PluginRegistry {
   async dataDirectory(id:string):Promise<string>{pluginAssert(pluginId(id));const directory=path.join(this.directory,'data',id);await mkdir(directory,{recursive:true});return directory;}
   remove(id:string,revision:string):Promise<void>{return this.mutate(async()=>{
     pluginAssert(pluginId(id));const record=this.records.get(id);pluginAssert(record,'PLUGIN_NOT_FOUND');pluginAssert(record.revision===revision,'PLUGIN_CHANGED');
-    await unlink(path.join(this.directory,'installed',`${id}.json`));this.records.delete(id);for(const listener of this.listeners){try{listener(id);}catch{}}
+    await unlink(path.join(this.directory,'installed',`${id}.json`));this.records.delete(id);this.icons.delete(id);for(const listener of this.listeners){try{listener(id);}catch{}}
   });}
 }

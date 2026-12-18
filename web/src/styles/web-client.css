@@ -7917,6 +7917,7 @@
   z-index: 12;
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
   align-items: center;
   gap: 12px;
@@ -7924,6 +7925,10 @@
   overflow: visible;
   background: color-mix(in srgb, var(--surface-1) 96%, var(--accent));
   border-right: 1px solid var(--border);
+}
+
+@media (min-width: 981px) {
+  .app-shell[data-favorite-rail="true"] { grid-template-rows: minmax(0, 1fr); }
 }
 
 .favorite-server-rail-list {
