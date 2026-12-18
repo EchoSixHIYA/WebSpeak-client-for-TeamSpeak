@@ -242,9 +242,10 @@ test("reset clears only one customization and restores responsive defaults", asy
   assert.equal(malformed.applied, undefined);
 });
 
-test("the welcome body uses the original built-in layout while the new header and stage remain separate", async () => {
+test("the classic independent welcome body is restored without overriding the new header and stage", async () => {
   const css = await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8");
   const legacy = await readFile(new URL("../src/styles/web-client.css", import.meta.url), "utf8");
+  const polish = await readFile(new URL("../src/styles/builtin-polish.css", import.meta.url), "utf8");
   const postcss = (await import("postcss")).default;
   const root = postcss.parse(css);
   const welcomeRules = [];
@@ -260,8 +261,27 @@ test("the welcome body uses the original built-in layout while the new header an
         `welcome visual properties should come from original styles: ${declaration.prop}`);
     }
   }
-  assert.match(legacy, /width: min\(1240px, calc\(100% - 56px\)\);[\s\S]*?border-radius: 28px/);
-  assert.match(legacy, /font-size: clamp\(42px, 4\.1vw, 60px\)/);
+  assert.match(legacy, /width: min\(1240px, calc\(100% - 64px\)\)/);
+  assert.match(legacy, /grid-template-columns: minmax\(0, 1fr\) minmax\(480px, 520px\);/);
+  assert.match(legacy, /gap: clamp\(40px, 6vw, 88px\)/);
+  assert.match(legacy, /font-size: clamp\(52px, 6\.6vw, 90px\)/);
+  assert.match(legacy, /\.join-card \{\s*padding: 30px;[\s\S]*?border-radius: 20px;/);
+  assert.match(legacy, /\.join-page \.join-card h2 \{\s*font-size: 33\.75px;/);
+  assert.match(legacy, /\.join-page \.join-description \{\s*font-size: 21\.25px;/);
+  assert.match(legacy, /--welcome-canvas: #f7f9f8/);
+  assert.match(legacy, /--welcome-canvas: #101918/);
+  const legacyRules = postcss.parse(legacy);
+  legacyRules.walkRules(rule => {
+    // No shared border/background should be restored around the hero and card.
+    if (rule.selectors.some(selector => selector.endsWith(".join-content"))) {
+      for (const decl of rule.nodes) if (decl.type === "decl") {
+        assert.ok(!/^(border|background|box-shadow)/.test(decl.prop), `welcome must not become a combined panel: ${decl.prop}`);
+      }
+    }
+  });
+  assert.doesNotMatch(polish, /\.join-card|\.join-copy h1|\.promise-item b/);
+  assert.match(polish, /\.field-wrap:where\(:not\(\.join-content \*\)\)/);
+  assert.match(polish, /\.connect-button:where\(:not\(\.join-content \*\)\)/);
   assert.match(css, /--join-wide: 1800px/);
   assert.match(css, /data-ws-page="home"\] \.join-header \{/);
   assert.match(css, /var\(--ws-channel-width,/);

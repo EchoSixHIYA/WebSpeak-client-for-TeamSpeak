@@ -8,7 +8,7 @@ const darkMode = new URLSearchParams(location.search).get("dark") === "1";
 localStorage.setItem("webspeak:theme", darkMode ? "dark" : "light");
 localStorage.setItem("webspeak:active-skin", darkMode ? "builtin.dark" : "builtin.light");
 localStorage.setItem("webspeak:skin-choice", darkMode ? "builtin.dark" : "builtin.light");
-localStorage.setItem("webspeak:language", "en");
+localStorage.setItem("webspeak:language", new URLSearchParams(location.search).get("layout") === "1" ? "zh" : "en");
 localStorage.removeItem("webspeak:workspace-panel-widths");
 localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({schemaVersion:1,allowed:true}));
 </script>
@@ -32,7 +32,7 @@ const skins = ["community.stage-surface","test.css-stage"].map(id => ({id,versio
 let opens = 0, cancels = 0;
 window.fetch = (input, init) => {
   const p = new URL(String(input), location.href).pathname;
-  if (p === "/api/public-config") return Promise.resolve(Response.json({initialized:true,version:"0.3.5",siteName:"WebSpeak",target:"voice.example:9987",accessMode:"open"}));
+  if (p === "/api/public-config") return Promise.resolve(Response.json({initialized:true,version:"0.3.5",siteName:"WebSpeak",target:"voice.example:9987",accessMode:"open",visitorNumber:42,visitorTotal:100}));
   if (p === "/api/skins") return Promise.resolve(Response.json({skins,defaultSkinId:query.get("dark")==="1"?"builtin.dark":"builtin.light"}));
   if (p.startsWith("/api/skins/") && p.endsWith("/package")) return realFetch("/__skin_stage_package?id="+encodeURIComponent(p.split("/")[3]), init);
   if (p === "/api/plugins") return Promise.resolve(Response.json({plugins:catalog}));
@@ -73,16 +73,25 @@ try {
     const identity=await until(()=>selector('.identity-options'),'join form ready');
     const inside=(el)=>{const r=el.getBoundingClientRect();return r.left>=-1 && r.right<=innerWidth+1 && r.top>=-1 && r.bottom<=innerHeight+1;};
     const a=copy.getBoundingClientRect(),b=card.getBoundingClientRect(),body=content.getBoundingClientRect(),header=selector('.join-header').getBoundingClientRect();
+    const page=selector('.join-page'),footer=selector('.join-footer');
+    expect(getComputedStyle(content).backgroundColor==='rgba(0, 0, 0, 0)' && parseFloat(getComputedStyle(content).borderTopWidth)===0,"hero and login card must not share a surrounding panel");
+    expect(parseFloat(getComputedStyle(card).borderTopLeftRadius)>=18,"classic independent login card is missing");
+    expect(getComputedStyle(page).backgroundColor===(darkMode?'rgb(16, 25, 24)':'rgb(247, 249, 248)'),"classic homepage palette is missing");
+    expect(parseFloat(getComputedStyle(footer).borderTopWidth)===1,"classic full-width footer divider is missing");
+    expect(visible(await until(()=>selector('.visitor-count'),'visitor count')),"classic visitor badge is missing");
     if(innerWidth>1080){
-      expect(Math.abs(body.width-Math.min(innerWidth-56,1240))<=2,"home must use the original 1240px welcome surface");
-      expect(Math.abs(body.left-(innerWidth-body.right))<=2 && Math.abs(b.left-a.right)<=2,"original connected welcome columns must be centered and contiguous");
-      expect(parseFloat(getComputedStyle(content).borderTopLeftRadius)===28,"original shared welcome panel is missing");
-      expect(Math.abs(parseFloat(getComputedStyle(copy.querySelector('h1')).fontSize)-Math.min(60,Math.max(42,innerWidth*.041)))<1,"original title font scale was not restored");
-      expect(parseFloat(getComputedStyle(card.querySelector('h2')).fontSize)===30,"original login title size was not restored");
-      expect(parseFloat(getComputedStyle(card.querySelector('.field-wrap input')).fontSize)===13.5,"original login input size was not restored");
-      expect(getComputedStyle(card.querySelector('.join-card-effects')).display!=='none',"original login decoration is missing");
+      expect(Math.abs(body.width-Math.min(innerWidth-64,1240))<=2,"home must use the classic 1240px body");
+      expect(Math.abs(body.left-(innerWidth-body.right))<=2 && b.left-a.right>=39,"classic hero and login card must be centered with a visible gap");
+      if(innerWidth>1280){
+        expect(Math.abs(b.width-520)<=2,"classic login card must be 520px wide");
+        expect(Math.abs(parseFloat(getComputedStyle(copy.querySelector('h1')).fontSize)-Math.min(90,Math.max(52,innerWidth*.066)))<1,"classic Chinese title font scale was not restored");
+        expect(Math.abs(parseFloat(getComputedStyle(card.querySelector('h2')).fontSize)-33.75)<.1,"classic login title size was not restored");
+        expect(Math.abs(parseFloat(getComputedStyle(card.querySelector('.field-wrap input')).fontSize)-16.25)<.1,"classic login input size was not restored");
+      }
+      expect(getComputedStyle(card.querySelector('.join-card-effects')).display!=='none',"classic login decoration is missing");
+      expect(parseFloat(getComputedStyle(copy.querySelector('.visitor-count')).borderTopLeftRadius)>=90,"visitor count must use the classic pill shape");
     }else {
-      expect(Math.abs(a.left-b.left)<=2 && a.bottom<=b.top+2,"original responsive single-column welcome layout is missing");
+      expect(Math.abs(a.left-b.left)<=2 && (innerWidth<=740?b.bottom<=a.top+2:a.bottom<=b.top+2),"responsive independent welcome columns are missing");
     }
     expect(Math.abs(header.width-Math.min(innerWidth,1800))<=2,"current wide header must be preserved");
     if(innerWidth>=981){

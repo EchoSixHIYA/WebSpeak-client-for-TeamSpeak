@@ -9,8 +9,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   text-rendering: optimizeLegibility;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .web-client,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-page {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .web-client {
   background:
     radial-gradient(1200px 520px at 50% -220px,
       color-mix(in srgb, var(--ws-color-accent) 7%, transparent),
@@ -35,7 +34,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-in
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-modal,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-modal,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .qq-modal-card,
@@ -51,22 +49,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-c
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-panel {
   border-radius: var(--ws-radius-lg);
   box-shadow: var(--ws-shadow-card);
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card {
-  background: color-mix(in srgb, var(--ws-color-surface-raised) 96%, transparent);
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 em,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-item b {
-  letter-spacing: -0.035em;
-  text-shadow: none;
-  animation: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 em {
-  color: var(--ws-color-accent);
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-mark,
@@ -105,8 +87,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .github-
   transform: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:where(:not(.join-content *)),
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog-submit,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .screen-share-settings-start,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-submit {
@@ -125,8 +107,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel
     opacity var(--ws-duration-fast) var(--ws-ease-out);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:where(:not(.join-content *)):hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:where(:not(.join-content *)):hover,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog-submit:hover,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .screen-share-settings-start:hover,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-submit:hover {
@@ -134,21 +116,21 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel
   box-shadow: var(--ws-shadow-raised);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:active,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:active {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:where(:not(.join-content *)):active,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:where(:not(.join-content *)):active {
   background: var(--ws-color-accent-pressed);
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:disabled,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:disabled {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:where(:not(.join-content *)):disabled,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:where(:not(.join-content *)):disabled {
   opacity: 0.52;
   box-shadow: none;
   cursor: not-allowed;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button:where(:not(.join-content *)) {
   border: 1px solid var(--ws-color-border);
   border-radius: var(--ws-radius-sm);
   background: var(--ws-color-field);
@@ -156,8 +138,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-
   transition: background-color var(--ws-duration-fast) var(--ws-ease-out), border-color var(--ws-duration-fast) var(--ws-ease-out);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button:hover {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button:where(:not(.join-content *)):hover,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button:where(:not(.join-content *)):hover {
   background: var(--ws-color-field-hover);
   border-color: var(--ws-color-border-strong);
 }
@@ -169,7 +151,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .disconn
   color: var(--ws-color-danger);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:where(:not(.join-content *)),
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-select,
@@ -183,7 +165,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .mic-mod
     box-shadow var(--ws-duration-fast) var(--ws-ease-out);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:focus-within,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:where(:not(.join-content *)):focus-within,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer:focus-within,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search:focus-within {
   border-color: color-mix(in srgb, var(--ws-color-accent) 58%, var(--ws-color-border));
@@ -191,14 +173,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-
   box-shadow: var(--ws-focus-ring);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] input,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] select,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] textarea {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] input:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] select:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] textarea:where(:not(.join-content *)) {
   color: var(--ws-color-text-primary);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] input::placeholder,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] textarea::placeholder {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] input:where(:not(.join-content *))::placeholder,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] textarea:where(:not(.join-content *))::placeholder {
   color: var(--ws-color-text-tertiary);
 }
 
