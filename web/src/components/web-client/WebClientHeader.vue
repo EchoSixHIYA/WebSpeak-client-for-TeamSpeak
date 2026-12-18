@@ -60,7 +60,7 @@
         :title="t('bilibiliProfile')"
         :aria-label="t('bilibiliProfile')"
       >
-        <span class="bilibili-glyph">B</span
+        <span class="bilibili-glyph" aria-hidden="true"><Icon name="bilibili" :size="18" /></span
         ><span class="bilibili-label">{{ t("bilibiliProfile") }}</span>
       </a>
       <span

@@ -286,16 +286,15 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .guide-b
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .bilibili-glyph {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: var(--ws-color-field);
-  color: var(--ws-color-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
-  text-align: center;
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .bilibili-button .bilibili-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  background: transparent;
+  color: inherit;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .version-badge {
@@ -642,13 +641,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-grid {
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr));
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card {
-  min-height: 158px;
-  padding: 25px 10px 16px;
+  min-height: 188px;
+  padding: 29px 12px 20px;
   border: 1px solid var(--ws-color-border-subtle);
   border-radius: 16px;
   background: var(--ws-color-surface);
@@ -670,14 +669,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-c
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-avatar-wrap {
-  width: 52px;
-  margin-bottom: 10px;
+  width: 64px;
+  margin-bottom: 12px;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-avatar {
-  width: 52px;
-  height: 52px;
-  font-size: 18px;
+  width: 64px;
+  height: 64px;
+  font-size: 21px;
   font-weight: 600;
 }
 
@@ -686,7 +685,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-a
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card > strong {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1277,7 +1276,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   .stage-panel-voice .section-kicker::before { margin: 0 8px 1px 2px; }
   .stage-panel-voice .section-heading { justify-content: flex-start; align-items: end; gap: 10px; }
   .section-counter { padding-bottom: 2px; }
-  .voice-card > span { margin: 6px auto 0; }
+  .voice-card > span { margin: 7px auto 0; font-size: 12px; }
   .voice-card strong small { padding: 1px 5px; margin-left: 6px; border-radius: 5px; }
   .voice-card strong small, .eyebrow, .promise-icon {
     background: var(--ws-color-accent-soft);
@@ -1294,7 +1293,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   .stage-share {
     display: grid;
     position: relative;
-    min-height: 158px;
+    min-height: 188px;
     border: 1px dashed var(--ws-color-border-strong);
     border-radius: 16px;
     color: var(--ws-color-text-secondary);
@@ -1305,18 +1304,18 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     display: grid;
     align-content: center;
     justify-items: center;
-    gap: 10px;
+    gap: 12px;
     background: none;
     border: 0;
     border-radius: inherit;
     color: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
   }
 
   .stage-share button:first-child svg {
     box-sizing: content-box;
-    padding: 11px;
+    padding: 14px;
     border-radius: 14px;
     border: 1px solid var(--ws-color-border);
     background: var(--ws-color-surface);
@@ -1554,9 +1553,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
       background: var(--ws-color-surface);
     }
     .mobile-view-voice .screen-share-player, .mobile-view-voice .screen-share-player-stage { height: 100%; min-height: 0; }
-    .voice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .voice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .voice-card, .stage-share { min-height: 172px; }
+    .voice-card { padding: 24px 8px 16px; }
+    .voice-avatar-wrap, .voice-avatar { width: 60px; height: 60px; }
+    .voice-avatar { font-size: 19px; }
     .stage-tab { height: 38px; padding-inline: 8px; }
-    .stage-panel-voice .voice-avatar-wrap { height: 52px; }
+    .stage-panel-voice .voice-avatar-wrap { height: 60px; }
   }
 
   @media (max-width: 980px) {
@@ -1687,9 +1690,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   .join-page {
     --join-wide: 1800px;
     --join-gutter: clamp(24px, 3.2vw, 56px);
-    --join-gap: clamp(36px, 5vw, 88px);
   }
-  .join-header, .join-content, .join-footer {
+  /* Keep the expanded header/footer, but restore the original centered join body. */
+  .join-header, .join-footer {
     box-sizing: border-box;
     width: min(100%, var(--join-wide));
     max-width: none;
@@ -1701,28 +1704,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     gap: 8px 16px;
   }
   .join-content {
-    gap: var(--join-gap);
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr);
+    box-sizing: border-box;
     align-items: safe center;
-    align-content: safe center;
-    padding-block: clamp(24px, 5vh, 56px);
     overflow-x: hidden;
     overscroll-behavior-y: contain;
   }
-  .join-copy { min-width: 0; max-width: 740px; }
-  .join-copy h1 { font-size: clamp(38px, 3.8vw, 60px); }
-  .join-description { max-width: 60ch; }
-  .join-card {
-    min-width: 0;
-    width: 100%;
-    max-width: none;
-    box-sizing: border-box;
-    padding: clamp(24px, 2.6vw, 40px);
-  }
-  .join-card .join-form { gap: 12px; }
+  .join-copy, .join-card { min-width: 0; box-sizing: border-box; }
   .join-card .field-grid { min-width: 0; }
   .join-card .field-wrap, .join-card .field-wrap input { min-width: 0; }
-  .join-card .card-lead { margin-bottom: 22px; }
   .join-card .identity-options {
     color: var(--ws-color-text-primary);
     background: var(--ws-color-surface);
@@ -1943,26 +1932,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   }
   .mobile-more-panel { color: var(--ws-color-text-primary); background: var(--ws-color-canvas); }
 
-  @media (min-width: 981px) {
-    .join-card { justify-self: stretch; }
-  }
   @media (max-width: 980px) {
-    .join-content {
-      width: min(100%, 780px);
-      grid-template-columns: minmax(0, 1fr);
-      gap: 28px;
-      align-content: start;
-      align-items: stretch;
-      padding-block: 30px;
-    }
-    .join-copy h1 { font-size: clamp(34px, 5vw, 44px); }
+    .join-content { align-content: start; align-items: stretch; }
   }
   @media (max-width: 740px) {
     .join-page { --join-gutter: 16px; }
-    .join-content { width: min(100%, 560px); padding-block: 18px 24px; gap: 22px; }
-    .join-copy h1 { font-size: clamp(30px, 7vw, 38px); }
-    .join-card { padding: 18px; border-radius: 14px; }
-    .join-card .join-form { gap: 10px; }
     .join-footer { padding-inline: 16px; }
     :is(.qq-modal-card, .channel-password-modal, .identity-import-modal, .favorite-server-dialog, .screen-share-settings-modal) {
       border-radius: 14px;

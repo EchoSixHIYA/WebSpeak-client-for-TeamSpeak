@@ -71,8 +71,13 @@ try {
     const copy=selector('.join-copy'),card=selector('.join-card');
     const inside=(el)=>{const r=el.getBoundingClientRect();return r.left>=-1 && r.right<=innerWidth+1 && r.top>=-1 && r.bottom<=innerHeight+1;};
     if(innerWidth>=981){
-      const a=copy.getBoundingClientRect(),b=card.getBoundingClientRect();
-      expect(a.left<=innerWidth*.10&&innerWidth-b.right<=innerWidth*.10&&b.left>a.right-1,"home columns waste the available width");
+      const a=copy.getBoundingClientRect(),b=card.getBoundingClientRect(),body=content.getBoundingClientRect(),header=selector('.join-header').getBoundingClientRect();
+      expect(Math.abs(body.width-Math.min(innerWidth,1088))<=2,"home body must retain the original compact width");
+      expect(Math.abs(body.left-(innerWidth-body.right))<=2 && b.left>=a.right-1,"home columns must be centered and not overlap");
+      expect(Math.abs(header.width-Math.min(innerWidth,1800))<=2,"current wide header must be preserved");
+      const bili=selector(".join-header .bilibili-button");
+      expect(visible(bili)&&visible(bili.querySelector(".bilibili-glyph svg rect"))&&bili.getAttribute("aria-label"),"Bilibili icon or accessible link missing");
+      expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
     }else expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
     const identity=await until(()=>selector('.identity-options'),'join form ready');
     identity.querySelector('summary').click(); await nextTick();
@@ -97,6 +102,11 @@ try {
   const people=[{id:1,nickname:"Lin",isSelf:true},{id:2,nickname:"Kael",inputMuted:true},{id:3,nickname:"Faye"},{id:4,nickname:"Momo"}];
   f.nickname.value="Lin";f.members.push(...people);f.channels.push({id:"1",parentID:"0",name:"Lobby",members:people},{id:"2",parentID:"0",name:"Gaming",members:[]});
   f.voiceState.tsClientId=1;f.pluginSession.value="a".repeat(43);f.pluginVoiceSocket.value={url:location.origin};f.voiceState.connected=true;f.speakingIds.add(1);f.mobileSection.value="voice";
+  const memberCard=await until(()=>{const el=selector('.stage-panel-voice .voice-card');return visible(el)?el:null;},'member card');
+  const memberAvatar=memberCard.querySelector('.voice-avatar'),shareCard=selector('.stage-panel-voice .stage-share');
+  expect(memberCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"member card did not grow");
+  expect(memberAvatar.getBoundingClientRect().width>=(innerWidth<=740?60:64)-1,"member avatar did not grow");
+  expect(shareCard&&shareCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"share card must match member-card height");
   if (railReview) {
     const items=await until(()=>{const list=[...document.querySelectorAll('[data-ws-part="voice.plugin-rail.app"]')];return list.length===19?list:null},"19 pinned apps");
     const rail=selector('.favorite-server-rail'), list=selector('.ws-plugin-rail'), add=selector('.favorite-server-add');
