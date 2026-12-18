@@ -70,17 +70,26 @@ try {
   if (query.get("layout")==="1") {
     const content=await until(()=>{const el=selector('.join-content');return visible(el)?el:null;}, "join page");
     const copy=selector('.join-copy'),card=selector('.join-card');
+    const identity=await until(()=>selector('.identity-options'),'join form ready');
     const inside=(el)=>{const r=el.getBoundingClientRect();return r.left>=-1 && r.right<=innerWidth+1 && r.top>=-1 && r.bottom<=innerHeight+1;};
+    const a=copy.getBoundingClientRect(),b=card.getBoundingClientRect(),body=content.getBoundingClientRect(),header=selector('.join-header').getBoundingClientRect();
+    if(innerWidth>1080){
+      expect(Math.abs(body.width-Math.min(innerWidth-56,1240))<=2,"home must use the original 1240px welcome surface");
+      expect(Math.abs(body.left-(innerWidth-body.right))<=2 && Math.abs(b.left-a.right)<=2,"original connected welcome columns must be centered and contiguous");
+      expect(parseFloat(getComputedStyle(content).borderTopLeftRadius)===28,"original shared welcome panel is missing");
+      expect(Math.abs(parseFloat(getComputedStyle(copy.querySelector('h1')).fontSize)-Math.min(60,Math.max(42,innerWidth*.041)))<1,"original title font scale was not restored");
+      expect(parseFloat(getComputedStyle(card.querySelector('h2')).fontSize)===30,"original login title size was not restored");
+      expect(parseFloat(getComputedStyle(card.querySelector('.field-wrap input')).fontSize)===13.5,"original login input size was not restored");
+      expect(getComputedStyle(card.querySelector('.join-card-effects')).display!=='none',"original login decoration is missing");
+    }else {
+      expect(Math.abs(a.left-b.left)<=2 && a.bottom<=b.top+2,"original responsive single-column welcome layout is missing");
+    }
+    expect(Math.abs(header.width-Math.min(innerWidth,1800))<=2,"current wide header must be preserved");
     if(innerWidth>=981){
-      const a=copy.getBoundingClientRect(),b=card.getBoundingClientRect(),body=content.getBoundingClientRect(),header=selector('.join-header').getBoundingClientRect();
-      expect(Math.abs(body.width-Math.min(innerWidth,1088))<=2,"home body must retain the original compact width");
-      expect(Math.abs(body.left-(innerWidth-body.right))<=2 && b.left>=a.right-1,"home columns must be centered and not overlap");
-      expect(Math.abs(header.width-Math.min(innerWidth,1800))<=2,"current wide header must be preserved");
       const bili=selector(".join-header .bilibili-button");
       expect(visible(bili)&&visible(bili.querySelector(".bilibili-glyph svg rect"))&&bili.getAttribute("aria-label"),"Bilibili icon or accessible link missing");
-      expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
-    }else expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
-    const identity=await until(()=>selector('.identity-options'),'join form ready');
+    }
+    expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
     identity.querySelector('summary').click(); await nextTick();
     expect(identity.open&&visible(selector('.identity-controls')),"identity disclosure did not open");
     selector('[data-ws-part="home.identity-import.open"]').scrollIntoView({block:'center'});

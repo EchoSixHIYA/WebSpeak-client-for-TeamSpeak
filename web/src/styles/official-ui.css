@@ -13,7 +13,8 @@
 /* 1. Semantic palette for the two official skins                      */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="voice"],
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-header {
   --ws-color-canvas: #f5f5f7;
   --ws-color-surface: #ffffff;
   --ws-color-surface-raised: #ffffff;
@@ -49,11 +50,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   color: var(--ws-color-text-primary);
   background: var(--ws-color-canvas);
   font-family: var(--ws-font-sans);
-  font-size: 14px;
   line-height: 1.5;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"] {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="voice"],
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-header {
   --ws-color-canvas: #0d1012;
   --ws-color-surface: #161a1d;
   --ws-color-surface-raised: #1d2327;
@@ -91,40 +92,35 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"] {
 /* 2. Shared typography and controls                                   */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .web-client,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-page {
-  background: var(--ws-color-canvas);
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-kicker,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .card-kicker {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-kicker:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .card-kicker:where(:not(.join-content *)) {
   color: var(--ws-color-text-secondary);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog-submit,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .screen-share-settings-start,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-submit {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog-submit:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .screen-share-settings-start:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-submit:where(:not(.join-content *)) {
   min-height: 44px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0;
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:hover {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:hover:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:hover:where(:not(.join-content *)) {
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button:where(:not(.join-content *)) {
   min-height: 36px;
   border-radius: 8px;
   font-size: 13px;
@@ -132,9 +128,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search:where(:not(.join-content *)) {
   min-height: 40px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -142,23 +138,23 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:focus-within,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer:focus-within,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search:focus-within {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:focus-within:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer:focus-within:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search:focus-within:where(:not(.join-content *)) {
   border-color: color-mix(in srgb, var(--ws-color-accent) 52%, var(--ws-color-border));
   background: var(--ws-color-surface);
   box-shadow: var(--ws-focus-ring);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label:where(:not(.join-content *)) {
   color: var(--ws-color-text-secondary);
-  font-size: 12px;
+  font-size: 13.75px;
   font-weight: 600;
   letter-spacing: 0;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label > span:not(.optional),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label .optional {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label > span:not(.optional):where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label .optional:where(:not(.join-content *)) {
   color: var(--ws-color-text-tertiary);
   font-size: 11px;
   font-weight: 500;
@@ -187,10 +183,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .icon-bu
 /* 3. Home / join page                                                 */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-page {
-  background: var(--ws-color-canvas);
-}
-
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header {
   width: 100%;
   max-width: none;
@@ -200,6 +192,28 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-he
   border-bottom: 1px solid var(--ws-color-border-subtle);
   animation: none;
   opacity: 1;
+  font-size: 14px;
+}
+
+/* The original welcome body styling lives in web-client.css. Keep only the
+ * scroll safety adjustment here; the new header is intentionally independent. */
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-content {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  min-height: 0;
+}
+@media (max-width: 1080px) {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-content {
+    align-content: start;
+    justify-content: flex-start;
+    grid-auto-rows: max-content;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-content > :is(.join-copy, .join-card) {
+    flex-shrink: 0;
+    min-width: 0;
+  }
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-mark {
@@ -342,158 +356,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-la
   height: 18px !important;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-content {
-  width: 100%;
-  max-width: 1088px;
-  margin: 0 auto;
-  padding: 64px 32px 48px;
-  grid-template-columns: minmax(0, 1.05fr) minmax(440px, 0.95fr);
-  gap: 64px;
-  align-items: center;
-  overflow: auto;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy {
-  justify-content: flex-start;
-  padding: 0;
-  overflow: visible;
-  border-right: 0;
-  background: transparent;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy::before {
-  display: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy > * {
-  animation: none;
-  opacity: 1;
-  transform: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .eyebrow {
-  color: var(--ws-color-accent);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .eyebrow-dot {
-  width: 7px;
-  height: 7px;
-  background: var(--ws-color-success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-color-success) 16%, transparent);
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 {
-  margin: 22px 0 18px;
-  color: var(--ws-color-text-primary);
-  font-size: clamp(36px, 3.4vw, 48px);
-  line-height: 1.08;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 em {
-  color: var(--ws-color-accent);
-  font-style: normal;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-description {
-  max-width: 52ch;
-  margin: 0 0 28px;
-  color: var(--ws-color-text-secondary);
-  font-size: 16px;
-  line-height: 1.65;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-list {
-  gap: 12px;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-item {
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-icon,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-icon.blue,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-icon.green {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--ws-color-field);
-  color: var(--ws-color-accent);
-  box-shadow: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-item b {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .promise-item small {
-  color: var(--ws-color-text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card {
-  justify-content: flex-start;
-  padding: 28px;
-  border: 1px solid var(--ws-color-border);
-  border-radius: 24px;
-  background: var(--ws-color-surface);
-  box-shadow: var(--ws-shadow-raised);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card-effects {
-  display: none;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card h2 {
-  margin: 0 0 4px;
-  color: var(--ws-color-text-primary);
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .card-lead {
-  margin: 0 0 20px;
-  color: var(--ws-color-text-secondary);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-form {
-  gap: 8px;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .target-fields {
-  gap: 10px;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button {
-  margin-top: 4px;
-}
-
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-footer {
-  border-top: 1px solid var(--ws-color-border-subtle);
-  color: var(--ws-color-text-tertiary);
-  font-size: 12px;
-}
-
 /* ------------------------------------------------------------------ */
 /* 4. Voice workspace                                                  */
 /* ------------------------------------------------------------------ */
@@ -551,17 +413,17 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspa
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .breadcrumbs {
   gap: 8px;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .breadcrumbs strong {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .breadcrumbs .crumb-muted {
   color: var(--ws-color-text-tertiary);
-  font-size: 12px;
+  font-size: 15px;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-actions {
@@ -604,7 +466,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .disconn
   background: transparent;
   color: var(--ws-color-text-secondary);
   box-shadow: none;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -630,14 +492,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-heading h2 {
   margin: 2px 0 0;
-  font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-counter {
   color: var(--ws-color-text-tertiary);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-grid {
@@ -685,13 +546,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-a
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card > strong {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card > span {
   color: var(--ws-color-text-tertiary);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-meta,
@@ -730,18 +591,17 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
 
 @media (min-width: 981px) {
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-panel-heading h2 {
-    font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.01em;
   }
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-channel-heading {
     min-height: 32px;
-    font-size: 13px;
+    font-size: 15px;
   }
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-channel-heading small {
-    font-size: 11px;
+    font-size: 12.5px;
   }
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-row {
@@ -761,12 +621,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
   }
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-copy strong {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
   }
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-copy span {
-    font-size: 12px;
+    font-size: 11.25px;
     color: var(--ws-color-text-tertiary);
   }
 }
@@ -837,7 +697,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     .favorite-server-rail { min-height: 0; height: 100%; gap: 8px; }
     .rail-server-heading, .ws-plugin-rail-heading {
       flex: none; color: var(--ws-color-text-secondary);
-      font-size: 10px; font-weight: 600; line-height: 18px; white-space: nowrap;
+      font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap;
       text-align: center;
     }
     .favorite-server-rail-list {
@@ -948,7 +808,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-heading h2 {
     gap: 6px;
-    font-size: 14px;
+    font-size: 20px;
     font-weight: 600;
   }
 
@@ -1040,7 +900,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .setting
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-header h2 {
   color: var(--ws-color-text-primary);
-  font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
@@ -1057,20 +916,19 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .setting
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-section h3 {
   margin-bottom: 16px;
   color: var(--ws-color-text-primary);
-  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-label {
   color: var(--ws-color-text-secondary);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-hint {
   color: var(--ws-color-text-tertiary);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.55;
 }
 
@@ -1090,57 +948,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .setting
 /* 6. Small screens: keep the existing stacked layout                  */
 /* ------------------------------------------------------------------ */
 
-@media (max-width: 1180px) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-content {
-    gap: 40px;
-    padding: 48px 28px 40px;
-    grid-template-columns: minmax(0, 1fr) minmax(400px, 0.9fr);
-  }
-}
-
-@media (max-width: 980px) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-content {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-    padding: 36px 24px 32px;
-  }
-
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 {
-    font-size: 36px;
-  }
-}
-
 @media (max-width: 740px) {
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header {
     padding: 0 16px;
     min-height: 56px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-content {
-    padding: 28px 16px 28px;
-  }
-
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-copy h1 {
-    font-size: 30px;
-    line-height: 1.12;
-  }
-
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-description {
-    font-size: 14px;
-    line-height: 1.6;
-  }
-
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-card {
-    padding: 20px;
-    border-radius: 14px;
-  }
-
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-section {
     padding: 16px 12px;
-  }
-
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-heading h2 {
-    font-size: 18px;
   }
 }
 
@@ -1221,7 +1036,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-t
   background: transparent;
   color: var(--ws-color-text-secondary);
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -1299,7 +1114,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     background: transparent;
   }
 
-  .channel-live, .voice-card > span, .voice-card strong small, .eyebrow {
+  .channel-live, .voice-card > span, .voice-card strong small {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -1332,9 +1147,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   .stage-panel-voice .section-kicker::before { margin: 0 8px 1px 2px; }
   .stage-panel-voice .section-heading { justify-content: flex-start; align-items: end; gap: 10px; }
   .section-counter { padding-bottom: 2px; }
-  .voice-card > span { margin: 7px auto 0; font-size: 12px; }
+  .voice-card > span { margin: 7px auto 0; font-size: 12.5px; }
   .voice-card strong small { padding: 1px 5px; margin-left: 6px; border-radius: 5px; }
-  .voice-card strong small, .eyebrow, .promise-icon {
+  .voice-card strong small {
     background: var(--ws-color-accent-soft);
     color: var(--ws-color-accent);
   }
@@ -1388,20 +1203,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     line-height: 1.55;
   }
   .settings-footer { align-items: center; }
-
-  .join-card .join-form { gap: 8px; }
-  .join-card .join-form > .field-label {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin: 6px 0 0;
-  }
-  .join-card .field-grid .field-label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
-  .field-wrap input:focus-visible { outline: none; }
-  .join-copy .promise-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 28px; }
-  .join-copy .promise-item { display: flex; align-items: center; gap: 12px; }
-  .join-copy .promise-item small { display: block; }
-  .join-description { margin-bottom: 0; }
+  .field-wrap input:focus-visible:where(:not(.join-content *)) { outline: none; }
   .join-page .language-current-icon, .workspace-language .language-current-icon { display: block; }
   .member-panel::before { content: none; }
   .member-tree { margin-top: 0; overflow-x: hidden; }
@@ -1501,8 +1303,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     border-radius: 50%;
     font-weight: 650;
   }
-  .stage-self div { display: grid; min-width: 0; max-width: 120px; font-size: 13px; }
-  .stage-self small { color: var(--ws-color-text-tertiary); font-size: 11px; }
+  .stage-self div { display: grid; min-width: 0; max-width: 120px; font-size: 13.75px; }
+  .stage-self small { color: var(--ws-color-text-tertiary); font-size: 11.25px; }
   .stage-leave { order: 2; flex: none; font-weight: 600; }
   .stage-leave:hover, .stage-panel-preview button:hover { filter: brightness(.92); }
   .stage-dock .desktop-audio-dock {
@@ -1567,25 +1369,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     .join-header .brand-lockup strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .join-page .header-tools { display: flex; width: auto; flex: none; padding: 0; gap: 4px; }
     .join-page .header-tools > :not(.join-skin-switcher, .join-language-switcher) { display: none; }
-    .join-page .join-content {
-      align-items: stretch;
-      width: 100%;
-      max-width: 560px;
-      padding: 16px 12px 24px;
-      overflow: auto;
-    }
-    .join-content > .join-card, .join-content > .join-copy { width: 100%; min-width: 0; }
-    .join-page .join-footer {
-      min-height: 44px;
-      justify-content: center;
-      padding: 6px 8px calc(6px + var(--mobile-safe-bottom));
-      flex-wrap: wrap;
-    }
-    .join-footer > [data-ws-part="home.footer.decoration"]:not(:last-child), .join-footer .footer-spacer { display: none; }
-    .join-card .field-grid { grid-template-columns: minmax(0, 1fr) 88px; gap: 8px; }
-    .join-card .field-wrap { padding-inline: 9px; gap: 6px; }
-    .join-card .field-wrap svg { flex: none; }
-    .join-card .field-label[for="server-port"] svg { display: none; }
     .workspace .breadcrumbs { display: none; }
     .workspace .workspace-header { padding: 0 8px; min-height: 0; height: auto; flex-wrap: wrap; gap: 0; flex: none; }
     .workspace-header .stage-header { order: 2; flex: 1 1 100%; min-height: 44px; border-top: 1px solid var(--ws-color-border-subtle); }
@@ -1621,7 +1404,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   @media (max-width: 980px) {
 
     .voice-section { margin: 0; }
-    .join-content { overflow: auto; }
     .channel-live { display: none; }
   }
 }
@@ -1747,87 +1529,28 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     --join-wide: 1800px;
     --join-gutter: clamp(24px, 3.2vw, 56px);
   }
-  /* Keep the expanded header/footer, but restore the original centered join body. */
-  .join-header, .join-footer {
+  /* Keep the redesigned header width; the original footer and body size themselves. */
+  .join-header {
     box-sizing: border-box;
     width: min(100%, var(--join-wide));
     max-width: none;
     padding-inline: var(--join-gutter);
   }
-  .join-header, .join-footer { flex: none; }
-  .join-footer {
-    min-width: 0;
-    gap: 8px 16px;
-  }
-  .join-content {
-    box-sizing: border-box;
-    align-items: safe center;
-    overflow-x: hidden;
-    overscroll-behavior-y: contain;
-  }
-  .join-copy, .join-card { min-width: 0; box-sizing: border-box; }
-  .join-card .field-grid { min-width: 0; }
-  .join-card .field-wrap, .join-card .field-wrap input { min-width: 0; }
-  .join-card .identity-options {
-    color: var(--ws-color-text-primary);
-    background: var(--ws-color-surface);
-    border: 1px solid var(--ws-color-border);
-    border-radius: 10px;
-    margin: 2px 0 0;
-    padding: 0;
-    overflow: hidden;
-  }
-  .join-card .identity-options > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    min-height: 42px;
-    margin: 0;
-    padding: 10px 12px;
-    list-style: none;
-    color: var(--ws-color-text-secondary);
-    font-size: 13px;
-    font-weight: 600;
-    background: var(--ws-color-field);
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .join-card .identity-options > summary::-webkit-details-marker { display: none; }
-  .join-card .identity-options > summary::after {
-    content: "";
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg);
-    margin: -3px 3px 0 0;
-  }
-  .join-card .identity-options[open] > summary {
-    color: var(--ws-color-accent);
-    border-bottom: 1px solid var(--ws-color-border);
-  }
-  .join-card .identity-options[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
-  .join-card .identity-controls { padding: 12px; margin: 0; gap: 12px; }
-  .join-card .remember-identity strong { color: var(--ws-color-text-primary); }
-  .join-card .remember-identity small { color: var(--ws-color-text-secondary); }
-  .join-card .identity-actions { gap: 8px; flex-wrap: wrap; }
-  .join-card .identity-actions > button { flex: 1 1 120px; min-height: 36px; }
-  .identity-action-button, .identity-file-button {
+  .join-header { flex: none; }
+  .identity-action-button:where(:not(.join-content *)),
+  .identity-file-button:where(:not(.join-content *)) {
     color: var(--ws-color-text-primary);
     background: var(--ws-color-field);
     border: 1px solid var(--ws-color-border);
     border-radius: 8px;
     box-shadow: none;
   }
-  .identity-action-button:hover, .identity-file-button:hover {
+  .identity-action-button:hover:where(:not(.join-content *)),
+  .identity-file-button:hover:where(:not(.join-content *)) {
     background: var(--ws-color-accent-soft);
     color: var(--ws-color-accent);
   }
-  .identity-warning { color: var(--ws-color-warning); line-height: 1.55; }
+  .identity-warning:where(:not(.join-content *)) { color: var(--ws-color-warning); line-height: 1.55; }
 
   /* Make the small rail controls true squares: the old 40px avatar did
      not fit the 34px content box of the redesigned 42px button. */
@@ -1911,7 +1634,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   :is(.qq-modal-card, .channel-password-modal, .identity-import-modal,
       .favorite-server-dialog, .screen-share-settings-modal, .settings-modal) h2 {
     color: var(--ws-color-text-primary);
-    font-size: 20px;
     font-weight: 650;
     letter-spacing: -.01em;
   }
@@ -1987,13 +1709,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     border-color: var(--ws-color-border); box-shadow: none;
   }
   .mobile-more-panel { color: var(--ws-color-text-primary); background: var(--ws-color-canvas); }
-
-  @media (max-width: 980px) {
-    .join-content { align-content: start; align-items: stretch; }
-  }
   @media (max-width: 740px) {
     .join-page { --join-gutter: 16px; }
-    .join-footer { padding-inline: 16px; }
     :is(.qq-modal-card, .channel-password-modal, .identity-import-modal, .favorite-server-dialog, .screen-share-settings-modal) {
       border-radius: 14px;
     }
@@ -2004,6 +1721,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
    The switcher components also serve custom skins, so leave their defaults
    intact and opt in only from these official page roots. */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."],
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-header,
 html[data-ws-route="demo"] .demo-page[data-ws-skin^="builtin."] {
   --ws-menu-bg: var(--ws-color-surface-raised, var(--demo-surface));
   --ws-menu-field: var(--ws-color-field, var(--demo-field));

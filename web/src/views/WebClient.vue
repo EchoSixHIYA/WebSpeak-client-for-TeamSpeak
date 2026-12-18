@@ -1308,29 +1308,9 @@ const pluginRailTarget = ref<HTMLElement | null>(null);
 const pluginPanelRef = ref<InstanceType<typeof PluginPanel> | null>(null);
 const stageDock = ref<HTMLElement | null>(null);
 const sidebarDockTarget = ref<HTMLElement | null>(null);
-const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."));
-const workspaceShell = ref<HTMLElement | null>(null);
-const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
-const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
-const { widths: workspaceWidths, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
 const selfMember = computed(() => currentMembers.value.find(member => member.isSelf));
 const stagePluginHost = ref<HTMLElement | null>(null);
 const skinStagePluginHost = shallowRef<HTMLElement | null>(null);
-const standardStageEnabled = computed(() => builtinWorkspace.value || activeSkin.value?.workspace?.stage === "tabs");
-const stagePluginTarget = computed(() => skinPluginSurfaceActive.value || skinRuntimePluginSurfaceActive.value
-  ? skinStagePluginHost.value
-  : standardStageEnabled.value ? stagePluginHost.value : null);
-const { activeStage, stageTabs, pluginStage, selectStage, onPluginStage } = useVoiceStage({
-  screenSharePreview, screenShareViewingStreamId, pluginPanelRef, t,
-  pluginLabel: () => pluginTranslations[language.value].title,
-  showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = "voice"; },
-});
-// Keep the same audio controls mounted when a plugin takes over the stage.
-// Custom skins retain their own placement; narrow layouts keep their existing dock.
-const sidebarDockActive = computed(() => builtinWorkspace.value && wideWorkspace.value && activeStage.value === "plugin" && Boolean(sidebarDockTarget.value));
-function closeStagePlugin() {
-  pluginPanelRef.value?.close();
-}
 const skinPluginToolbar = shallowRef<{ element: HTMLElement; presentation: NonNullable<SkinPluginWidgetOptions["pluginPresentation"]> } | null>(null);
 const skinPluginRail = shallowRef<{ element: HTMLElement } | null>(null);
 // Prefer a skin-provided rail mount. Fall back to the host left favorites
@@ -1402,6 +1382,28 @@ applyTheme(themeMode.value);
 const publicSkin = usePublicSkin({ activeSkin, themeMode, appVersion: () => appVersion.value });
 const { activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,
   select: onSkinChange, initialize: initializeSkin, switchToBuiltIn, switchToBuiltInAfterLoadError } = publicSkin;
+// Initialize the skin before registering the sizing watcher: watch sources
+// are evaluated synchronously even when their callbacks use flush: "post".
+const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."));
+const workspaceShell = ref<HTMLElement | null>(null);
+const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
+const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
+const { widths: workspaceWidths, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
+const standardStageEnabled = computed(() => builtinWorkspace.value || activeSkin.value?.workspace?.stage === "tabs");
+const stagePluginTarget = computed(() => skinPluginSurfaceActive.value || skinRuntimePluginSurfaceActive.value
+  ? skinStagePluginHost.value
+  : standardStageEnabled.value ? stagePluginHost.value : null);
+const { activeStage, stageTabs, pluginStage, selectStage, onPluginStage } = useVoiceStage({
+  screenSharePreview, screenShareViewingStreamId, pluginPanelRef, t,
+  pluginLabel: () => pluginTranslations[language.value].title,
+  showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = "voice"; },
+});
+// Keep the same audio controls mounted when a plugin takes over the stage.
+// Custom skins retain their own placement; narrow layouts keep their existing dock.
+const sidebarDockActive = computed(() => builtinWorkspace.value && wideWorkspace.value && activeStage.value === "plugin" && Boolean(sidebarDockTarget.value));
+function closeStagePlugin() {
+  pluginPanelRef.value?.close();
+}
 const skinOptions = computed<SkinOption[]>(() => [
   ...catalogSkins.value.map((skin) => ({
     value: skin.id,

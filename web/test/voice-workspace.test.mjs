@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { effectScope, nextTick, ref } from "vue";
+import { computed, effectScope, nextTick, ref } from "vue";
 let vite, useVoiceWorkspace;
 before(async () => {
   vite = await createServer({ configFile: false, root: fileURLToPath(new URL("../", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom" });
@@ -150,6 +150,39 @@ test("built-in stages use header tabs, an inner plugin close control, and origin
   assert.ok(source.includes("pluginPanelRef.value?.close()"));
 });
 
+test("workspace startup initializes the skin before the synchronous sizing watcher reads it", async t => {
+  const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
+  const { useWorkspacePanelWidths } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
+  // Run the actual setup declarations in source order: even a post-flush watcher
+  // reads its sources during registration, before the first render.
+  const declarations = [
+    /const \{ activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,\s*select: onSkinChange, initialize: initializeSkin, switchToBuiltIn, switchToBuiltInAfterLoadError \} = publicSkin;/,
+    /const builtinWorkspace = computed\(\(\) => activeSkinId\.value\.startsWith\("builtin\."\)\);/,
+    /const workspaceShell = ref<HTMLElement \| null>\(null\);/,
+    /const workspaceSizingEnabled = computed\(\(\) => builtinWorkspace\.value && wideWorkspace\.value\);/,
+    /const workspaceSizing = useWorkspacePanelWidths\(workspaceShell, workspaceSizingEnabled\);/,
+  ].map(pattern => {
+    const match = source.match(pattern);
+    assert.ok(match, `missing setup declaration: ${pattern}`);
+    return match;
+  }).sort((a, b) => a.index - b.index);
+  const setup = new Function("computed", "ref", "useWorkspacePanelWidths", "wideWorkspace", "publicSkin",
+    declarations.map(match => match[0].replace("ref<HTMLElement | null>", "ref")).join("\n") + "\nreturn workspaceSizing;");
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const activeSkinId = ref("builtin.light"), wideWorkspace = ref(true);
+  const model = scope.run(() => setup(computed, ref, useWorkspacePanelWidths, wideWorkspace, { activeSkinId }));
+  assert.ok(model.style.value?.["--ws-channel-width"]);
+  activeSkinId.value = "builtin.dark";
+  assert.ok(model.style.value?.["--ws-chat-width"]);
+  activeSkinId.value = "community.example";
+  assert.equal(model.style.value, undefined);
+  activeSkinId.value = "builtin.light";
+  wideWorkspace.value = false;
+  assert.equal(model.style.value, undefined);
+  await nextTick();
+});
+
 test("workspace widths are independently adjustable and preserve enough stage space", async () => {
   const { defaultWorkspaceWidths, fitWorkspaceWidths, resizeWorkspaceWidth, workspaceWidthLimit, parseWorkspaceWidths } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
   const base = defaultWorkspaceWidths(1440);
@@ -207,4 +240,30 @@ test("reset clears only one customization and restores responsive defaults", asy
   assert.deepEqual(resolveWorkspaceWidths(1920, both), defaultWorkspaceWidths(1920));
   const malformed = parseWorkspaceWidthState({channels:300,applied:{width:981,widths:{channels:480,chat:560}}});
   assert.equal(malformed.applied, undefined);
+});
+
+test("the welcome body uses the original built-in layout while the new header and stage remain separate", async () => {
+  const css = await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8");
+  const legacy = await readFile(new URL("../src/styles/web-client.css", import.meta.url), "utf8");
+  const postcss = (await import("postcss")).default;
+  const root = postcss.parse(css);
+  const welcomeRules = [];
+  root.walkRules(rule => {
+    if (rule.selectors.some(selector => /\.join-(content|copy|card)(?![\w-])/.test(selector) && !selector.includes(":not(.join-content *)"))) {
+      welcomeRules.push(rule);
+    }
+  });
+  assert.ok(welcomeRules.length > 0);
+  for (const rule of welcomeRules) {
+    for (const declaration of rule.nodes) if (declaration.type === "decl") {
+      assert.ok(["overflow-x", "overflow-y", "overscroll-behavior-y", "min-height", "align-content", "justify-content", "grid-auto-rows", "flex-shrink", "min-width"].includes(declaration.prop),
+        `welcome visual properties should come from original styles: ${declaration.prop}`);
+    }
+  }
+  assert.match(legacy, /width: min\(1240px, calc\(100% - 56px\)\);[\s\S]*?border-radius: 28px/);
+  assert.match(legacy, /font-size: clamp\(42px, 4\.1vw, 60px\)/);
+  assert.match(css, /--join-wide: 1800px/);
+  assert.match(css, /data-ws-page="home"\] \.join-header \{/);
+  assert.match(css, /var\(--ws-channel-width,/);
+  assert.match(css, /var\(--ws-chat-width,/);
 });

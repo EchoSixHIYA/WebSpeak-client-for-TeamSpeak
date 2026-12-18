@@ -25,7 +25,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] {
   background: var(--demo-canvas);
   color: var(--demo-text);
   font-family: var(--ws-font-sans);
-  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -65,7 +64,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-brand strong {
   color: var(--demo-text);
-  font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
@@ -73,13 +71,11 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-brand small {
   display: block;
   color: var(--demo-text-tertiary);
-  font-size: 11px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools {
   gap: 4px;
   color: var(--demo-text-secondary);
-  font-size: 12px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tools button,
@@ -93,7 +89,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   border-radius: 8px;
   background: transparent;
   color: var(--demo-text-secondary);
-  font-size: 12px;
   font-weight: 500;
   text-decoration: none;
   box-shadow: none;
@@ -194,7 +189,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-section-heading span,
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-chat-head span {
   color: var(--demo-text-secondary);
-  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -202,7 +196,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-panel-title strong {
   color: var(--demo-text);
-  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -221,7 +214,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   gap: 8px;
   padding: 7px 0;
   color: var(--demo-text-secondary);
-  font-size: 13px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel.active > button {
@@ -231,14 +223,12 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel button small {
   color: var(--demo-text-tertiary);
-  font-size: 11px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel-members {
   gap: 5px;
   padding-left: 24px;
   color: var(--demo-text-secondary);
-  font-size: 12px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-channel-members span.speaking i {
@@ -264,7 +254,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   padding: 3px 8px;
   background: var(--demo-accent-soft);
   color: var(--demo-accent);
-  font-size: 11px;
   font-weight: 600;
 }
 
@@ -278,7 +267,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   gap: 8px;
   margin: 12px 0 6px;
   color: var(--demo-text);
-  font-size: 24px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
@@ -292,13 +280,11 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-hero p {
   margin: 0 0 8px;
   color: var(--demo-text-secondary);
-  font-size: 13px;
   line-height: 1.55;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-hero small {
   color: var(--demo-text-tertiary);
-  font-size: 12px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-section-heading {
@@ -308,7 +294,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-section-heading strong {
   color: var(--demo-text);
-  font-size: 18px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
@@ -330,18 +315,15 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card > i {
   width: 56px;
   height: 56px;
-  font-size: 18px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card strong {
   color: var(--demo-text);
-  font-size: 13px;
   font-weight: 600;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card span {
   color: var(--demo-text-tertiary);
-  font-size: 11px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-voice-card.speaking {
@@ -364,7 +346,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-chat-head strong {
   margin-top: 2px;
   color: var(--demo-text);
-  font-size: 18px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
@@ -375,7 +356,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   border-radius: 7px;
   background: var(--demo-field);
   color: var(--demo-text-secondary);
-  font-size: 12px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-tabs button.active {
@@ -401,12 +381,10 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message > i {
   width: 28px;
   height: 28px;
-  font-size: 10px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message small {
   color: var(--demo-text-tertiary);
-  font-size: 11px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-message p {
@@ -415,7 +393,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   border-radius: 4px 10px 10px 10px;
   background: var(--demo-field);
   color: var(--demo-text);
-  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -442,7 +419,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-composer input {
   color: var(--demo-text);
-  font-size: 13px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-composer button {
@@ -459,7 +435,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   border-radius: 8px;
   background: var(--demo-field);
   color: var(--demo-text-secondary);
-  font-size: 13px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-actions-panel > button:hover {
@@ -473,7 +448,6 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
   border-radius: 8px;
   background: var(--demo-accent-soft);
   color: var(--demo-text-secondary);
-  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -491,12 +465,10 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-user strong {
   display: block;
   color: var(--demo-text);
-  font-size: 13px;
 }
 
 html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] .demo-user small {
   color: var(--demo-text-tertiary);
-  font-size: 11px;
 }
 
 @media (max-width: 1080px) {
