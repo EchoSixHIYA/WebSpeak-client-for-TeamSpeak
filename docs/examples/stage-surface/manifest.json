@@ -3,12 +3,12 @@
   "packageType": "open-skin",
   "id": "community.stage-surface",
   "name": "Stage Surface",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "WebSpeak Project",
   "license": "AGPL-3.0-only",
   "description": "A custom three-column voice workspace using the shared stage and header tabs.",
   "entry": "skin.css",
   "components": "components.json",
   "theme": "theme.json",
-  "minAppVersion": "0.3.5"
+  "minAppVersion": "0.3.6-dev.1"
 }

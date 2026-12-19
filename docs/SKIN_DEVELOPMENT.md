@@ -394,7 +394,7 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 
 为内容组件提供实际可用的宽高（例如 CSS Grid 的 minmax(0, 1fr) 单元格），可用横向或纵向布局。插件 iframe 保持在宿主 body 下，宿主按舞台矩形定位并随父级的滚动和尺寸变化裁剪，切换标签或皮肤不移动 iframe。不要用 CSS 覆盖已选面板的显隐或用高层级元素遮住舞台；插件内部的 HTML 和 CSS 仍归功能插件作者所有。
 
-完整可安装示例：[Stage Surface 源码](examples/stage-surface/) 和 [stage-surface.wskin](examples/stage-surface.wskin)。修改源码后运行 `npm run skin:stage:build` 重新打包。示例使用独立的顶部标签和三栏工作区。现有运行时 Wasm 输出的 host widget 白名单维持原样，舞台通过声明式 components.json 提供。
+Stage Surface 的最低版本为 `0.3.6-dev.1`，`0.3.5` 的导入器不支持其主题字段和舞台组件。可查看 [Stage Surface 源码](examples/stage-surface/) 和 [stage-surface.wskin](examples/stage-surface.wskin)。修改源码后运行 `npm run skin:stage:build` 重新打包。示例使用独立的顶部标签和三栏工作区。现有运行时 Wasm 输出的 host widget 白名单维持原样，舞台通过声明式 components.json 提供。
 
 ## 当前运行时数据与权限
 
@@ -416,7 +416,7 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 
 `ui.surface.replace` 授权公开首页或语音页的整页替换。`ui.input.read` 是独立的输入读取权限；用户同意后，插件可读取其输入框文本或浏览器自动填入值。v4 Wasm 模块导入 `ui_input_read` 同样需要该授权，未授权导入会在执行前被拒绝。密码、文件和隐藏输入始终不提供给插件。不要在插件输入框中要求用户输入密码或其他秘密。
 
-`plugin.storage.local` 是隔离的小型界面偏好存储权限。v3 声明式组件授权后，宿主会将其有界本地 `state` 按“皮肤 → 插件/命名空间 → 组件 → stateScope”持久化到当前浏览器；v4 有界 Wasm 插件则可通过宿主导入函数读写同一插件命名空间中的插件自有键。宿主保留 `ui-state:` 前缀作为声明式组件状态，不会注入 Wasm 快照，也拒绝 Wasm 读取、覆盖或删除这些键。插件不能取得原始 `localStorage`、其他皮肤/插件命名空间、Cookie、服务器地址或身份材料。单个插件命名空间最多 64 个键、单值 4 KiB、序列化总量 16 KiB；损坏或超限额的数据按安全迁移规则丢弃或拒绝写入，不影响宿主和其他插件。
+`plugin.storage.local` 是隔离的小型界面偏好存储权限。v3 声明式组件授权后，宿主会将其有界本地 `state` 按“皮肤 → 插件/命名空间 → 组件 → stateScope”持久化到当前浏览器。宿主仅合并已修改的作用域，切换频道时会保留其他频道的配置。v4 有界 Wasm 插件则可通过宿主导入函数读写同一插件命名空间中的插件自有键。宿主保留 `ui-state:` 前缀作为声明式组件状态，不会注入 Wasm 快照，也拒绝 Wasm 读取、覆盖或删除这些键。插件不能取得原始 `localStorage`、其他皮肤/插件命名空间、Cookie、服务器地址或身份材料。单个插件命名空间最多 64 个键、单值 4 KiB、序列化总量 16 KiB；损坏或超限额的数据按安全迁移规则丢弃或拒绝写入，不影响宿主和其他插件。
 
 v4 Wasm ABI 为同步、一次性任务内的 KV 桥：`storage_get(keyPtr, keyLen, outPtr, outCapacity)` 返回 UTF-8 JSON 值字节数，键不存在、键非法或输出缓冲不足时返回 `-1`；`storage_set(keyPtr, keyLen, valuePtr, valueLen)` 与 `storage_delete(keyPtr, keyLen)` 成功返回 `1`，配额、键长或值长不合法时返回 `-1`。宿主在每次任务开始时注入已提交快照（不含 `ui-state:` 保留键），任务内写入可立即被后续 `storage_get` 读到；只有任务成功结束后，最终脏键才会作为一次批量 KV 提交写入浏览器，任一键校验或总配额失败时整批不写入。执行超时、燃料耗尽、校验失败或 trap 的任务不会提交本轮存储变更；提交失败不会把已生成的 UI 输出伪造成执行失败，而会在沙箱结果中返回 `storagePersisted: false` 和错误原因。该桥不是异步数据库、网络存储或跨设备同步，也不提供枚举、原始 Storage 对象或其他插件命名空间。
 

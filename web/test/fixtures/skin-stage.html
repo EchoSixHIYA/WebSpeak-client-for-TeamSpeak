@@ -13,10 +13,12 @@ localStorage.removeItem("webspeak:workspace-panel-widths");
 localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({schemaVersion:1,allowed:true}));
 </script>
 <script type="module">
-import { createApp, nextTick } from "vue";
+import { createApp, nextTick, h, reactive } from "vue";
+import SkinPluginOutlet from "/src/components/SkinPluginOutlet.ts";
 import { createPinia } from "pinia";
 import { createRouter, createMemoryHistory } from "vue-router";
 import WebClient from "/src/views/WebClient.vue";
+import { APP_VERSION } from "/src/services/app-version.ts";
 import { hostOwnedLayers } from "/src/services/host-owned-layer.ts";
 import "/src/styles/design-tokens.css";
 import "/src/styles/builtin-polish.css";
@@ -29,11 +31,11 @@ const railReview=query.get("rail")==="1";
 const iconDataUrl="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAk0lEQVR4nO3awQ3AIAiFYQforD127i7Q6AYcgOYJ/iYcJe9L8IRjGOd67rlDWRm3De3CqMOFEOpQIYQ6TBihDnI2QB0ijFAHAOC59M7vlwIAAACAQwGeHll9ALQYIQAABI8vqw+AFiMEAIDg8WX1AdBihAAAAAAAQNmqD6i8pemxI2sBqIgova0v/V/CDL8rxsq4AMdBIKCog5YGAAAAAElFTkSuQmCC";
 const names=["Music player","Whiteboard","Polls","Game room","Meeting agenda","Files","News","Timer","Radio","Calendar","Tasks","Focus","Recorder","Quiz","Drawing","Weather","Transcription","Bookmarks"];
 const catalog=railReview?[{manifest:{...manifest,icon:"client/icon.png"},iconDataUrl,scope:"instance",toolbarPinned:true,runtime:{state:"client"}},...names.map((name,i)=>({manifest:{...manifest,id:"test.app"+i,name},scope:"instance",toolbarPinned:true,runtime:{state:"client"}})),...['Other app alpha','Other app beta'].map((name,i)=>({manifest:{...manifest,id:"test.other"+i,name},scope:"instance",toolbarPinned:false,runtime:{state:"client"}}))]:[{manifest,scope:"instance",toolbarPinned:true,runtime:{state:"client"}}];
-const skins = ["community.stage-surface","test.css-stage"].map(id => ({id,version:"1.0.0",name:id,author:"Fixture",license:"MIT",minAppVersion:"0.3.5",enabled:true}));
+const skins = ["community.stage-surface","test.css-stage"].map(id => ({id,version:id==="community.stage-surface"?"1.0.1":"1.0.0",name:id,author:"Fixture",license:"MIT",minAppVersion:"0.3.6-dev.1",enabled:true}));
 let opens = 0, cancels = 0;
 window.fetch = (input, init) => {
   const p = new URL(String(input), location.href).pathname;
-  if (p === "/api/public-config") return Promise.resolve(Response.json({initialized:true,version:"0.3.5",siteName:"WebSpeak",target:"voice.example:9987",accessMode:"open",visitorNumber:42,visitorTotal:100}));
+  if (p === "/api/public-config") return Promise.resolve(Response.json({initialized:true,version:APP_VERSION,siteName:"WebSpeak",target:"voice.example:9987",accessMode:"open",visitorNumber:42,visitorTotal:100}));
   if (p === "/api/skins") return Promise.resolve(Response.json({skins,defaultSkinId:query.get("dark")==="1"?"builtin.dark":"builtin.light"}));
   if (p.startsWith("/api/skins/") && p.endsWith("/package")) return realFetch("/__skin_stage_package?id="+encodeURIComponent(p.split("/")[3]), init);
   if (p === "/api/plugins") return Promise.resolve(Response.json({plugins:catalog}));
@@ -65,6 +67,26 @@ const sameRect=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=1);
 const selected=(prefix, id)=>selector("#"+prefix+"-tab-"+id)?.getAttribute("aria-selected")==="true";
 
 try {
+  // Check isolated preference storage once in the tablet fixture.
+  if (innerWidth === 900) {
+    const id = "community.state-test", key = "webspeak:skin-plugin-kv:v1:" + id + ":" + id;
+    const values = {"ui-state:pref":{'"1"':{mode:"first"},'"2"':{mode:"second"}}};
+    localStorage.setItem(key, JSON.stringify({schemaVersion:1,values}));
+    const component = {id:"pref",page:"voice",name:"Preference",accessibleName:"Preference",
+      stateScope:"session.status.channelId",state:{mode:"default"},permissions:["session.status.read","plugin.storage.local"],
+      actions:{},root:{tag:"div",children:[{text:"{{state.mode}}"}]}};
+    const data = reactive({session:{status:{channelId:"1"}}}), target = document.createElement("div");
+    const prefs = createApp({render:()=>h(SkinPluginOutlet,{skinId:id,skinVersion:"1.0.0",
+      document:{schemaVersion:3,components:[component]},page:"voice",data,assets:{},actions:{}})});
+    prefs.mount(target);
+    await sleep(300);
+    expect(target.textContent.includes("first"),"channel 1 state missing");
+    data.session.status.channelId = "2";
+    await nextTick();
+    expect(target.textContent.includes("second"),"loading one channel erased another channel's settings");
+    prefs.unmount();
+    localStorage.removeItem(key);
+  }
   const router=createRouter({history:createMemoryHistory(),routes:[{path:"/",component:WebClient}]});
   const app=createApp(WebClient);app.use(createPinia());app.use(router);await router.push("/");app.mount("#app");
   const f=await until(()=>window.__voiceStageFixture?.skinReady.value&&window.__voiceStageFixture,"built-in skin");
@@ -308,14 +330,23 @@ try {
     splitter().dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
     await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && selector('.app-shell').getAttribute('data-ws-stage-full') === 'true' && !visible(chat), 'double-click did not reset to the default stacked layout');
     expectViewTransition(transitionCalls, 'resetting to the default stacked layout', 'switch');
-    // Return to the docked plugin layout for drag and collapse checks.
-    selector('#stage-tab-voice').click();
-    await until(()=>visible(selector('.chat-restore-button')) && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'default stacked layout was not restored after reset');
-    selector('.chat-restore-button').click();
-    await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(rect(chat)[2]-original.chat)<=1 && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'restoring the side dock after reset failed');
-    selector('#stage-tab-plugin').click();await checkStage('stage');
+    const restorePluginDock = async () => {
+      selector('#stage-tab-voice').click();
+      await until(()=>visible(selector('.chat-restore-button')) && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'default stacked layout was not restored after reset');
+      selector('.chat-restore-button').click();
+      await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(rect(chat)[2]-original.chat)<=1 && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'restoring the side dock after reset failed');
+      selector('#stage-tab-plugin').click();await checkStage('stage');
+      // View transitions can display the final geometry before it accepts input.
+      await until(()=>{
+        const handle = splitter(), box = handle.getBoundingClientRect();
+        return !document.documentElement.dataset.wsVt &&
+          document.elementFromPoint(box.x + box.width/2, box.y + box.height/2) === handle;
+      }, 'chat splitter was not hit-testable after docking');
+    };
+    await restorePluginDock();
     if (query.get('pointerDrag') === '1') {
-      const handle = splitter(), panel = chat;
+      let handle = splitter();
+      const panel = chat;
       const before = {panel:rect(panel)[2], stage:rect(host)[2], side:rect(side)[2]};
       const box = handle.getBoundingClientRect();
       window.__workspaceDragFixture = {phase:'widen', side:handle.dataset.wsSide, x:box.x + box.width/2, y:box.y + box.height/2, captured:false};
@@ -328,7 +359,10 @@ try {
       expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after mouse release');
       await checkStage('stage');
       handle.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-      await until(()=>Math.abs(rect(panel)[2]-before.panel)<=1, 'drag reset did not restore original width');
+      await until(()=>selector('.app-shell').dataset.wsChatStacked === 'true' && !visible(panel), 'drag reset did not restore stacked chat');
+      await restorePluginDock();
+      handle = splitter();
+      expect(Math.abs(rect(panel)[2]-before.panel)<=1, 'restoring the dock after reset changed its width');
       window.__workspaceDragFixture = null;
       // Dragging right past the minimum hides the chat dock behind the header # toggle.
       const collapseBox = handle.getBoundingClientRect();
@@ -397,6 +431,19 @@ try {
     await until(()=>selected('stage','screen')&&selector('.app-shell').getAttribute('data-ws-stage-full')==='true'&&!visible(chat),'screen share did not take over the workspace while chat was stacked');
     expect(visible(selector('#stage-screen'))&&visible(selector('[data-ws-part="voice.screen-player.fullscreen"]')),'screen share stage or fullscreen control is missing');
     expect(Math.abs(rect(voice)[3]-rect(scroller)[3])<=2 && Math.abs(rect(voice)[2]-rect(scroller)[2])<=2,'screen share stage did not fill the workspace');
+    const player = selector('#stage-screen .screen-share-player');
+    const previousExit = document.exitFullscreen;
+    let fullscreen = player;
+    Object.defineProperty(document, 'fullscreenElement', {configurable:true,get:()=>fullscreen});
+    document.exitFullscreen = async () => { fullscreen=null; };
+    try {
+      f.activeStage.value="preview";await nextTick();
+      expect(!fullscreen && player.isConnected, "a hidden remote player retained fullscreen or dropped its stream");
+      f.activeStage.value="screen";await nextTick();
+    } finally {
+      delete document.fullscreenElement;
+      document.exitFullscreen = previousExit;
+    }
     f.screenShareViewingStreamId.value="";await nextTick();
     await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && selected('stage','voice') && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1,'leaving screen share did not restore the stacked chat layout');
     f.screenShareStreams.splice(f.screenShareStreams.indexOf(shareStream),1);

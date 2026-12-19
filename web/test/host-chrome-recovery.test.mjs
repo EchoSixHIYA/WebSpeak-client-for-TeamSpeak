@@ -63,7 +63,7 @@ test("open skins mount stage tabs and content, preserving a plugin between autho
   const example = await readFile(new URL("../../docs/examples/stage-surface.wskin", import.meta.url));
   const { zipSync, strToU8 } = await import("fflate");
   const optIn = zipSync({
-    "manifest.json": strToU8(JSON.stringify({schemaVersion:3,packageType:"open-skin",id:"test.css-stage",name:"CSS stage",version:"1.0.0",author:"Fixture",license:"MIT",entry:"skin.css",minAppVersion:"0.3.5",workspace:{apiVersion:1,stage:"tabs"}})),
+    "manifest.json": strToU8(JSON.stringify({schemaVersion:3,packageType:"open-skin",id:"test.css-stage",name:"CSS stage",version:"1.0.0",author:"Fixture",license:"MIT",entry:"skin.css",minAppVersion:"0.3.6-dev.1",workspace:{apiVersion:1,stage:"tabs"}})),
     "skin.css": strToU8('[data-ws-part="voice.stage"] { min-height: 300px; }'),
   });
   const apps = createHttpServer((_request, response) => {
@@ -199,7 +199,7 @@ async function driveWorkspacePointer(command, url) {
     await mouse("mousePressed", step.x, step.y, "left", 1);
     await awaitValue(() => evaluate(`window.__workspaceDragFixture?.phase === "${phase}" && window.__workspaceDragFixture.captured === true`), phase + " pointer capture");
     for (const [x, y] of steps(step)) {
-      await mouse("mouseMoved", x, y, "none", 1);
+      await mouse("mouseMoved", x, y, "left", 1);
       await pause(30);
     }
     const last = [...steps(step)].at(-1);
