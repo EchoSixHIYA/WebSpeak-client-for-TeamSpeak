@@ -73,13 +73,13 @@ export function parseWorkspaceChatState(raw: unknown): WorkspaceChatState {
   }
   return state;
 }
-export function serializeWorkspaceChatState(state: WorkspaceChatState): string | null {
-  const payload: { chat?: number; collapsed?: boolean; stacked?: boolean; applied?: WorkspaceChatState["applied"] } = {};
+export function serializeWorkspaceChatState(state: WorkspaceChatState): string {
+  // A dock chosen explicitly has no width until the first resize.
+  const payload: { chat?: number; collapsed?: boolean; stacked: boolean; applied?: WorkspaceChatState["applied"] } = { stacked: state.stacked };
   if (state.preferred.chat !== undefined) payload.chat = state.preferred.chat;
   if (state.collapsed) payload.collapsed = true;
-  if (state.stacked) payload.stacked = true;
   if (state.applied) payload.applied = { width: state.applied.width, chat: state.applied.chat };
-  return Object.keys(payload).length ? JSON.stringify(payload) : null;
+  return JSON.stringify(payload);
 }
 type WorkspaceLayoutMode = "dock" | "stacked" | "collapsed";
 interface ViewTransitionHandle { finished: Promise<void>; skipTransition?: () => void }
@@ -122,6 +122,9 @@ export function useWorkspacePanelWidths(shell: Readonly<Ref<HTMLElement | null>>
   const stacked = computed(() => state.value.stacked);
   const max = computed(() => chatWidthLimit(width.value));
   const dragging = ref(false);
+  // Keep the pre-drag preference if the gesture ends in collapse or stacking.
+  let dragStart: WorkspaceChatState | null = null;
+  watch(dragging, active => { dragStart = active ? latest : null; }, { flush: "sync" });
   watch([shell, enabled], ([element, active], _, cleanup) => {
     if (!element || !active) { dragging.value = false; return; }
     const measure = () => { if (element.clientWidth > 0) width.value = element.clientWidth; };
@@ -220,14 +223,13 @@ export function useWorkspacePanelWidths(shell: Readonly<Ref<HTMLElement | null>>
   }
   function resize(requested: number, origin: number) {
     if (!enabled.value || !Number.isFinite(requested) || !Number.isFinite(origin)) return;
-    const next = resizeChat(width.value, latest, requested, origin);
+    if (dragStart && (latest.collapsed || latest.stacked)) return;
+    const next = resizeChat(width.value, dragStart ?? latest, requested, origin);
     if (next !== latest) apply(next);
   }
   function persist() {
     try {
-      const serialized = serializeWorkspaceChatState(latest);
-      if (serialized) localStorage.setItem(WORKSPACE_WIDTHS_KEY, serialized);
-      else localStorage.removeItem(WORKSPACE_WIDTHS_KEY);
+      localStorage.setItem(WORKSPACE_WIDTHS_KEY, serializeWorkspaceChatState(latest));
     } catch { /* optional storage */ }
   }
   function setCollapsed(next: boolean) {

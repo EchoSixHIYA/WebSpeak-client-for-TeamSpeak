@@ -179,6 +179,16 @@ test("workspace startup initializes the skin before the synchronous sizing watch
   assert.equal(model.style.value?.["--ws-channel-width"], undefined);
   activeSkinId.value = "builtin.dark";
   assert.ok(model.style.value?.["--ws-chat-width"]);
+  const origin = model.width.value;
+  for (const threshold of [210, model.max.value + 25]) {
+    model.dragging.value = true;
+    model.resize(origin - 20, origin);
+    model.resize(threshold, origin);
+    model.dragging.value = false;
+    model.setCollapsed(false);
+    model.setStacked(false);
+    assert.equal(model.width.value, origin, "crossing a threshold must not save an intermediate width");
+  }
   activeSkinId.value = "community.example";
   assert.equal(model.style.value, undefined);
   activeSkinId.value = "builtin.light";
@@ -340,7 +350,8 @@ test("chat width preferences survive constrained viewports, reloads, collapse an
 
 test("reset clears chat customization and malformed storage falls back to defaults", async () => {
   const { defaultChatWidth, resolveChatWidth, parseWorkspaceChatState, serializeWorkspaceChatState } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
-  assert.equal(serializeWorkspaceChatState({ preferred: {}, collapsed: false, stacked: false }), null);
+  const dock = { preferred: {}, collapsed: false, stacked: false };
+  assert.deepEqual(parseWorkspaceChatState(JSON.parse(serializeWorkspaceChatState(dock))), dock);
   assert.deepEqual(parseWorkspaceChatState({ chat: -50, collapsed: "yes" }), { preferred: { chat: 240 }, collapsed: false, stacked: false });
   assert.equal(parseWorkspaceChatState({ chat: "300", collapsed: true }).preferred.chat, undefined);
   assert.equal(parseWorkspaceChatState({ chat: NaN, collapsed: true }).preferred.chat, undefined);

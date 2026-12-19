@@ -26,7 +26,7 @@
     </div>
     <div v-show="active === 'screen'" :id="prefix + '-screen'" :aria-labelledby="prefix + '-tab-screen'"
       class="stage-panel stage-panel-screen" data-ws-part="voice.stage-panel" data-ws-stage="screen" role="tabpanel">
-      <ScreenSharePlayer v-if="screenShareViewing" :model="screenShareControls"
+      <ScreenSharePlayer v-if="screenShareViewing" :active="active === 'screen'" :model="screenShareControls"
         :screen-share-remote-stream="screenShareRemoteStream" :screen-share-remote-volume="screenShareRemoteVolume"
         :screen-share-error="screenShareError" :leave-screen-share="leaveScreenShare" :avatar-initial="avatarInitial" :t="t" />
     </div>

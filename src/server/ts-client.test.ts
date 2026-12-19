@@ -141,6 +141,15 @@ test("server presentation reads bounded public banner and welcome fields", async
   assert.equal(sanitized.welcomeMessage.length, 4_096);
 });
 
+test("banner paths reach the browser without gateway URL resolution or credentials", async () => {
+  const f = fixture();
+  const allowed = ["//cdn.example.invalid/banner.png", "/images/banner.jpg", "images/banner.webp"];
+  for (const banner of [...allowed, "//user:pass@cdn.example.invalid/banner.png", "data:text/plain,noop", "file:///local", "x\\y"]) {
+    f.sdk.serverInfo = { name: "Test", iconId: null, hostBannerGfxUrl: banner, welcomeMessage: "Welcome" };
+    assert.equal((await f.client.getServerPresentation()).bannerUrl, allowed.includes(banner) ? banner : null);
+  }
+});
+
 test("server presentation refreshes server variables when the handshake omitted banner and welcome data", async () => {
   const f = fixture();
   f.sdk.serverInfo = { name: "兄弟们的teamspeak", iconId: 123456, hostBannerGfxUrl: null, welcomeMessage: "" };
