@@ -221,18 +221,30 @@ jobs:
             --exclude='*/@discordjs/opus/build-tmp-*' \
             --exclude='*/node_gyp_bins' \
             -czf "$GITHUB_WORKSPACE/${package_name}.tar.gz" -C "$RUNNER_TEMP" "$package_name"
-          # Verify the shipped tarball is accepted by the same extractor and
-          # package validator used by console updates, including .bin links.
+          # Smoke-test the extracted tarball, including native modules and .bin links.
+          # Only stable releases are eligible for the console updater.
           node --input-type=module - "$GITHUB_WORKSPACE/${package_name}.tar.gz" "$RUNNER_TEMP/${package_name}-updater-check" "$release_version" <<'NODE'
           import path from 'node:path';
-          import { rm } from 'node:fs/promises';
+          import { lstat, readFile, rm } from 'node:fs/promises';
           import { spawnSync } from 'node:child_process';
           import { extractReleaseArchive } from './dist/updater/archive.js';
           import { locatePackageRoot } from './dist/updater/code-swap.js';
           const [archive, destination, version] = process.argv.slice(2);
           try {
             await extractReleaseArchive(archive, destination, path.basename(archive));
-            const root = locatePackageRoot(destination, version, 'linux');
+            const dev = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && /^\d+\.\d+\.\d+-dev\.\d+$/.test(version);
+            const root = dev
+              ? path.join(destination, path.basename(archive, '.tar.gz'))
+              : locatePackageRoot(destination, version, 'linux');
+            if (dev) {
+              for (const entry of ['package.json', 'dist/index.js', 'web/dist/index.html', 'runtime/node', 'start-webspeak.sh']) {
+                if (!(await lstat(path.join(root, entry))).isFile()) throw new Error('Invalid dev package entry: ' + entry);
+              }
+              const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+              if (manifest.version !== version || !(await lstat(path.join(root, 'node_modules'))).isDirectory()) {
+                throw new Error('Invalid dev package version or dependencies');
+              }
+            }
             const nativeSmoke = spawnSync(path.join(root, 'runtime', 'node'), ['--input-type=commonjs', '-e', `
               const { OpusEncoder } = require('@discordjs/opus');
               const encoder = new OpusEncoder(48000, 2);
@@ -241,7 +253,7 @@ jobs:
             `], { cwd: root, encoding: 'utf8', timeout: 15000 });
             if (nativeSmoke.error) throw nativeSmoke.error;
             if (nativeSmoke.status !== 0) throw new Error(nativeSmoke.stderr || 'Packaged Opus runtime failed');
-            console.log(`Console updater accepts ${path.basename(archive)}`);
+            console.log(dev ? 'Dev archive verified' : 'Console updater accepts archive', path.basename(archive));
           } finally {
             await rm(destination, { recursive: true, force: true });
           }
@@ -279,7 +291,6 @@ jobs:
         run: |
           set -euo pipefail
           release_version="${RELEASE_REF#v}"
-          version_code="$(node -e 'const [major, minor, patch] = process.argv[1].split(".").map(Number); process.stdout.write(String(major * 10000 + minor * 100 + patch))' "$release_version")"
           sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
           npm ci --ignore-scripts --no-audit --no-fund
           current_version="$(node -p "require('./package.json').version")"
@@ -291,7 +302,7 @@ jobs:
           npm run android:sync
           cd web/android
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug -PappVersion="$release_version" -PappVersionCode="$version_code"
+          ./gradlew --no-daemon assembleDebug -PappVersion="$release_version"
           cd "$GITHUB_WORKSPACE"
           mkdir -p release-apks
           for apk in web/android/app/build/outputs/apk/debug/app-*-debug.apk; do

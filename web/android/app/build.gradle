@@ -1,7 +1,12 @@
 apply plugin: 'com.android.application'
 
 def appVersion = project.hasProperty('appVersion') ? project.property('appVersion').toString() : '0.3.6-dev.1'
-def appVersionCode = project.hasProperty('appVersionCode') ? project.property('appVersionCode').toString().toInteger() : 305
+// Keep the complete versionName, but derive the numeric code from the release core.
+def appVersionCode = project.hasProperty('appVersionCode') ? project.property('appVersionCode').toString().toInteger() : null
+if (appVersionCode == null) {
+    def (major, minor, patch) = appVersion.split(/[-+]/, 2)[0].split(/\./).collect { it.toInteger() }
+    appVersionCode = major * 10000 + minor * 100 + patch
+}
 
 android {
     namespace = "io.webspeak.client"
