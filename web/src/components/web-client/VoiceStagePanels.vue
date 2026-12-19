@@ -9,11 +9,20 @@
       <slot />
     </div>
     <div v-show="active === 'preview'" :id="prefix + '-preview'" :aria-labelledby="prefix + '-tab-preview'"
-      class="stage-panel stage-panel-preview" data-ws-part="voice.stage-panel" data-ws-stage="preview" role="tabpanel">
+      ref="previewPanel" class="stage-panel stage-panel-preview" :data-ws-fullscreen="previewFullscreen ? 'true' : undefined"
+      data-ws-part="voice.stage-panel" data-ws-stage="preview" role="tabpanel">
       <video v-if="screenSharePreview" :srcObject.prop="screenSharePreview" autoplay muted playsinline />
-      <button v-if="screenSharePreview" type="button" @click="emit('stopShare')">
-        <Icon name="close" :size="16" />{{ t("stopScreenShare") }}
-      </button>
+      <div v-if="screenSharePreview" class="stage-panel-preview-actions">
+        <button type="button" class="stage-panel-preview-fullscreen" data-ws-part="voice.screen-preview.fullscreen"
+          :aria-label="previewFullscreen ? t('screenShareExitFullscreen') : t('screenShareFullscreen')"
+          :title="previewFullscreen ? t('screenShareExitFullscreen') : t('screenShareFullscreen')"
+          :aria-pressed="previewFullscreen" @click="togglePreviewFullscreen">
+          <Icon :name="previewFullscreen ? 'fullscreen-exit' : 'fullscreen'" :size="18" />
+        </button>
+        <button type="button" class="stage-panel-preview-stop" data-ws-part="voice.screen-preview.stop" @click="emit('stopShare')">
+          <Icon name="close" :size="16" />{{ t("stopScreenShare") }}
+        </button>
+      </div>
     </div>
     <div v-show="active === 'screen'" :id="prefix + '-screen'" :aria-labelledby="prefix + '-tab-screen'"
       class="stage-panel stage-panel-screen" data-ws-part="voice.stage-panel" data-ws-stage="screen" role="tabpanel">
@@ -29,12 +38,12 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from "vue";
+import { ref, watch, onMounted, onBeforeUnmount } from "vue";
 import Icon from "../Icon.vue";
 import ScreenSharePlayer from "./ScreenSharePlayer.vue";
 import type { StageWindowId } from "../../composables/useVoiceStage.js";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   active: StageWindowId; prefix?: string; pluginOpen: boolean;
   screenSharePreview: MediaStream | null; screenShareViewing: boolean;
   screenShareRemoteStream: MediaStream | null; screenShareRemoteVolume: number;
@@ -44,7 +53,39 @@ withDefaults(defineProps<{
 }>(), { prefix: "stage" });
 const emit = defineEmits<{ pluginTarget: [target: HTMLElement | null]; stopShare: [] }>();
 const pluginTarget = ref<HTMLElement | null>(null);
+const previewPanel = ref<HTMLElement | null>(null);
+const previewFullscreen = ref(false);
 watch(pluginTarget, value => emit("pluginTarget", value), { flush: "post" });
 onBeforeUnmount(() => emit("pluginTarget", null));
+
+function isPreviewFullscreen(): boolean {
+  return typeof document !== "undefined" && Boolean(previewPanel.value && document.fullscreenElement === previewPanel.value);
+}
+function syncPreviewFullscreen(): void {
+  previewFullscreen.value = isPreviewFullscreen();
+}
+function exitPreviewFullscreen(): void {
+  if (isPreviewFullscreen()) void document.exitFullscreen().catch(() => undefined);
+}
+async function togglePreviewFullscreen(): Promise<void> {
+  const panel = previewPanel.value;
+  if (!panel || typeof document === "undefined") return;
+  try {
+    if (document.fullscreenElement === panel) await document.exitFullscreen();
+    else await panel.requestFullscreen?.();
+  } catch {
+    // Fullscreen can be rejected outside a trusted user gesture.
+  }
+  syncPreviewFullscreen();
+}
+watch([() => props.screenSharePreview, () => props.active], ([stream, active]) => {
+  if (!stream || active !== "preview") exitPreviewFullscreen();
+  syncPreviewFullscreen();
+});
+onMounted(() => document.addEventListener("fullscreenchange", syncPreviewFullscreen));
+onBeforeUnmount(() => {
+  document.removeEventListener("fullscreenchange", syncPreviewFullscreen);
+  exitPreviewFullscreen();
+});
 </script>
 <style src="../../styles/voice-stage.css"></style>

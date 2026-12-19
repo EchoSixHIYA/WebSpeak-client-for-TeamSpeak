@@ -989,7 +989,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     margin: 0;
   }
 
-  /* A plugin stage owns the whole workspace while chat is stacked below the voice stage. */
+  /* Media and plugin stages own the whole workspace while chat is stacked below the voice stage. */
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .workspace-scroll {
     overflow: hidden;
     padding-bottom: 0;
@@ -1326,15 +1326,36 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-p
 .stage-panel-preview video {
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
   background: #090b0e;
   border-radius: 0;
 }
 
+.stage-panel-preview:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: #000;
+}
+
+.stage-panel-preview:fullscreen video { background: #000; }
+
+.stage-panel-preview-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .stage-panel-preview button, .stage-leave {
   display: inline-flex;
   align-items: center;
-  justify-self: center;
+  justify-content: center;
   gap: 6px;
   min-height: 38px;
   padding: 0 13px;
@@ -1345,8 +1366,18 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-p
   cursor: pointer;
 }
 
+.stage-panel-preview .stage-panel-preview-fullscreen {
+  width: 38px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ws-color-border, #d5dddd) 78%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ws-color-surface, #fff) 88%, transparent);
+  color: var(--ws-color-text-primary, #111);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(8px);
+}
+
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
-  .stage-panel-preview button { position: absolute; top: 12px; right: 12px; z-index: 1; }
   .rail-brand {
     display: grid;
     flex: none;

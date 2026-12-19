@@ -6,7 +6,7 @@ import vue from "@vitejs/plugin-vue";
 import { createServer } from "vite";
 import { createRenderer, createSSRApp, nextTick, shallowRef, markRaw } from "vue";
 import { renderToString } from "@vue/server-renderer";
-let vite, useWebClientScreenShare, VoiceMemberCards, VoiceChannelTree, ChannelMemberPanel;
+let vite, useWebClientScreenShare, VoiceMemberCards, VoiceChannelTree, ChannelMemberPanel, VoiceStagePanels;
 const renderer = createRenderer({ createComment: text => ({ text }), createText: text => ({ text }), createElement: () => ({}), insert() {}, remove() {}, setText() {}, setElementText() {}, patchProp() {}, parentNode: () => null, nextSibling: () => null });
 before(async () => {
   vite = await createServer({ configFile: false, plugins: [vue()], root: fileURLToPath(new URL("../", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom" });
@@ -14,6 +14,7 @@ before(async () => {
   ({ default: VoiceMemberCards } = await vite.ssrLoadModule("/src/components/web-client/VoiceMemberCards.vue"));
   ({ default: VoiceChannelTree } = await vite.ssrLoadModule("/src/components/web-client/VoiceChannelTree.vue"));
   ({ default: ChannelMemberPanel } = await vite.ssrLoadModule("/src/components/web-client/ChannelMemberPanel.vue"));
+  ({ default: VoiceStagePanels } = await vite.ssrLoadModule("/src/components/web-client/VoiceStagePanels.vue"));
 });
 after(async () => { await vite?.close(); });
 
@@ -250,6 +251,28 @@ test("share settings submit the selected resolution and frame rate", async t => 
     assert.deepEqual(f.starts, [[true, { maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 }]]);
     assert.equal(f.ui.settingsOpen.value, false); assert.equal(f.storage.get("webspeak:screen-share-framerate"), "30");
   } finally { f.app.unmount(); }
+});
+
+test("the local share preview exposes a fullscreen toggle alongside stop sharing", async () => {
+  const panels = await readFile(new URL("../src/components/web-client/VoiceStagePanels.vue", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8");
+  const html = await renderToString(createSSRApp(VoiceStagePanels, {
+    active: "preview", pluginOpen: false, screenSharePreview: { id: "preview" }, screenShareViewing: false,
+    screenShareRemoteStream: null, screenShareRemoteVolume: 1, screenShareError: "", screenShareErrorText: "",
+    screenShareControls: {}, leaveScreenShare() {}, avatarInitial: name => name[0], t: key => key,
+  }));
+  assert.match(html, /class="stage-panel-preview-actions"/);
+  assert.match(html, /data-ws-part="voice\.screen-preview\.fullscreen"[^>]*aria-label="screenShareFullscreen"[^>]*title="screenShareFullscreen"/);
+  assert.match(html, /M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5/);
+  assert.match(html, /data-ws-part="voice\.screen-preview\.stop"[^>]*>[\s\S]*?stopScreenShare/);
+  assert.match(panels, /const previewPanel = ref<HTMLElement \| null>\(null\)/);
+  assert.match(panels, /document\.fullscreenElement === previewPanel\.value/);
+  assert.match(panels, /await panel\.requestFullscreen\?\.\(\)/);
+  assert.match(panels, /document\.addEventListener\("fullscreenchange", syncPreviewFullscreen\)/);
+  assert.match(panels, /:data-ws-fullscreen="previewFullscreen \? 'true' : undefined"/);
+  assert.match(css, /\.stage-panel-preview:fullscreen\s*\{[^}]*height:\s*100dvh;[^}]*background:\s*#000/);
+  assert.match(css, /\.stage-panel-preview-actions\s*\{[^}]*position:\s*absolute;[^}]*top:\s*12px;[^}]*right:\s*12px/);
+  assert.match(css, /\.stage-panel-preview \.stage-panel-preview-fullscreen\s*\{[^}]*width:\s*38px;[^}]*border-radius:\s*50%/);
 });
 
 test("the built-in voice grid has one dedicated share action and keeps the member name", async () => {

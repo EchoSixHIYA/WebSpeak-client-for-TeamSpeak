@@ -78,7 +78,7 @@ test("open skins mount stage tabs and content, preserving a plugin between autho
       name:"skin-stage-fixture",enforce:"pre",
       transform(code,id) {
         if (!id.replaceAll("\\","/").endsWith("/src/views/WebClient.vue")) return;
-        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,screenShareStreams,screenShareViewingStreamId};");
+        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,activeStage,screenShareStreams,screenShareViewingStreamId};");
       },
       configureServer(server) {
         server.middlewares.use("/__skin_stage_package",(request,response)=>{

@@ -380,6 +380,21 @@ try {
     selector('#stage-tab-voice').click();
     await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'closing the plugin did not restore the stacked chat layout');
     expect(side.contains(dock) && !voice.contains(dock), 'restored stacked chat did not keep the audio controls in the channel tree footer');
+    // Viewing or previewing a screen share takes over the workspace just like a plugin.
+    const shareStream={streamId:"builtin-share",ownerPeerId:"p3",ownerClientId:3,ownerNickname:"Faye",source:"browser",viewers:[],viewerCount:1};
+    f.screenShareStreams.push(shareStream);
+    f.screenShareViewingStreamId.value="builtin-share";await nextTick();
+    await until(()=>selected('stage','screen')&&selector('.app-shell').getAttribute('data-ws-stage-full')==='true'&&!visible(chat),'screen share did not take over the workspace while chat was stacked');
+    expect(visible(selector('#stage-screen'))&&visible(selector('[data-ws-part="voice.screen-player.fullscreen"]')),'screen share stage or fullscreen control is missing');
+    expect(Math.abs(rect(voice)[3]-rect(scroller)[3])<=2 && Math.abs(rect(voice)[2]-rect(scroller)[2])<=2,'screen share stage did not fill the workspace');
+    f.screenShareViewingStreamId.value="";await nextTick();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && selected('stage','voice') && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1,'leaving screen share did not restore the stacked chat layout');
+    f.screenShareStreams.splice(f.screenShareStreams.indexOf(shareStream),1);
+    f.activeStage.value="preview";await nextTick();
+    await until(()=>selector('.app-shell').getAttribute('data-ws-stage-full')==='true'&&!visible(chat),'screen share preview did not take over the workspace while chat was stacked');
+    expect(Math.abs(rect(voice)[3]-rect(scroller)[3])<=2 && Math.abs(rect(voice)[2]-rect(scroller)[2])<=2,'screen share preview did not fill the workspace');
+    f.activeStage.value="voice";await nextTick();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && visible(chat),'returning from screen share preview did not restore the stacked chat layout');
     // Collapsing the stacked chat hides it behind the header # toggle, and re-expanding keeps the stacked layout.
     transitionCalls = viewTransitionCalls;
     selector('.chat-collapse-button').click();

@@ -325,7 +325,7 @@
       :data-ws-resizing="workspaceResizing ? 'true' : undefined"
       :data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed ? 'true' : undefined"
       :data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed ? 'true' : undefined"
-      :data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && activeStage === 'plugin' ? 'true' : undefined"
+      :data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && stageFillsWorkspace ? 'true' : undefined"
       :data-ws-stage-layout="standardStageEnabled ? 'true' : undefined"
       :data-performance-open="performancePanelOpen ? 'true' : 'false'"
       :data-favorite-rail="'true'"
@@ -1412,6 +1412,7 @@ const { activeStage, stageTabs, pluginStage, selectStage, onPluginStage } = useV
   pluginLabel: () => pluginTranslations[language.value].title,
   showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = "voice"; },
 });
+const stageFillsWorkspace = computed(() => activeStage.value === "plugin" || activeStage.value === "preview" || activeStage.value === "screen");
 // Keep the same audio controls mounted when a plugin takes over the stage or
 // the chat stacks below the stage. Custom skins retain their own placement;
 // narrow layouts keep their existing dock.

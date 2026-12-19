@@ -243,7 +243,8 @@ test("desktop splitters are opt-in to the built-in workspace and preserve skin h
   assert.doesNotMatch(source, /resizeChannelPanel|chat-collapsed-rail/);
   assert.match(source, /data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed \? 'true' : undefined"/);
   assert.match(source, /data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed \? 'true' : undefined"/);
-  assert.match(source, /data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && activeStage === 'plugin' \? 'true' : undefined"/);
+  assert.match(source, /data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && stageFillsWorkspace \? 'true' : undefined"/);
+  assert.match(source, /const stageFillsWorkspace = computed\(\(\) => activeStage\.value === "plugin" \|\| activeStage\.value === "preview" \|\| activeStage\.value === "screen"\)/);
   const header = source.slice(source.indexOf('class="workspace-header"'), source.indexOf('</header>', source.indexOf('class="workspace-header"')));
   assert.match(header, /v-if="workspaceSizingEnabled && workspaceChatCollapsed"[\s\S]*?data-ws-part="voice\.chat\.expand"[\s\S]*?workspaceSizing\.setCollapsed\(false\)[\s\S]*?<Icon\s+name="hash"/);
   assert.match(source, /:restorable="workspaceSizingEnabled && workspaceChatStacked"/);
