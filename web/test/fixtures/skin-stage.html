@@ -303,21 +303,28 @@ try {
     await until(()=>visible(chat) && Math.abs(rect(chat)[2]-narrowed)<=1 && !expandButton(), 'header # control did not restore the saved chat width');
     key(splitter(), 'ArrowLeft');
     await until(()=>rect(chat)[2] > narrowed && Math.abs(rect(side)[2]-original.side)<=1, 'chat width did not grow with the keyboard');
-    // Reset returns to the new default stacked layout.
-    transitionCalls = viewTransitionCalls;
-    splitter().dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-    await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && selector('.app-shell').getAttribute('data-ws-stage-full') === 'true' && !visible(chat), 'double-click did not reset to the default stacked layout');
-    expectViewTransition(transitionCalls, 'resetting to the default stacked layout', 'switch');
-    // Return to the docked plugin layout for drag and collapse checks.
-    selector('#stage-tab-voice').click();
-    await until(()=>visible(selector('.chat-restore-button')) && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'default stacked layout was not restored after reset');
-    selector('.chat-restore-button').click();
-    await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(rect(chat)[2]-original.chat)<=1 && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'restoring the side dock after reset failed');
-    selector('#stage-tab-plugin').click();await checkStage('stage');
+    const resetAndRedockChat = async () => {
+      const beforeReset = viewTransitionCalls;
+      splitter().dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+      await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && selector('.app-shell').getAttribute('data-ws-stage-full') === 'true' && !visible(chat), 'double-click did not reset to the default stacked layout');
+      expectViewTransition(beforeReset, 'resetting to the default stacked layout', 'switch');
+      selector('#stage-tab-voice').click();
+      await until(()=>visible(selector('.chat-restore-button')) && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'default stacked layout was not restored after reset');
+      selector('.chat-restore-button').click();
+      await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(rect(chat)[2]-original.chat)<=1 && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'restoring the side dock after reset failed');
+      selector('#stage-tab-plugin').click();await checkStage('stage');
+    };
+    const splitterHitBox = () => until(()=>{
+      const handle = splitter();
+      if (document.documentElement.dataset.wsVt || !visible(handle)) return null;
+      const box = handle.getBoundingClientRect();
+      return handle.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)) ? box : null;
+    },'chat splitter is not hit-testable after the layout transition');
+    await resetAndRedockChat();
     if (query.get('pointerDrag') === '1') {
       const handle = splitter(), panel = chat;
       const before = {panel:rect(panel)[2], stage:rect(host)[2], side:rect(side)[2]};
-      const box = handle.getBoundingClientRect();
+      const box = await splitterHitBox();
       window.__workspaceDragFixture = {phase:'widen', side:handle.dataset.wsSide, x:box.x + box.width/2, y:box.y + box.height/2, captured:false};
       await until(()=>handle.dataset.dragging === 'true', 'mouse capture never started');
       expect(getComputedStyle(frame).pointerEvents === 'none', 'plugin input is not suppressed while dragging');
@@ -327,27 +334,32 @@ try {
       expect(Math.abs(rect(side)[2]-before.side)<=1, 'mouse drag moved the fixed channel tree');
       expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after mouse release');
       await checkStage('stage');
-      handle.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-      await until(()=>Math.abs(rect(panel)[2]-before.panel)<=1, 'drag reset did not restore original width');
       window.__workspaceDragFixture = null;
+      await resetAndRedockChat();
       // Dragging right past the minimum hides the chat dock behind the header # toggle.
-      const collapseBox = handle.getBoundingClientRect();
-      window.__workspaceDragFixture = {phase:'collapse', side:handle.dataset.wsSide, x:collapseBox.x + collapseBox.width/2, y:collapseBox.y + collapseBox.height/2, captured:false, distance: Math.max(40, Math.ceil(before.panel) - 240 + 30)};
-      await until(()=>handle.dataset.dragging === 'true', 'collapse drag never started');
+      const collapseBox = await splitterHitBox();
+      window.__workspaceDragFixture = {phase:'collapse', side:splitter().dataset.wsSide, x:collapseBox.x + collapseBox.width/2, y:collapseBox.y + collapseBox.height/2, captured:false, distance: Math.max(40, Math.ceil(before.panel) - 240 + 30)};
+      await until(()=>splitter()?.dataset.dragging === 'true', 'collapse drag never started');
       window.__workspaceDragFixture.captured = true;
       await until(()=>expandButton() && !visible(panel) && !selector('.app-shell').getAttribute('data-ws-resizing'), 'narrowing drag did not collapse the chat dock');
       expect(rect(host)[2] > before.stage + 10 && Math.abs(rect(side)[2]-before.side)<=1, 'collapsed chat did not enlarge the stage or moved the fixed channel tree');
       expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after collapse drag');
       await checkStage('stage');
+      const savedWidth = Number(splitter().getAttribute('aria-valuenow'));
+      const minimum = Number(splitter().getAttribute('aria-valuemin'));
+      expect(savedWidth >= minimum && savedWidth < before.panel, 'collapse drag did not retain a narrower valid chat width');
       expandButton().click();
-      await until(()=>visible(panel) && Math.abs(rect(panel)[2]-before.panel)<=1, 'header # control did not restore the chat dock after a collapse drag');
+      await until(()=>visible(panel) && Math.abs(rect(panel)[2]-savedWidth)<=1, 'header # control did not restore the last visible chat width after a collapse drag');
       await checkStage('stage');
       window.__workspaceDragFixture = null;
     }
     const mic = dock.querySelector('.microphone-header-toggle');
-    mic.focus();await sleep(200);
-    const popover = selector('.dock-microphone-panel'), bounds = popover.getBoundingClientRect();
-    expect(getComputedStyle(popover).visibility === 'visible' && popover.contains(document.elementFromPoint(bounds.right-12,bounds.top+20)), 'sidebar microphone popover is clipped or covered by the plugin');
+    await until(()=>!document.documentElement.dataset.wsVt, 'chat expansion transition did not finish');
+    mic.focus();
+    await until(()=>{
+      const popover = selector('.dock-microphone-panel'), bounds = popover.getBoundingClientRect();
+      return getComputedStyle(popover).visibility === 'visible' && popover.contains(document.elementFromPoint(bounds.right-12,bounds.top+20));
+    }, 'sidebar microphone popover is clipped or covered by the plugin');
     mic.blur();
     selector('#stage-tab-voice').click();await until(()=>voice.contains(dock) && dock.contains(audio),'floating voice audio dock');
     expect(!visible(panel()) && selected('stage','voice'), 'switching back to voice did not hide plugin');checkSame();
