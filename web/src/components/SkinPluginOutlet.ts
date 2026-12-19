@@ -81,6 +81,7 @@ export default defineComponent({
     const persistenceMeta = new Map<string, { componentId: string; allowed: boolean }>();
     const kvStores = new Map<string, SkinPluginKv | null>();
     let statePersistTimer: number | undefined;
+    const savedStates = new WeakMap<Record<string, Scalar>, string>();
     const assetUrls = createSkinPluginAssetUrlCache();
     const validatedDocument = computed(() => {
       let document: SkinPluginDocument;
@@ -145,25 +146,44 @@ export default defineComponent({
       assetUrls.retain(listSkinPluginAssetPaths({ schemaVersion: 3, components }));
       const activeStateKeys = new Set(components.map(componentStateKey));
       for (const key of Object.keys(stateByComponent)) {
-        if (!activeStateKeys.has(key)) delete stateByComponent[key];
+        if (!activeStateKeys.has(key)) {
+          delete stateByComponent[key];
+          persistenceMeta.delete(key);
+        }
       }
     }, { immediate: true });
     watch(activeSurface, (surface) => emit("surface-change", Boolean(surface)), { immediate: true, flush: "sync" });
     watch(stateByComponent, () => {
       if (![...persistenceMeta.values()].some((meta) => meta.allowed)) return;
       if (statePersistTimer !== undefined) window.clearTimeout(statePersistTimer);
-      statePersistTimer = window.setTimeout(() => {
-        for (const [stateKey, scopes] of Object.entries(stateByComponent)) {
-          const meta = persistenceMeta.get(stateKey);
-          if (!meta?.allowed) continue;
-          try {
-            persistenceKv()?.set(`ui-state:${meta.componentId}`, scopes);
-          } catch {
-            // Quota or unavailable storage must not break the in-memory UI.
-          }
-        }
-      }, 180);
+      statePersistTimer = window.setTimeout(flushState, 180);
     }, { deep: true });
+
+    function flushState(): void {
+      statePersistTimer = undefined;
+      for (const [stateKey, scopes] of Object.entries(stateByComponent)) {
+        const meta = persistenceMeta.get(stateKey);
+        if (!meta?.allowed || !canUseSkin(props.skinId)) continue;
+        const dirty = Object.entries(scopes).filter(([, state]) => savedStates.get(state) !== JSON.stringify(state));
+        if (!dirty.length) continue;
+        try {
+          const kv = persistenceKv();
+          if (!kv) continue;
+          const key = `ui-state:${meta.componentId}`;
+          // Another channel or tab may have saved preferences since this mount.
+          const stored = kv.get(key);
+          const merged = new Map(stored && typeof stored === "object" && !Array.isArray(stored) ? Object.entries(stored) : []);
+          for (const [scope, state] of dirty) {
+            merged.delete(scope);
+            merged.set(scope, state);
+          }
+          kv.set(key, Object.fromEntries([...merged].slice(-LOCAL_STATE_SCOPE_LIMIT)));
+          for (const [, state] of dirty) savedStates.set(state, JSON.stringify(state));
+        } catch {
+          // Quota or unavailable storage must not break the in-memory UI.
+        }
+      }
+    }
 
     function componentStateKey(component: SkinPluginComponent): string {
       return JSON.stringify([props.skinId, props.skinVersion, props.componentNamespace, component.id, component.stateScope ?? "", [...component.permissions].sort()]);
@@ -206,8 +226,8 @@ export default defineComponent({
       const defaults = component.state ?? {};
       let scopedStates = stateByComponent[key];
       if (!scopedStates) {
-        scopedStates = {};
-        stateByComponent[key] = scopedStates;
+        stateByComponent[key] = {};
+        scopedStates = stateByComponent[key];
       }
       const scopeValue = component.stateScope ? resolvePath(component.stateScope, context, {}) : undefined;
       const scopeKey = component.stateScope ? JSON.stringify(scopeValue ?? null) : "default";
@@ -231,7 +251,9 @@ export default defineComponent({
           }
         }
         scopedStates[scopeKey] = state;
-        return state;
+        const loaded = scopedStates[scopeKey];
+        savedStates.set(loaded, JSON.stringify(loaded));
+        return loaded;
       }
       for (const stateKey of Object.keys(state)) {
         if (!Object.hasOwn(defaults, stateKey)) delete state[stateKey];
@@ -529,6 +551,7 @@ export default defineComponent({
 
     onUnmounted(() => {
       if (statePersistTimer !== undefined) window.clearTimeout(statePersistTimer);
+      flushState();
       kvStores.clear();
       persistenceMeta.clear();
       assetUrls.clear();
