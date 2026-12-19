@@ -23,6 +23,7 @@ class SdkStub extends EventEmitter {
     name: "兄弟们的teamspeak", iconId: 123456, hostBannerGfxUrl: null, welcomeMessage: "",
   };
   inputUpdate = async (_command: string): Promise<void> => {};
+  refreshServerVariables = async (): Promise<void> => {};
   async send(request: CommandRequest) {
     const command = [request.command, ...(request.params ?? []).map(([key, value]) => `${key}=${String(value ?? "")}`)].join(" ");
     this.inputCommands.push(command);
@@ -138,6 +139,28 @@ test("server presentation reads bounded public banner and welcome fields", async
   const sanitized = await f.client.getServerPresentation();
   assert.equal(sanitized.bannerUrl, null);
   assert.equal(sanitized.welcomeMessage.length, 4_096);
+});
+
+test("server presentation refreshes server variables when the handshake omitted banner and welcome data", async () => {
+  const f = fixture();
+  f.sdk.serverInfo = { name: "兄弟们的teamspeak", iconId: 123456, hostBannerGfxUrl: null, welcomeMessage: "" };
+  let refreshes = 0;
+  f.sdk.refreshServerVariables = async () => {
+    refreshes++;
+    f.sdk.serverInfo = {
+      name: "兄弟们的teamspeak", iconId: 123456,
+      hostBannerGfxUrl: "https://assets.example.invalid/teamspeak/refreshed.png",
+      welcomeMessage: "欢迎来到服务器！",
+    };
+  };
+  assert.deepEqual(await f.client.getServerPresentation(), {
+    bannerUrl: "https://assets.example.invalid/teamspeak/refreshed.png",
+    welcomeMessage: "欢迎来到服务器！",
+  });
+  assert.equal(refreshes, 1);
+  // Complete handshake data stays on the fast path without an extra query.
+  await f.client.getServerPresentation();
+  assert.equal(refreshes, 1);
 });
 
 test("server icons use the TeamSpeak file transfer path and enforce the download limit", async () => {

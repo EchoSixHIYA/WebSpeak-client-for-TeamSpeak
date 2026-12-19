@@ -316,8 +316,13 @@ export class TSClient extends EventEmitter {
     const generation = this.connectionGeneration;
     const isCurrent = () => this.client === client && this.connected && this.connectionGeneration === generation;
     const empty: TSClientServerPresentation = { bannerUrl: null, welcomeMessage: "" };
-    const info = client.serverInfo;
+    let info = client.serverInfo;
     if (!isCurrent() || !info) return empty;
+    if (!info.hostBannerGfxUrl || !info.welcomeMessage) {
+      await client.refreshServerVariables?.();
+      if (!isCurrent()) return empty;
+      info = client.serverInfo ?? info;
+    }
     return {
       bannerUrl: normalizeTeamSpeakBannerUrl(info.hostBannerGfxUrl),
       welcomeMessage: normalizeTeamSpeakWelcomeMessage(info.welcomeMessage),
