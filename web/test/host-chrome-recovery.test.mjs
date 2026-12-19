@@ -199,7 +199,8 @@ async function driveWorkspacePointer(command, url) {
     await mouse("mousePressed", step.x, step.y, "left", 1);
     await awaitValue(() => evaluate(`window.__workspaceDragFixture?.phase === "${phase}" && window.__workspaceDragFixture.captured === true`), phase + " pointer capture");
     for (const [x, y] of steps(step)) {
-      await mouse("mouseMoved", x, y, "none", 1);
+      // Keep the pressed button on CDP move events so Chromium retains pointer capture.
+      await mouse("mouseMoved", x, y, "left", 1);
       await pause(30);
     }
     const last = [...steps(step)].at(-1);
