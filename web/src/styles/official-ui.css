@@ -639,7 +639,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
   }
 
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-favorite-rail="true"] {
-    grid-template-columns: 64px var(--ws-channel-width, clamp(220px, 20vw, 292px)) minmax(0, 1fr);
+    grid-template-columns: 64px clamp(220px, 20vw, 292px) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
 
@@ -658,7 +658,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     user-select: none;
     outline: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter-channels { justify-self: end; transform: translateX(50%); }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter-chat { justify-self: start; transform: translateX(-50%); }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter::before {
     content: "";
@@ -786,6 +785,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     box-shadow: none;
   }
 
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-collapsed="true"] .chat-panel { display: none; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-collapsed="true"] .workspace-content { grid-template-columns: minmax(0, 1fr); }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-collapsed="true"] .workspace-splitter,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .workspace-splitter { display: none; }
+
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-tabs {
     flex: 0 0 auto;
     padding: 8px 10px 0;
@@ -817,6 +821,44 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     height: 16px;
   }
 
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-heading-side {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-collapse-button,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-restore-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ws-color-text-secondary);
+    cursor: pointer;
+    transition: background-color var(--ws-duration-fast, 120ms) var(--ws-ease-out, ease), color var(--ws-duration-fast, 120ms) var(--ws-ease-out, ease);
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-collapse-button:hover,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-restore-button:hover {
+    background: var(--ws-color-field-hover);
+    color: var(--ws-color-text-primary);
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-collapse-button:focus-visible,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-restore-button:focus-visible {
+    outline: 2px solid var(--ws-color-accent);
+    outline-offset: -2px;
+  }
+
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .message-list {
     flex: 1 1 auto;
     min-height: 0;
@@ -829,6 +871,160 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     position: relative;
     inset: auto;
     margin: 0 12px 12px;
+  }
+
+  /* Pulling the chat dock wider than half the workspace reflows it below the stage. */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .workspace-scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: 0;
+    background: var(--ws-color-surface);
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .workspace-content {
+    display: flex;
+    flex-direction: column;
+    width: min(1360px, calc(100% - 64px));
+    max-width: none;
+    height: 100%;
+    min-height: 500px;
+    margin: 0 auto;
+    padding: 16px 0 12px;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .voice-section {
+    grid-column: auto;
+    grid-row: auto;
+    flex: 0 0 clamp(280px, 44dvh, 420px);
+    height: clamp(280px, 44dvh, 420px);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .voice-section[data-ws-stage="voice"] .stage-panel-voice {
+    padding: 16px clamp(14px, 1.8vw, 24px);
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel {
+    grid-column: auto;
+    grid-row: auto;
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    margin: 16px 0 0;
+    padding: 0 clamp(14px, 1.8vw, 24px) 12px;
+    border: 0;
+    border-top: 1px solid var(--ws-color-border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs {
+    margin: 12px 0 0;
+    padding: 0 0 3px;
+    border-bottom: 0;
+    background: transparent;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: var(--ws-color-field);
+    color: var(--ws-color-text-secondary);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button:hover {
+    background: var(--ws-color-accent-soft);
+    color: var(--ws-color-accent);
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button.active {
+    border-color: color-mix(in srgb, var(--ws-color-accent) 24%, transparent);
+    background: var(--ws-color-accent-soft);
+    color: var(--ws-color-accent);
+    font-weight: 700;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-heading {
+    order: 0;
+    padding: 12px 0 8px;
+    border: 0;
+    background: transparent;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-heading .section-kicker {
+    display: block;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .message-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    padding: 16px 8px 10px 3px;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-empty[data-ws-state="messages-empty"] {
+    min-height: 0;
+    height: 100%;
+    padding: 12px;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .message-composer {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .voice-section { view-transition-name: ws-voice-stage; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .chat-panel { view-transition-name: ws-chat-panel; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .stage-dock { view-transition-name: ws-audio-dock; }
+}
+
+html[data-ws-route="webclient"]::view-transition { pointer-events: none; }
+html[data-ws-route="webclient"]::view-transition-group(*),
+html[data-ws-route="webclient"]::view-transition-old(*),
+html[data-ws-route="webclient"]::view-transition-new(*) {
+  animation-duration: var(--ws-duration-slow, 220ms);
+  animation-timing-function: var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1));
+}
+html[data-ws-route="webclient"]::view-transition-old(ws-chat-panel) {
+  animation: ws-chat-panel-out var(--ws-duration-base, 180ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+html[data-ws-route="webclient"]::view-transition-new(ws-chat-panel) {
+  animation: ws-chat-panel-in var(--ws-duration-slow, 220ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+@keyframes ws-chat-panel-in {
+  from { opacity: 0; transform: translateX(12px); }
+}
+@keyframes ws-chat-panel-out {
+  to { opacity: 0; transform: translateX(12px); }
+}
+@keyframes ws-chat-toggle-in {
+  from { opacity: 0; transform: scale(0.8); }
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-header-toggle {
+  animation: ws-chat-toggle-in var(--ws-duration-base, 180ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-ws-route="webclient"]::view-transition-group(*),
+  html[data-ws-route="webclient"]::view-transition-old(*),
+  html[data-ws-route="webclient"]::view-transition-new(*) {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
   }
 }
 

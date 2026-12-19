@@ -323,6 +323,8 @@
       :class="['app-shell', `mobile-view-${mobileSection}`]"
       :style="workspaceSizingStyle"
       :data-ws-resizing="workspaceResizing ? 'true' : undefined"
+      :data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed ? 'true' : undefined"
+      :data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed ? 'true' : undefined"
       :data-ws-stage-layout="standardStageEnabled ? 'true' : undefined"
       :data-performance-open="performancePanelOpen ? 'true' : 'false'"
       :data-favorite-rail="'true'"
@@ -491,6 +493,19 @@
             />
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.after"></div>
             <div id="webspeak-plugin-toolbar" ref="pluginToolbarTarget" class="webspeak-plugin-toolbar-host" data-ws-part="voice.plugin-toolbar"></div>
+            <button
+              v-if="workspaceSizingEnabled && workspaceChatCollapsed"
+              type="button"
+              class="header-action chat-header-toggle"
+              data-ws-part="voice.chat.expand"
+              :title="t('expandChatPanel')"
+              :aria-label="t('expandChatPanel')"
+              aria-expanded="false"
+              @click="workspaceSizing.setCollapsed(false)"
+              ><Icon
+                name="hash"
+                :size="18"
+            /></button>
             <button
               class="header-action"
               :title="t('copyInvite')"
@@ -800,18 +815,23 @@
               :t="t"
               :current-channel-name="currentChannelName"
               :mobile-hidden="mobileSection !== 'chat'"
+              :collapsible="workspaceSizingEnabled"
+              :restorable="workspaceSizingEnabled && workspaceChatStacked"
               :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'chat' ? 'true' : undefined"
               :server-events="serverEvents"
               :avatar-style="avatarStyle"
               :avatar-initial="avatarInitial"
               :message-avatar="messageAvatar"
               :format-time="formatTime"
+              @collapse="workspaceSizing.setCollapsed(true)"
+              @restore="workspaceSizing.setStacked(false)"
             />
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.chat.after"></div>
-            <WorkspaceSplitter v-if="workspaceSizingEnabled" side="chat" :value="workspaceWidths.chat"
-              :min="workspaceSizing.min.chat" :max="workspaceSizing.max('chat')" :label="t('resizeChatPanel')"
-              @resize="workspaceSizing.resize('chat', $event)" @dragging="workspaceResizing = $event"
-              @change="workspaceSizing.persist" @reset="workspaceSizing.reset('chat')" />
+            <WorkspaceSplitter v-if="workspaceSizingEnabled" side="chat" :value="workspaceChatWidth"
+              :min="workspaceSizing.min" :max="workspaceChatMax"
+              :label="t('resizeChatPanel')"
+              @resize="workspaceSizing.resize" @dragging="workspaceResizing = $event"
+              @change="workspaceSizing.persist" @reset="workspaceSizing.reset" />
           </div>
         </div>
       </main>
@@ -854,10 +874,6 @@
         <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.audio-dock.after"></div>
       </ChannelMemberPanel>
       <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.channel-panel.after"></div>
-      <WorkspaceSplitter v-if="workspaceSizingEnabled" side="channels" :value="workspaceWidths.channels"
-        :min="workspaceSizing.min.channels" :max="workspaceSizing.max('channels')" :label="t('resizeChannelPanel')"
-        @resize="workspaceSizing.resize('channels', $event)" @dragging="workspaceResizing = $event"
-        @change="workspaceSizing.persist" @reset="workspaceSizing.reset('channels')" />
 
       <section
         v-if="isMobileViewport && mobileSection === 'more'"
@@ -1385,7 +1401,7 @@ const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."
 const workspaceShell = ref<HTMLElement | null>(null);
 const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
 const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
-const { widths: workspaceWidths, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
+const { width: workspaceChatWidth, collapsed: workspaceChatCollapsed, stacked: workspaceChatStacked, max: workspaceChatMax, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
 const standardStageEnabled = computed(() => builtinWorkspace.value || activeSkin.value?.workspace?.stage === "tabs");
 const stagePluginTarget = computed(() => skinPluginSurfaceActive.value || skinRuntimePluginSurfaceActive.value
   ? skinStagePluginHost.value
@@ -1395,9 +1411,11 @@ const { activeStage, stageTabs, pluginStage, selectStage, onPluginStage } = useV
   pluginLabel: () => pluginTranslations[language.value].title,
   showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = "voice"; },
 });
-// Keep the same audio controls mounted when a plugin takes over the stage.
-// Custom skins retain their own placement; narrow layouts keep their existing dock.
-const sidebarDockActive = computed(() => builtinWorkspace.value && wideWorkspace.value && activeStage.value === "plugin" && Boolean(sidebarDockTarget.value));
+// Keep the same audio controls mounted when a plugin takes over the stage or
+// the chat stacks below the stage. Custom skins retain their own placement;
+// narrow layouts keep their existing dock.
+const sidebarDockActive = computed(() => builtinWorkspace.value && wideWorkspace.value && Boolean(sidebarDockTarget.value)
+  && (activeStage.value === "plugin" || (workspaceChatStacked.value && !workspaceChatCollapsed.value)));
 function closeStagePlugin() {
   pluginPanelRef.value?.close();
 }
@@ -1588,7 +1606,11 @@ const chat = useWebClientChat({
   t,
 });
 watch(() => mobileViewport.height, () => chat.scrollIfFollowing(), { flush: "post" });
-const { tab: chatTab, openPrivateChat } = chat;
+const { tab: chatTab, openPrivateChat: openPrivateConversation } = chat;
+function openPrivateChat(clientId: number): void {
+  workspaceSizing.setCollapsed(false);
+  openPrivateConversation(clientId);
+}
 const {
   canJoin,
   currentServerTarget,

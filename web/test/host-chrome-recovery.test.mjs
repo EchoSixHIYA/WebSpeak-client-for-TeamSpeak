@@ -193,18 +193,22 @@ async function driveWorkspacePointer(command, url) {
   };
   const mouse = (type,x,y,button="none",buttons=0) => command("Input.dispatchMouseEvent",
     {type,x,y,button,buttons,clickCount:type === "mouseMoved" ? 0 : 1}, sessionId);
-  for (const side of ["channels", "chat"]) {
-    const step = await awaitValue(() => evaluate(`window.__workspaceDragFixture?.side === "${side}" ? window.__workspaceDragFixture : null`), side + " drag target");
-    await mouse("mouseMoved",step.x,step.y);
-    await mouse("mousePressed",step.x,step.y,"left",1);
-    await awaitValue(() => evaluate("window.__workspaceDragFixture?.captured === true"), side + " pointer capture");
-    // Move past the old stage boundary into its iframe before releasing.
-    for (const distance of [22, 40, 56]) {
-      await mouse("mouseMoved",step.x + step.direction * distance,step.y,"none",1);
+  const drag = async (phase, steps) => {
+    const step = await awaitValue(() => evaluate(`window.__workspaceDragFixture?.phase === "${phase}" ? window.__workspaceDragFixture : null`), phase + " drag target");
+    await mouse("mouseMoved", step.x, step.y);
+    await mouse("mousePressed", step.x, step.y, "left", 1);
+    await awaitValue(() => evaluate(`window.__workspaceDragFixture?.phase === "${phase}" && window.__workspaceDragFixture.captured === true`), phase + " pointer capture");
+    for (const [x, y] of steps(step)) {
+      await mouse("mouseMoved", x, y, "none", 1);
       await pause(30);
     }
-    await mouse("mouseReleased",step.x + step.direction * 56,step.y,"left",0);
-  }
+    const last = [...steps(step)].at(-1);
+    await mouse("mouseReleased", last[0], last[1], "left", 0);
+  };
+  // Move left past the old stage boundary into its iframe before releasing.
+  await drag("widen", step => [22, 40, 56].map(distance => [step.x - distance, step.y]));
+  // Drag right past the chat minimum so the dock hides behind the header # toggle.
+  await drag("collapse", step => [.3, .6, .85, 1].map(fraction => [step.x + step.distance * fraction, step.y]));
 }
 
 /**

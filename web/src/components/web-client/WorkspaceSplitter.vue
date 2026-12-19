@@ -9,16 +9,20 @@
 import { onBeforeUnmount, ref } from "vue";
 import type { WorkspaceSide } from "../../composables/useWorkspacePanelWidths.js";
 const props = defineProps<{ side: WorkspaceSide; value: number; min: number; max: number; label: string }>();
-const emit = defineEmits<{ resize: [width: number]; dragging: [active: boolean]; change: []; reset: [] }>();
+const emit = defineEmits<{ resize: [request: number, origin: number]; dragging: [active: boolean]; change: []; reset: [] }>();
 const active = ref(false);
-let drag: { pointer: number; x: number; width: number; scale: number; element: HTMLElement } | null = null;
-function direction() { return props.side === "channels" ? 1 : -1; }
+let drag: { pointer: number; x: number; origin: number; scale: number; element: HTMLElement } | null = null;
+// The chat dock sits on the right, so dragging left widens it.
+function direction() { return -1; }
+function request(origin: number, delta: number) {
+  return origin + delta * direction();
+}
 function start(event: PointerEvent) {
   if (!event.isPrimary || event.button !== 0 || drag) return;
   const element = event.currentTarget as HTMLElement;
   const shell = element.closest<HTMLElement>(".app-shell");
   const visualWidth = shell?.getBoundingClientRect().width ?? 0;
-  drag = { pointer: event.pointerId, x: event.clientX, width: props.value, scale: visualWidth && shell ? shell.clientWidth / visualWidth : 1, element };
+  drag = { pointer: event.pointerId, x: event.clientX, origin: props.value, scale: visualWidth && shell ? shell.clientWidth / visualWidth : 1, element };
   element.focus({ preventScroll: true });
   try { element.setPointerCapture(event.pointerId); } catch { drag = null; return; }
   active.value = true;
@@ -26,7 +30,7 @@ function start(event: PointerEvent) {
 }
 function move(event: PointerEvent) {
   if (drag?.pointer !== event.pointerId) return;
-  emit("resize", drag.width + (event.clientX - drag.x) * drag.scale * direction());
+  emit("resize", request(drag.origin, (event.clientX - drag.x) * drag.scale), drag.origin);
 }
 function finish(event?: PointerEvent) {
   if (!drag || (event && drag.pointer !== event.pointerId)) return;
@@ -40,11 +44,11 @@ function finish(event?: PointerEvent) {
 function keyResize(event: KeyboardEvent) {
   const step = event.shiftKey ? 32 : 10;
   const next = event.key === "Home" ? props.min : event.key === "End" ? props.max
-    : event.key === "ArrowLeft" ? props.value - step * direction()
-    : event.key === "ArrowRight" ? props.value + step * direction() : null;
+    : event.key === "ArrowLeft" ? request(props.value, -step)
+    : event.key === "ArrowRight" ? request(props.value, step) : null;
   if (next === null) return;
   event.preventDefault();
-  emit("resize", next);
+  emit("resize", next, props.value);
   emit("change");
 }
 onBeforeUnmount(() => finish());

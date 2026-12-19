@@ -88,11 +88,32 @@
           />
           {{ chatTitle }}</h2
         ></div
-      ><span class="section-counter">{{
-        chatTab === "events"
-          ? t("eventCount", { count: serverEvents.length })
-          : t("messageCount", { count: visibleChatMessages.length })
-      }}</span></div
+      ><div class="chat-heading-side"
+        ><span class="section-counter">{{
+          chatTab === "events"
+            ? t("eventCount", { count: serverEvents.length })
+            : t("messageCount", { count: visibleChatMessages.length })
+        }}</span
+        ><button
+          v-if="restorable"
+          type="button"
+          class="chat-restore-button"
+          data-ws-part="voice.chat.restore"
+          :aria-label="t('restoreChatDock')"
+          :title="t('restoreChatDock')"
+          @click="emit('restore')"
+        ><Icon name="panel-right" :size="16" /></button
+        ><button
+          v-if="collapsible"
+          type="button"
+          class="chat-collapse-button"
+          data-ws-part="voice.chat.collapse"
+          :aria-label="t('collapseChatPanel')"
+          :title="t('collapseChatPanel')"
+          aria-expanded="true"
+          @click="emit('collapse')"
+        ><Icon name="chevron-right" :size="16" /></button
+      ></div></div
     >
     <div
       ref="chatListEl"
@@ -219,12 +240,15 @@ const props = defineProps<{
   t: (key: string, variables?: Record<string, string | number>) => string;
   currentChannelName: string;
   mobileHidden: boolean;
+  collapsible?: boolean;
+  restorable?: boolean;
   serverEvents: readonly ServerEvent[];
   avatarStyle: (name: string, isSelf?: boolean, avatar?: string) => CSSProperties;
   avatarInitial: (name: string) => string;
   messageAvatar: (message: ChatMessage) => string;
   formatTime: (timestamp: number) => string;
 }>();
+const emit = defineEmits<{ collapse: []; restore: [] }>();
 
 // The page owns one stable controller across room and mobile view changes.
 // Keep its list ref attached to the rendered scroller, including unmount cleanup.

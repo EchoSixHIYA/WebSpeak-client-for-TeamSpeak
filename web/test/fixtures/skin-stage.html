@@ -222,39 +222,80 @@ try {
     expect(Math.abs(host.getBoundingClientRect().bottom - voice.getBoundingClientRect().bottom) <= 1, 'audio dock still reserves space in the plugin stage');
     const tree = selector('.member-tree'), footer = selector('.stage-sidebar-dock-host');
     expect(tree.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1 && footer.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom + 1, 'channel list and audio footer overlap or overflow');
-    const chat = selector('.chat-panel'), left = selector('.workspace-splitter-channels'), right = selector('.workspace-splitter-chat');
-    expect(left && right, 'desktop splitters unavailable');
+    const chat = selector('.chat-panel'), splitter = () => selector('.workspace-splitter-chat');
+    const expandButton = () => selector('.workspace-actions [data-ws-part="voice.chat.expand"]');
+    let originalStartViewTransition = null, viewTransitionCalls = 0;
+    if (typeof document.startViewTransition === 'function') {
+      const boundStartViewTransition = document.startViewTransition.bind(document);
+      try {
+        Object.defineProperty(document, 'startViewTransition', { configurable: true, writable: true, value: function (callback) { viewTransitionCalls++; return boundStartViewTransition(callback); } });
+        originalStartViewTransition = boundStartViewTransition;
+      } catch { /* measurement optional */ }
+    }
+    const expectViewTransition = (before, label) => { if (originalStartViewTransition) expect(viewTransitionCalls > before, label + ' did not animate with a view transition'); };
+    expect(!selector('.workspace-splitter-channels'), 'channel tree splitter must be removed');
+    expect(splitter(), 'chat splitter unavailable');
     const original = { side:rect(side)[2], chat:rect(chat)[2], stage:rect(host)[2] };
     const key = (element, value) => element.dispatchEvent(new KeyboardEvent('keydown', {key:value,bubbles:true,cancelable:true}));
-    key(left, 'Home');
-    await until(()=>rect(side)[2] < original.side && rect(host)[2] > original.stage, 'channel width did not enlarge plugin stage');
-    expect(Math.abs(rect(chat)[2]-original.chat)<=1, 'resizing channels changed chat width');
+    key(splitter(), 'Home');
+    await until(()=>rect(chat)[2] < original.chat && rect(host)[2] > original.stage, 'chat width did not enlarge plugin stage');
+    expect(Math.abs(rect(side)[2]-original.side)<=1, 'resizing chat moved the fixed channel tree');
     await checkStage('stage');
-    const stageAfterLeft = rect(host)[2];
-    key(right, 'Home');
-    await until(()=>rect(chat)[2] < original.chat && rect(host)[2] > stageAfterLeft, 'chat width did not enlarge plugin stage');
+    const narrowed = rect(chat)[2];
+    // Narrowing past the minimum hides the chat dock and exposes the header # toggle.
+    let transitionCalls = viewTransitionCalls;
+    key(splitter(), 'ArrowRight');
+    await until(()=>expandButton() && !visible(chat), 'chat panel did not collapse below its minimum width');
+    expectViewTransition(transitionCalls, 'collapsing the chat dock');
+    expect(splitter() && !visible(splitter()), 'collapsed chat kept its splitter');
+    expect(expandButton().querySelector('svg')?.outerHTML.includes('M9 3 7 21'), 'header expand control does not use the hash icon');
+    expect(rect(host)[2] > original.stage && Math.abs(rect(side)[2]-original.side)<=1, 'collapsed chat did not enlarge the stage or moved the fixed channel tree');
     await checkStage('stage');
-    left.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-    right.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-    await until(()=>Math.abs(rect(side)[2]-original.side)<=1 && Math.abs(rect(chat)[2]-original.chat)<=1, 'double-click did not reset widths');
+    transitionCalls = viewTransitionCalls;
+    expandButton().click();
+    await until(()=>visible(chat) && Math.abs(rect(chat)[2]-narrowed)<=1 && !expandButton(), 'header # control did not restore the saved chat width');
+    expectViewTransition(transitionCalls, 'expanding the chat dock from the header');
+    // The chat heading exposes an explicit collapse control.
+    transitionCalls = viewTransitionCalls;
+    selector('.chat-collapse-button').click();
+    await until(()=>expandButton() && !visible(chat), 'chat collapse button did not collapse the panel');
+    expectViewTransition(transitionCalls, 'collapsing the chat dock from its heading');
+    expandButton().click();
+    await until(()=>visible(chat) && Math.abs(rect(chat)[2]-narrowed)<=1 && !expandButton(), 'header # control did not restore the saved chat width');
+    key(splitter(), 'ArrowLeft');
+    await until(()=>rect(chat)[2] > narrowed && Math.abs(rect(side)[2]-original.side)<=1, 'chat width did not grow with the keyboard');
+    splitter().dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+    await until(()=>Math.abs(rect(chat)[2]-original.chat)<=1, 'double-click did not reset chat width');
     await checkStage('stage');
     if (query.get('pointerDrag') === '1') {
-      for (const [handle, direction, panel] of [[left, 1, side], [right, -1, chat]]) {
-        const before = {panel:rect(panel)[2], stage:rect(host)[2]};
-        const box = handle.getBoundingClientRect();
-        window.__workspaceDragFixture = {side:handle.dataset.wsSide, x:box.x + box.width/2, y:box.y + box.height/2, direction};
-        await until(()=>handle.dataset.dragging === 'true', 'mouse capture never started');
-        expect(getComputedStyle(frame).pointerEvents === 'none', 'plugin input is not suppressed while dragging');
-        window.__workspaceDragFixture.captured = true;
-        await until(()=>handle.dataset.dragging === 'false' && rect(panel)[2] > before.panel + 10, 'mouse drag did not resize the requested panel');
-        expect(rect(host)[2] < before.stage - 10, 'mouse drag did not resize the plugin stage');
-        expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after mouse release');
-        await checkStage('stage');
-        handle.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-        await until(()=>Math.abs(rect(panel)[2]-before.panel)<=1, 'drag reset did not restore original width');
-        window.__workspaceDragFixture = null;
-      }
+      const handle = splitter(), panel = chat;
+      const before = {panel:rect(panel)[2], stage:rect(host)[2], side:rect(side)[2]};
+      const box = handle.getBoundingClientRect();
+      window.__workspaceDragFixture = {phase:'widen', side:handle.dataset.wsSide, x:box.x + box.width/2, y:box.y + box.height/2, captured:false};
+      await until(()=>handle.dataset.dragging === 'true', 'mouse capture never started');
+      expect(getComputedStyle(frame).pointerEvents === 'none', 'plugin input is not suppressed while dragging');
+      window.__workspaceDragFixture.captured = true;
+      await until(()=>handle.dataset.dragging === 'false' && rect(panel)[2] > before.panel + 10, 'mouse drag did not widen the chat dock');
+      expect(rect(host)[2] < before.stage - 10, 'mouse drag did not resize the plugin stage');
+      expect(Math.abs(rect(side)[2]-before.side)<=1, 'mouse drag moved the fixed channel tree');
+      expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after mouse release');
       await checkStage('stage');
+      handle.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+      await until(()=>Math.abs(rect(panel)[2]-before.panel)<=1, 'drag reset did not restore original width');
+      window.__workspaceDragFixture = null;
+      // Dragging right past the minimum hides the chat dock behind the header # toggle.
+      const collapseBox = handle.getBoundingClientRect();
+      window.__workspaceDragFixture = {phase:'collapse', side:handle.dataset.wsSide, x:collapseBox.x + collapseBox.width/2, y:collapseBox.y + collapseBox.height/2, captured:false, distance: Math.max(40, Math.ceil(before.panel) - 240 + 30)};
+      await until(()=>handle.dataset.dragging === 'true', 'collapse drag never started');
+      window.__workspaceDragFixture.captured = true;
+      await until(()=>expandButton() && !visible(panel) && !selector('.app-shell').getAttribute('data-ws-resizing'), 'narrowing drag did not collapse the chat dock');
+      expect(rect(host)[2] > before.stage + 10 && Math.abs(rect(side)[2]-before.side)<=1, 'collapsed chat did not enlarge the stage or moved the fixed channel tree');
+      expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after collapse drag');
+      await checkStage('stage');
+      expandButton().click();
+      await until(()=>visible(panel) && Math.abs(rect(panel)[2]-before.panel)<=1, 'header # control did not restore the chat dock after a collapse drag');
+      await checkStage('stage');
+      window.__workspaceDragFixture = null;
     }
     const mic = dock.querySelector('.microphone-header-toggle');
     mic.focus();await sleep(200);
@@ -263,6 +304,52 @@ try {
     mic.blur();
     selector('#stage-tab-voice').click();await until(()=>voice.contains(dock) && dock.contains(audio),'floating voice audio dock');
     expect(!visible(panel()) && selected('stage','voice'), 'switching back to voice did not hide plugin');checkSame();
+    // Pulling the chat dock wider than half the workspace stacks it below the voice stage and docks audio into the channel tree footer.
+    const sideLimit = Number(splitter().getAttribute('aria-valuemax'));
+    key(splitter(), 'End');
+    await until(()=>Math.abs(rect(chat)[2] - sideLimit) <= 1, 'chat width did not reach its side-dock maximum');
+    transitionCalls = viewTransitionCalls;
+    key(splitter(), 'ArrowLeft');
+    await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && !visible(splitter()), 'pulling chat wider did not stack it below the voice stage');
+    expectViewTransition(transitionCalls, 'stacking chat below the voice stage');
+    expect(Math.abs(rect(side)[2]-original.side)<=1, 'stacking chat moved the fixed channel tree');
+    const voiceBox = voice.getBoundingClientRect(), chatBox = chat.getBoundingClientRect();
+    expect(chatBox.top >= voiceBox.bottom - 1, 'stacked chat is not placed below the voice stage');
+    expect(chatBox.left <= voiceBox.left + 120 && chatBox.width >= voiceBox.width - 60, 'stacked chat does not span the workspace');
+    const voiceHeightLimit = Math.min(420, Math.max(280, innerHeight * 0.44)) + 2;
+    expect(voiceBox.height <= voiceHeightLimit, 'stacked voice stage takes too much height from the chat');
+    const tabsBox = selector('.chat-panel .chat-tabs').getBoundingClientRect(), headingBox = selector('.chat-panel .chat-heading').getBoundingClientRect();
+    expect(tabsBox.top < headingBox.top, 'stacked chat did not restore tabs above the heading');
+    expect(getComputedStyle(selector('.chat-panel .chat-heading .section-kicker')).display !== 'none', 'stacked chat heading lost its kicker');
+    expect(side.contains(dock) && dock.contains(audio) && !voice.contains(dock), 'stacked chat did not dock the audio controls into the channel tree footer');
+    const footerNow = selector('.stage-sidebar-dock-host');
+    expect(tree.getBoundingClientRect().bottom <= footerNow.getBoundingClientRect().top + 1 && footerNow.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom + 1, 'channel list and audio footer overlap or overflow when chat is stacked');
+    const scroller = selector('.workspace-scroll');
+    const workspaceBox = selector('.workspace').getBoundingClientRect();
+    expect(getComputedStyle(scroller).overflowY === 'auto' && scroller.scrollHeight <= scroller.clientHeight + 1, 'stacked layout should fit the viewport without scrolling');
+    const composerBox = selector('.message-composer').getBoundingClientRect();
+    expect(visible(selector('.message-composer')) && composerBox.bottom <= workspaceBox.bottom - 8, 'chat composer is not visible in the stacked layout');
+    expect(Math.abs(chat.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom) <= 16, 'stacked chat does not fill the remaining viewport height');
+    expect(getComputedStyle(selector('.chat-panel .message-list')).overflowY === 'auto', 'stacked messages do not scroll internally');
+    // Collapsing the stacked chat hides it behind the header # toggle, and re-expanding keeps the stacked layout.
+    transitionCalls = viewTransitionCalls;
+    selector('.chat-collapse-button').click();
+    await until(()=>expandButton() && !visible(chat) && !selector('.app-shell').getAttribute('data-ws-chat-stacked'), 'stacked chat did not collapse behind the header # toggle');
+    expectViewTransition(transitionCalls, 'collapsing the stacked chat');
+    expect(voice.contains(dock) && !side.contains(dock), 'collapsing stacked chat did not restore the floating audio controls');
+    expandButton().click();
+    await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 're-expanding collapsed stacked chat did not keep the stacked layout');
+    expect(side.contains(dock) && !voice.contains(dock), 're-expanded stacked chat did not redock the audio controls into the channel tree footer');
+    const restoreDock = selector('.chat-restore-button');
+    expect(restoreDock && visible(restoreDock), 'stacked chat lost its dock-right control');
+    transitionCalls = viewTransitionCalls;
+    restoreDock.click();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'dock-right control did not restore the side chat dock');
+    expectViewTransition(transitionCalls, 'restoring the side chat dock');
+    expect(voice.contains(dock) && !side.contains(dock), 'restoring the side chat dock did not return the floating audio controls');
+    splitter().dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+    await until(()=>Math.abs(rect(chat)[2]-original.chat)<=1, 'double-click did not reset the restored chat width');
+    expect(Math.abs(rect(side)[2]-original.side)<=1, 'restoring the chat dock moved the fixed channel tree');
     selector('#stage-tab-plugin').click();await checkStage('stage');
     expect(side.contains(dock) && dock.contains(audio) && selector('.desktop-audio-dock')===audio, 'audio dock remounted on stage switch');
   } else if (innerWidth <= 740) {
