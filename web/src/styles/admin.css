@@ -18,7 +18,7 @@
 
 :global(html[data-ws-route="admin"] body) {
   margin: 0;
-  font-family: "SF Pro Text","Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",Inter,"PingFang SC",sans-serif;
+  font-family: var(--ws-font-sans, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", ui-sans-serif, sans-serif);
   color: #172024;
   background: #f5f7f8;
 }
@@ -4202,7 +4202,7 @@
 
 /* M2: unified enterprise console finish. Layout selectors remain untouched. */
 .admin-root {
-  font-family: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", Inter, "PingFang SC", sans-serif;
+  font-family: var(--ws-font-sans, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", ui-sans-serif, sans-serif);
   font-variant-numeric: normal;
 }
 

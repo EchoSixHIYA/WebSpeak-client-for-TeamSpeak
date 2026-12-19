@@ -49,7 +49,7 @@ const SKIN_LOAD_LAYER_CSS = `
   color: var(--ws-control-foreground, #78350f);
   background: var(--ws-control-background, #fffbeb);
   box-shadow: 0 8px 28px #0f172a33;
-  font-family: var(--ws-control-font, ui-sans-serif, system-ui, sans-serif);
+  font-family: var(--ws-control-font, var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif));
   font-size: var(--ws-control-font-size, 14px);
   line-height: 1.45;
   pointer-events: auto;

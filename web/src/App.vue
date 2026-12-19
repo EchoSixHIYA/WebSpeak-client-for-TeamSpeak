@@ -9,7 +9,7 @@ import SkinLayoutEditor from "./components/SkinLayoutEditor.vue";
 
 <style>
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+body { margin: 0; font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); }
 button, input { font: inherit; }
 button { border: 0; }
 

@@ -226,7 +226,7 @@ const copy = computed(() => hostChromeCopy[props.language] ?? hostChromeCopy.en)
 // Styles live inside the closed shadow root: the component's scoped stylesheet
 // in <head> cannot cross the shadow boundary.
 const RECOVERY_LAYER_CSS = `
-:host { font: 11px/1.2 ui-sans-serif, system-ui, sans-serif; }
+:host { font: 11px/1.2 var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif); }
 .ws-host-recovery {
   position: fixed;
   inset: auto auto calc(38px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -240,7 +240,7 @@ const RECOVERY_LAYER_CSS = `
   border-radius: var(--ws-control-radius, 999px);
   background: var(--ws-control-background, color-mix(in srgb, #ffffff 92%, transparent));
   color: var(--ws-control-foreground, #31524f);
-  font-family: var(--ws-control-font, ui-sans-serif, system-ui, sans-serif);
+  font-family: var(--ws-control-font, var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif));
   font-size: var(--ws-control-font-size, 11px);
   box-shadow: 0 6px 18px #0f2a2626;
   pointer-events: auto;
@@ -321,7 +321,7 @@ const RECOVERY_LAYER_CSS = `
   background: var(--ws-toolbar-background, #fff);
   color: var(--ws-toolbar-foreground, #31524f);
   box-shadow: var(--ws-toolbar-shadow, none);
-  font-family: var(--ws-toolbar-font, ui-sans-serif, system-ui, sans-serif);
+  font-family: var(--ws-toolbar-font, var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif));
   font-size: var(--ws-toolbar-font-size, 11px);
   line-height: 1.25;
   text-align: center;
@@ -843,7 +843,7 @@ onBeforeUnmount(() => {
   top: clamp(8px, 6vh, 64px);
   right: clamp(12px, 3vw, 64px);
   color: #8ab9cf;
-  font: 800 clamp(40px, 7vw, 104px)/1 ui-sans-serif, system-ui, sans-serif;
+  font: 800 clamp(40px, 7vw, 104px)/1 var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif);
   letter-spacing: -.06em;
   opacity: .14;
   user-select: none;
@@ -856,7 +856,7 @@ onBeforeUnmount(() => {
   max-width: min(46vw, 420px);
   margin: 0;
   color: #6d8b88;
-  font: 11px/1.4 ui-sans-serif, system-ui, sans-serif;
+  font: 11px/1.4 var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif);
   opacity: .8;
   user-select: none;
 }

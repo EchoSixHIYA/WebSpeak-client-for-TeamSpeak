@@ -325,6 +325,7 @@
       :data-ws-resizing="workspaceResizing ? 'true' : undefined"
       :data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed ? 'true' : undefined"
       :data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed ? 'true' : undefined"
+      :data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && activeStage === 'plugin' ? 'true' : undefined"
       :data-ws-stage-layout="standardStageEnabled ? 'true' : undefined"
       :data-performance-open="performancePanelOpen ? 'true' : 'false'"
       :data-favorite-rail="'true'"

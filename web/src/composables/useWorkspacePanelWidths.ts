@@ -52,13 +52,15 @@ export function setChatStacked(state: WorkspaceChatState, stacked: boolean): Wor
   if (stacked) return state.stacked && !state.collapsed ? state : { ...state, stacked: true, collapsed: false };
   return !state.stacked && !state.collapsed ? state : { ...state, stacked: false, collapsed: false };
 }
+export function defaultWorkspaceChatState(): WorkspaceChatState {
+  return { preferred: {}, collapsed: false, stacked: true };
+}
 export function parseWorkspaceChatState(raw: unknown): WorkspaceChatState {
-  const empty: WorkspaceChatState = { preferred: {}, collapsed: false, stacked: false };
-  if (!raw || typeof raw !== "object") return empty;
+  if (!raw || typeof raw !== "object") return defaultWorkspaceChatState();
   const candidate = raw as { chat?: unknown; collapsed?: unknown; stacked?: unknown; applied?: { width?: unknown; chat?: unknown; widths?: { chat?: unknown } } };
   const state: WorkspaceChatState = { preferred: {}, collapsed: candidate.collapsed === true, stacked: candidate.stacked === true };
   if (candidate.chat !== undefined) {
-    if (typeof candidate.chat !== "number" || !Number.isFinite(candidate.chat)) return empty;
+    if (typeof candidate.chat !== "number" || !Number.isFinite(candidate.chat)) return defaultWorkspaceChatState();
     state.preferred.chat = Math.round(clamp(candidate.chat, CHAT_MIN, CHAT_MAX));
   }
   const applied = candidate.applied;
@@ -93,9 +95,21 @@ function viewTransitionDocument(): ViewTransitionDocument | null {
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+function elementCenter(element: Element | null): { x: number; y: number } | null {
+  if (!element) return null;
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 || rect.height > 0 ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+}
+function clearViewTransitionState(): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  delete root.dataset.wsVt;
+  root.style.removeProperty("--ws-chat-collapse-x");
+  root.style.removeProperty("--ws-chat-collapse-y");
+}
 export function useWorkspacePanelWidths(shell: Readonly<Ref<HTMLElement | null>>, enabled: Readonly<Ref<boolean>>) {
   const width = ref(typeof window !== "undefined" ? window.innerWidth : 981);
-  const state = ref<WorkspaceChatState>({ preferred: {}, collapsed: false, stacked: false });
+  const state = ref<WorkspaceChatState>(defaultWorkspaceChatState());
   try { state.value = parseWorkspaceChatState(JSON.parse(localStorage.getItem(WORKSPACE_WIDTHS_KEY) ?? "null")); } catch { /* optional storage */ }
   // `latest` tracks the requested layout synchronously so persistence and queued
   // input stay correct while view transitions defer the rendered state update.
@@ -116,14 +130,77 @@ export function useWorkspacePanelWidths(shell: Readonly<Ref<HTMLElement | null>>
     observer.observe(element);
     cleanup(() => observer.disconnect());
   }, { flush: "post" });
+  function setCollapseOffset(panel: Element | null, anchor: { x: number; y: number } | null): void {
+    if (typeof document === "undefined") return;
+    const center = elementCenter(panel);
+    if (!center || !anchor) return;
+    const root = document.documentElement;
+    root.style.setProperty("--ws-chat-collapse-x", `${Math.round(anchor.x - center.x)}px`);
+    root.style.setProperty("--ws-chat-collapse-y", `${Math.round(anchor.y - center.y)}px`);
+  }
+  function animateFallbackCollapse(previousMode: WorkspaceLayoutMode, nextMode: WorkspaceLayoutMode, next: WorkspaceChatState): boolean {
+    if (typeof document === "undefined" || typeof Element === "undefined") return false;
+    if ((previousMode === "collapsed") === (nextMode === "collapsed")) return false;
+    if (nextMode === "collapsed") {
+      const panel = document.querySelector<HTMLElement>(".chat-panel");
+      const anchor = elementCenter(document.querySelector(".workspace-actions .header-action"));
+      const center = elementCenter(panel);
+      if (!panel || !anchor || !center || typeof panel.animate !== "function") return false;
+      const run = ++generation;
+      queued = next;
+      panel.style.pointerEvents = "none";
+      const animation = panel.animate([
+        { opacity: 1, transform: "translate(0px, 0px) scale(1)" },
+        { opacity: 0, transform: `translate(${anchor.x - center.x}px, ${anchor.y - center.y}px) scale(0.12)` },
+      ], { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" });
+      const finish = () => {
+        panel.style.pointerEvents = "";
+        animation.cancel();
+        if (run !== generation) return;
+        const target = queued ?? next;
+        queued = null;
+        state.value = target;
+      };
+      animation.finished.then(finish, finish);
+      return true;
+    }
+    const anchor = elementCenter(document.querySelector('.workspace-actions [data-ws-part="voice.chat.expand"]'));
+    state.value = next;
+    void nextTick().then(() => {
+      const panel = document.querySelector<HTMLElement>(".chat-panel");
+      const center = elementCenter(panel);
+      if (!panel || !anchor || !center || typeof panel.animate !== "function") return;
+      panel.animate([
+        { opacity: 0, transform: `translate(${anchor.x - center.x}px, ${anchor.y - center.y}px) scale(0.12)` },
+        { opacity: 1, transform: "translate(0px, 0px) scale(1)" },
+      ], { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    });
+    return true;
+  }
   function apply(next: WorkspaceChatState) {
     latest = next;
     if (queued) { queued = next; return; }
-    const doc = viewTransitionDocument();
-    if (!enabled.value || !doc || prefersReducedMotion() || workspaceLayoutMode(next) === workspaceLayoutMode(state.value)) {
+    const previousMode = workspaceLayoutMode(state.value);
+    const nextMode = workspaceLayoutMode(next);
+    if (!enabled.value || previousMode === nextMode) {
       state.value = next;
       return;
     }
+    if (prefersReducedMotion()) {
+      state.value = next;
+      return;
+    }
+    const doc = viewTransitionDocument();
+    if (!doc) {
+      if (!animateFallbackCollapse(previousMode, nextMode, next)) state.value = next;
+      return;
+    }
+    const kind = nextMode === "collapsed" ? "collapse" : previousMode === "collapsed" ? "expand" : "switch";
+    if (kind === "collapse") {
+      setCollapseOffset(document.querySelector(".chat-panel"), elementCenter(document.querySelector(".workspace-actions .header-action")));
+    }
+    const expandAnchor = kind === "expand" ? elementCenter(document.querySelector('.workspace-actions [data-ws-part="voice.chat.expand"]')) : null;
+    document.documentElement.dataset.wsVt = kind;
     queued = next;
     const run = ++generation;
     const transition = doc.startViewTransition!(async () => {
@@ -132,9 +209,14 @@ export function useWorkspacePanelWidths(shell: Readonly<Ref<HTMLElement | null>>
       if (run !== generation) return;
       state.value = target;
       await nextTick();
+      if (kind === "expand") setCollapseOffset(document.querySelector(".chat-panel"), expandAnchor);
     });
     activeTransition = transition;
-    transition.finished.catch(() => {}).finally(() => { if (activeTransition === transition) activeTransition = null; });
+    transition.finished.catch(() => {}).finally(() => {
+      if (activeTransition !== transition) return;
+      activeTransition = null;
+      clearViewTransitionState();
+    });
   }
   function resize(requested: number, origin: number) {
     if (!enabled.value || !Number.isFinite(requested) || !Number.isFinite(origin)) return;
@@ -164,8 +246,9 @@ export function useWorkspacePanelWidths(shell: Readonly<Ref<HTMLElement | null>>
   }
   function reset() {
     if (!enabled.value) return;
-    if (!latest.collapsed && !latest.stacked && latest.preferred.chat === undefined && !latest.applied) return;
-    apply({ preferred: {}, collapsed: false, stacked: false });
+    const fallback = defaultWorkspaceChatState();
+    if (latest.collapsed === fallback.collapsed && latest.stacked === fallback.stacked && latest.preferred.chat === undefined && !latest.applied) return;
+    apply(fallback);
     persist();
   }
   function clear() {
@@ -173,9 +256,10 @@ export function useWorkspacePanelWidths(shell: Readonly<Ref<HTMLElement | null>>
     activeTransition?.skipTransition?.();
     activeTransition = null;
     queued = null;
-    state.value = { preferred: {}, collapsed: false, stacked: false };
+    clearViewTransitionState();
+    state.value = defaultWorkspaceChatState();
     latest = state.value;
-    persist();
+    try { localStorage.removeItem(WORKSPACE_WIDTHS_KEY); } catch { /* optional storage */ }
   }
   const style = computed(() => enabled.value && !collapsed.value && !stacked.value ? { "--ws-chat-width": `${chatWidth.value}px` } : undefined);
   return { width: chatWidth, collapsed, stacked, dragging, style, min: CHAT_MIN, max, resize, setCollapsed, setStacked, persist, reset, clear };

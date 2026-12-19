@@ -4,7 +4,7 @@
 
 :global(html[data-ws-route="webclient"] body) {
   margin: 0;
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 
 :global(html[data-ws-route="webclient"] button),
@@ -8641,7 +8641,7 @@
   --ws-color-text-secondary: var(--welcome-muted);
   --ws-color-border: var(--welcome-border);
   --ws-color-accent: var(--welcome-accent);
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-content {
   /* Let the complete welcome body scroll if a notice or the identity form

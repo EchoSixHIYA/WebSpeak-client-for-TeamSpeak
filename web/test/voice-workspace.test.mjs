@@ -172,6 +172,9 @@ test("workspace startup initializes the skin before the synchronous sizing watch
   t.after(() => scope.stop());
   const activeSkinId = ref("builtin.light"), wideWorkspace = ref(true);
   const model = scope.run(() => setup(computed, ref, useWorkspacePanelWidths, wideWorkspace, { activeSkinId }));
+  assert.equal(model.stacked.value, true, "new workspaces default to the stacked chat layout");
+  assert.equal(model.style.value, undefined);
+  model.setStacked(false);
   assert.ok(model.style.value?.["--ws-chat-width"]);
   assert.equal(model.style.value?.["--ws-channel-width"], undefined);
   activeSkinId.value = "builtin.dark";
@@ -240,6 +243,7 @@ test("desktop splitters are opt-in to the built-in workspace and preserve skin h
   assert.doesNotMatch(source, /resizeChannelPanel|chat-collapsed-rail/);
   assert.match(source, /data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed \? 'true' : undefined"/);
   assert.match(source, /data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed \? 'true' : undefined"/);
+  assert.match(source, /data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && activeStage === 'plugin' \? 'true' : undefined"/);
   const header = source.slice(source.indexOf('class="workspace-header"'), source.indexOf('</header>', source.indexOf('class="workspace-header"')));
   assert.match(header, /v-if="workspaceSizingEnabled && workspaceChatCollapsed"[\s\S]*?data-ws-part="voice\.chat\.expand"[\s\S]*?workspaceSizing\.setCollapsed\(false\)[\s\S]*?<Icon\s+name="hash"/);
   assert.match(source, /:restorable="workspaceSizingEnabled && workspaceChatStacked"/);
@@ -266,21 +270,39 @@ test("desktop splitters are opt-in to the built-in workspace and preserve skin h
   assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel \.message-list\s*\{[^}]*flex:\s*1 1 auto;[^}]*max-height:\s*none;[^}]*overflow-y:\s*auto/);
   assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel \.chat-empty\[data-ws-state="messages-empty"\]\s*\{[^}]*min-height:\s*0;[^}]*height:\s*100%/);
   assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel \.message-composer\s*\{[^}]*position:\s*relative;[^}]*flex:\s*0 0 auto/);
+  assert.match(css, /data-ws-stage-full="true"\]\s*\.workspace-scroll\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(css, /data-ws-stage-full="true"\]\s*\.workspace-content\s*\{[^}]*display:\s*grid;[^}]*height:\s*100%;[^}]*padding:\s*0/);
+  assert.match(css, /data-ws-stage-full="true"\]\s*\.voice-section\s*\{[^}]*height:\s*auto;[^}]*overflow:\s*hidden/);
+  assert.match(css, /data-ws-stage-full="true"\]\s*\.chat-panel\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(css, /data-ws-stage-full="true"\]\s*\.workspace-splitter\s*\{\s*display:\s*none;\s*\}/);
   assert.match(css, /\.app-shell \.voice-section \{ view-transition-name: ws-voice-stage; \}/);
   assert.match(css, /\.app-shell \.chat-panel \{ view-transition-name: ws-chat-panel; \}/);
   assert.match(css, /\.app-shell \.stage-dock \{ view-transition-name: ws-audio-dock; \}/);
+  assert.match(css, /\.chat-header-toggle \{ view-transition-name: ws-chat-toggle; \}/);
   assert.match(css, /::view-transition-group\(\*\)[\s\S]*?animation-duration:\s*var\(--ws-duration-slow, 220ms\)/);
-  assert.match(css, /::view-transition-old\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-out/);
-  assert.match(css, /::view-transition-new\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-in/);
-  assert.match(css, /@keyframes ws-chat-panel-in/);
-  assert.match(css, /@keyframes ws-chat-panel-out/);
+  assert.match(css, /\[data-ws-vt="switch"\]::view-transition-old\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-slide-out/);
+  assert.match(css, /\[data-ws-vt="switch"\]::view-transition-new\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-slide-in/);
+  assert.match(css, /\[data-ws-vt="collapse"\]::view-transition-old\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-collapse-out/);
+  assert.match(css, /\[data-ws-vt="expand"\]::view-transition-new\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-expand-in/);
+  assert.match(css, /\[data-ws-vt="collapse"\]::view-transition-new\(ws-chat-toggle\)\s*\{\s*animation:\s*ws-chat-toggle-pop/);
+  assert.match(css, /\[data-ws-vt="expand"\]::view-transition-old\(ws-chat-toggle\)/);
+  assert.match(css, /@keyframes ws-chat-panel-slide-in/);
+  assert.match(css, /@keyframes ws-chat-panel-slide-out/);
+  assert.match(css, /@keyframes ws-chat-panel-collapse-out[\s\S]*?var\(--ws-chat-collapse-x/);
+  assert.match(css, /@keyframes ws-chat-panel-expand-in[\s\S]*?var\(--ws-chat-collapse-x/);
+  assert.match(css, /@keyframes ws-chat-toggle-pop/);
+  assert.match(css, /@keyframes ws-chat-toggle-out/);
   assert.match(css, /@keyframes ws-chat-toggle-in/);
-  assert.match(css, /\.chat-header-toggle\s*\{[^}]*animation:\s*ws-chat-toggle-in/);
+  assert.match(css, /@supports not \(view-transition-name: none\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*html\[data-ws-route="webclient"\]::view-transition-group\(\*\)/);
   assert.match(widthsSource, /startViewTransition/);
   assert.match(widthsSource, /await nextTick\(\)/);
   assert.match(widthsSource, /prefers-reduced-motion: reduce/);
   assert.match(widthsSource, /export function workspaceLayoutMode/);
+  assert.match(widthsSource, /export function defaultWorkspaceChatState/);
+  assert.match(widthsSource, /dataset\.wsVt/);
+  assert.match(widthsSource, /--ws-chat-collapse-x/);
+  assert.match(widthsSource, /\.animate\(/);
   assert.match(widthsSource, /if \(queued\) \{ queued = next; return; \}/);
   assert.match(css, /\.chat-restore-button\s*\{/);
   assert.match(css, /data-ws-resizing="true"[^\n]*ws-plugin-docked[^\n]*\{\s*pointer-events: none !important/);
@@ -323,6 +345,7 @@ test("reset clears chat customization and malformed storage falls back to defaul
   assert.equal(parseWorkspaceChatState({ chat: NaN, collapsed: true }).preferred.chat, undefined);
   assert.equal(parseWorkspaceChatState({ collapsed: true }).collapsed, true);
   assert.equal(parseWorkspaceChatState({ stacked: true }).stacked, true);
+  assert.deepEqual(parseWorkspaceChatState(null), { preferred: {}, collapsed: false, stacked: true });
   const malformed = parseWorkspaceChatState({ chat: 300, applied: { width: 981, widths: { chat: 560 } } });
   assert.equal(malformed.applied, undefined);
   const overLimit = parseWorkspaceChatState({ chat: 560, applied: { width: 1440, chat: 560 } });
@@ -341,7 +364,10 @@ test("layout mode transitions run through view transitions and clear retires pen
     setItem: (key, value) => { store.set(key, String(value)); },
     removeItem: key => { store.delete(key); },
   } });
+  const documentElement = { dataset: {}, style: { setProperty() {}, removeProperty() {} } };
   Object.defineProperty(globalThis, "document", { configurable: true, value: {
+    documentElement,
+    querySelector() { return null; },
     startViewTransition(callback) { callbacks.push(callback); return { finished: Promise.resolve() }; },
   } });
   t.after(() => {
@@ -368,11 +394,17 @@ test("layout mode transitions run through view transitions and clear retires pen
   await callbacks.shift()();
   await nextTick();
   assert.equal(model.collapsed.value, false);
-  assert.equal(model.stacked.value, false);
+  assert.equal(model.stacked.value, true);
   assert.equal(store.has("webspeak:workspace-panel-widths"), false);
-  // Width-only changes stay immediate and never schedule a view transition.
+  // Return to the side dock, then verify width-only changes stay immediate and never schedule a transition.
+  model.setStacked(false);
+  assert.equal(callbacks.length, 1);
+  await callbacks.shift()();
+  await nextTick();
+  assert.equal(model.stacked.value, false);
+  const transitionsBeforeResize = callbacks.length;
   model.resize(300, 286);
-  assert.equal(callbacks.length, 0, "plain width changes must not use view transitions");
+  assert.equal(callbacks.length, transitionsBeforeResize, "plain width changes must not use view transitions");
   assert.equal(model.width.value, 300);
 });
 
@@ -416,8 +448,9 @@ test("the classic independent welcome body is restored without overriding the ne
   assert.doesNotMatch(polish, /\.join-card|\.join-copy h1|\.promise-item b/);
   assert.match(polish, /\.field-wrap:where\(:not\(\.join-content \*\)\)/);
   assert.match(polish, /\.connect-button:where\(:not\(\.join-content \*\)\)/);
-  assert.match(css, /--join-wide: 1800px/);
+  assert.match(css, /--join-wide: 100%/);
   assert.match(css, /data-ws-page="home"\] \.join-header \{/);
+  assert.match(css, /--join-gutter: clamp\(16px, 1\.6vw, 24px\)/);
   assert.match(css, /var\(--ws-chat-width,/);
 });
 

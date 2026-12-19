@@ -989,9 +989,40 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     margin: 0;
   }
 
+  /* A plugin stage owns the whole workspace while chat is stacked below the voice stage. */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .workspace-scroll {
+    overflow: hidden;
+    padding-bottom: 0;
+    background: transparent;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .workspace-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .voice-section {
+    grid-column: 1;
+    grid-row: 1;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .chat-panel { display: none; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .workspace-splitter { display: none; }
+
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .voice-section { view-transition-name: ws-voice-stage; }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .chat-panel { view-transition-name: ws-chat-panel; }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .stage-dock { view-transition-name: ws-audio-dock; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .chat-header-toggle { view-transition-name: ws-chat-toggle; }
 }
 
 html[data-ws-route="webclient"]::view-transition { pointer-events: none; }
@@ -1001,23 +1032,53 @@ html[data-ws-route="webclient"]::view-transition-new(*) {
   animation-duration: var(--ws-duration-slow, 220ms);
   animation-timing-function: var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1));
 }
-html[data-ws-route="webclient"]::view-transition-old(ws-chat-panel) {
-  animation: ws-chat-panel-out var(--ws-duration-base, 180ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+html[data-ws-route="webclient"][data-ws-vt="switch"]::view-transition-old(ws-chat-panel) {
+  animation: ws-chat-panel-slide-out var(--ws-duration-base, 180ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
 }
-html[data-ws-route="webclient"]::view-transition-new(ws-chat-panel) {
-  animation: ws-chat-panel-in var(--ws-duration-slow, 220ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+html[data-ws-route="webclient"][data-ws-vt="switch"]::view-transition-new(ws-chat-panel) {
+  animation: ws-chat-panel-slide-in var(--ws-duration-slow, 220ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
 }
-@keyframes ws-chat-panel-in {
+html[data-ws-route="webclient"][data-ws-vt="collapse"]::view-transition-old(ws-chat-panel) {
+  animation: ws-chat-panel-collapse-out var(--ws-duration-slow, 220ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+html[data-ws-route="webclient"][data-ws-vt="expand"]::view-transition-new(ws-chat-panel) {
+  animation: ws-chat-panel-expand-in 240ms var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+html[data-ws-route="webclient"][data-ws-vt="collapse"]::view-transition-new(ws-chat-toggle) {
+  animation: ws-chat-toggle-pop 240ms var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) 80ms both;
+}
+html[data-ws-route="webclient"][data-ws-vt="expand"]::view-transition-old(ws-chat-toggle) {
+  animation: ws-chat-toggle-out var(--ws-duration-fast, 120ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+@keyframes ws-chat-panel-slide-in {
   from { opacity: 0; transform: translateX(12px); }
 }
-@keyframes ws-chat-panel-out {
+@keyframes ws-chat-panel-slide-out {
   to { opacity: 0; transform: translateX(12px); }
 }
-@keyframes ws-chat-toggle-in {
-  from { opacity: 0; transform: scale(0.8); }
+@keyframes ws-chat-panel-collapse-out {
+  to { opacity: 0; transform: translate(var(--ws-chat-collapse-x, 0px), var(--ws-chat-collapse-y, -48px)) scale(0.12); }
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-header-toggle {
-  animation: ws-chat-toggle-in var(--ws-duration-base, 180ms) var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+@keyframes ws-chat-panel-expand-in {
+  from { opacity: 0; transform: translate(var(--ws-chat-collapse-x, 0px), var(--ws-chat-collapse-y, -48px)) scale(0.12); }
+}
+@keyframes ws-chat-toggle-pop {
+  0% { opacity: 0; transform: scale(0.3); }
+  65% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes ws-chat-toggle-out {
+  to { opacity: 0; transform: scale(0.3); }
+}
+@keyframes ws-chat-toggle-in {
+  0% { opacity: 0; transform: scale(0.35); }
+  70% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@supports not (view-transition-name: none) {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-header-toggle {
+    animation: ws-chat-toggle-in 260ms var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-ws-route="webclient"]::view-transition-group(*),
@@ -1722,13 +1783,13 @@ html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."]
    continue to use their original spacing and appearance. */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   .join-page {
-    --join-wide: 1800px;
-    --join-gutter: clamp(24px, 3.2vw, 56px);
+    --join-wide: 100%;
+    --join-gutter: clamp(16px, 1.6vw, 24px);
   }
-  /* Keep the redesigned header width; the original footer and body size themselves. */
+  /* Full-bleed header with compact side gutters; the original footer and body size themselves. */
   .join-header {
     box-sizing: border-box;
-    width: min(100%, var(--join-wide));
+    width: 100%;
     max-width: none;
     padding-inline: var(--join-gutter);
   }

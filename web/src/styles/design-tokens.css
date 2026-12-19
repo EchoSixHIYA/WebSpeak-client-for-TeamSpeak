@@ -7,8 +7,8 @@
  */
 
 :root {
-  --ws-font-sans: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
-    "Microsoft YaHei UI", "PingFang SC", Inter, ui-sans-serif, -apple-system,
+  --ws-font-sans: "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI",
+    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", ui-sans-serif, -apple-system,
     BlinkMacSystemFont, sans-serif;
   --ws-font-mono: "Cascadia Code", "SFMono-Regular", Consolas,
     "Liberation Mono", monospace;
