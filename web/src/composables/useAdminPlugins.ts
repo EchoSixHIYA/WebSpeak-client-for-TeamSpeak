@@ -107,10 +107,10 @@ export function useAdminPlugins(api: AdminApi) {
   function setMusicBotCollection(id: string, section: 'publicFields' | 'privateFields', key: string, value: JsonValue) {
     drafts[id][section][key] = JSON.stringify(value);
   }
-  function load(){return work(async(signal,current)=>{
+  function load(refresh = false){return work(async(signal,current)=>{
     const records=await api.plugins(signal);if(current())apply(records.plugins);
     const settings=await api.pluginRuntime(signal);if(current()){runtime.value=settings.runtime;origin.value=settings.runtime.publicOrigin;}
-    try{const store=await api.pluginStore(signal);if(current()){catalog.value=store;catalogError.value='';}}catch(e){if(current()&&!isAdminRequestCancelled(e)){catalog.value=null;catalogError.value=e instanceof Error?e.message:'PLUGIN_STORE_UNAVAILABLE';}}
+    try{const store=await api.pluginStore(signal, refresh);if(current()){catalog.value=store;catalogError.value='';}}catch(e){if(current()&&!isAdminRequestCancelled(e)){catalogError.value=e instanceof Error?e.message:'PLUGIN_STORE_UNAVAILABLE';}}
   });}
   function install(entry:PluginStoreEntry){return work(async(signal,current)=>{
     const result=await api.installPlugin({id:entry.id,revision:entry.revision,installedRevision:installed.value.find(p=>p.manifest.id===entry.id)?.revision??null},signal);

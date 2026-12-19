@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readGitHubFile, StoreCatalogCache } from "../server/github-store.js";
 import { PluginRegistry } from "./registry.js";
 import { PLUGIN_STORE_INDEX, PLUGIN_STORE_REPOSITORY, PLUGIN_LIMIT_BYTES, pluginAssert, pluginId, pluginRecord,
   parsePluginManifest, parsePluginPackage, PluginError, type PluginCatalog, type PluginStoreEntry } from "../shared/plugins.js";
@@ -6,25 +7,12 @@ import { PLUGIN_STORE_INDEX, PLUGIN_STORE_REPOSITORY, PLUGIN_LIMIT_BYTES, plugin
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const SHA = /^[a-f0-9]{64}$/;
 export class PluginStore {
+  private readonly catalog = new StoreCatalogCache<PluginCatalog>("PLUGIN_STORE_UNAVAILABLE");
   constructor(private readonly fetcher: typeof fetch = fetch) {}
-  private async read(url: string, limit: number): Promise<Buffer> {
-    pluginAssert(new URL(url).origin === "https://raw.githubusercontent.com");
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20_000);
-    try {
-      const response = await this.fetcher(url, { signal: controller.signal, redirect: "error", credentials: "omit" });
-      pluginAssert(response.ok && response.body, "PLUGIN_STORE_UNAVAILABLE");
-      const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
-      try {
-        while (true) {
-          const part = await reader.read(); if (part.done) break;
-          size += part.value.byteLength;
-          if (size > limit) { await reader.cancel(); throw new PluginError("PLUGIN_TOO_LARGE"); }
-          chunks.push(part.value);
-        }
-      } finally { reader.releaseLock(); }
-      return Buffer.concat(chunks, size);
-    } catch (error) { if (error instanceof PluginError) throw error; throw new PluginError("PLUGIN_STORE_UNAVAILABLE"); }
-    finally { clearTimeout(timer); }
+
+  private read(url: string, limit: number): Promise<Buffer> {
+    return readGitHubFile(this.fetcher, url, limit, reason =>
+      new PluginError(reason === "UNAVAILABLE" ? "PLUGIN_STORE_UNAVAILABLE" : "PLUGIN_" + reason));
   }
   private async json(url: string): Promise<unknown> {
     try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await this.read(url, 128 * 1024))); }
@@ -48,12 +36,15 @@ export class PluginStore {
     pluginAssert(pluginRecord(value) && pluginRecord(value.package));
     const manifest = parsePluginManifest(value.manifest), pack = value.package;
     pluginAssert(manifest.id === source.id && typeof pack.ref === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(pack.ref));
-    pluginAssert(typeof pack.path === "string" && /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.wplugin$/.test(pack.path) && pack.path.length <= 160);
+    pluginAssert(typeof pack.path === "string" && /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.wplugin$/.test(pack.path) && pack.path.length <= 160);
     pluginAssert(typeof pack.sha256 === "string" && SHA.test(pack.sha256));
     const descriptor = { ref: pack.ref, path: pack.path, sha256: pack.sha256 };
     return { manifest, descriptor, revision: hash({ source, manifest, package: descriptor }), url: `${rawBase}/${pack.ref}/${pack.path}` };
   }
-  async list(): Promise<PluginCatalog> {
+  list(refresh = false): Promise<PluginCatalog> {
+    return this.catalog.list(refresh, () => this.readCatalog());
+  }
+  private async readCatalog(): Promise<PluginCatalog> {
     const sources = await this.sources(), entries = new Array<PluginStoreEntry>(sources.length); let cursor = 0;
     await Promise.all(Array.from({ length: Math.min(4, sources.length) }, async () => {
       while (cursor < sources.length) { const i = cursor++, source = sources[i];
@@ -66,6 +57,8 @@ export class PluginStore {
   async install(registry: PluginRegistry, input: unknown) {
     pluginAssert(pluginRecord(input) && pluginId(input.id) && typeof input.revision === "string" && SHA.test(input.revision));
     pluginAssert(input.installedRevision === null || typeof input.installedRevision === "string" && SHA.test(input.installedRevision));
+    // The next browse must reflect any changes discovered by this live check.
+    this.catalog.invalidate();
     const source = (await this.sources()).find(s => s.id === input.id); pluginAssert(source, "PLUGIN_NOT_FOUND");
     const metadata = await this.metadata(source); pluginAssert(metadata.revision === input.revision, "PLUGIN_CHANGED");
     const bytes = await this.read(metadata.url, PLUGIN_LIMIT_BYTES);

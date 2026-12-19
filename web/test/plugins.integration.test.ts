@@ -206,6 +206,7 @@ test('v2 admin HTTP requires authentication, origin, CSRF and renewed trust; sec
  const write=(headers:Record<string,string>)=>fetch(origin+'/api/admin/plugins/upload',{method:'POST',headers:{cookie,'content-type':'application/json',...headers},body:JSON.stringify({package:pack,installedRevision:null})});
  assert.equal((await write({origin})).status,403);assert.equal((await write({origin:'https://other.example','x-csrf-token':csrf})).status,403);
  const catalog=await api.pluginStore();assert.equal(catalog.entries[0].manifest?.apiVersion,2);
+ assert.deepEqual(await api.pluginStore(undefined,true),catalog);
  packageBytes='tampered';await assert.rejects(api.installPlugin({id:pack.manifest.id,revision:catalog.entries[0].revision,installedRevision:null}),/PLUGIN_CHECKSUM/);packageBytes=bytes;
  const original=listedManifest;
  for (const change of [{apiVersion:3 as const,capabilities:[]},{version:'9.0.0'},{server:undefined},{scopes:['instance'] as const}]) {
@@ -223,4 +224,63 @@ test('v2 admin HTTP requires authentication, origin, CSRF and renewed trust; sec
  const settings=(await api.pluginRuntime()).runtime,saved=(await api.configurePluginRuntime('https://apps.example.com',settings.revision)).runtime;assert.equal(saved.publicOrigin,'https://apps.example.com');await assert.rejects(api.configurePluginRuntime('',settings.revision),/PLUGIN_CHANGED/);
  const updated=(await api.uploadPlugin({...pack,manifest:{...pack.manifest,version:'1.1.0'}},enabled.revision)).plugin;assert.equal(updated.settings.enabled,false);assert.equal(updated.settings.trusted,false);assert.equal(updated.settings.hasServerConfig,true);
  await assert.rejects(api.removePlugin(pack.manifest.id,enabled.revision),/PLUGIN_CHANGED/);await api.removePlugin(pack.manifest.id,updated.revision);assert.equal((await api.plugins()).plugins.length,0);
+});
+
+test('store recovers the index, nested metadata and a dotted, pinned package via GitHub Contents', async t => {
+ const env = await environment(t);
+ const pack = await application();
+ const {id} = pack.manifest;
+ const pin = 'a'.repeat(40), file = 'dist/community.demo-1.1.0.wplugin';
+ const bytes = JSON.stringify(pack), sha256 = createHash('sha256').update(bytes).digest('hex');
+ const calls: string[] = [];
+ const origin = 'https://api.github.com/repos/';
+ const index = origin + 'Huddle-Up-Forge/webspeak-plugin/contents/index.json?ref=main';
+ const meta = origin + 'example/app/contents/packages/plugin.json?ref=HEAD';
+ const bundle = origin + 'example/app/contents/' + file + '?ref=' + pin;
+ let content = 'tampered';
+ const store = new PluginStore(async (url, init) => {
+  const address = String(url);
+  calls.push(address);
+  assert.equal(init?.credentials, 'omit');
+  assert.equal(init?.redirect, 'error');
+  if (address.startsWith('https://raw.githubusercontent.com/')) {
+   if (!address.endsWith(file)) throw new TypeError('ECONNRESET');
+   let first = true;
+   return new Response(new ReadableStream({
+    pull(controller) {
+     if (first) controller.enqueue(new TextEncoder().encode('partial'));
+     else controller.error(new TypeError('reset while reading'));
+     first = false;
+    },
+   }));
+  }
+  assert.equal(new Headers(init?.headers).get('accept'), 'application/vnd.github.raw+json');
+  if (address === index) return Response.json({schemaVersion:2,plugins:[{id,repository:'https://github.com/example/app',metadataPath:'packages/plugin.json'}]});
+  if (address === meta) return Response.json({manifest:pack.manifest,package:{ref:pin,path:file,sha256}});
+  if (address === bundle) return new Response(content);
+  throw Error('Unexpected address');
+ });
+ const [catalog] = await Promise.all([store.list(), store.list()]);
+ const input = {id,revision:catalog.entries[0].revision,installedRevision:null};
+ assert.equal(catalog.entries[0].error, null);
+ await store.list();
+ assert.deepEqual(calls.filter(url => url.startsWith(origin)), [index,meta]);
+ await assert.rejects(store.install(env.registry,input), /PLUGIN_CHECKSUM/);
+ assert.equal(env.registry.list().length,0);
+ content = bytes;
+ assert.equal((await store.install(env.registry,input)).settings.trusted,false);
+ assert.deepEqual(calls.filter(url => url.startsWith(origin)), [index,meta,index,meta,bundle,index,meta,bundle]);
+});
+
+test('plugin paths allow version dots only inside the basename and refresh bypasses browsing cache', async () => {
+ const {manifest} = await application();
+ let file = 'packages/demo-1.0.0.wplugin';
+ const store = new PluginStore(async url => String(url).endsWith('/index.json')
+  ? Response.json({schemaVersion:2,plugins:[{id:manifest.id,repository:'https://github.com/example/app'}]})
+  : Response.json({manifest,package:{ref:'v1.0.0',path:file,sha256:'a'.repeat(64)}}));
+ assert.equal((await store.list()).entries[0].error,null);
+ for (file of ['../a.wplugin','dir/./a.wplugin','/a.wplugin','dir//a.wplugin','dir/%2e%2e/app.wplugin',
+  'a..b.wplugin','.hidden.wplugin','a.wplugin?ref=HEAD','a.wplugin#x','a\\b.wplugin','dir/app.js','x'.repeat(154)+'.wplugin']) {
+  assert.equal((await store.list(true)).entries[0].error,'PLUGIN_INVALID',file);
+ }
 });

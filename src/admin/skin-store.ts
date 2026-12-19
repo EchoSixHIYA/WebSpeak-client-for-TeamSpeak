@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readGitHubFile, StoreCatalogCache } from "../server/github-store.js";
 import { SkinRegistry, SkinRegistryError, validateSkinArchive, isBuiltinSkinId } from "./skin-registry.js";
 import {
   SKIN_STORE_INDEX_URL, SKIN_STORE_REPOSITORY, compareSkinVersions, isSkinStoreVersion,
@@ -8,7 +9,6 @@ import {
 const MAX_PACK_BYTES = 20 * 1024 * 1024;
 const MAX_INDEX_BYTES = 128 * 1024;
 const MAX_METADATA_BYTES = 16 * 1024;
-const CACHE_MS = 5 * 60 * 1000;
 const ID = /^[a-z0-9][a-z0-9.-]{0,79}$/;
 const SHA = /^[a-f0-9]{64}$/;
 const fail = (code: string): never => { throw new SkinRegistryError(code, code); };
@@ -58,37 +58,14 @@ function parseMetadata(value: unknown, id: string): SkinStoreMetadata {
 }
 
 export class SkinStore {
-  private cached: SkinStoreCatalog | null = null;
-  private loading: Promise<SkinStoreCatalog> | null = null;
+  private readonly catalog = new StoreCatalogCache<SkinStoreCatalog>("SKIN_STORE_UNAVAILABLE");
   constructor(private readonly appVersion: string, private readonly fetcher: typeof fetch = fetch) {}
 
-  /** No arbitrary URLs, redirects, credentials, or unbounded downloads enter the server. */
-  private async download(url: string, limit: number): Promise<Buffer> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
-    try {
-      const parsed = new URL(url);
-      if (parsed.origin !== "https://raw.githubusercontent.com" || parsed.username || parsed.password) return fail("SKIN_STORE_INVALID");
-      const response = await this.fetcher(url, { redirect: "error", signal: controller.signal, headers: { accept: "application/octet-stream" }, credentials: "omit" });
-      if (!response.ok || !response.body) return fail("SKIN_STORE_UNAVAILABLE");
-      const declared = response.headers.get("content-length");
-      if (declared && Number(declared) > limit) { await response.body.cancel(); return fail("SKIN_STORE_TOO_LARGE"); }
-      const reader = response.body.getReader(), chunks: Uint8Array[] = [];
-      let size = 0;
-      try {
-        while (true) {
-          const part = await reader.read();
-          if (part.done) break;
-          size += part.value.byteLength;
-          if (size > limit) { await reader.cancel(); return fail("SKIN_STORE_TOO_LARGE"); }
-          chunks.push(part.value);
-        }
-      } finally { reader.releaseLock(); }
-      return Buffer.concat(chunks, size);
-    } catch (error) {
-      if (error instanceof SkinRegistryError) throw error;
-      return fail("SKIN_STORE_UNAVAILABLE");
-    } finally { clearTimeout(timeout); }
+  private download(url: string, limit: number): Promise<Buffer> {
+    return readGitHubFile(this.fetcher, url, limit, reason => {
+      const code = "SKIN_STORE_" + reason;
+      return new SkinRegistryError(code, code);
+    });
   }
   private async json(url: string, limit: number): Promise<unknown> {
     const bytes = await this.download(url, limit);
@@ -100,13 +77,8 @@ export class SkinStore {
     return { ...source, metadata, revision: createHash("sha256").update(JSON.stringify({ ...source, metadata })).digest("hex"),
       compatible: isSkinStoreVersion(this.appVersion) && compareSkinVersions(this.appVersion, metadata.minAppVersion) >= 0, error: null };
   }
-  async list(refresh = false): Promise<SkinStoreCatalog> {
-    if (this.loading) return this.loading;
-    if (!refresh && this.cached && Date.now() - this.cached.fetchedAt < CACHE_MS) return this.cached;
-    const pending = this.readCatalog();
-    this.loading = pending;
-    try { this.cached = await pending; return this.cached; }
-    finally { this.loading = null; }
+  list(refresh = false): Promise<SkinStoreCatalog> {
+    return this.catalog.list(refresh, () => this.readCatalog());
   }
   private async readCatalog(): Promise<SkinStoreCatalog> {
     const sources = parseIndex(await this.json(SKIN_STORE_INDEX_URL, MAX_INDEX_BYTES));
@@ -127,6 +99,7 @@ export class SkinStore {
     const input = record(value) as unknown as SkinStoreInstallInput;
     if (typeof input.id !== "string" || !ID.test(input.id) || typeof input.revision !== "string" || !SHA.test(input.revision)
       || !(input.installedVersion === null || isSkinStoreVersion(input.installedVersion))) return fail("SKIN_STORE_INVALID");
+    this.catalog.invalidate();
     const sources = parseIndex(await this.json(SKIN_STORE_INDEX_URL, MAX_INDEX_BYTES));
     const source = sources.find(entry => entry.id === input.id);
     if (!source) return fail("SKIN_STORE_NOT_FOUND");

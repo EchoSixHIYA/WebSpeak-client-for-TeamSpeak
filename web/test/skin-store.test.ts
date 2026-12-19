@@ -202,3 +202,55 @@ test("actual admin HTTP endpoints enforce authentication/CSRF and serialize comp
   await api.deleteSkin(entry.id);
   assert.equal((await api.skins()).skins.length, 0);
 });
+
+test("skin store retries a rate-limited fallback, keeps size limits and verifies archive bytes", async t => {
+  const f = fixture(), skins = await registry(t);
+  const calls: string[] = [];
+  const apiIndex = "https://api.github.com/repos/Huddle-Up-Forge/webspeak-skins/contents/index.json?ref=master";
+  const apiPack = "https://api.github.com/repos/example/skin/contents/skin.wskin?ref=v1.0.0";
+  let first = true, large = true;
+  const store = new SkinStore("0.3.6", async (url, init) => {
+    const path = String(url);
+    calls.push(path);
+    if (path === SKIN_STORE_INDEX_URL && first) {
+      first = false;
+      return new Response(null, {status: 503});
+    }
+    if (path === apiIndex) return new Response(null, {status: 403});
+    if (path === raw + "/v1.0.0/skin.wskin") throw new TypeError("ECONNRESET");
+    if (path === apiPack) return large
+      ? new Response("x", {headers: {"content-length": String(21 * 1024 * 1024)}})
+      : new Response(f.archive());
+    return f.fetcher(url, init);
+  });
+  const [entry] = (await store.list()).entries;
+  assert.deepEqual(calls.slice(0,3), [SKIN_STORE_INDEX_URL,apiIndex,SKIN_STORE_INDEX_URL]);
+  const input = {id:entry.id,revision:entry.revision,installedVersion:null};
+  await assert.rejects(store.install(skins,input), errorCode("SKIN_STORE_TOO_LARGE"));
+  assert.equal(calls.at(-1), apiPack);
+  large = false;
+  assert.equal((await store.install(skins,input)).id, entry.id);
+});
+
+test("stale browsing cache expires, never replaces live install checks or masks moved entries", async t => {
+  t.mock.timers.enable({apis:["Date"],now: 1000});
+  const f = fixture(), store = new SkinStore("0.3.6", f.fetcher), skins = await registry(t);
+  const catalog = await store.list(), [entry] = catalog.entries;
+  t.mock.timers.tick(6 * 60_000);
+  const offline = () => new Response(null, {status: 503});
+  f.overrides.set(raw + "/HEAD/skin.json", offline);
+  assert.deepEqual((await store.list()).entries,[entry]);
+  f.index.skins[0].repository = "https://github.com/example/moved";
+  assert.equal((await store.list()).entries[0].metadata, null);
+  f.index.skins[0].repository = repository;
+  f.overrides.set(SKIN_STORE_INDEX_URL, offline);
+  assert.deepEqual(await store.list(),catalog);
+  await assert.rejects(store.list(true),errorCode("SKIN_STORE_UNAVAILABLE"));
+  t.mock.timers.tick(25 * 60_000);
+  await assert.rejects(store.list(),errorCode("SKIN_STORE_UNAVAILABLE"));
+  f.overrides.clear();
+  await store.list(true);
+  f.overrides.set(SKIN_STORE_INDEX_URL, offline);
+  await assert.rejects(store.install(skins,{id:entry.id, revision:entry.revision, installedVersion:null}), errorCode("SKIN_STORE_UNAVAILABLE"));
+  assert.deepEqual(await skins.list(), []);
+});

@@ -26,6 +26,7 @@ export function createPluginAdminRouter(options: {
     options.audit("ADMIN_PLUGIN_RUNTIME_CONFIGURED",{id:"runtime"});response.json({runtime});
   });
   router.get("/store", async (_request, response) => { response.json(await store.list()); });
+  router.post("/store/refresh", async (_request, response) => { response.json(await store.list(true)); });
   router.post("/store/install", async (request, response) => {
     const plugin = await store.install(registry(), request.body);
     options.audit("ADMIN_PLUGIN_INSTALLED", { id: plugin.manifest.id, version: plugin.manifest.version });

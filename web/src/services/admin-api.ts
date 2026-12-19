@@ -104,7 +104,7 @@ export function createAdminApi(options: AdminApiOptions) {
   return {
     invalidate() { generation++; for (const controller of pending) controller.abort(); },
     plugins: (signal?: AbortSignal) => request("/plugins", pluginResponses.installed, "GET", undefined, true, signal),
-    pluginStore: (signal?: AbortSignal) => request("/plugins/store", pluginResponses.catalog, "GET", undefined, true, signal),
+    pluginStore: (signal?: AbortSignal, refresh = false) => request(refresh ? "/plugins/store/refresh" : "/plugins/store", pluginResponses.catalog, refresh ? "POST" : "GET", refresh ? {} : undefined, true, signal),
     pluginRuntime: (signal?: AbortSignal) => request("/plugins/runtime", pluginResponses.runtime, "GET", undefined, true, signal),
     configurePluginRuntime: (publicOrigin: string, revision: string, signal?: AbortSignal) => request("/plugins/runtime", pluginResponses.runtime, "PUT", { publicOrigin, revision }, true, signal),
     restartPlugin: (id: string, revision: string, signal?: AbortSignal) => request(`/plugins/${encodeURIComponent(id)}/restart`, pluginResponses.saved, "POST", { revision }, true, signal),
