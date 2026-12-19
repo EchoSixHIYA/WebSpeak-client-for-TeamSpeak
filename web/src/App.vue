@@ -8,6 +8,9 @@ import SkinLayoutEditor from "./components/SkinLayoutEditor.vue";
 </script>
 
 <style>
+/* Reserve the fullscreen layer before a route can activate an open skin. */
+@layer ws-native-fullscreen;
+
 * { box-sizing: border-box; }
 body { margin: 0; font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); }
 button, input { font: inherit; }

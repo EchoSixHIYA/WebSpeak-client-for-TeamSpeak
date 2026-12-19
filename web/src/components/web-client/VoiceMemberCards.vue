@@ -42,7 +42,7 @@
           :class="['voice-avatar', { speaking: isSpeaking(member) }]"
           data-ws-part="voice.member.avatar"
           :style="avatarStyle(member.nickname, member.isSelf, member.avatar)"
-          >{{ member.avatar ? "" : avatarInitial(member.nickname) }}</div
+          ><MemberAvatarContent :avatar="member.avatar" :initial="avatarInitial(member.nickname)" /></div
         >
         <span
           v-if="member.inputMuted"
@@ -174,6 +174,7 @@
 
 <script setup lang="ts">
 import Icon from "../Icon.vue";
+import MemberAvatarContent from "./MemberAvatarContent.vue";
 import { computed } from "vue";
 import type { ChannelMember, useVoiceWebSocket } from "../../composables/useVoiceWebSocket.js";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";

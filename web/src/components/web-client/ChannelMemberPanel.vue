@@ -104,8 +104,7 @@
               :class="['member-avatar', { speaking: isSpeaking(member) }]"
               data-ws-part="voice.member-row.avatar"
               :style="avatarStyle(member.nickname, member.isSelf, member.avatar)"
-              >{{ member.avatar ? "" : avatarInitial(member.nickname)
-              }}<span class="member-presence"></span
+              ><MemberAvatarContent :avatar="member.avatar" :initial="avatarInitial(member.nickname)" /><span class="member-presence"></span
             ></div>
             <div
               class="member-copy"
@@ -191,6 +190,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from "vue";
 import Icon from "../Icon.vue";
+import MemberAvatarContent from "./MemberAvatarContent.vue";
 import ChannelSpacer from "./ChannelSpacer.vue";
 import { getChannelSpacer } from "../../../../src/shared/channel-spacer.js";
 import { memberPresenceKey } from "../../services/member-presence.js";

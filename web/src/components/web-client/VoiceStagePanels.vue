@@ -55,6 +55,7 @@ const emit = defineEmits<{ pluginTarget: [target: HTMLElement | null]; stopShare
 const pluginTarget = ref<HTMLElement | null>(null);
 const previewPanel = ref<HTMLElement | null>(null);
 const previewFullscreen = ref(false);
+let previewFullscreenPending = false;
 watch(pluginTarget, value => emit("pluginTarget", value), { flush: "post" });
 onBeforeUnmount(() => emit("pluginTarget", null));
 
@@ -69,14 +70,22 @@ function exitPreviewFullscreen(): void {
 }
 async function togglePreviewFullscreen(): Promise<void> {
   const panel = previewPanel.value;
-  if (!panel || typeof document === "undefined") return;
+  if (!panel || typeof document === "undefined" || previewFullscreenPending) return;
+  previewFullscreenPending = true;
   try {
     if (document.fullscreenElement === panel) await document.exitFullscreen();
-    else await panel.requestFullscreen?.();
+    else if (props.active === "preview" && props.screenSharePreview) {
+      await panel.requestFullscreen?.();
+      if ((previewPanel.value !== panel || props.active !== "preview" || !props.screenSharePreview) && document.fullscreenElement === panel) {
+        await document.exitFullscreen();
+      }
+    }
   } catch {
     // Fullscreen can be rejected outside a trusted user gesture.
+  } finally {
+    previewFullscreenPending = false;
+    syncPreviewFullscreen();
   }
-  syncPreviewFullscreen();
 }
 watch([() => props.screenSharePreview, () => props.active], ([stream, active]) => {
   if (!stream || active !== "preview") exitPreviewFullscreen();

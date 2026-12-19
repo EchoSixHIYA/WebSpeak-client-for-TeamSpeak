@@ -797,7 +797,7 @@
               <Teleport :to="sidebarDockTarget ?? 'body'" :disabled="!sidebarDockActive">
                 <div v-if="builtinWorkspace && !isMobileViewport" ref="stageDock" class="stage-dock" :class="{ 'stage-dock-sidebar': sidebarDockActive }">
                   <div v-if="selfMember" class="stage-self">
-                    <span :style="{ ...avatarStyle(selfMember.nickname, true, selfMember.avatar), color: 'var(--ws-color-accent)' }">{{ selfMember.avatar ? "" : avatarInitial(selfMember.nickname) }}</span>
+                    <span :style="{ ...avatarStyle(selfMember.nickname, true, selfMember.avatar), color: 'var(--ws-color-accent)' }"><MemberAvatarContent :avatar="selfMember.avatar" :initial="avatarInitial(selfMember.nickname)" /></span>
                     <div><strong>{{ selfMember.nickname }}</strong>
                       <small>{{ microphoneMuted ? t("microphoneMuted") : isSpeaking(selfMember) ? t("speaking") : t("microphoneActive") }}</small>
                     </div>
@@ -1082,8 +1082,10 @@
 <script setup lang="ts">
 import { observeMobileViewport } from "../services/mobile-viewport.js";
 import { resolvePluginRailTarget } from "../services/plugin-rail-target.js";
-import { computed, h, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
+import { computed, h, nextTick, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watch } from "vue";
 import Icon from "../components/Icon.vue";
+import MemberAvatarContent from "../components/web-client/MemberAvatarContent.vue";
+import { nativeMemberAvatars } from "../services/member-avatar-presentation.js";
 import VoiceConnectionStatus from "../components/web-client/VoiceConnectionStatus.vue";
 import { useVoiceWorkspace } from "../composables/useVoiceWorkspace.js";
 import SkinPluginOutlet from "../components/SkinPluginOutlet.js";
@@ -1399,6 +1401,7 @@ const { activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,
 // Initialize the skin before registering the sizing watcher: watch sources
 // are evaluated synchronously even when their callbacks use flush: "post".
 const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."));
+provide(nativeMemberAvatars, builtinWorkspace);
 const workspaceShell = ref<HTMLElement | null>(null);
 const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
 const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
@@ -2601,7 +2604,7 @@ function avatarStyle(name: string, isSelf = false, avatar = ""): Record<string, 
   let hash = 0;
   for (let index = 0; index < name.length; index++) hash = name.charCodeAt(index) + ((hash << 5) - hash);
   const color = isSelf ? avatarColors[0] : avatarColors[Math.abs(hash) % avatarColors.length];
-  if (builtinWorkspace.value && !avatar) {
+  if (builtinWorkspace.value) {
     return {
       background: `color-mix(in srgb, ${color} 14%, var(--ws-color-surface))`,
       color: `color-mix(in srgb, ${color} 65%, var(--ws-color-text-primary))`,
@@ -2618,10 +2621,9 @@ function memberAvatarById(clientId: number): string {
 }
 
 function messageAvatar(message: ChatMessage): string {
-  const member = members.find((candidate) =>
-    (typeof message.senderId === "number" && candidate.id === message.senderId) ||
-    (Boolean(message.senderUid) && candidate.uid === message.senderUid),
-  );
+  const member = members.find(candidate => message.senderUid
+    ? candidate.uid === message.senderUid
+    : typeof message.senderId === "number" && candidate.id === message.senderId);
   return member?.avatar ?? "";
 }
 

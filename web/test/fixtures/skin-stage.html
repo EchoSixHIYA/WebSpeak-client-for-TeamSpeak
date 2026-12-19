@@ -126,6 +126,16 @@ try {
   const memberAvatar=memberCard.querySelector('.voice-avatar'),shareCard=selector('.stage-panel-voice .stage-share');
   expect(memberCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"member card did not grow");
   expect(memberAvatar.getBoundingClientRect().width>=(innerWidth<=740?60:64)-1,"member avatar did not grow");
+  // A memberAvatar update may arrive asynchronously after the initial roster.
+  await nextTick();
+  expect(memberAvatar.textContent.trim()==="L","missing avatar must initially show the nickname initial");
+  f.members[0].avatar=iconDataUrl;
+  await until(()=>{const img=memberAvatar.querySelector(".ws-member-avatar-image");return img?.complete&&img.naturalWidth===48&&visible(img);},"loaded member avatar");
+  expect(memberAvatar.textContent.trim()==="","decoded avatar must replace the initial");
+  f.members[0].avatar="data:image/png;base64,broken";
+  await until(()=>!memberAvatar.querySelector("img")&&memberAvatar.textContent.trim()==="L","invalid avatar fallback");
+  f.members[0].avatar=iconDataUrl;
+  await until(()=>{const img=memberAvatar.querySelector(".ws-member-avatar-image");return img?.complete&&img.naturalWidth===48&&visible(img);},"replacement member avatar");
   expect(shareCard&&shareCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"share card must match member-card height");
   if (innerWidth <= 740) {
     const recoveryVisible=()=>{

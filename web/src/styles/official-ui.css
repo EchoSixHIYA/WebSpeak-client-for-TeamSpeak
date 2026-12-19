@@ -1333,15 +1333,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-p
   border-radius: 0;
 }
 
-.stage-panel-preview:fullscreen {
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  background: #000;
-}
-
-.stage-panel-preview:fullscreen video { background: #000; }
-
 .stage-panel-preview-actions {
   position: absolute;
   top: 12px;

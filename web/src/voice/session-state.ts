@@ -56,8 +56,16 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     // channel's members; absence is unknown, not an authoritative empty list.
     const complete = snapshot.every(channel => Array.isArray(channel.members));
     const next = new Map((complete ? [] : members).map(member => [member.id, member]));
+    const knownMembers = new Map(members.map(member => [member.id, member]));
     for (const channel of snapshot) {
-      for (const member of channel.members ?? []) next.set(member.id, member);
+      for (const member of channel.members ?? []) {
+        const known = knownMembers.get(member.id);
+        // Gateways may send an avatar update separately from directory lists.
+        // Do not lose a loaded image when a later list omits it, or carry it to
+        // a different identity that happens to reuse the same client id.
+        const avatar = member.avatar === undefined && member.uid && known?.uid === member.uid ? known.avatar : undefined;
+        next.set(member.id, avatar ? { ...member, avatar } : member);
+      }
     }
     const previous = new Map(channels.map(channel => [channel.id, channel]));
     replaceMembers([...next.values()]);

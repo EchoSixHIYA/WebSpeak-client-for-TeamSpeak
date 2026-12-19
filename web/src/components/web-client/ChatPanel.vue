@@ -167,7 +167,7 @@
             class="message-avatar"
             data-ws-part="voice.chat.message-avatar"
             :style="avatarStyle(message.invokerName, message.isSelf, messageAvatar(message))"
-            >{{ messageAvatar(message) ? "" : avatarInitial(message.invokerName) }}</div
+            ><MemberAvatarContent :avatar="messageAvatar(message)" :initial="avatarInitial(message.invokerName)" /></div
           >
           <div
             class="message-body"
@@ -225,6 +225,7 @@
 <script setup lang="ts">
 import { ref, type CSSProperties } from "vue";
 import Icon from "../Icon.vue";
+import MemberAvatarContent from "./MemberAvatarContent.vue";
 import type { useWebClientChat } from "../../composables/useWebClientChat.js";
 import type { ChatMessage, ServerEvent } from "../../composables/useVoiceWebSocket.js";
 
