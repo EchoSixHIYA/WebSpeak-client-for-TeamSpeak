@@ -15,6 +15,7 @@ interface UseWebClientAudioControlsOptions {
   whisperTargetIds: Set<number>;
   prepareInputDevices: () => Promise<void>;
   setInputVolume: (value: number) => void;
+  setMicrophoneAgc: (enabled: boolean) => void;
   setNoiseSuppressionMode: (mode: NoiseSuppressionMode) => Promise<void>;
   setOutputVolume: (value: number) => void;
   setVoxThreshold: (value: number) => void;
@@ -47,6 +48,7 @@ export function useWebClientAudioControls({
   whisperTargetIds,
   prepareInputDevices,
   setInputVolume,
+  setMicrophoneAgc,
   setNoiseSuppressionMode,
   setOutputVolume,
   setVoxThreshold,
@@ -93,6 +95,10 @@ export function useWebClientAudioControls({
 
   function onInputVolume(event: Event): void {
     setInputVolume(Number((event.target as HTMLInputElement).value) / 100);
+  }
+
+  function onMicrophoneAgc(event: Event): void {
+    setMicrophoneAgc((event.target as HTMLInputElement).checked);
   }
 
   function onNoiseSuppressionChange(event: Event): void {
@@ -254,6 +260,7 @@ export function useWebClientAudioControls({
     whisperPttActive,
     micMeterBars,
     onInputVolume,
+    onMicrophoneAgc,
     onNoiseSuppressionChange,
     toggleNoiseSuppression,
     onOutputVolume,

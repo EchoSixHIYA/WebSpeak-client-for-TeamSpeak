@@ -45,6 +45,8 @@ const en = {
   "addField": "Add",
   "storeChecksum": "Package checksum differs from the catalog. Refresh the store and retry.",
   "storeMismatch": "The package version, scope, or entry points differ from the catalog.",
+
+  "iconInvalid": "Choose a bundled static PNG icon under client/ (up to 64 KiB and 512 x 512 pixels).",
   "maxFileSize": "Maximum file size (MiB, 1–2048; default 256)",
   "fileTransferIceHelp": "Default STUN works without setup. Add your own TURN service if peers cannot connect directly. WebRTC clients receive the TURN credentials.",
   "playbackControl": "Playback controls",
@@ -122,6 +124,8 @@ zh:{
   "addField": "添加",
   "storeChecksum": "安装包的 SHA‑256 与商店记录不符。请刷新商店后重试。",
   "storeMismatch": "安装包的版本、作用域或入口与商店记录不一致。",
+
+  "iconInvalid": "插件图标必须是 client/ 中的静态 PNG 文件，不超过 64 KiB 和 512×512 像素。",
   "maxFileSize": "单文件上限（MiB，1–2048，默认 256）",
   "fileTransferIceHelp": "默认使用 STUN，无需配置。若成员无法直连，可添加自己的 TURN 服务。TURN 凭据会下发给参与传输的浏览器。",
   "playbackControl": "播放控制权限",
@@ -196,6 +200,8 @@ de:{
   "addField": "Hinzufügen",
   "storeChecksum": "Die Paketprüfsumme weicht vom Katalog ab. Aktualisieren Sie den Store.",
   "storeMismatch": "Version, Geltungsbereich oder Einstiegspunkte weichen vom Katalog ab.",
+
+  "iconInvalid": "Das Symbol muss eine statische PNG-Datei unter client/ sein (max. 64 KiB und 512 x 512 Pixel).",
   "maxFileSize": "Maximale Dateigröße (MiB, 1–2048; Standard 256)",
   "fileTransferIceHelp": "Standardmäßig wird STUN verwendet. Bei Verbindungsproblemen kann ein eigener TURN-Dienst helfen. WebRTC-Clients erhalten die TURN-Zugangsdaten.",
   "playbackControl": "Wiedergabesteuerung",
@@ -270,6 +276,8 @@ ru:{
   "addField": "Добавить",
   "storeChecksum": "Контрольная сумма пакета не совпадает с каталогом. Обновите каталог.",
   "storeMismatch": "Версия, область или точки входа пакета не совпадают с каталогом.",
+
+  "iconInvalid": "Значок должен быть статическим PNG-файлом в client/ (до 64 KiB, 512 x 512).",
   "maxFileSize": "Размер файла (МиБ, 1–2048; по умолчанию 256)",
   "fileTransferIceHelp": "По умолчанию используется STUN. Если прямое подключение не работает, добавьте свой TURN. Браузеры участников получают данные TURN.",
   "playbackControl": "Управление воспроизведением",
@@ -344,6 +352,8 @@ ja:{
   "addField": "追加",
   "storeChecksum": "パッケージのチェックサムがカタログと一致しません。ストアを更新してください。",
   "storeMismatch": "パッケージのバージョン、スコープ、またはエントリがカタログと一致しません。",
+
+  "iconInvalid": "client/ 内の静止 PNG アイコンを指定してください（64 KiB、512×512 ピクセル以下）。",
   "maxFileSize": "最大ファイルサイズ (MiB、1～2048、既定値 256)",
   "fileTransferIceHelp": "既定の STUN は設定不要です。直接接続できない場合は TURN を追加してください。TURN 認証情報は参加者のブラウザーに渡ります。",
   "playbackControl": "再生操作の権限",

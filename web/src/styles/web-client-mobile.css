@@ -28,6 +28,9 @@
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
+  /* CSS stage layouts may declare display:flex. Mobile page selection wins,
+     without unmounting the stage, plugin iframe, or chat state. */
+  :deep(.app-shell [data-ws-mobile-inactive="true"]) { display: none !important; }
   .app-shell .workspace {
     flex: 1 1 0;
     height: auto;
@@ -39,8 +42,8 @@
     order: 3;
     z-index: 10;
     flex: 0 0 auto;
-    min-height: 68px;
-    padding: 6px 8px calc(6px + var(--mobile-safe-bottom));
+    min-height: 64px;
+    padding: 4px 8px calc(4px + var(--mobile-safe-bottom));
   }
   .mobile-more-panel {
     flex: 1 1 0;
@@ -50,16 +53,88 @@
     padding-bottom: 18px;
     overscroll-behavior: contain;
   }
+  .app-shell.mobile-view-more .mobile-more-panel {
+    width: 100%;
+    margin: 0;
+    padding: 16px 14px 20px;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface-0);
+    box-shadow: none;
+    overflow-y: auto;
+  }
+  .mobile-more-panel > .section-kicker { display: none; }
   .mobile-more-panel button { flex-shrink: 0; }
-  .mobile-member-controls { display: flex; flex: 0 0 auto; align-items: stretch; gap: 8px; margin-top: 10px; padding: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; }
-  .mobile-member-controls .mobile-voice-toggle { flex: 1 1 0; min-height: 50px; font-size: 13px; }
-  .mobile-member-leave { flex: 0 0 42px; width: 42px; min-height: 42px; align-self: center; padding: 0; color: var(--danger); }
-  .mobile-voice-controls .mobile-voice-toggle { flex: 1 1 0; min-height: 44px; }
-  .mobile-voice-controls .mobile-voice-leave { flex: 0 0 42px; width: 42px; min-height: 44px; padding: 0; color: var(--danger); }
+  .mobile-nav button { min-height: 48px; }
+  .mobile-member-controls, .mobile-voice-controls {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .mobile-member-controls { margin-top: 10px; }
+  .mobile-member-controls .mobile-voice-toggle, .mobile-voice-controls .mobile-voice-toggle {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+  .mobile-member-controls .mobile-member-leave,
+  .mobile-voice-controls .mobile-voice-leave {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    color: var(--danger);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  :deep(.mobile-member-leave .ui-icon), :deep(.mobile-voice-leave .ui-icon) { display: block; margin: 0; }
+  .mobile-voice-controls { margin-top: 10px; }
+  .app-shell .workspace-header {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto;
+    padding: 0 8px;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .app-shell .workspace-header .breadcrumbs { display: none; }
+  .app-shell .workspace-actions { flex: 1 1 100%; min-width: 0; min-height: 44px; justify-content: space-between; gap: 4px; }
+  .app-shell .workspace-header :deep(.stage-header) { order: 2; flex: 1 1 100%; min-width: 0; min-height: 40px; }
+  .app-shell .workspace-header :deep(.stage-tabs) { max-width: 100%; }
+  .app-shell.mobile-view-voice[data-ws-stage-layout="true"] .workspace-scroll { overflow: hidden; scrollbar-gutter: auto; }
+  .app-shell.mobile-view-voice[data-ws-stage-layout="true"] .workspace-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+  }
+  .app-shell.mobile-view-voice .voice-section[data-ws-stage] {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    padding: 0;
+  }
+  .app-shell.mobile-view-voice .voice-section[data-ws-stage] :deep(.stage-panel-voice) { padding: 12px; }
+  .app-shell.mobile-view-voice .voice-section[data-ws-stage] .mobile-voice-controls { margin: 8px 12px; }
   :deep(.app-shell .member-panel.mobile-section-visible) {
     padding-top: calc(18px + env(safe-area-inset-top, 0px));
   }
-  .app-shell.mobile-view-chat .workspace-content { padding-bottom: 0; }
+  .app-shell.mobile-view-chat .workspace-content { padding-bottom: 0; min-height: 0; }
+  .app-shell.mobile-view-chat :deep(.chat-panel) { min-width: 0; }
+  .app-shell.mobile-view-chat :deep(.message-composer input) { font-size: 16px; }
   :deep(.app-shell.mobile-view-chat .chat-heading) { flex-wrap: wrap; gap: 6px; }
   :deep(.app-shell.mobile-view-chat .message-composer) { margin-bottom: 8px; }
   :deep(.chat-status) { flex-shrink: 0; margin: 0 0 8px; }

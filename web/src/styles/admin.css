@@ -18,9 +18,9 @@
 
 :global(html[data-ws-route="admin"] body) {
   margin: 0;
-  font-family: Inter,"Segoe UI","PingFang SC",sans-serif;
-  color: #20302c;
-  background: #f4f8f6;
+  font-family: var(--ws-font-sans, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", ui-sans-serif, sans-serif);
+  color: #172024;
+  background: #f5f7f8;
 }
 
 .admin-root {
@@ -2531,42 +2531,73 @@
 /* One palette is shared by explicit dark mode and system dark mode. */
 
 .admin-root {
-  --admin-page: #f4f8f6;
+  --admin-page: #f5f7f8;
   --admin-surface: #fff;
-  --admin-raised: #f6f9f8;
+  --admin-raised: #f1f4f5;
   --admin-field: #fff;
-  --admin-text: #20302c;
-  --admin-muted: #657873;
-  --admin-border: #dfe8e5;
-  --admin-accent: #087d74;
-  --admin-accent-soft: #e4f3ef;
+  --admin-text: #172024;
+  --admin-muted: #5e6b70;
+  --admin-border: #e3e8ea;
+  --admin-border-strong: #d2dadd;
+  --admin-accent: #0c766e;
+  --admin-accent-hover: #0a625c;
+  --admin-on-accent: #fff;
+  --admin-accent-soft: #e7f4f2;
+  --admin-success: #168a4a;
+  --admin-warning: #b76e00;
+  --admin-danger: #d13b3b;
+  --admin-shadow-card: 0 1px 2px rgba(16,24,40,.05);
+  --admin-shadow-raised: 0 8px 24px -10px rgba(16,24,40,.18),0 2px 6px rgba(16,24,40,.08);
+  --admin-shadow-overlay: 0 24px 56px -16px rgba(16,24,40,.28);
   color: var(--admin-text);
   background: var(--admin-page);
 }
 
-:global(html[data-ws-route="admin"][data-theme="dark"] .admin-root) {
-  --admin-page: #101918;
-  --admin-surface: #172321;
-  --admin-raised: #202f2c;
-  --admin-field: #111d1b;
-  --admin-text: #e8f3f0;
-  --admin-muted: #b6c8c2;
-  --admin-border: #3a514b;
-  --admin-accent: #79ddd1;
-  --admin-accent-soft: #1b3935;
+:global(html[data-ws-route="admin"][data-theme="dark"] .admin-root),
+:global(html[data-ws-route="admin"][data-theme="dark"] .login-page),
+:global(html[data-ws-route="admin"][data-theme="dark"] .auth-panel) {
+  --admin-page: #0e1214;
+  --admin-surface: #151b1e;
+  --admin-raised: #20282c;
+  --admin-field: #1a2226;
+  --admin-text: #edf3f3;
+  --admin-muted: #a7b4b8;
+  --admin-border: #2a3337;
+  --admin-border-strong: #3a454a;
+  --admin-accent: #62d4c7;
+  --admin-accent-hover: #7be0d4;
+  --admin-on-accent: #05231f;
+  --admin-accent-soft: rgba(98,212,199,.14);
+  --admin-success: #75e29a;
+  --admin-warning: #e5b66f;
+  --admin-danger: #ff8b86;
+  --admin-danger-soft: rgba(255,139,134,.12);
+  --admin-warning-soft: rgba(229,182,111,.13);
+  --admin-shadow-card: 0 1px 2px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.025);
+  --admin-shadow-raised: 0 12px 32px -12px rgba(0,0,0,.58),0 2px 8px rgba(0,0,0,.32);
+  --admin-shadow-overlay: 0 28px 72px -18px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.04);
 }
 
 @media (prefers-color-scheme:dark) {
   :global(html[data-ws-route="admin"][data-theme="system"] .admin-root) {
-    --admin-page: #101918;
-    --admin-surface: #172321;
-    --admin-raised: #202f2c;
-    --admin-field: #111d1b;
-    --admin-text: #e8f3f0;
-    --admin-muted: #b6c8c2;
-    --admin-border: #3a514b;
-    --admin-accent: #79ddd1;
-    --admin-accent-soft: #1b3935;
+    --admin-page: #0e1214;
+    --admin-surface: #151b1e;
+    --admin-raised: #20282c;
+    --admin-field: #1a2226;
+    --admin-text: #edf3f3;
+    --admin-muted: #a7b4b8;
+    --admin-border: #2a3337;
+    --admin-border-strong: #3a454a;
+    --admin-accent: #62d4c7;
+    --admin-accent-hover: #7be0d4;
+    --admin-on-accent: #05231f;
+    --admin-accent-soft: rgba(98,212,199,.14);
+    --admin-success: #75e29a;
+    --admin-warning: #e5b66f;
+    --admin-danger: #ff8b86;
+    --admin-shadow-card: 0 1px 2px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.025);
+    --admin-shadow-raised: 0 12px 32px -12px rgba(0,0,0,.58),0 2px 8px rgba(0,0,0,.32);
+    --admin-shadow-overlay: 0 28px 72px -18px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.04);
   }
 }
 
@@ -2715,16 +2746,23 @@
 
 .admin-root :deep(.password-actions button.active),
 .admin-root :deep(.primary-button) {
-  color: #fff;
-  background: #087d74;
+  color: var(--admin-on-accent);
+  background: var(--admin-accent);
+  border-color: transparent;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--admin-accent) 22%, transparent);
+}
+
+.admin-root :deep(.primary-button:hover:not(:disabled)) {
+  background: var(--admin-accent-hover);
+  box-shadow: var(--admin-shadow-raised);
 }
 
 .admin-root :deep(.password-actions button.danger),
 .admin-root :deep(.danger-button),
 .admin-root :deep(.text-danger) {
-  color: #d66d65;
-  background: color-mix(in srgb,#d66d65 12%,var(--admin-surface));
-  border-color: color-mix(in srgb,#d66d65 30%,var(--admin-border));
+  color: var(--admin-danger);
+  background: color-mix(in srgb,var(--admin-danger) 12%,var(--admin-surface));
+  border-color: color-mix(in srgb,var(--admin-danger) 30%,var(--admin-border));
 }
 
 .admin-root :deep(.secondary-button),
@@ -4160,4 +4198,241 @@
 :deep(.sound-meta dd) { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 :deep(.sound-actions) { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; }
 :deep(.sound-file-input) { display: none; }
-:deep(.sounds-page .field-error) { margin: 0; color: #c04444; font-size: 12px; }
+:deep(.sounds-page .field-error) { margin: 0; color: var(--admin-danger); font-size: 12px; }
+
+/* M2: unified enterprise console finish. Layout selectors remain untouched. */
+.admin-root {
+  font-family: var(--ws-font-sans, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", ui-sans-serif, sans-serif);
+  font-variant-numeric: normal;
+}
+
+.admin-root :deep(.admin-main) {
+  background:
+    radial-gradient(980px 420px at 50% -220px, color-mix(in srgb, var(--admin-accent) 7%, transparent), transparent 72%),
+    var(--admin-page);
+}
+
+.admin-sidebar {
+  background: #101817;
+  border-right: 1px solid rgba(255, 255, 255, .06);
+}
+
+.admin-sidebar .admin-brand small { color: #8faaa4; }
+
+.admin-sidebar nav a,
+.sidebar-bottom a,
+.sidebar-bottom button {
+  border-radius: 8px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.admin-sidebar nav a:hover,
+.sidebar-bottom a:hover,
+.sidebar-bottom button:hover {
+  color: #eef7f4;
+  background: rgba(255, 255, 255, .07);
+}
+
+.admin-sidebar nav a.active {
+  color: #f2fffc;
+  background: color-mix(in srgb, var(--admin-accent) 28%, rgba(255,255,255,.06));
+  box-shadow: inset 3px 0 0 var(--admin-accent);
+}
+
+:global(html[data-ws-route="admin"][data-theme="dark"]) .admin-sidebar,
+:global(html[data-ws-route="admin"][data-theme="system"]) .admin-sidebar {
+  background: #0b0f10;
+}
+
+.admin-root .admin-topbar {
+  min-height: 68px;
+  background: color-mix(in srgb, var(--admin-surface) 92%, transparent);
+  border-bottom-color: var(--admin-border);
+  backdrop-filter: none;
+}
+
+.admin-root .admin-topbar h1 {
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+
+.admin-root :deep(.settings-card),
+.admin-root :deep(.readonly-card),
+.admin-root :deep(.overview-card),
+.admin-root :deep(.operation-card),
+.admin-root :deep(.metric-grid article),
+.admin-root :deep(.plugin-card),
+.admin-root :deep(.skin-card),
+.admin-root .setup-card,
+.admin-root .login-card {
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  box-shadow: var(--admin-shadow-card);
+}
+
+.admin-root :deep(.settings-card),
+.admin-root :deep(.overview-card),
+.admin-root :deep(.operation-card) {
+  padding: 24px;
+}
+
+.admin-root :deep(.page-heading h2) {
+  letter-spacing: -0.03em;
+}
+
+.admin-root :deep(.primary-button),
+.admin-root :deep(.secondary-button),
+.admin-root :deep(.danger-button),
+.admin-root :deep(.plugin-button),
+.admin-root .admin-topbar button,
+.admin-root .admin-topbar .language-select,
+.admin-root .home-link {
+  min-height: 36px;
+  border-radius: 8px;
+  font-weight: 650;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+
+.admin-root :deep(.secondary-button),
+.admin-root :deep(.plugin-button),
+.admin-root .admin-topbar button,
+.admin-root .admin-topbar .language-select,
+.admin-root .home-link {
+  border: 1px solid var(--admin-border);
+  background: var(--admin-surface);
+  color: var(--admin-text);
+}
+
+.admin-root .admin-topbar .language-select {
+  background: var(--admin-raised);
+  color: var(--admin-text);
+}
+
+.admin-root :deep(.secondary-button:hover:not(:disabled)),
+.admin-root :deep(.plugin-button:hover:not(:disabled)),
+.admin-root .admin-topbar button:hover,
+.admin-root .home-link:hover {
+  border-color: var(--admin-border-strong);
+  background: var(--admin-raised);
+}
+
+.admin-root :deep(.plugin-button.primary) {
+  color: var(--admin-on-accent);
+  background: var(--admin-accent);
+  border-color: transparent;
+}
+
+.admin-root :deep(.plugin-button.danger) {
+  color: var(--admin-danger);
+  background: color-mix(in srgb, var(--admin-danger) 10%, var(--admin-surface));
+  border-color: color-mix(in srgb, var(--admin-danger) 28%, var(--admin-border));
+}
+
+.admin-root :deep(input:not([type="checkbox"]):not([type="radio"])),
+.admin-root :deep(textarea),
+.admin-root :deep(select) {
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.admin-root :deep(input:not([type="checkbox"]):not([type="radio"]):focus),
+.admin-root :deep(textarea:focus),
+.admin-root :deep(select:focus) {
+  outline: none;
+  border-color: color-mix(in srgb, var(--admin-accent) 58%, var(--admin-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 18%, transparent);
+}
+
+.admin-root :deep(table) {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-root :deep(th) {
+  color: var(--admin-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: var(--admin-raised);
+}
+
+.admin-root :deep(th:first-child) { border-top-left-radius: 10px; }
+.admin-root :deep(th:last-child) { border-top-right-radius: 10px; }
+
+.admin-root :deep(td),
+.admin-root :deep(th) {
+  border-bottom-color: var(--admin-border);
+}
+
+.admin-root :deep(tr:hover td) {
+  background: color-mix(in srgb, var(--admin-accent) 5%, var(--admin-surface));
+}
+
+.admin-root :deep(.event-list li),
+.admin-root :deep(.connection-row),
+.admin-root :deep(.log-row),
+.admin-root :deep(.invite-row),
+.admin-root :deep(.diagnostic-list div) {
+  border: 1px solid var(--admin-border-subtle, var(--admin-border));
+  border-radius: 10px;
+}
+
+.admin-root :deep(.plugin-status),
+.admin-root :deep(.skin-status),
+.admin-root :deep(.connection-status),
+.admin-root :deep(.sound-state) {
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-root :deep(.plugin-status.active),
+.admin-root :deep(.connection-status.connected),
+.admin-root :deep(.connection-status.online) {
+  color: var(--admin-success);
+}
+
+.admin-root :deep(.metric-grid strong),
+.admin-root :deep(.connection-detail strong),
+.admin-root :deep(.log-row time) {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-root :deep(.primary-button:focus-visible),
+.admin-root :deep(.secondary-button:focus-visible),
+.admin-root :deep(.plugin-button:focus-visible),
+.admin-root .admin-sidebar a:focus-visible,
+.admin-root .admin-topbar button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--admin-accent) 72%, transparent);
+  outline-offset: 2px;
+}
+
+.admin-root :deep(.primary-button:disabled) {
+  color: var(--admin-muted);
+  background: var(--admin-raised);
+  border-color: var(--admin-border);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.admin-root :deep(.alert.error),
+.admin-root :deep(.test-result.error) {
+  color: var(--admin-danger);
+  background: color-mix(in srgb, var(--admin-danger) 12%, var(--admin-surface));
+  border-color: color-mix(in srgb, var(--admin-danger) 28%, var(--admin-border));
+}
+
+:global(html[data-ws-route="admin"][data-theme="dark"]) .login-card,
+:global(html[data-ws-route="admin"][data-theme="dark"]) .setup-card {
+  background: var(--admin-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-root *,
+  .admin-root *::before,
+  .admin-root *::after {
+    animation-duration: .001ms !important;
+    transition-duration: .001ms !important;
+  }
+}

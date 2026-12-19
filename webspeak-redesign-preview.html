@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WebSpeak 重设计高保真预览</title>
+  <style>
+    :root {
+      --font: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      --r-xs: 8px;
+      --r-sm: 10px;
+      --r-md: 14px;
+      --r-lg: 18px;
+      --r-xl: 24px;
+      --r-pill: 999px;
+      --ease: cubic-bezier(.2, 0, 0, 1);
+      --topbar-h: 64px;
+    }
+
+    html[data-theme="light"] {
+      color-scheme: light;
+      --canvas: #f4f7f7;
+      --canvas-deep: #edf2f2;
+      --surface: #ffffff;
+      --surface-2: #f3f6f7;
+      --surface-3: #e9eef0;
+      --text: #152024;
+      --text-2: #536168;
+      --text-3: #879399;
+      --border: #e1e8ea;
+      --border-strong: #ccd7da;
+      --accent: #0b756d;
+      --accent-hover: #09665f;
+      --accent-pressed: #085852;
+      --on-accent: #ffffff;
+      --accent-soft: #e5f4f1;
+      --accent-line: #bfe3dd;
+      --success: #13824a;
+      --success-soft: #e8f6ee;
+      --warning: #9a6408;
+      --warning-soft: #fbf0da;
+      --danger: #c93b36;
+      --danger-soft: #fdeceb;
+      --info: #2563eb;
+      --info-soft: #eaf1fe;
+      --sidebar: #101918;
+      --sidebar-2: #172220;
+      --sidebar-text: #a9b8b4;
+      --sidebar-active: #20302d;
+      --shadow-card: 0 1px 2px rgba(16, 24, 40, .05);
+      --shadow-raised: 0 20px 48px -24px rgba(16, 24, 40, .24), 0 6px 16px -10px rgba(16, 24, 40, .10);
+      --shadow-dock: 0 14px 34px -14px rgba(16, 24, 40, .28), 0 2px 8px rgba(16, 24, 40, .08);
+      --grid-line: rgba(21, 32, 36, .055);
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #0d1214;
+      --canvas-deep: #090d0f;
+      --surface: #141b1e;
+      --surface-2: #1b2327;
+      --surface-3: #252f34;
+      --text: #edf4f3;
+      --text-2: #a6b5b9;
+      --text-3: #748288;
+      --border: #283338;
+      --border-strong: #3a464c;
+      --accent: #62d4c7;
+      --accent-hover: #7be0d5;
+      --accent-pressed: #4fc3b7;
+      --on-accent: #05231f;
+      --accent-soft: rgba(98, 212, 199, .13);
+      --accent-line: rgba(98, 212, 199, .24);
+      --success: #75e29a;
+      --success-soft: rgba(117, 226, 154, .12);
+      --warning: #e5b66f;
+      --warning-soft: rgba(229, 182, 111, .13);
+      --danger: #ff8b86;
+      --danger-soft: rgba(255, 139, 134, .12);
+      --info: #93b4ff;
+      --info-soft: rgba(147, 180, 255, .12);
+      --sidebar: #090d0f;
+      --sidebar-2: #11181b;
+      --sidebar-text: #91a0a5;
+      --sidebar-active: #1d2a2e;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255,255,255,.025);
+      --shadow-raised: 0 24px 64px -24px rgba(0, 0, 0, .72), inset 0 1px 0 rgba(255,255,255,.035);
+      --shadow-dock: 0 18px 44px -18px rgba(0, 0, 0, .72), inset 0 1px 0 rgba(255,255,255,.04);
+      --grid-line: rgba(237, 244, 243, .055);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1100px 520px at 78% -180px, color-mix(in srgb, var(--accent) 10%, transparent), transparent 68%),
+        var(--canvas);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    svg { display: block; }
+    .icon { width: 18px; height: 18px; flex: 0 0 auto; }
+    .icon.sm { width: 15px; height: 15px; }
+    .icon.lg { width: 22px; height: 22px; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* ===== 原型切换条 ===== */
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: var(--topbar-h);
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr) 210px;
+      align-items: center;
+      gap: 18px;
+      padding: 0 22px;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--canvas) 94%, var(--surface));
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 11px;
+      display: grid; place-items: center;
+      background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #2aa7c8));
+      color: var(--on-accent);
+      box-shadow: 0 8px 18px -10px var(--accent);
+    }
+    .brand-copy { display: grid; gap: 1px; min-width: 0; }
+    .brand-copy strong { font-size: 14px; letter-spacing: -.01em; }
+    .brand-copy span { color: var(--text-3); font-size: 11px; white-space: nowrap; }
+    .proto-tabs {
+      justify-self: center;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-pill);
+      background: var(--surface-2);
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .proto-tabs::-webkit-scrollbar { display: none; }
+    .proto-tab {
+      border: 0;
+      border-radius: var(--r-pill);
+      padding: 8px 13px;
+      color: var(--text-2);
+      background: transparent;
+      font-size: 12.5px;
+      font-weight: 620;
+      white-space: nowrap;
+      transition: background .16s var(--ease), color .16s var(--ease), box-shadow .16s var(--ease);
+    }
+    .proto-tab:hover { color: var(--text); }
+    .proto-tab.active {
+      color: var(--text);
+      background: var(--surface);
+      box-shadow: 0 1px 3px rgba(16,24,40,.10), inset 0 0 0 1px var(--border);
+    }
+    .proto-actions { justify-self: end; display: flex; align-items: center; gap: 9px; }
+    .proto-note {
+      color: var(--text-3);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .theme-btn {
+      width: 36px; height: 36px;
+      display: grid; place-items: center;
+      border: 1px solid var(--border);
+      border-radius: var(--r-pill);
+      background: var(--surface);
+      color: var(--text-2);
+      transition: transform .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease);
+    }
+    .theme-btn:hover { transform: translateY(-1px); border-color: var(--border-strong); color: var(--text); }
+
+    .stage { max-width: 1480px; margin: 0 auto; padding: 26px 28px 42px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-card);
+    }
+    .panel-pad { padding: 22px; }
+    .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+    .section-title { display: grid; gap: 5px; }
+    .section-title h2, .page-title { margin: 0; font-size: 22px; line-height: 1.2; letter-spacing: -.025em; font-weight: 720; }
+    .section-title p, .page-subtitle { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.55; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 24px; padding: 3px 9px;
+      border-radius: var(--r-pill);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 11px; font-weight: 650;
+      white-space: nowrap;
+    }
+    .pill.success { background: var(--success-soft); color: var(--success); }
+    .pill.warning { background: var(--warning-soft); color: var(--warning); }
+    .pill.danger { background: var(--danger-soft); color: var(--danger); }
+    .pill.info { background: var(--info-soft); color: var(--info); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+    .dot.live { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 15%, transparent); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 38px; padding: 0 15px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px; font-weight: 650;
+      transition: transform .15s var(--ease), background .15s var(--ease), border-color .15s var(--ease), box-shadow .15s var(--ease);
+    }
+    .btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      border-color: transparent;
+      background: var(--accent);
+      color: var(--on-accent);
+      box-shadow: 0 10px 22px -12px var(--accent);
+    }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); background: var(--danger-soft); }
+    .btn.ghost { border-color: transparent; background: transparent; color: var(--text-2); }
+    .btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+    .btn.sm { min-height: 30px; padding: 0 11px; font-size: 12px; border-radius: 9px; }
+    .btn.block { width: 100%; }
+
+    .field { display: grid; gap: 7px; }
+    .field label { color: var(--text-2); font-size: 12px; font-weight: 650; }
+    .input, .select {
+      width: 100%; min-height: 42px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 0 13px;
+      outline: none;
+      transition: border-color .15s var(--ease), box-shadow .15s var(--ease), background .15s var(--ease);
+    }
+    .input::placeholder { color: var(--text-3); }
+    .input:focus, .select:focus {
+      background: var(--surface);
+      border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+
+    .avatar {
+      display: grid; place-items: center;
+      border-radius: 50%;
+      background: var(--surface-3);
+      color: var(--text-2);
+      font-weight: 750;
+      flex: 0 0 auto;
+      overflow: hidden;
+    }
+    .avatar.accent { background: var(--accent-soft); color: var(--accent); }
+    .avatar.green { background: var(--success-soft); color: var(--success); }
+    .avatar.amber { background: var(--warning-soft); color: var(--warning); }
+    .avatar.blue { background: var(--info-soft); color: var(--info); }
+
+    /* ===== 连接首页 ===== */
+    .auth-shell {
+      min-height: 748px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(420px, .96fr);
+      overflow: hidden;
+      border-radius: 28px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-raised);
+    }
+    .auth-hero {
+      position: relative;
+      padding: 54px 58px;
+      background:
+        linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 58%),
+        var(--surface);
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .auth-hero::before {
+      content: "";
+      position: absolute;
+      width: 430px; height: 430px;
+      right: -190px; top: -170px;
+      border-radius: 50%;
+      border: 1px solid var(--accent-line);
+      box-shadow: 0 0 0 54px color-mix(in srgb, var(--accent) 5%, transparent), 0 0 0 108px color-mix(in srgb, var(--accent) 3%, transparent);
+      pointer-events: none;
+    }
+    .hero-badge { margin-bottom: 34px; }
+    .hero-title {
+      margin: 0;
+      max-width: 620px;
+      font-size: clamp(40px, 4.2vw, 62px);
+      line-height: 1.04;
+      letter-spacing: -.055em;
+      font-weight: 780;
+    }
+    .hero-title .accent { color: var(--accent); }
+    .hero-desc {
+      margin: 22px 0 0;
+      max-width: 520px;
+      color: var(--text-2);
+      font-size: 16px;
+      line-height: 1.75;
+    }
+    .hero-features { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+    .feature-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-pill);
+      background: color-mix(in srgb, var(--surface) 82%, transparent);
+      color: var(--text-2);
+      font-size: 12.5px; font-weight: 620;
+    }
+    .feature-chip .icon { color: var(--accent); }
+    .hero-server {
+      position: absolute;
+      left: 58px; right: 58px; bottom: 48px;
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      background: color-mix(in srgb, var(--surface) 88%, var(--surface-2));
+      box-shadow: var(--shadow-card);
+    }
+    .server-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .server-meta { display: grid; gap: 3px; min-width: 0; }
+    .server-meta strong { font-size: 13px; }
+    .server-meta span { color: var(--text-3); font-size: 11.5px; }
+    .wave { display: flex; align-items: center; gap: 3px; height: 26px; }
+    .wave i { width: 3px; border-radius: 99px; background: var(--accent); opacity: .72; animation: wave 1.1s ease-in-out infinite; }
+    .wave i:nth-child(1) { height: 9px; animation-delay: -.2s; }
+    .wave i:nth-child(2) { height: 18px; animation-delay: -.5s; }
+    .wave i:nth-child(3) { height: 24px; animation-delay: -.8s; }
+    .wave i:nth-child(4) { height: 14px; animation-delay: -.35s; }
+    .wave i:nth-child(5) { height: 8px; animation-delay: -.65s; }
+    @keyframes wave { 0%,100% { transform: scaleY(.55); } 50% { transform: scaleY(1); } }
+
+    .auth-form-wrap { display: grid; place-items: center; padding: 48px; }
+    .auth-card { width: min(420px, 100%); }
+    .auth-card h2 { margin: 0 0 8px; font-size: 30px; letter-spacing: -.035em; }
+    .auth-card > p { margin: 0 0 26px; color: var(--text-2); font-size: 13.5px; line-height: 1.6; }
+    .form-grid { display: grid; gap: 16px; }
+    .inline-status {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 12px 13px;
+      border-radius: var(--r-sm);
+      background: var(--success-soft);
+      color: var(--success);
+      border: 1px solid color-mix(in srgb, var(--success) 22%, var(--border));
+      font-size: 12px; line-height: 1.55;
+    }
+    .inline-status .icon { margin-top: 1px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 132px; gap: 12px; }
+    .secure-note { display: flex; justify-content: center; gap: 7px; margin-top: 16px; color: var(--text-3); font-size: 11.5px; }
+    .auth-secondary { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+    .auth-secondary span { color: var(--text-3); font-size: 12px; }
+
+    /* ===== 工作台框架 ===== */
+    .app-frame {
+      height: calc(100vh - var(--topbar-h) - 52px);
+      min-height: 760px;
+      display: grid;
+      grid-template-rows: 62px minmax(0, 1fr);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      background: var(--surface);
+      box-shadow: var(--shadow-raised);
+    }
+    .app-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .breadcrumb { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .server-avatar { width: 36px; height: 36px; border-radius: 12px; font-size: 13px; }
+    .crumb-copy { display: grid; gap: 2px; min-width: 0; }
+    .crumb-copy strong { font-size: 13.5px; }
+    .crumb-copy span { color: var(--text-3); font-size: 11.5px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      width: 34px; height: 34px;
+      display: grid; place-items: center;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-2);
+    }
+    .icon-btn:hover { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+    .top-user { display: flex; align-items: center; gap: 9px; padding-left: 8px; border-left: 1px solid var(--border); }
+    .top-user .avatar { width: 32px; height: 32px; font-size: 12px; }
+
+    .app-body { min-height: 0; display: grid; grid-template-columns: 252px minmax(0, 1fr) 286px; }
+    .channel-rail {
+      min-height: 0;
+      display: flex; flex-direction: column;
+      border-right: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .rail-search { padding: 14px 14px 10px; }
+    .search-box { position: relative; }
+    .search-box .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-3); width: 15px; height: 15px; }
+    .search-box input { min-height: 34px; padding-left: 34px; font-size: 12px; background: var(--surface); }
+    .rail-scroll { flex: 1; overflow: auto; padding: 4px 10px 12px; }
+    .rail-group { margin-top: 14px; }
+    .rail-group-title { padding: 0 9px 7px; color: var(--text-3); font-size: 10.5px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .channel-item, .member-item {
+      width: 100%;
+      display: flex; align-items: center; gap: 9px;
+      padding: 8px 9px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-2);
+      text-align: left;
+      font-size: 12.5px;
+    }
+    .channel-item:hover, .member-item:hover { background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--text); }
+    .channel-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .channel-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .count { color: var(--text-3); font-size: 11px; }
+    .channel-item.active .count { color: currentColor; opacity: .72; }
+    .rail-user {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .rail-user .avatar { width: 34px; height: 34px; font-size: 12px; }
+    .rail-user-copy { flex: 1; display: grid; gap: 2px; min-width: 0; }
+    .rail-user-copy strong { font-size: 12.5px; }
+    .rail-user-copy span { color: var(--success); font-size: 10.5px; font-weight: 650; }
+
+    .stage-center {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      background:
+        radial-gradient(760px 360px at 50% -160px, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+        var(--canvas);
+    }
+    .stage-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 18px 22px 12px;
+    }
+    .stage-head h3 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.02em; }
+    .stage-head p { margin: 0; color: var(--text-3); font-size: 12px; }
+    .participants {
+      min-height: 0;
+      overflow: auto;
+      padding: 10px 22px 112px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      align-content: start;
+    }
+    .participant {
+      position: relative;
+      min-height: 178px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      background: linear-gradient(160deg, var(--surface), var(--surface-2));
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+    .participant.speaking {
+      border-color: color-mix(in srgb, var(--success) 52%, var(--border));
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 12%, transparent), var(--shadow-card);
+    }
+    .participant .avatar { width: 64px; height: 64px; font-size: 22px; }
+    .participant-name { margin-top: 12px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; }
+    .participant-meta { margin-top: 4px; color: var(--text-3); font-size: 11px; }
+    .participant-badges { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; }
+    .mini-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 7px; border-radius: 999px;
+      background: color-mix(in srgb, var(--surface) 82%, var(--surface-2));
+      border: 1px solid var(--border);
+      color: var(--text-2); font-size: 10px; font-weight: 650;
+    }
+    .voice-bars { position: absolute; right: 13px; bottom: 13px; display: flex; align-items: end; gap: 2px; height: 18px; }
+    .voice-bars i { width: 3px; border-radius: 99px; background: var(--success); }
+    .voice-bars i:nth-child(1){height:7px}.voice-bars i:nth-child(2){height:14px}.voice-bars i:nth-child(3){height:10px}.voice-bars i:nth-child(4){height:17px}
+
+    .dock {
+      position: absolute;
+      left: 50%; bottom: 20px;
+      transform: translateX(-50%);
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-pill);
+      background: color-mix(in srgb, var(--surface) 92%, var(--surface-2));
+      box-shadow: var(--shadow-dock);
+      backdrop-filter: none;
+    }
+    .dock-btn {
+      width: 42px; height: 42px;
+      display: grid; place-items: center;
+      border: 1px solid transparent;
+      border-radius: 50%;
+      background: var(--surface-2);
+      color: var(--text-2);
+    }
+    .dock-btn:hover { color: var(--text); border-color: var(--border); }
+    .dock-btn.active { background: var(--accent-soft); color: var(--accent); }
+    .dock-btn.danger { background: var(--danger); color: #fff; }
+    .dock-divider { width: 1px; height: 26px; background: var(--border); margin: 0 3px; }
+    .dock-label {
+      display: grid; gap: 2px;
+      padding: 0 10px 0 6px; min-width: 116px;
+    }
+    .dock-label strong { font-size: 12px; }
+    .dock-label span { color: var(--success); font-size: 10.5px; font-weight: 650; }
+
+    .member-rail {
+      min-height: 0;
+      border-left: 1px solid var(--border);
+      background: var(--surface);
+      display: grid;
+      grid-template-rows: 52px minmax(0,1fr);
+    }
+    .rail-tabs { display: flex; gap: 4px; padding: 12px 12px 0; border-bottom: 1px solid var(--border); }
+    .rail-tab {
+      flex: 1; border: 0; background: transparent; color: var(--text-3);
+      padding: 8px 6px 11px; font-size: 12px; font-weight: 700;
+      border-bottom: 2px solid transparent;
+    }
+    .rail-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+    .member-scroll { overflow: auto; padding: 12px; }
+    .member-group-title { margin: 8px 6px 7px; color: var(--text-3); font-size: 10.5px; font-weight: 750; letter-spacing: .06em; }
+    .member-item .avatar { width: 30px; height: 30px; font-size: 11px; }
+    .member-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .member-copy strong { font-size: 12.5px; font-weight: 650; }
+    .member-copy span { color: var(--text-3); font-size: 10.5px; }
+    .signal { display: flex; align-items: end; gap: 2px; height: 13px; }
+    .signal i { width: 3px; background: var(--success); border-radius: 2px; }
+    .signal i:nth-child(1){height:5px}.signal i:nth-child(2){height:8px}.signal i:nth-child(3){height:11px}.signal i.off { background: var(--border-strong); }
+
+    /* ===== 管理后台 ===== */
+    .admin-frame {
+      min-height: 780px;
+      display: grid;
+      grid-template-columns: 246px minmax(0,1fr);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      box-shadow: var(--shadow-raised);
+      background: var(--canvas);
+    }
+    .admin-side {
+      background: var(--sidebar);
+      color: var(--sidebar-text);
+      padding: 20px 14px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .admin-brand { display: flex; align-items: center; gap: 11px; padding: 2px 8px; }
+    .admin-brand .brand-mark { width: 34px; height: 34px; }
+    .admin-brand strong { color: #f2f7f6; font-size: 14px; }
+    .admin-brand span { display: block; color: #71807c; font-size: 10.5px; margin-top: 2px; }
+    .admin-nav { display: grid; gap: 4px; }
+    .admin-nav-title { padding: 12px 10px 6px; color: #65736f; font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+    .nav-item {
+      display: flex; align-items: center; gap: 11px;
+      width: 100%; padding: 10px 11px;
+      border: 0; border-radius: 11px;
+      background: transparent; color: var(--sidebar-text);
+      font-size: 12.5px; font-weight: 620; text-align: left;
+    }
+    .nav-item:hover { background: rgba(255,255,255,.055); color: #eef5f3; }
+    .nav-item.active { background: var(--sidebar-active); color: #eefaf7; box-shadow: inset 0 0 0 1px rgba(255,255,255,.055); }
+    .nav-item .icon { opacity: .82; }
+    .nav-badge { margin-left: auto; min-width: 20px; height: 19px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: rgba(255,255,255,.09); font-size: 10px; }
+    .admin-side-bottom { margin-top: auto; padding: 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: rgba(255,255,255,.04); }
+    .admin-side-bottom strong { color: #eef5f3; font-size: 12px; }
+    .admin-side-bottom p { margin: 5px 0 11px; color: #81908c; font-size: 11px; line-height: 1.5; }
+
+    .admin-main { min-width: 0; display: grid; grid-template-rows: 64px minmax(0,1fr); }
+    .admin-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 0 26px;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 82%, var(--canvas));
+    }
+    .admin-search { width: min(360px, 42vw); }
+    .admin-content { padding: 26px; overflow: auto; }
+    .admin-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+    .admin-head h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.035em; }
+    .admin-head p { margin: 0; color: var(--text-2); font-size: 13px; }
+    .admin-actions { display: flex; gap: 9px; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi { padding: 18px; }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .kpi-label { color: var(--text-2); font-size: 12px; font-weight: 650; }
+    .kpi-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--accent-soft); color: var(--accent); }
+    .kpi-value { font-size: 28px; line-height: 1; letter-spacing: -.04em; font-weight: 760; }
+    .kpi-foot { margin-top: 9px; color: var(--text-3); font-size: 11.5px; }
+    .kpi-foot .up { color: var(--success); font-weight: 700; }
+
+    .admin-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, .9fr); gap: 16px; margin-bottom: 16px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .card-head h3 { margin: 0; font-size: 15px; letter-spacing: -.015em; }
+    .card-head span { color: var(--text-3); font-size: 11.5px; }
+    .chart { width: 100%; height: 230px; }
+    .health-list { display: grid; gap: 10px; }
+    .health-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); }
+    .health-copy { flex: 1; display: grid; gap: 3px; }
+    .health-copy strong { font-size: 12.5px; }
+    .health-copy span { color: var(--text-3); font-size: 11px; }
+    .meter { width: 86px; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+    .meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+    .meter.warn i { background: var(--warning); }
+
+    .table-wrap { overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; color: var(--text-3); font-size: 11px; font-weight: 750; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: 13px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    .user-cell { display: flex; align-items: center; gap: 10px; }
+    .user-cell .avatar { width: 30px; height: 30px; font-size: 11px; }
+    .user-cell strong { display: block; font-size: 12.5px; }
+    .user-cell span { color: var(--text-3); font-size: 10.5px; }
+
+    /* ===== 诊断 ===== */
+    .diag-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+    .diag-actions { display: flex; gap: 9px; }
+    .diag-tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); margin-bottom: 16px; }
+    .diag-tab { border: 0; border-radius: 999px; padding: 8px 15px; background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 700; }
+    .diag-tab.active { background: var(--accent); color: var(--on-accent); }
+    .diag-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-bottom: 16px; }
+    .metric { padding: 17px; }
+    .metric label { display: block; color: var(--text-2); font-size: 12px; font-weight: 650; margin-bottom: 12px; }
+    .metric-value { font-size: 27px; font-weight: 760; letter-spacing: -.04em; }
+    .metric-value small { font-size: 12px; color: var(--text-3); letter-spacing: 0; margin-left: 4px; }
+    .metric-note { margin-top: 8px; font-size: 11.5px; color: var(--text-3); }
+    .diag-main-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, .75fr); gap: 16px; }
+    .event-list { max-height: 430px; overflow: auto; display: grid; gap: 8px; }
+    .event-row {
+      display: grid;
+      grid-template-columns: 74px minmax(0,1fr);
+      gap: 12px;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 12px;
+      background: var(--surface-2);
+    }
+    .event-row.warn { border-left-color: var(--warning); }
+    .event-row.danger { border-left-color: var(--danger); }
+    .event-row time { color: var(--text-3); font-size: 11px; padding-top: 1px; }
+    .event-copy { min-width: 0; }
+    .event-copy strong { display: block; font-size: 12px; margin-bottom: 3px; }
+    .event-copy span { color: var(--text-2); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+    .stack-bars { display: grid; gap: 13px; margin-top: 8px; }
+    .bar-row { display: grid; grid-template-columns: 92px 1fr 54px; align-items: center; gap: 11px; color: var(--text-2); font-size: 11.5px; }
+    .bar-track { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: inherit; background: var(--accent); }
+    .bar-fill.warn { background: var(--warning); }
+    .bar-value { text-align: right; color: var(--text); font-weight: 700; }
+
+    /* ===== 扩展权限 ===== */
+    .ext-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(360px,.82fr); gap: 16px; align-items: start; }
+    .ext-cards { display: grid; gap: 14px; }
+    .ext-card { padding: 20px; }
+    .ext-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+    .ext-logo { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+    .ext-title { flex: 1; display: grid; gap: 4px; }
+    .ext-title strong { font-size: 15px; }
+    .ext-title span { color: var(--text-3); font-size: 12px; }
+    .perm-list { display: grid; gap: 9px; }
+    .perm-item { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; gap: 11px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); }
+    .perm-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: var(--surface); color: var(--accent); border: 1px solid var(--border); }
+    .perm-copy strong { display: block; font-size: 12.5px; margin-bottom: 3px; }
+    .perm-copy span { display: block; color: var(--text-3); font-size: 11.5px; line-height: 1.45; }
+    .switch { position: relative; width: 42px; height: 24px; flex: 0 0 auto; }
+    .switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .switch i { position: absolute; inset: 0; border-radius: 999px; background: var(--border-strong); transition: .18s var(--ease); }
+    .switch i::after { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.22); transition: .18s var(--ease); }
+    .switch input:checked + i { background: var(--accent); }
+    .switch input:checked + i::after { transform: translateX(18px); }
+    .consent {
+      position: sticky; top: calc(var(--topbar-h) + 18px);
+      padding: 22px;
+      border-radius: var(--r-xl);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-raised);
+    }
+    .consent h3 { margin: 0 0 7px; font-size: 18px; letter-spacing: -.02em; }
+    .consent > p { margin: 0 0 18px; color: var(--text-2); font-size: 12.5px; line-height: 1.6; }
+    .scope-group { margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+    .scope-group h4 { margin: 0 0 10px; font-size: 12.5px; display: flex; align-items: center; justify-content: space-between; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 11px; font-weight: 650; }
+    .chip.allow { color: var(--success); border-color: color-mix(in srgb, var(--success) 28%, var(--border)); background: var(--success-soft); }
+    .chip.ask { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 28%, var(--border)); background: var(--warning-soft); }
+    .consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 18px; }
+    .compat-note { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--info-soft); color: var(--info); font-size: 11.5px; line-height: 1.55; }
+
+    @media (max-width: 1180px) {
+      .proto-bar { grid-template-columns: 210px minmax(0,1fr); }
+      .proto-actions .proto-note { display: none; }
+      .proto-actions { grid-column: 2; justify-self: end; }
+      .proto-tabs { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; margin-bottom: 8px; }
+      .proto-bar { height: auto; padding-bottom: 10px; }
+      .stage { padding-top: 18px; }
+      .app-frame { height: auto; min-height: 760px; }
+      .app-body { grid-template-columns: 230px minmax(0,1fr); }
+      .member-rail { display: none; }
+      .kpi-grid, .diag-grid { grid-template-columns: repeat(2,1fr); }
+      .admin-grid, .diag-main-grid, .ext-grid { grid-template-columns: 1fr; }
+      .consent { position: static; }
+    }
+    @media (max-width: 860px) {
+      .auth-shell { grid-template-columns: 1fr; }
+      .auth-hero { min-height: 420px; padding: 38px 30px; }
+      .hero-server { left: 30px; right: 30px; bottom: 28px; }
+      .auth-form-wrap { padding: 32px 24px; }
+      .admin-frame { grid-template-columns: 1fr; }
+      .admin-side { display: none; }
+      .app-body { grid-template-columns: 1fr; }
+      .channel-rail { display: none; }
+      .admin-content, .admin-top { padding-left: 16px; padding-right: 16px; }
+      .admin-head, .diag-head { flex-direction: column; align-items: stretch; }
+      .form-row-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg class="icon lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12h2l2-6 4 12 2-6h6"/></svg>
+      </div>
+      <div class="brand-copy">
+        <strong>WebSpeak Redesign</strong>
+        <span>高保真静态原型 · 示例数据</span>
+      </div>
+    </div>
+
+    <nav class="proto-tabs" aria-label="原型页面">
+      <button class="proto-tab active" data-view="connect"><span>连接首页</span></button>
+      <button class="proto-tab" data-view="workspace"><span>语音工作台</span></button>
+      <button class="proto-tab" data-view="admin"><span>管理后台</span></button>
+      <button class="proto-tab" data-view="diagnostics"><span>诊断控制台</span></button>
+      <button class="proto-tab" data-view="extensions"><span>扩展权限</span></button>
+    </nav>
+
+    <div class="proto-actions">
+      <span class="proto-note">亮 / 暗主题实时预览</span>
+      <button class="theme-btn" id="themeToggle" aria-label="切换主题">
+        <svg class="icon" id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- ===== 视图：连接首页 ===== -->
+    <section class="view active" id="view-connect">
+      <div class="auth-shell">
+        <div class="auth-hero">
+          <span class="pill hero-badge"><span class="dot live"></span><span>浏览器语音工作台</span></span>
+          <h1 class="hero-title"><span>打开浏览器，</span><br><span class="accent">进入清晰对话。</span></h1>
+          <p class="hero-desc"><span>无需安装 TeamSpeak 客户端。低延迟语音、可控降噪、频道协作与可审计扩展能力，集中在一个克制而专业的工作台中。</span></p>
+          <div class="hero-features">
+            <span class="feature-chip"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg><span>稳定语音链路</span></span>
+            <span class="feature-chip"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-8 6 16 3-8h3"/></svg><span>实时诊断</span></span>
+            <span class="feature-chip"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h6v6H9z"/></svg><span>插件权限分层</span></span>
+          </div>
+
+          <div class="hero-server">
+            <div class="server-line">
+              <div class="avatar accent">WS</div>
+              <div class="server-meta">
+                <strong><span>Production Voice</span></strong>
+                <span class="mono"><span>ts.webspeak.app · 28 ms</span></span>
+              </div>
+            </div>
+            <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+
+        <div class="auth-form-wrap">
+          <div class="auth-card">
+            <h2><span>欢迎回来</span></h2>
+            <p><span>输入昵称并选择频道，即可加入本次语音会话。连接信息只保存在当前浏览器会话中。</span></p>
+
+            <div class="form-grid">
+              <div class="inline-status">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>
+                <span><strong>目标已配置：</strong>ts.webspeak.app，默认频道“综合大厅”。证书与实例授权检查通过。</span>
+              </div>
+
+              <div class="field">
+                <label for="nickname"><span>昵称</span></label>
+                <input class="input" id="nickname" value="Fan Wei" placeholder="输入你的昵称" />
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="server"><span>服务器</span></label>
+                  <input class="input mono" id="server" value="ts.webspeak.app" />
+                </div>
+                <div class="field">
+                  <label for="port"><span>端口</span></label>
+                  <input class="input mono" id="port" value="9987" />
+                </div>
+              </div>
+
+              <button class="btn primary block" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                <span>连接语音服务器</span>
+              </button>
+
+              <div class="secure-note">
+                <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <span>本次连接使用加密传输，不保存服务器密码</span>
+              </div>
+            </div>
+
+            <div class="auth-secondary">
+              <span><span>需要管理实例或审核插件？</span></span>
+              <button class="btn sm" type="button" data-jump="admin"><span>打开管理控制台</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：语音工作台 ===== -->
+    <section class="view" id="view-workspace">
+      <div class="app-frame">
+        <div class="app-topbar">
+          <div class="breadcrumb">
+            <div class="avatar accent server-avatar">WS</div>
+            <div class="crumb-copy">
+              <strong><span>WebSpeak Community</span></strong>
+              <span><span>综合大厅 / Lobby · 128 人在线</span></span>
+            </div>
+            <span class="pill success"><span class="dot live"></span><span>已连接</span></span>
+          </div>
+          <div class="top-actions">
+            <button class="icon-btn" title="搜索"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+            <button class="icon-btn" title="通知"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+            <div class="top-user">
+              <div class="avatar accent">FW</div>
+              <span class="pill"><span class="dot"></span><span>语音质量良好</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="app-body">
+          <aside class="channel-rail">
+            <div class="rail-search">
+              <div class="search-box">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input class="input" placeholder="搜索频道或成员" />
+              </div>
+            </div>
+            <div class="rail-scroll">
+              <div class="rail-group">
+                <div class="rail-group-title"><span>语音频道</span></div>
+                <button class="channel-item active"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg><span class="channel-name">综合大厅</span><span class="count">18</span></button>
+                <button class="channel-item"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg><span class="channel-name">游戏开黑</span><span class="count">6</span></button>
+                <button class="channel-item"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="channel-name">音乐房</span><span class="count">3</span></button>
+                <button class="channel-item"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a7 7 0 0 0-7 7c0 5 7 11 7 11s7-6 7-11a7 7 0 0 0-7-7Z"/><circle cx="12" cy="10" r="2.5"/></svg><span class="channel-name">安静工作间</span><span class="count">9</span></button>
+              </div>
+              <div class="rail-group">
+                <div class="rail-group-title"><span>临时频道</span></div>
+                <button class="channel-item"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="channel-name">新建临时房间</span></button>
+              </div>
+            </div>
+            <div class="rail-user">
+              <div class="avatar accent">FW</div>
+              <div class="rail-user-copy"><strong><span>Fan Wei</span></strong><span><span>麦克风已开启 · 降噪中</span></span></div>
+              <button class="icon-btn"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+            </div>
+          </aside>
+
+          <section class="stage-center">
+            <div class="stage-head">
+              <div>
+                <h3><span># 综合大厅</span></h3>
+                <p><span>18 人在频道内 · 4 人正在发言 · 端到端加密语音</span></p>
+              </div>
+              <div class="pill info"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-8 6 16 3-8h3"/></svg><span>46.2 kbps · 28 ms</span></div>
+            </div>
+
+            <div class="participants">
+              <article class="participant speaking">
+                <div class="participant-badges"><span class="mini-badge"><span class="dot live"></span><span>正在发言</span></span></div>
+                <div class="avatar accent" style="width:64px;height:64px;font-size:22px">FW</div>
+                <div class="participant-name"><span>Fan Wei</span><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+                <div class="participant-meta"><span>本机 · 降噪已开启</span></div>
+                <div class="voice-bars"><i></i><i></i><i></i><i></i></div>
+              </article>
+
+              <article class="participant speaking">
+                <div class="participant-badges"><span class="mini-badge"><span class="dot live"></span><span>Alex</span></span></div>
+                <div class="avatar green" style="width:64px;height:64px;font-size:22px">AL</div>
+                <div class="participant-name"><span>Alex Chen</span></div>
+                <div class="participant-meta"><span>信号优秀 · UDP</span></div>
+                <div class="voice-bars"><i></i><i></i><i></i><i></i></div>
+              </article>
+
+              <article class="participant">
+                <div class="participant-badges"><span class="mini-badge"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 9v6M15 9v6M5 5l14 14"/><path d="M17 5H7a2 2 0 0 0-2 2v9"/></svg><span>已静音</span></span></div>
+                <div class="avatar amber" style="width:64px;height:64px;font-size:22px">XL</div>
+                <div class="participant-name"><span>小林</span></div>
+                <div class="participant-meta"><span>麦克风关闭</span></div>
+              </article>
+
+              <article class="participant">
+                <div class="avatar blue" style="width:64px;height:64px;font-size:22px">MI</div>
+                <div class="participant-name"><span>Mia</span></div>
+                <div class="participant-meta"><span>收听中</span></div>
+              </article>
+            </div>
+
+            <div class="dock">
+              <button class="dock-btn active" title="麦克风"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+              <button class="dock-btn" title="扬声器"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+              <button class="dock-btn active" title="降噪"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-8 6 16 3-8h3"/></svg></button>
+              <button class="dock-btn" title="屏幕共享"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+              <div class="dock-divider"></div>
+              <div class="dock-label"><strong><span>综合大厅</span></strong><span><span>连接稳定</span></span></div>
+              <button class="dock-btn danger" title="断开"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></button>
+            </div>
+          </section>
+
+          <aside class="member-rail">
+            <div class="rail-tabs">
+              <button class="rail-tab active"><span>成员</span></button>
+              <button class="rail-tab"><span>聊天</span></button>
+              <button class="rail-tab"><span>文件</span></button>
+            </div>
+            <div class="member-scroll">
+              <div class="member-group-title"><span>管理员 · 2</span></div>
+              <div class="member-item"><div class="avatar green">AL</div><div class="member-copy"><strong><span>Alex Chen</span></strong><span><span>服务器管理员</span></span></div><div class="signal"><i></i><i></i><i></i></div></div>
+              <div class="member-item"><div class="avatar blue">MI</div><div class="member-copy"><strong><span>Mia</span></strong><span><span>频道管理员</span></span></div><div class="signal"><i></i><i></i><i class="off"></i></div></div>
+              <div class="member-group-title"><span>在线成员 · 16</span></div>
+              <div class="member-item"><div class="avatar accent">FW</div><div class="member-copy"><strong><span>Fan Wei（我）</span></strong><span><span>正在发言</span></span></div><div class="signal"><i></i><i></i><i></i></div></div>
+              <div class="member-item"><div class="avatar amber">XL</div><div class="member-copy"><strong><span>小林</span></strong><span><span>麦克风关闭</span></span></div><div class="signal"><i class="off"></i><i class="off"></i><i class="off"></i></div></div>
+              <div class="member-item"><div class="avatar">ZN</div><div class="member-copy"><strong><span>Zero</span></strong><span><span>收听中</span></span></div><div class="signal"><i></i><i></i><i></i></div></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：管理后台 ===== -->
+    <section class="view" id="view-admin">
+      <div class="admin-frame">
+        <aside class="admin-side">
+          <div class="admin-brand">
+            <div class="brand-mark"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12h2l2-6 4 12 2-6h6"/></svg></div>
+            <div><strong><span>WebSpeak</span></strong><span><span>管理控制台</span></span></div>
+          </div>
+          <nav class="admin-nav">
+            <div class="admin-nav-title"><span>实例</span></div>
+            <button class="nav-item active"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>概览</span></button>
+            <button class="nav-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>语音服务器</span></button>
+            <button class="nav-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>成员与权限</span><span class="nav-badge">128</span></button>
+            <div class="admin-nav-title"><span>外观与扩展</span></div>
+            <button class="nav-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2a10 10 0 1 0 0 20 2.5 2.5 0 0 0 2.5-2.5c0-.7-.3-1.3-.7-1.8-.4-.5-.6-1-.6-1.7A2.5 2.5 0 0 1 15.7 13H18a4 4 0 0 0 4-4c0-3.9-4.5-7-10-7Z"/></svg><span>皮肤</span></button>
+            <button class="nav-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3-5 9 5 9M16 3l5 9-5 9"/></svg><span>插件</span><span class="nav-badge">6</span></button>
+            <button class="nav-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>授权审计</span></button>
+            <div class="admin-nav-title"><span>系统</span></div>
+            <button class="nav-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>日志</span></button>
+            <button class="nav-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>设置</span></button>
+          </nav>
+          <div class="admin-side-bottom">
+            <strong><span>实例版本 v0.3.5</span></strong>
+            <p><span>数据库与网关均已连接，最近备份在 12 分钟前。</span></p>
+            <button class="btn sm block" type="button"><span>查看系统状态</span></button>
+          </div>
+        </aside>
+
+        <div class="admin-main">
+          <header class="admin-top">
+            <div class="search-box admin-search">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input class="input" placeholder="搜索成员、频道、插件或审计记录" />
+            </div>
+            <div class="top-actions">
+              <span class="pill success"><span class="dot live"></span><span>所有服务正常</span></span>
+              <div class="avatar accent">AD</div>
+            </div>
+          </header>
+
+          <div class="admin-content">
+            <div class="admin-head">
+              <div>
+                <h2><span>管理概览</span></h2>
+                <p><span>实时掌握语音网关、成员活跃、插件授权与皮肤兼容性。</span></p>
+              </div>
+              <div class="admin-actions">
+                <button class="btn"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span>导出报告</span></button>
+                <button class="btn primary"><span>保存更改</span></button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <article class="panel kpi">
+                <div class="kpi-top"><span class="kpi-label"><span>在线成员</span></span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span></div>
+                <div class="kpi-value">128</div>
+                <div class="kpi-foot"><span class="up">▲ 12.4%</span> <span>较昨日同一时段</span></div>
+              </article>
+              <article class="panel kpi">
+                <div class="kpi-top"><span class="kpi-label"><span>平均语音码率</span></span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></span></div>
+                <div class="kpi-value">46.2<small>kbps</small></div>
+                <div class="kpi-foot"><span>Opus · 自适应码率</span></div>
+              </article>
+              <article class="panel kpi">
+                <div class="kpi-top"><span class="kpi-label"><span>平均丢包率</span></span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span></div>
+                <div class="kpi-value">0.4<small>%</small></div>
+                <div class="kpi-foot"><span class="up">状态稳定</span></div>
+              </article>
+              <article class="panel kpi">
+                <div class="kpi-top"><span class="kpi-label"><span>网关可用性</span></span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg></span></div>
+                <div class="kpi-value">99.99<small>%</small></div>
+                <div class="kpi-foot"><span>最近 30 天</span></div>
+              </article>
+            </div>
+
+            <div class="admin-grid">
+              <article class="panel panel-pad">
+                <div class="card-head">
+                  <div><h3><span>语音流量</span></h3><span><span>近 60 分钟发送 / 接收码率</span></span></div>
+                  <span class="pill info"><span class="dot live"></span><span>实时</span></span>
+                </div>
+                <svg class="chart" viewBox="0 0 720 230" preserveAspectRatio="none" aria-label="语音流量图">
+                  <defs>
+                    <linearGradient id="areaA" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stop-color="var(--accent)" stop-opacity=".24"/>
+                      <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <g stroke="var(--grid-line)" stroke-width="1">
+                    <line x1="0" y1="42" x2="720" y2="42"/><line x1="0" y1="92" x2="720" y2="92"/><line x1="0" y1="142" x2="720" y2="142"/><line x1="0" y1="192" x2="720" y2="192"/>
+                  </g>
+                  <path d="M0 164 C52 142 78 151 122 126 S202 84 252 105 S338 151 390 118 S470 58 526 76 S620 126 720 72 L720 230 L0 230 Z" fill="url(#areaA)"/>
+                  <path d="M0 164 C52 142 78 151 122 126 S202 84 252 105 S338 151 390 118 S470 58 526 76 S620 126 720 72" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M0 184 C64 172 92 178 142 158 S226 132 278 146 S360 174 414 150 S500 112 552 124 S642 154 720 128" fill="none" stroke="var(--info)" stroke-width="2.4" stroke-linecap="round" opacity=".72"/>
+                </svg>
+              </article>
+
+              <article class="panel panel-pad">
+                <div class="card-head"><div><h3><span>链路健康</span></h3><span><span>按网关节点汇总</span></span></div></div>
+                <div class="health-list">
+                  <div class="health-row">
+                    <div class="avatar green">EU</div>
+                    <div class="health-copy"><strong><span>法兰克福节点</span></strong><span><span>32 ms · 丢包 0.2%</span></span></div>
+                    <div class="meter"><i style="width:92%"></i></div>
+                  </div>
+                  <div class="health-row">
+                    <div class="avatar accent">SG</div>
+                    <div class="health-copy"><strong><span>新加坡节点</span></strong><span><span>58 ms · 丢包 0.5%</span></span></div>
+                    <div class="meter"><i style="width:78%"></i></div>
+                  </div>
+                  <div class="health-row">
+                    <div class="avatar amber">HK</div>
+                    <div class="health-copy"><strong><span>香港中继</span></strong><span><span>81 ms · 抖动偏高</span></span></div>
+                    <div class="meter warn"><i style="width:54%"></i></div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <article class="panel">
+              <div class="panel-pad" style="padding-bottom:10px">
+                <div class="card-head">
+                  <div><h3><span>最近管理操作</span></h3><span><span>插件、皮肤与权限变更均进入审计日志</span></span></div>
+                  <button class="btn sm"><span>查看全部</span></button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th><span>操作者</span></th><th><span>操作</span></th><th><span>对象</span></th><th><span>状态</span></th><th><span>时间</span></th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td><div class="user-cell"><div class="avatar accent">FW</div><div><strong><span>Fan Wei</span></strong><span><span>owner</span></span></div></div></td>
+                      <td><span>授予诊断导出权限</span></td><td class="mono"><span>skin.classic-pro</span></td><td><span class="pill success">已允许</span></td><td class="mono"><span>21:08:42</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="user-cell"><div class="avatar blue">AL</div><div><strong><span>Alex</span></strong><span><span>admin</span></span></div></td>
+                      <td><span>安装插件能力包</span></td><td class="mono"><span>github-notifier v3</span></td><td><span class="pill warning">待确认</span></td><td class="mono"><span>20:51:16</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="user-cell"><div class="avatar green">SY</div><div><strong><span>System</span></strong><span><span>自动兼容检查</span></span></div></td>
+                      <td><span>旧皮肤变量映射</span></td><td class="mono"><span>legacy-dark</span></td><td><span class="pill info">兼容模式</span></td><td class="mono"><span>20:33:09</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：诊断控制台 ===== -->
+    <section class="view" id="view-diagnostics">
+      <div class="diag-head">
+        <div class="section-title">
+          <h2 class="page-title"><span>通话诊断控制台</span></h2>
+          <p class="page-subtitle"><span>状态、实时指标与事件轨迹分层展示；保留原有 data-ws-part 钩子，皮肤仍可挂载扩展。</span></p>
+        </div>
+        <div class="diag-actions">
+          <button class="btn"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制摘要</span></button>
+          <button class="btn primary"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span>导出 Trace</span></button>
+        </div>
+      </div>
+
+      <div class="diag-tabs">
+        <button class="diag-tab active"><span>状态</span></button>
+        <button class="diag-tab"><span>指标</span></button>
+        <button class="diag-tab"><span>事件</span></button>
+      </div>
+
+      <div class="diag-grid">
+        <article class="panel metric"><label><span>ICE 连接</span></label><div class="metric-value">UDP<small>已建立</small></div><div class="metric-note"><span>候选路径：host / srflx</span></div></article>
+        <article class="panel metric"><label><span>往返延迟</span></label><div class="metric-value">28<small>ms</small></div><div class="metric-note"><span>近 30 秒 P95 41 ms</span></div></article>
+        <article class="panel metric"><label><span>丢包率</span></label><div class="metric-value">0.4<small>%</small></div><div class="metric-note"><span>音频抖动缓冲 82 ms</span></div></article>
+        <article class="panel metric"><label><span>接收码率</span></label><div class="metric-value">46.2<small>kbps</small></div><div class="metric-note"><span>Opus FEC 已启用</span></div></article>
+      </div>
+
+      <div class="diag-main-grid">
+        <article class="panel panel-pad">
+          <div class="card-head"><div><h3><span>音频链路质量</span></h3><span><span>最近 5 分钟</span></span></div><span class="pill success"><span class="dot live"></span><span>良好</span></span></div>
+          <svg class="chart" viewBox="0 0 720 230" preserveAspectRatio="none">
+            <g stroke="var(--grid-line)"><line x1="0" y1="45" x2="720" y2="45"/><line x1="0" y1="95" x2="720" y2="95"/><line x1="0" y1="145" x2="720" y2="145"/><line x1="0" y1="195" x2="720" y2="195"/></g>
+            <path d="M0 128 C48 116 72 132 116 105 S190 72 238 91 S318 139 370 112 S454 66 506 82 S612 121 720 76" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+            <path d="M0 166 C62 158 92 170 146 151 S236 128 292 140 S382 166 438 146 S540 118 594 132 S676 151 720 139" fill="none" stroke="var(--warning)" stroke-width="2.4" stroke-linecap="round" opacity=".82"/>
+          </svg>
+          <div class="stack-bars">
+            <div class="bar-row"><span>抖动缓冲</span><div class="bar-track"><div class="bar-fill" style="width:42%"></div></div><span class="bar-value">82 ms</span></div>
+            <div class="bar-row"><span>丢包补偿</span><div class="bar-track"><div class="bar-fill" style="width:18%"></div></div><span class="bar-value">低</span></div>
+            <div class="bar-row"><span>网络抖动</span><div class="bar-track"><div class="bar-fill warn" style="width:57%"></div></div><span class="bar-value">14 ms</span></div>
+          </div>
+        </article>
+
+        <article class="panel panel-pad">
+          <div class="card-head"><div><h3><span>事件轨迹</span></h3><span><span>ring buffer · 自动滚动</span></span></div><button class="btn sm"><span>筛选</span></button></div>
+          <div class="event-list">
+            <div class="event-row"><time class="mono"><span>21:09:14</span></time><div class="event-copy"><strong><span>统计更新</span></strong><span>RTT 28 ms，接收丢包 0.4%，jitter buffer 82 ms。</span></div></div>
+            <div class="event-row warn"><time class="mono"><span>21:08:57</span></time><div class="event-copy"><strong><span>抖动升高</span></strong><span>入站抖动短时达到 18 ms，已增加缓冲以减少卡顿。</span></div></div>
+            <div class="event-row"><time class="mono"><span>21:08:42</span></time><div class="event-copy"><strong><span>皮肤动作授权</span></strong><span>classic-pro 调用 diagnostics.exportTrace，用户选择“本次允许”。</span></div></div>
+            <div class="event-row danger"><time class="mono"><span>21:07:19</span></time><div class="event-copy"><strong><span>候选路径切换</span></strong><span>主 UDP 路径超时，ICE 切换到备用 srflx 候选，通话未中断。</span></div></div>
+            <div class="event-row"><time class="mono"><span>21:06:03</span></time><div class="event-copy"><strong><span>音频模块启动</span></strong><span>NoiseSuppression、AEC、AGC 按当前设备能力初始化。</span></div></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== 视图：扩展权限 ===== -->
+    <section class="view" id="view-extensions">
+      <div class="section-head">
+        <div class="section-title">
+          <h2 class="page-title"><span>插件与皮肤权限</span></h2>
+          <p class="page-subtitle"><span>新能力显式声明、安装前确认、运行时二次复核；旧插件和第三方皮肤继续走兼容授权，不强制迁移。</span></p>
+        </div>
+        <span class="pill success"><span class="dot live"></span><span>兼容层已启用</span></span>
+      </div>
+
+      <div class="ext-grid">
+        <div class="ext-cards">
+          <article class="panel ext-card">
+            <div class="ext-head">
+              <div class="ext-logo"><svg class="icon lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M3 12h18"/></svg></div>
+              <div class="ext-title"><strong><span>Classic Pro 皮肤</span></strong><span><span>classic-pro · v2.4.0 · 请求 5 项能力</span></span></div>
+              <span class="pill warning"><span class="dot"></span><span>需复核</span></span>
+            </div>
+            <div class="perm-list">
+              <div class="perm-item">
+                <div class="perm-icon"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+                <div class="perm-copy"><strong><span>诊断面板挂载槽</span></strong><span><span>在通话诊断前后插入皮肤组件，不能读取或改写未暴露的内部状态。</span></span></div>
+                <label class="switch"><input type="checkbox" checked><i></i></label>
+              </div>
+              <div class="perm-item">
+                <div class="perm-icon"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></div>
+                <div class="perm-copy"><strong><span>成员本机音量控制</span></strong><span><span>仅允许调整当前可见、非自己成员的本地播放音量。</span></span></div>
+                <label class="switch"><input type="checkbox" checked><i></i></label>
+              </div>
+              <div class="perm-item">
+                <div class="perm-icon"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-8 6 16 3-8h3"/></svg></div>
+                <div class="perm-copy"><strong><span>降噪开关</span></strong><span><span>可使用窄权限 audio.noise.control；拥有麦克风总控权限的旧皮肤仍兼容。</span></span></div>
+                <label class="switch"><input type="checkbox"><i></i></label>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel ext-card">
+            <div class="ext-head">
+              <div class="ext-logo"><svg class="icon lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3-5 9 5 9M16 3l5 9-5 9"/></svg></div>
+              <div class="ext-title"><strong><span>GitHub Notifier</span></strong><span><span>独立插件 · API v3 · 请求 3 项宿主能力</span></span></div>
+              <span class="pill info"><span>最小上下文</span></span>
+            </div>
+            <div class="perm-list">
+              <div class="perm-item">
+                <div class="perm-icon"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+                <div class="perm-copy"><strong><span>读取会话基础信息</span></strong><span><span>仅获取自己的昵称与当前连接目标，不默认获得完整成员列表。</span></span></div>
+                <span class="pill success">已允许</span>
+              </div>
+              <div class="perm-item">
+                <div class="perm-icon"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+                <div class="perm-copy"><strong><span>读取频道成员目录</span></strong><span><span>用于把 GitHub 账号映射到当前频道成员；可拒绝，插件仍可运行。</span></span></div>
+                <span class="pill warning">每次询问</span>
+              </div>
+              <div class="perm-item">
+                <div class="perm-icon"><svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg></div>
+                <div class="perm-copy"><strong><span>发送聊天消息</span></strong><span><span>调用 host.chat.send，受频率限制与用户确认策略约束。</span></span></div>
+                <span class="pill danger">未允许</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <aside class="consent">
+          <h3><span>安装前授权确认</span></h3>
+          <p><span>“GitHub Notifier”希望访问以下能力。你可以逐项允许；敏感操作会在实际调用时再次确认。</span></p>
+
+          <div class="scope-group">
+            <h4><span>身份与目录</span><span class="pill info">只读</span></h4>
+            <div class="chips">
+              <span class="chip allow">host.session.read</span>
+              <span class="chip ask">host.directory.read</span>
+            </div>
+          </div>
+
+          <div class="scope-group">
+            <h4><span>语音与聊天</span><span class="pill warning">可能产生操作</span></h4>
+            <div class="chips">
+              <span class="chip ask">host.audio.read</span>
+              <span class="chip ask">host.chat.send</span>
+            </div>
+          </div>
+
+          <div class="scope-group">
+            <h4><span>界面与窗口</span><span class="pill success">低风险</span></h4>
+            <div class="chips">
+              <span class="chip allow">host.theme.read</span>
+              <span class="chip allow">host.window.control</span>
+            </div>
+          </div>
+
+          <div class="consent-actions">
+            <button class="btn block"><span>仅本次</span></button>
+            <button class="btn primary block"><span>保存授权</span></button>
+          </div>
+          <div class="compat-note">
+            <span>未声明 capabilities 的 v2 插件保持原有信任上下文；v3 插件未申请的字段不会注入。旧皮肤权限别名继续有效，第三方皮肤无需立即修改。</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const sunPath = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+    const moonPath = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>';
+
+    function setTheme(theme) {
+      root.dataset.theme = theme;
+      themeIcon.innerHTML = theme === 'dark' ? sunPath : moonPath;
+      try { localStorage.setItem('webspeak:redesign-preview-theme', theme); } catch (_) {}
+    }
+    const query = new URLSearchParams(location.search);
+    let initialTheme = query.get('theme') || 'light';
+    if (!query.get('theme')) {
+      try { initialTheme = localStorage.getItem('webspeak:redesign-preview-theme') || 'light'; } catch (_) {}
+    }
+    setTheme(initialTheme === 'dark' ? 'dark' : 'light');
+    themeToggle.addEventListener('click', () => {
+      setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+
+    const tabs = document.querySelectorAll('[data-view]');
+    const views = document.querySelectorAll('.view');
+    function showView(name) {
+      tabs.forEach(btn => btn.classList.toggle('active', btn.dataset.view === name));
+      views.forEach(view => view.classList.toggle('active', view.id === `view-${name}`));
+      if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
+    }
+    tabs.forEach(btn => btn.addEventListener('click', () => showView(btn.dataset.view)));
+    document.querySelectorAll('[data-jump]').forEach(btn => {
+      btn.addEventListener('click', () => showView(btn.dataset.jump));
+    });
+    const initialView = query.get('view') || location.hash.slice(1);
+    if (initialView && document.getElementById(`view-${initialView}`)) showView(initialView);
+
+    document.querySelectorAll('.diag-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.diag-tab').forEach(item => item.classList.remove('active'));
+        tab.classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>

@@ -17,7 +17,7 @@ import {
   type FileDownloadInfo,
   type ServerFamily,
 } from "@honeybbq/teamspeak";
-import { Client, type ClientOptions, type Identity } from "@honeybbq/teamspeak/client";
+import { Client, getServerVariables, type ClientOptions, type Identity } from "@honeybbq/teamspeak/client";
 import { resolveLocalTeamSpeakAlias } from "./teamspeak-resolver.js";
 import { formatTeamSpeakTarget, parseTeamSpeakTarget } from "../domain/teamspeak-target.js";
 
@@ -124,6 +124,17 @@ export class TeamSpeakSdkClient extends EventEmitter implements CommandExecutor 
 
   get serverFamily(): ServerFamily {
     return this.sdkClient?.serverCapabilities.family ?? "unknown";
+  }
+
+  /** Ask for the full virtual-server variable row when the welcome handshake omitted banner/welcome fields. */
+  async refreshServerVariables(timeoutMs = 1_500): Promise<void> {
+    const client = this.sdkClient;
+    if (!client) return;
+    try {
+      await getServerVariables(client, { timeoutMs });
+    } catch {
+      // Optional: ordinary clients may not be allowed, or the server may not answer this query.
+    }
   }
 
   async connect(options: { signal?: AbortSignal } = {}): Promise<void> {

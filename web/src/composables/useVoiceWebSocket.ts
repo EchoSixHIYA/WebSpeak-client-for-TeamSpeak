@@ -434,6 +434,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     echoCancellation: null,
     noiseSuppression: null,
     autoGainControl: null,
+    agcActive: null,
     engine: "off",
     requestedEngine: "gtcrn",
     fallback: null,
@@ -465,8 +466,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   const noiseSuppressionLevel = computed<StoredNoiseSuppressionLevel>(() => legacyNoiseSuppressionLevel(noiseSuppressionMode.value));
   const noiseSuppressionEnabled = computed(() => noiseSuppressionMode.value !== "off");
   let noiseSuppressionTouched = false;
+  let microphoneAgcTouched = false;
   let committedNoiseSuppressionMode = noiseSuppressionMode.value;
   const inputVolume = ref(1);
+  const microphoneAgc = ref(true);
   const outputVolume = ref(1);
   const outputMuted = ref(false);
   const notificationVolume = ref(0.5);
@@ -547,8 +550,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     },
     releaseAccompaniment: () => accompaniment.stop(),
     onLevel(rms, track) {
-      micLevel.value = rms === null ? 0 : Math.min(1, rms * 6);
-      if (rms !== null && !microphoneMuted.value && track.enabled && rms >= voxThreshold.value) markSpeaking(state.tsClientId);
+      // The meter taps the microphone before manual gain and accompaniment.
+      // Native background capture bypasses the software volume control.
+      const level = rms === null || microphoneMuted.value || !track.enabled
+        ? 0 : rms * (backgroundCallActive.value ? 1 : inputVolume.value);
+      micLevel.value = Math.min(1, level * 6);
+      if (level >= voxThreshold.value) markSpeaking(state.tsClientId);
       else if (state.tsClientId) clearSpeaking(state.tsClientId);
     },
     onReady() {
@@ -938,6 +945,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       noiseSuppressionLevel: legacyNoiseSuppressionLevel(committedNoiseSuppressionMode),
       voxThreshold: voxThreshold.value,
       inputGain: inputVolume.value,
+      microphoneAgc: microphoneAgc.value,
       outputVolume: outputVolume.value,
       notificationVolume: notificationVolume.value,
       notificationSoundsEnabled: notificationSoundsEnabled.value,
@@ -971,6 +979,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     }
     if (typeof preferences.voxThreshold === "number") voxThreshold.value = clamp(preferences.voxThreshold, 0.001, 0.08);
     if (typeof preferences.inputGain === "number") inputVolume.value = Math.max(0, Math.min(1, preferences.inputGain));
+    if (typeof preferences.microphoneAgc === "boolean" && !microphoneAgcTouched) microphoneAgc.value = preferences.microphoneAgc;
     if (typeof preferences.outputVolume === "number") outputVolume.value = Math.max(0, Math.min(1, preferences.outputVolume));
     if (!outputDeviceTouched) {
       if (!selectedOutputDeviceId.value) selectedOutputDeviceId.value = preferences.preferredOutputDeviceId ?? "";
@@ -1296,7 +1305,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       factoryOwnsStream = true;
       nextCapture = await microphoneCaptureFactory.prepare({
         context: ctx!, stream: nextStream, signal: controller.signal, assertCurrent,
-        plan, volume: inputVolume.value, onSamples: handleCaptureChunk,
+        plan, volume: inputVolume.value, agc: microphoneAgc.value, onSamples: handleCaptureChunk,
+        onAgcUnavailable() {
+          if (nextCapture && microphoneCapture === nextCapture) microphoneProcessing.agcActive = false;
+        },
       });
       assertCurrent();
       // Commit only a complete graph. Permission and node failures leave the
@@ -1329,6 +1341,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         sampleRate: ctx?.sampleRate ?? 48_000,
       });
       nextCapture.setVolume(inputVolume.value);
+      nextCapture.setAgcEnabled(microphoneAgc.value);
       nextCapture.activate();
       // The fallback for a later failed change is this actual live graph, even
       // if device enumeration or WebRTC negotiation is still in progress.
@@ -1431,6 +1444,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (micStream) sessionTrace.record("microphone.track", { state: "released" });
     microphoneCapture?.dispose();
     microphoneCapture = null;
+    microphoneProcessing.agcActive = null;
     backgroundCallInterrupted.value = false;
     webrtc.releaseInput();
     micStream = null;
@@ -2461,6 +2475,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     void saveAudioPreferences();
   }
 
+  function setMicrophoneAgc(enabled: boolean): void {
+    microphoneAgcTouched = true;
+    microphoneAgc.value = enabled;
+    microphoneCapture?.setAgcEnabled(enabled);
+    void saveAudioPreferences();
+  }
+
   async function setNoiseSuppressionMode(mode: NoiseSuppressionMode): Promise<void> {
     if (noiseSuppressionMode.value === mode) return;
     noiseSuppressionTouched = true;
@@ -2553,6 +2574,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     noiseSuppressionMode,
     noiseSuppressionLevel,
     inputVolume,
+    microphoneAgc,
     outputVolume,
     outputMuted,
     notificationVolume,
@@ -2582,6 +2604,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     setAccompanimentWhileHidden,
     setVolume,
     setInputVolume,
+    setMicrophoneAgc,
     setNoiseSuppressionMode,
     setNoiseSuppressionLevel,
     setNoiseSuppressionEnabled,

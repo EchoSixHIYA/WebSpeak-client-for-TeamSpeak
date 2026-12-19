@@ -58,6 +58,53 @@ test("pinned plugin shortcuts survive hidden launchers, minimization and skin ra
   }
 });
 
+
+test("open skins mount stage tabs and content, preserving a plugin between author layouts", { skip: !CHROME && "google-chrome is not installed" }, async t => {
+  const example = await readFile(new URL("../../docs/examples/stage-surface.wskin", import.meta.url));
+  const { zipSync, strToU8 } = await import("fflate");
+  const optIn = zipSync({
+    "manifest.json": strToU8(JSON.stringify({schemaVersion:3,packageType:"open-skin",id:"test.css-stage",name:"CSS stage",version:"1.0.0",author:"Fixture",license:"MIT",entry:"skin.css",minAppVersion:"0.3.5",workspace:{apiVersion:1,stage:"tabs"}})),
+    "skin.css": strToU8('[data-ws-part="voice.stage"] { min-height: 300px; }'),
+  });
+  const apps = createHttpServer((_request, response) => {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end("<!doctype html><title>Separate stage plugin</title><style>html{color-scheme:light dark}body{font:15px system-ui;padding:20px}</style><h2>Shared notes</h2><textarea style='width:100%;height:180px'>Plugin draft</textarea>");
+  });
+  await new Promise(resolve => apps.listen(0,"127.0.0.1",resolve));
+  t.after(() => new Promise(resolve => apps.close(resolve)));
+  const reports = new Map();
+  const server = await createServer({root:webRoot,configFile:path.join(webRoot,"vite.config.ts"),logLevel:"silent",
+    plugins:[{
+      name:"skin-stage-fixture",enforce:"pre",
+      transform(code,id) {
+        if (!id.replaceAll("\\","/").endsWith("/src/views/WebClient.vue")) return;
+        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,activeStage,screenShareStreams,screenShareViewingStreamId};");
+      },
+      configureServer(server) {
+        server.middlewares.use("/__skin_stage_package",(request,response)=>{
+          const id=new URL(request.url,"http://localhost").searchParams.get("id");
+          if(id!=="community.stage-surface"&&id!=="test.css-stage"){response.statusCode=404;response.end();return;}
+          response.setHeader("content-type","application/zip");response.end(id==="community.stage-surface"?example:Buffer.from(optIn));
+        });
+        server.middlewares.use("/__plugin_shortcut_result",(request,response)=>{
+          const id=new URL(request.url,"http://localhost").searchParams.get("id");
+          let body="";request.setEncoding("utf8");
+          request.on("data",chunk=>{body+=chunk;if(body.length>16384)request.destroy();});
+          request.on("end",()=>{try{const payload=JSON.parse(body);response.once("finish",()=>reports.get(id)?.(payload));response.end("ok");}catch{response.statusCode=400;response.end();}});
+        });
+      },
+    }],
+    server:{host:"127.0.0.1",port:0,strictPort:false,hmr:false,ws:false}
+  });
+  t.after(()=>server.close());await server.listen();
+  const appOrigin=encodeURIComponent(`http://127.0.0.1:${apps.address().port}`);
+  for(const [id,width,params] of [["home-wide",1440,"&layout=1"],["home-dark",1920,"&layout=1&dark=1"],["home-tablet",1024,"&layout=1"],["home-mobile",480,"&layout=1&dark=1"],["console-light",1280,"&expanded=1"],["console-dark-mobile",480,"&expanded=1&dark=1"],["1280",1280,"&pointerDrag=1"],["1024-dark",1024,"&dark=1&pointerDrag=1"],["900",900,""],["480",480,""],["rail-light",1280,"&rail=1"],["rail-dark",1280,"&rail=1&dark=1"],["rail-mobile",480,"&rail=1&dark=1"]]){
+    const reported=new Promise(resolve=>reports.set(id,resolve));
+    const payload=await waitForPluginReport(t,`http://127.0.0.1:${server.httpServer.address().port}/test/fixtures/${params.includes("expanded=1")?"official-expanded":"skin-stage"}.html?appOrigin=${appOrigin}&report=${id}${params}`,width,reported);
+    reports.delete(id);assert.equal(payload.error,undefined,`${width}px: ${payload.error}`);assert.equal(payload.ok,true);
+  }
+});
+
 async function waitForPluginReport(t, url, width, reported) {
   const profile = await mkdtemp(path.join(tmpdir(), "webspeak-plugin-browser-"));
   t.after(async () => {
@@ -77,19 +124,91 @@ async function waitForPluginReport(t, url, width, reported) {
     child.stderr.on("data", data => { stderr = (stderr + data).slice(-4000); });
     child.stdio[3].on("error", () => child.kill());
     child.stdio[4].on("error", () => {});
-    child.stdio[4].resume();
+    let sequence = 0, buffer = "";
+    const pending = new Map();
+    child.stdio[4].setEncoding("utf8");
+    child.stdio[4].on("data", chunk => {
+      buffer += chunk;
+      for (let end; (end = buffer.indexOf("\0")) !== -1;) {
+        const message = JSON.parse(buffer.slice(0, end));
+        buffer = buffer.slice(end + 1);
+        const request = pending.get(message.id);
+        if (!request) continue;
+        pending.delete(message.id);
+        message.error ? request.reject(new Error(message.error.message)) : request.resolve(message.result);
+      }
+    });
+    function command(method, params = {}, sessionId) {
+      return new Promise((resolve, reject) => {
+        const id = ++sequence;
+        pending.set(id, {resolve,reject});
+        child.stdio[3].write(JSON.stringify({id,method,params,...(sessionId ? {sessionId} : {})}) + "\0");
+      });
+    }
     const timer = setTimeout(() => { child.kill(); reject(new Error(`Plugin fixture timed out: ${stderr}`)); }, 30000);
     child.on("error", error => { clearTimeout(timer); reject(error); });
     child.on("exit", () => {
       clearTimeout(timer);
+      for (const request of pending.values()) request.reject(new Error("Browser exited"));
+      pending.clear();
       outcome ? resolve(outcome) : reject(new Error(`Plugin fixture exited before reporting: ${stderr}`));
     });
+    if (new URL(url).searchParams.get("pointerDrag") === "1") {
+      driveWorkspacePointer(command, url).catch(error => {
+        if (outcome || child.killed || child.exitCode !== null) return;
+        reject(error);
+        child.kill();
+      });
+    }
     reported.then(value => {
       if (child.exitCode !== null || child.killed) return;
       outcome = value;
-      child.stdio[3].write(JSON.stringify({ id: 1, method: "Browser.close" }) + "\0");
+      void command("Browser.close").catch(() => {});
     });
   });
+}
+
+// Drive trusted pointer events (not dispatchEvent) through the browser. The
+// fixture waits for capture, verifies iframe pointer suppression, and checks
+// that the same browsing context fills the resized stage after releasing.
+async function driveWorkspacePointer(command, url) {
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const awaitValue = async (read, label) => {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const value = await read();
+      if (value) return value;
+      await pause(50);
+    }
+    throw new Error("Timed out: " + label);
+  };
+  const page = await awaitValue(async () => {
+    const {targetInfos} = await command("Target.getTargets");
+    return targetInfos.find(target => target.type === "page" && target.url === url);
+  }, "fixture target");
+  const {sessionId} = await command("Target.attachToTarget", {targetId:page.targetId,flatten:true});
+  const evaluate = async expression => {
+    const response = await command("Runtime.evaluate", {expression,returnByValue:true}, sessionId);
+    if (response.exceptionDetails) throw new Error("Fixture evaluation failed");
+    return response.result.value;
+  };
+  const mouse = (type,x,y,button="none",buttons=0) => command("Input.dispatchMouseEvent",
+    {type,x,y,button,buttons,clickCount:type === "mouseMoved" ? 0 : 1}, sessionId);
+  const drag = async (phase, steps) => {
+    const step = await awaitValue(() => evaluate(`window.__workspaceDragFixture?.phase === "${phase}" ? window.__workspaceDragFixture : null`), phase + " drag target");
+    await mouse("mouseMoved", step.x, step.y);
+    await mouse("mousePressed", step.x, step.y, "left", 1);
+    await awaitValue(() => evaluate(`window.__workspaceDragFixture?.phase === "${phase}" && window.__workspaceDragFixture.captured === true`), phase + " pointer capture");
+    for (const [x, y] of steps(step)) {
+      await mouse("mouseMoved", x, y, "none", 1);
+      await pause(30);
+    }
+    const last = [...steps(step)].at(-1);
+    await mouse("mouseReleased", last[0], last[1], "left", 0);
+  };
+  // Move left past the old stage boundary into its iframe before releasing.
+  await drag("widen", step => [22, 40, 56].map(distance => [step.x - distance, step.y]));
+  // Drag right past the chat minimum so the dock hides behind the header # toggle.
+  await drag("collapse", step => [.3, .6, .85, 1].map(fraction => [step.x + step.distance * fraction, step.y]));
 }
 
 /**

@@ -26,13 +26,14 @@ function fixture() {
       status: "live", revision: 1,
       channels: new Map([[asChannelID(1n), channel()]]),
       clients: new Map([[asClientID(1), member()]]),
-      serverName: "Shanghai", serverIconID: undefined, serverBannerImageURL: "https://example.invalid/banner",
-      server: { virtualserver_welcomemessage: "Welcome" },
+      serverName: "Shanghai", serverIconID: undefined, serverBannerImageURL: "https://example.invalid/banner" as string | undefined,
+      server: { virtualserver_welcomemessage: "Welcome" } as Record<string, string>,
       whenReady: async (_options?: { signal?: AbortSignal }) => {},
     },
     serverCapabilities: { family: "ts6", welcomeMessage: "Old welcome" },
     queries: [] as string[],
     async exec(command: string) { this.queries.push(command); throw new Error("insufficient client permissions (code 2568)"); },
+    async send(_request: unknown): Promise<Array<Record<string, string>>> { return []; },
   });
   const state = sdk as unknown as { sdkClient: Client | null; attachUpstreamEvents(client: Client): void };
   state.sdkClient = native as unknown as Client;
@@ -51,6 +52,29 @@ test("ordinary-client directories and avatar metadata use the live view without 
   assert.deepEqual(sdk.serverInfo, { name: "Shanghai", iconId: null, hostBannerGfxUrl: "https://example.invalid/banner", welcomeMessage: "Welcome" });
   assert.equal(sdk.serverFamily, "ts6");
   assert.deepEqual(native.queries, []);
+});
+
+test("refreshing server variables fills banner and welcome fields missing from the welcome handshake", async () => {
+  const { sdk, native } = fixture();
+  native.view.server = {};
+  native.view.serverBannerImageURL = undefined;
+  native.send = async (request: unknown) => {
+    const command = (request as { command?: string }).command;
+    if (command !== "servergetvariables") return [];
+    const row = { virtualserver_welcomemessage: "Refreshed welcome", virtualserver_hostbanner_gfx_url: "https://example.invalid/refreshed-banner" };
+    native.view.server = row;
+    native.view.serverBannerImageURL = row.virtualserver_hostbanner_gfx_url;
+    return [row];
+  };
+  await sdk.refreshServerVariables();
+  assert.deepEqual(sdk.serverInfo, {
+    name: "Shanghai", iconId: null,
+    hostBannerGfxUrl: "https://example.invalid/refreshed-banner", welcomeMessage: "Refreshed welcome",
+  });
+  // Permission failures and timeouts stay optional and do not disturb the existing server info.
+  native.send = async () => { throw new Error("insufficient client permissions (code 2568)"); };
+  await sdk.refreshServerVariables();
+  assert.equal(sdk.serverInfo?.hostBannerGfxUrl, "https://example.invalid/refreshed-banner");
 });
 
 test('partial SDK records preserve unknown status and channel descriptions without querying', async () => {

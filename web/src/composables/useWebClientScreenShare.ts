@@ -55,6 +55,7 @@ export function useWebClientScreenShare({
   const videoElement = ref<HTMLVideoElement | null>(null);
   const playerElement = ref<HTMLElement | null>(null);
   const fullscreen = ref(false);
+  let fullscreenPending = false;
   const resolutionOptions: ScreenShareResolutionOption[] = [
     { value: "source", label: "screenShareResolutionSource" },
     { value: "720p", width: 1280, height: 720, label: "screenShareResolution720p" },
@@ -91,16 +92,20 @@ export function useWebClientScreenShare({
   const errorText = computed(() => errorCode.value === "SCREEN_SHARE_NATIVE_BRIDGE_REQUIRED" ? t("screenShareNativeUnavailable") : error.value);
 
   function setVideoElement(element: unknown): void {
-    if (videoElement.value && videoElement.value !== element) videoElement.value.srcObject = null;
-    videoElement.value = element instanceof HTMLVideoElement ? element : null;
+    const next = element instanceof HTMLVideoElement ? element : null;
+    if (videoElement.value === next) return;
+    if (videoElement.value) videoElement.value.srcObject = null;
+    videoElement.value = next;
   }
 
   function setPlayerElement(element: unknown): void {
+    const next = element instanceof HTMLElement ? element : null;
     const previous = playerElement.value;
-    if (previous && previous !== element && document.fullscreenElement === previous) {
+    if (previous === next) return;
+    if (previous && document.fullscreenElement === previous) {
       void document.exitFullscreen().catch(() => undefined);
     }
-    playerElement.value = element instanceof HTMLElement ? element : null;
+    playerElement.value = next;
     syncFullscreen();
   }
 
@@ -133,11 +138,21 @@ export function useWebClientScreenShare({
 
   async function toggleFullscreen(): Promise<void> {
     const player = playerElement.value;
-    if (!player) return;
+    if (!player || fullscreenPending) return;
+    fullscreenPending = true;
     try {
       if (document.fullscreenElement === player) await document.exitFullscreen();
-      else if (player.requestFullscreen) await player.requestFullscreen();
+      else if (player.requestFullscreen && viewing.value) {
+        await player.requestFullscreen();
+        // The share can be closed while the browser is entering fullscreen.
+        if ((!viewing.value || playerElement.value !== player) && document.fullscreenElement === player) {
+          await document.exitFullscreen();
+        }
+      }
     } catch {
+      // The user or browser can cancel a native fullscreen request.
+    } finally {
+      fullscreenPending = false;
       syncFullscreen();
     }
   }
@@ -157,11 +172,14 @@ export function useWebClientScreenShare({
     await startScreenShare(true, settings);
   }
 
+  // Volume and fullscreen updates must leave ongoing playback alone. A
+  // paused video can still retry on a volume change after autoplay fails.
   watch([videoElement, remoteStream, remoteVolume], ([video, stream, volume]) => {
     if (!video) return;
-    if (video.srcObject !== stream) video.srcObject = stream;
+    const streamChanged = video.srcObject !== stream;
+    if (streamChanged) video.srcObject = stream;
     video.volume = Math.max(0, Math.min(1, volume ?? 1));
-    if (stream) void video.play().catch(() => undefined);
+    if (stream && (streamChanged || video.paused)) void video.play().catch(() => undefined);
   }, { flush: "post", immediate: true });
   watch(viewing, (isViewing) => {
     if (!isViewing && playerElement.value && document.fullscreenElement === playerElement.value) void document.exitFullscreen().catch(() => undefined);

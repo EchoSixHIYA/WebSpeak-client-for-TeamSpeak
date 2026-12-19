@@ -153,6 +153,7 @@ export interface LocalPreferences {
   preferredInputDeviceId?: string;
   preferredOutputDeviceId?: string;
   inputGain?: number;
+  microphoneAgc?: boolean;
   outputVolume?: number;
   notificationVolume?: number;
   /** Master switch for non-voice prompts. Undefined = on, so older profiles keep their sounds. */

@@ -9,6 +9,7 @@ import {
 } from "./skin-extension-wasm-policy.js";
 import {
   createSkinExtensionWasmCappedRunProbe,
+  createSkinExtensionWasmDuplicateStorageProbe,
   createSkinExtensionWasmGcAllocationProbe,
   createSkinExtensionWasmInfiniteStartProbe,
   createSkinExtensionWasmInternalMemoryProbe,
@@ -19,6 +20,7 @@ import {
   createSkinExtensionWasmOversizedSignatureProbe,
   createSkinExtensionWasmPrefixByteImmediateProbe,
   createSkinExtensionWasmStatusProbe,
+  createSkinExtensionWasmStorageProbe,
   createSkinExtensionWasmTooManyFunctionsProbe,
   createSkinExtensionWasmUiInputProbe,
   createSkinExtensionWasmUiOutputProbe,
@@ -26,7 +28,7 @@ import {
 
 test("Wasm metadata policy accepts only a single run export and one bounded host memory", () => {
   const metadata = validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmPrefixByteImmediateProbe());
-  assert.deepEqual(metadata, { usesSessionStatus: false, usesUiInput: false, usesUiOutput: false, memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES });
+  assert.deepEqual(metadata, { usesSessionStatus: false, usesUiInput: false, usesUiOutput: false, usesStorage: false, memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES });
 });
 
 test("Wasm policy rejects module-defined memory or tables that bypass host limits", () => {
@@ -86,7 +88,7 @@ test("Wasm import parsing reads the bounded permission contract without native c
   assert.deepEqual(validateSkinExtensionWasmImportsAndExports(status, ["session.status.read"]), {
     usesSessionStatus: true,
     usesUiInput: false,
-    usesUiOutput: false,
+    usesUiOutput: false, usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
   assert.equal(validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmCappedRunProbe()).usesSessionStatus, false);
@@ -94,13 +96,46 @@ test("Wasm import parsing reads the bounded permission contract without native c
     usesSessionStatus: false,
     usesUiInput: false,
     usesUiOutput: true,
+    usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
-  assert.deepEqual(validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmUiInputProbe()), {
+  assert.deepEqual(validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmUiInputProbe(), ["ui.input.read"]), {
     usesSessionStatus: false,
     usesUiInput: true,
     usesUiOutput: true,
+    usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
+  });
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmUiInputProbe()), {
+    code: "SKIN_EXTENSION_WASM_PERMISSION_INVALID",
+  });
+});
+
+test("Wasm storage imports require a single approved plugin.storage.local permission", () => {
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(createSkinExtensionWasmStorageProbe()), {
+    code: "SKIN_EXTENSION_WASM_PERMISSION_INVALID",
+  });
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(
+    createSkinExtensionWasmStorageProbe(),
+    ["session.status.read", "ui.input.read"],
+  ), {
+    code: "SKIN_EXTENSION_WASM_PERMISSION_INVALID",
+  });
+  assert.deepEqual(validateSkinExtensionWasmImportsAndExports(
+    createSkinExtensionWasmStorageProbe(),
+    ["plugin.storage.local"],
+  ), {
+    usesSessionStatus: false,
+    usesUiInput: false,
+    usesUiOutput: false,
+    usesStorage: true,
+    memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
+  });
+  assert.throws(() => validateSkinExtensionWasmImportsAndExports(
+    createSkinExtensionWasmDuplicateStorageProbe(),
+    ["plugin.storage.local"],
+  ), {
+    code: "SKIN_EXTENSION_WASM_IMPORT_INVALID",
   });
 });
 
@@ -110,7 +145,7 @@ test("Wasm instruction scanning distinguishes extension prefixes from signed int
   assert.deepEqual(validateSkinExtensionWasmImportsAndExports(bytes), {
     usesSessionStatus: false,
     usesUiInput: false,
-    usesUiOutput: false,
+    usesUiOutput: false, usesStorage: false,
     memoryMaximumPages: SKIN_EXTENSION_WASM_MEMORY_LIMIT_PAGES,
   });
 });

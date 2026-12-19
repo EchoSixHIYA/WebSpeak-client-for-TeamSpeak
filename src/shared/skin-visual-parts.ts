@@ -32,6 +32,7 @@ export const AUTH_PASSWORD_PART_IDS = [
 export const HOST_CHROME_PART_IDS: ReadonlySet<string> = new Set([
   "host.plugins.launcher",
   "host.plugins.overlay",
+  "host.plugins.stage",
   "host.watermark",
   "host.hint",
   "host.voice-status-decoration",

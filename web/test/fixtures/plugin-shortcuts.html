@@ -9,10 +9,11 @@ localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({ sche
 <style>html,body{margin:0}#skin-rail,#default-rail{position:relative;display:flex;height:40px}</style>
 </head>
 <body>
-<div class="ws-skin-root"><div id="skin-rail"></div><div id="default-rail"></div><div id="toolbar"></div><div id="app"></div></div>
+<div class="ws-skin-root"><div id="skin-rail"></div><div id="default-rail"></div><div id="dock" style="width:320px;height:350px"></div><div id="toolbar"></div><div id="app"></div></div>
 <pre id="result">pending</pre>
 <script type="module">
 import { createApp, computed, h, nextTick, ref, shallowRef } from "vue";
+import "/src/styles/official-ui.css";
 import PluginPanel from "/src/components/PluginPanel.vue";
 import { setSkinHostChromeParts } from "/src/services/host-chrome.ts";
 import { parseSkinChromeDocument } from "../../../src/shared/skin-chrome.ts";
@@ -50,8 +51,9 @@ try {
   const fallback = document.querySelector("#default-rail");
   const target = computed(() => resolvePluginRailTarget(skin.value, fallback));
   const connected = ref(true);
+  const stageTarget = shallowRef(null);
   const app = createApp({ render: () => h(PluginPanel, {
-    connected: connected.value, sessionToken: "a".repeat(43), gatewayUrl: location.origin, language: "en",
+    stageTarget: stageTarget.value, connected: connected.value, sessionToken: "a".repeat(43), gatewayUrl: location.origin, language: "en",
     toolbarTarget: document.querySelector("#toolbar"), railTarget: target.value, presentation: "dialog",
   }) });
   app.mount("#app");
@@ -83,6 +85,24 @@ try {
     expect(dragged.right >= 159 && dragged.top >= 0 && dragged.top + title.getBoundingClientRect().height <= innerHeight, "drag lost the titlebar grab area");
   } else expect(Math.abs(before.left - dragged.left) < 1, "mobile viewport allowed desktop dragging");
 
+  // Node identity alone misses a browsing context reload after DOM reparenting.
+  const initialWindow = frame.contentWindow;
+  for (const host of [document.querySelector("#dock"), null]) {
+    stageTarget.value = host;
+    await nextTick();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(document.querySelector("iframe") === frame && frame.contentWindow === initialWindow, "skin transition reloaded the plugin");
+    if (host) {
+      const box = panel.getBoundingClientRect();
+      expect(Math.abs(box.width - 320) < 1 && Math.abs(box.height - 350) < 1, "docked window did not fit its host");
+      expect(!shown(title), "docked plugin renders a redundant inner titlebar");
+      const iframeBox = frame.getBoundingClientRect();
+      expect(Math.abs(iframeBox.width - box.width) < 1 && Math.abs(iframeBox.height - box.height) < 1, "plugin iframe doesn't fill the complete stage");
+      expect(getComputedStyle(panel).borderRadius === "0px" && getComputedStyle(panel).boxShadow === "none", "docked plugin still has floating window chrome");
+    } else {
+      expect(shown(title), "floating skin lost the original draggable titlebar");
+    }
+  }
   skin.value.remove();
   skin.value = null;
   await nextTick();

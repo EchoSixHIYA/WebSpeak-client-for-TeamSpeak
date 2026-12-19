@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en" data-ws-route="admin">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{--ui-scale:1}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}</style></head>
+<body><div id="app"></div><pre id="result" hidden>pending</pre>
+<script>
+const query = new URLSearchParams(location.search);
+const dark = query.get("dark") === "1";
+localStorage.setItem("webspeak:theme", dark ? "dark" : "light");
+localStorage.setItem("webspeak:active-skin", dark ? "builtin.dark" : "builtin.light");
+localStorage.setItem("webspeak:skin-choice", dark ? "builtin.dark" : "builtin.light");
+localStorage.setItem("webspeak:language", "en");
+localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({schemaVersion:1,allowed:true}));
+</script>
+<script type="module">
+import {createApp,nextTick} from "vue";
+import {createPinia} from "pinia";
+import {createRouter,createMemoryHistory} from "vue-router";
+import AdminView from "/src/views/AdminView.vue";
+import DemoView from "/src/views/DemoView.vue";
+import "/src/styles/design-tokens.css";
+import "/src/styles/builtin-polish.css";
+import "/src/styles/official-ui.css";
+import "/src/styles/admin-official.css";
+import "/src/styles/demo-official.css";
+import {applyTheme} from "/src/services/theme.ts";
+import {PLUGIN_STORE_REPOSITORY} from "../../../src/shared/plugins.ts";
+
+// In-memory responses use the same shapes as admin-view.test.mjs.
+// No real server, accounts, or settings are modified.
+const settings = (extra = {}) => ({
+  target: "voice.example:9987", hasPassword: false, accessMode: "fixed", siteName: "Original",
+  welcomeText: "", welcomeTextEn: "", welcomeTextDe: "", welcomeTextRu: "", welcomeTextJa: "",
+  welcomeDefaults: { zh: "", en: "", de: "", ru: "", ja: "" },
+  lastTestAt: null, lastTestLatencyMs: null, lastTestError: null,
+  webRtcEnabled: false, webRtcUdpStart: 40000, webRtcUdpEnd: 40099,
+  voiceProfile: "auto", voiceTurnUrls: "", hasVoiceTurnSecret: false, voiceTurnTtlSeconds: 21600, voiceOpusWs: false, voiceJitterMaxMs: 300,
+  relayConfigured: false, relayEnabled: false, relayName: "", relayTarget: "", hasRelayToken: false,
+  relayNodes: [], internalPort: 3040, updatedAt: "2026-10-01T00:00:00Z", ...extra,
+});
+const overview = { gateway: { status: "running", version: "test", uptimeSeconds: 0 },
+  teamSpeak: { target: "voice.example:9987", status: "unknown", lastTestAt: null, latencyMs: null, lastError: null },
+  sessions: { active: 0, peak: 0, limit: 100 }, recentEvents: [], legacyConfigImported: false };
+const session = nickname => ({ id: nickname, nickname, target: "voice.example:9987", state: "connected", createdAt: "2026-10-01T00:00:00Z", ageSeconds: 0, tsClientId: 1, channelId: "1", memberCount: 1 });
+const tsSettings = (extra = {}) => ({ enabled: true, fixedMode: true, transport: "web", queryHost: "", webQueryUrl: "https://query.example", serverId: 1,
+  configurationRevision: "reviewed-configuration",
+  queryPort: 10022, username: "", hasPassword: false, hasApiKey: true, hostKeyFingerprint: "", updatedAt: "2026-10-01T00:00:00Z", ...extra });
+const tsOverview = () => ({ configurationRevision: "reviewed-configuration", serverName: "TS fixture", serverVersion: "6.0.0", serverFamily: "ts6", welcomeMessage: "Welcome", maxClients: 32, uptimeSeconds: 1,
+  channelCount: 1, clientCount: 1, channels: [{ id: "1", parentID: "0", name: "Lobby", description: "", totalClients: 1, hasPassword: false }],
+  clients: [{ id: 42, uid: "selected-uid", nickname: "Selected user", channelID: "1", serverGroups: ["6"], away: false, inputMuted: false, outputMuted: false }],
+  groups: [{ id: "6", name: "Member" }], bans: [], groupsAvailable: true, bansAvailable: true, observedAt: "2026-10-01T00:00:00Z" });
+const defaults = path => ({
+  "/session": { authenticated: true, mustChangePassword: false, csrfToken: "test-csrf" },
+  "/server": settings(), "/overview": overview, "/sessions": { sessions: [] }, "/invites": { invites: [] },
+  "/diagnostics": { gateway: { version: "test", node: "test", platform: "test", arch: "test" }, database: { schemaVersion: 1 }, sessions: { created: 0 } },
+  "/update": { currentVersion: "test", deployment: { mode: "source", platform: "test", architecture: "test", applyAllowed: false, reasonCode: "DEPLOYMENT_SOURCE", upgradePath: "source" }, task: null },
+  "/logs?limit=100": { available: false, entries: [], sessions: [] }, "/audit?limit=50": { events: [] },
+  "/skins": { skins: [], defaultSkinId: "builtin.light" },
+  "/sounds": { defaultLanguage: "zh", sounds: [
+    { slot: "channel-enter", custom: false, url: "/sounds/ts3-zh/channel-enter.wav" },
+    { slot: "channel-exit", custom: false, url: "/sounds/ts3-zh/channel-exit.wav" },
+    { slot: "channel-disconnect", custom: false, url: "/sounds/ts3-zh/channel-disconnect.wav" },
+  ] },
+  "/ts-admin/settings": tsSettings(), "/ts-admin/overview": tsOverview(),
+})[path];
+
+const manifest={apiVersion:2,id:"test.notes",name:"Shared notes",version:"1.0.0",author:"Fixture",license:"MIT",description:"A notes fixture",scopes:["instance","server"],client:{entry:"client/index.html"}};
+const plugin={manifest,revision:"a".repeat(64),installedAt:Date.now(),settings:{enabled:true,trusted:true,toolbarPinned:true,scope:"instance",targets:[],config:{},hasServerConfig:false},runtime:{state:"client"}};
+const realFetch=window.fetch.bind(window);
+window.fetch=(input,init)=>{
+  const url=new URL(String(input),location.href);
+  const p=url.pathname+url.search;
+  const data={
+    "/api/admin/plugins":{plugins:[plugin]},
+    "/api/admin/plugins/store":{repository:PLUGIN_STORE_REPOSITORY,entries:[]},
+    "/api/admin/plugins/runtime":{runtime:{publicOrigin:"https://apps.example",available:true,port:3041,revision:"b".repeat(64)}},
+    "/api/public-config":{initialized:true,version:"0.3.5",siteName:"WebSpeak",target:"voice.example:9987",accessMode:"open"},
+    "/api/skins":{skins:[],defaultSkinId:dark?"builtin.dark":"builtin.light"}
+  }[p]??(p.startsWith("/api/admin")?defaults(p.slice(10)):undefined);
+  if(url.pathname.startsWith("/api/"))return Promise.resolve(Response.json(data??{ok:true}));
+  return realFetch(input,init);
+};
+applyTheme(dark?"dark":"light");
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const selector=s=>document.querySelector(s);
+const until=async(fn,label)=>{for(let i=0;i<180;i++){const v=fn();if(v)return v;await sleep(50)}throw Error("Timed out: "+label)};
+const expect=(test,message)=>{if(!test)throw Error(message)};
+const visible=e=>e&&getComputedStyle(e).display!=="none"&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0;
+const inside=e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1};
+const checks=[];
+async function publish(value){selector("#result").textContent=JSON.stringify(value);await realFetch("/__plugin_shortcut_result?id="+encodeURIComponent(query.get("report")),{method:"POST",body:JSON.stringify(value)});}
+function checkPage(name){const p=selector(".page-content");expect(p&&p.scrollWidth<=p.clientWidth+2,name+" page overflows: "+JSON.stringify({scroll:p?.scrollWidth,client:p?.clientWidth}));checks.push(name);}
+async function expand(el){if(!el.open){el.querySelector(":scope > summary").click();await nextTick()}expect(el.open,"details did not expand");}
+try{
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:"/:pathMatch(.*)*",component:AdminView}]});
+  const app=createApp(AdminView);app.use(createPinia());app.use(router);await router.push("/admin");app.mount("#app");
+  await until(()=>visible(selector(".overview-page")),"admin overview");
+  const pageRoutes=["/admin","/admin/server","/admin/operations","/admin/skins","/admin/sounds","/admin/plugins","/admin/ts-admin"];
+  const capture=query.get("capture");
+  for(const path of pageRoutes){
+    await router.push(path);await nextTick();await sleep(250);
+    checkPage(path);
+    const tabs=[...document.querySelectorAll(".page-content .admin-section-nav button, .page-content .skin-library-tabs button")];
+    for(let i=0;i<tabs.length;i++){
+      const button=[...document.querySelectorAll(".page-content .admin-section-nav button, .page-content .skin-library-tabs button")][i];
+      if(button){button.click();await nextTick();await sleep(90);checkPage(path+":tab-"+i);}
+    }
+    if(path.endsWith("/plugins")){
+      await expand(await until(()=>selector(".plugin-runtime-settings"),"runtime settings"));
+      selector(".plugin-tabs button:last-child").click();
+      await expand(await until(()=>selector(".plugin-installed-card > details"),"plugin configuration"));
+      await expand(selector(".plugin-advanced"));
+      checkPage("plugin advanced");
+      if(capture==="plugins"){await publish({ok:true,checks});break;}
+    }
+    if(path.endsWith("/ts-admin")){
+      await expand(await until(()=>selector(".ts-admin-credentials"),"TS credentials"));
+      checkPage("TS credentials");
+      const choice=selector(".ts-admin-enable");
+      const probe=document.createElement("span");
+      probe.style.background="color-mix(in srgb, var(--admin-accent) 10%, var(--admin-surface))";
+      choice.append(probe);
+      expect(getComputedStyle(choice).backgroundColor===getComputedStyle(probe).backgroundColor,"checked TS option does not use theme palette");
+      probe.remove();
+      if(capture==="ts"){await publish({ok:true,checks});break;}
+    }
+  }
+  if(!capture||capture==="demo"){
+    selector(".admin-tools .language-trigger").click();
+    const menu=await until(()=>selector(".language-dropdown"),"admin language menu");
+    expect(inside(menu),"admin language dropdown escapes viewport");
+    app.unmount(); document.documentElement.dataset.wsRoute="demo";
+    const demoRouter=createRouter({history:createMemoryHistory(),routes:[{path:"/demo",component:DemoView}]});
+    const demo=createApp(DemoView);demo.use(createPinia());demo.use(demoRouter);await demoRouter.push("/demo");demo.mount("#app");
+    await until(()=>visible(selector(".demo-page[data-ws-skin^='builtin.'] .demo-header")),"demo");
+    selector(".demo-tools .skin-trigger").click();
+    const dropdown=await until(()=>selector(".skin-dropdown"),"demo skin menu");
+    expect(inside(dropdown),"demo skin dropdown escapes viewport");
+    checks.push("demo expanded skin switcher");
+    await publish({ok:true,checks});
+  }
+}catch(error){await publish({error:String(error.stack||error),checks});}
+</script>
+</body></html>

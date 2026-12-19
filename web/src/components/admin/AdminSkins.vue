@@ -89,10 +89,7 @@
             v-if="skin.previewUrl"
             :src="skin.previewUrl"
             :alt="skinName(skin)"
-          /><span v-else
-            ><Icon
-              :name="skin.previewKind === 'night' ? 'moon' : 'sun'"
-              :size="28" /></span
+          /><span v-else class="skin-miniature" aria-hidden="true"><i></i><i></i></span
           ><small>v{{ skin.version }}</small
           ><b
             v-if="skin.builtIn"

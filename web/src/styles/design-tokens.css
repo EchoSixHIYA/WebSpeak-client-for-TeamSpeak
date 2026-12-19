@@ -1,0 +1,141 @@
+/*
+ * WebSpeak semantic design tokens.
+ *
+ * Public skins keep ownership of their legacy --ws-*, --surface-* and --text-*
+ * variables. The semantic layer below falls back to those names so older
+ * third-party skins continue to render with their own palette.
+ */
+
+:root {
+  --ws-font-sans: "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI",
+    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", ui-sans-serif, -apple-system,
+    BlinkMacSystemFont, sans-serif;
+  --ws-font-mono: "Cascadia Code", "SFMono-Regular", Consolas,
+    "Liberation Mono", monospace;
+
+  --ws-radius-xs: 6px;
+  --ws-radius-sm: 8px;
+  --ws-radius-md: 10px;
+  --ws-radius-lg: 12px;
+  --ws-radius-xl: 16px;
+  --ws-radius-pill: 999px;
+
+  --ws-space-1: 4px;
+  --ws-space-2: 8px;
+  --ws-space-3: 12px;
+  --ws-space-4: 16px;
+  --ws-space-5: 20px;
+  --ws-space-6: 24px;
+  --ws-space-8: 32px;
+
+  --ws-font-size-xs: 11px;
+  --ws-font-size-sm: 12px;
+  --ws-font-size-md: 13px;
+  --ws-font-size-base: 14px;
+  --ws-font-size-lg: 16px;
+  --ws-font-size-xl: 20px;
+  --ws-font-size-2xl: 24px;
+
+  --ws-duration-fast: 120ms;
+  --ws-duration-base: 180ms;
+  --ws-duration-slow: 220ms;
+  --ws-ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  --ws-z-sticky: 20;
+  --ws-z-dropdown: 50;
+  --ws-z-overlay: 10000;
+  --ws-z-modal: 10010;
+  --ws-z-toast: 10020;
+
+  --ws-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --ws-shadow-raised:
+    0 8px 24px -10px rgba(16, 24, 40, 0.18),
+    0 2px 6px rgba(16, 24, 40, 0.08);
+  --ws-shadow-overlay: 0 24px 56px -16px rgba(16, 24, 40, 0.28);
+
+  --ws-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ws-color-accent, #0c766e) 22%, transparent);
+}
+
+.ws-skin-root {
+  /* Theme-token bridge: optional skin theme.json values override these, and the
+     rest of the semantic scale below derives from them. Defaults match :root. */
+  --ws-radius-control: 8px;
+  --ws-radius-card: 12px;
+  --ws-radius-overlay: 16px;
+  --ws-space-base: 4px;
+  --ws-radius-xs: calc(var(--ws-radius-control) * 0.75);
+  --ws-radius-sm: var(--ws-radius-control);
+  --ws-radius-md: calc(var(--ws-radius-control) * 1.25);
+  --ws-radius-lg: var(--ws-radius-card);
+  --ws-radius-xl: calc(var(--ws-radius-card) * 4 / 3);
+  --ws-space-1: var(--ws-space-base);
+  --ws-space-2: calc(var(--ws-space-base) * 2);
+  --ws-space-3: calc(var(--ws-space-base) * 3);
+  --ws-space-4: calc(var(--ws-space-base) * 4);
+  --ws-space-5: calc(var(--ws-space-base) * 5);
+  --ws-space-6: calc(var(--ws-space-base) * 6);
+  --ws-space-8: calc(var(--ws-space-base) * 8);
+  --ws-font-family: var(--ws-font-sans);
+
+  --ws-color-canvas: var(--ws-page-bg, var(--surface-0, #f5f7f8));
+  --ws-color-surface: var(--ws-surface-1, var(--surface-1, #ffffff));
+  --ws-color-surface-raised: var(--ws-surface-raised, var(--ws-surface-1, var(--surface-1, #ffffff)));
+  --ws-color-field: var(--ws-surface-2, var(--surface-2, #f1f4f5));
+  --ws-color-field-hover: var(--ws-surface-3, var(--ws-color-field));
+  --ws-color-overlay: color-mix(in srgb, #0b1012 42%, transparent);
+
+  --ws-color-text-primary: var(--ws-text, var(--text-primary, #172024));
+  --ws-color-text-secondary: var(--ws-text-muted, var(--text-muted, #5e6b70));
+  --ws-color-text-tertiary: var(--ws-text-tertiary, var(--ws-color-text-secondary));
+  --ws-color-text-disabled: color-mix(in srgb, var(--ws-color-text-secondary) 58%, transparent);
+
+  --ws-color-border-subtle: color-mix(in srgb, var(--ws-border, #e3e8ea) 72%, transparent);
+  --ws-color-border: var(--ws-border, #e3e8ea);
+  --ws-color-border-strong: var(--ws-border-strong, color-mix(in srgb, var(--ws-border, #e3e8ea) 82%, var(--ws-color-text-primary)));
+
+  --ws-color-accent: var(--ws-accent, var(--accent, #0c766e));
+  --ws-color-accent-hover: var(--ws-accent-hover, color-mix(in srgb, var(--ws-color-accent) 86%, #000000));
+  --ws-color-accent-pressed: var(--ws-accent-pressed, color-mix(in srgb, var(--ws-color-accent) 76%, #000000));
+  --ws-color-on-accent: var(--ws-on-accent, #ffffff);
+  --ws-color-accent-soft: var(--ws-accent-soft, color-mix(in srgb, var(--ws-color-accent) 12%, var(--ws-color-surface)));
+
+  --ws-color-success: var(--ws-success, #168a4a);
+  --ws-color-warning: var(--ws-warning, #b76e00);
+  --ws-color-danger: var(--ws-danger, #d13b3b);
+  --ws-color-info: var(--ws-info, #2563eb);
+
+  --ws-color-success-soft: color-mix(in srgb, var(--ws-color-success) 13%, var(--ws-color-surface));
+  --ws-color-warning-soft: color-mix(in srgb, var(--ws-color-warning) 14%, var(--ws-color-surface));
+  --ws-color-danger-soft: color-mix(in srgb, var(--ws-color-danger) 12%, var(--ws-color-surface));
+  --ws-color-info-soft: color-mix(in srgb, var(--ws-color-info) 12%, var(--ws-color-surface));
+
+  color-scheme: light;
+  font-family: var(--ws-font-family, var(--ws-font-sans));
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.ws-skin-root[data-ws-skin="builtin.dark"] {
+  color-scheme: dark;
+  --ws-color-overlay: rgba(3, 7, 9, 0.62);
+  --ws-shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  --ws-shadow-raised:
+    0 12px 32px -12px rgba(0, 0, 0, 0.58),
+    0 2px 8px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --ws-shadow-overlay:
+    0 28px 72px -18px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-skin-root *,
+  .ws-plugin-overlay * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}

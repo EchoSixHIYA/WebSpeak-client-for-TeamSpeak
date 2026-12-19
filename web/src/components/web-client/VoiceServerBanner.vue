@@ -6,15 +6,15 @@
     :aria-label="t('serverWelcome')"
   >
     <img
-      v-if="bannerUrl && !imageFailed"
+      v-if="imageSrc && !imageFailed"
       class="ws-voice-server-banner-image"
       data-ws-part="voice.server-banner.image"
-      :src="bannerUrl"
+      :src="imageSrc"
       alt=""
       loading="lazy"
       decoding="async"
       referrerpolicy="no-referrer"
-      @error="imageFailed = true"
+      @error="onImageError"
     />
     <div
       v-if="welcomeBody"
@@ -45,10 +45,11 @@ const props = defineProps<{
 }>();
 
 const imageFailed = ref(false);
+const httpsRetry = ref(false);
 const bannerUrl = computed(() => {
   if (!props.bannerUrl || props.bannerUrl.length > 2_048) return null;
   try {
-    const url = new URL(props.bannerUrl);
+    const url = new URL(props.bannerUrl, typeof location !== "undefined" ? location.href : undefined);
     return (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password
       ? url.toString()
       : null;
@@ -56,6 +57,21 @@ const bannerUrl = computed(() => {
     return null;
   }
 });
+const imageSrc = computed(() => {
+  const url = bannerUrl.value;
+  if (!url) return null;
+  if (httpsRetry.value && url.startsWith("http://") && typeof location !== "undefined" && location.protocol === "https:") {
+    return `https://${url.slice("http://".length)}`;
+  }
+  return url;
+});
+function onImageError(): void {
+  if (!httpsRetry.value && imageSrc.value?.startsWith("http://") && typeof location !== "undefined" && location.protocol === "https:") {
+    httpsRetry.value = true;
+    return;
+  }
+  imageFailed.value = true;
+}
 
 const plainWelcomeMessage = computed(() => props.welcomeMessage
   .replace(/\[[^\]\r\n]{1,160}\]/g, "")
@@ -68,5 +84,5 @@ const welcomeBody = computed(() => welcomeLines.value.length > 1
   : welcomeLines.value[0] ?? "");
 const hasContent = computed(() => Boolean((bannerUrl.value && !imageFailed.value) || welcomeBody.value));
 
-watch(bannerUrl, () => { imageFailed.value = false; });
+watch(bannerUrl, () => { imageFailed.value = false; httpsRetry.value = false; });
 </script>

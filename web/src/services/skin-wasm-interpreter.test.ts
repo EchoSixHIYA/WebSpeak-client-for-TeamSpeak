@@ -16,7 +16,8 @@ interface WasmiInterpreterExports extends WebAssembly.Exports {
   alloc: (size: number) => number;
   run: (modulePointer: number, moduleLength: number, statusPointer: number, statusLength: number,
     uiInputPointer: number, uiInputLength: number, statusPermissionGranted: number,
-    memoryMaximumPages: number, fuel: bigint) => bigint;
+    memoryMaximumPages: number, fuel: bigint, storagePointer: number, storageLength: number,
+    storagePermissionGranted: number) => bigint;
   last_error_code: () => number;
   last_ui_input_read_count: () => number;
   last_guest_memory_bytes: () => number;
@@ -37,7 +38,7 @@ test("the fixed Wasmi artifact caps its own memory and stops guest execution at 
     new Uint8Array(runtime.memory.buffer, pointer, module.byteLength).set(module);
     const inputPointer = pointer + module.byteLength;
     new Uint8Array(runtime.memory.buffer, inputPointer, inputBytes.byteLength).set(inputBytes);
-    const result = runtime.run(pointer, module.byteLength, 0, 0, inputPointer, inputBytes.byteLength, 0, 64, 10_000_000n);
+    const result = runtime.run(pointer, module.byteLength, 0, 0, inputPointer, inputBytes.byteLength, 0, 64, 10_000_000n, 0, 0, 0);
     return {
       result: Number(result),
       error: runtime.last_error_code(),

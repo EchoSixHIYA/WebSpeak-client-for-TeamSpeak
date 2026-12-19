@@ -13,6 +13,7 @@ import { parseSkinRuntimePluginDocument, type SkinRuntimePlugin } from "../../..
 import { SKIN_PLUGIN_ACTION_PERMISSIONS } from "../../../src/shared/skin-plugin.js";
 import { projectSkinRuntimePluginContext, SKIN_RUNTIME_PLUGIN_DATA_PERMISSIONS } from "../../../src/shared/skin-runtime-plugin-context.js";
 import { parseSkinExtensionUiInput } from "../../../src/shared/skin-extension-ui-input.js";
+import { createBrowserSkinPluginKv, type SkinPluginKv } from "../../../src/shared/skin-plugin-storage.js";
 import {
   createSkinExtensionWasmSandbox,
   type SkinExtensionWasmSandboxHandle,
@@ -35,10 +36,18 @@ export interface SkinRuntimePluginWasmOptions {
   uiInput?: unknown;
   /** Trusted WebClient snapshot; it is projected using the plugin's declared read permissions. */
   context?: unknown;
+  storage?: SkinPluginKv | null;
+  onStorageError?: (error: Error) => void;
   readSessionStatus: (signal: AbortSignal) => SkinExtensionSessionStatus | Promise<SkinExtensionSessionStatus>;
 }
 
-const WASM_PROTOTYPE_PERMISSIONS = new Set([...SKIN_RUNTIME_PLUGIN_DATA_PERMISSIONS, ...SKIN_PLUGIN_ACTION_PERMISSIONS, "ui.surface.replace", "ui.input.read"]);
+const WASM_PROTOTYPE_PERMISSIONS = new Set([
+  ...SKIN_RUNTIME_PLUGIN_DATA_PERMISSIONS,
+  ...SKIN_PLUGIN_ACTION_PERMISSIONS,
+  "ui.surface.replace",
+  "ui.input.read",
+  "plugin.storage.local",
+]);
 
 /** Starts a Wasm entry only after rechecking the exact package digest and local approval. */
 export async function createSkinRuntimePluginWasmSandbox(
@@ -78,8 +87,16 @@ export async function createSkinRuntimePluginWasmSandbox(
     name: plugin.name,
     version: plugin.version,
     apiVersion: plugin.apiVersion,
-    permissions: plugin.permissions.filter((permission) => permission === "session.status.read"),
+    permissions: plugin.permissions.filter((permission) =>
+      permission === "session.status.read" || permission === "ui.input.read"),
   });
+
+  const storagePermissionGranted = plugin.permissions.includes("plugin.storage.local");
+  const storage = storagePermissionGranted
+    ? options.storage === undefined
+      ? createBrowserSkinPluginKv(options.skinId, plugin.id)
+      : options.storage
+    : undefined;
 
   // This legacy approval object is created only after the v4 digest-bound host approval above.
   return createSkinExtensionWasmSandbox({
@@ -88,5 +105,10 @@ export async function createSkinRuntimePluginWasmSandbox(
     wasmBytes,
     uiInput,
     readSessionStatus: options.readSessionStatus,
+    ...(storage ? {
+      storage,
+      storagePermissionGranted: true,
+      ...(options.onStorageError ? { onStorageError: options.onStorageError } : {}),
+    } : {}),
   });
 }
