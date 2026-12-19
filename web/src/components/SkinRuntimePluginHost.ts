@@ -3,10 +3,11 @@ import type { SkinExtensionSessionStatus } from "../../../src/shared/skin-extens
 import { computeSkinRuntimePluginDigest, createSkinRuntimePluginApproval, isSkinRuntimePluginApproved, type SkinRuntimePluginApproval } from "../../../src/shared/skin-runtime-plugin-approval.js";
 import type { SkinRuntimePlugin, SkinRuntimePluginDocument, SkinRuntimePluginPage } from "../../../src/shared/skin-runtime-plugins.js";
 import { parseSkinExtensionUiInput, type SkinExtensionUiInput } from "../../../src/shared/skin-extension-ui-input.js";
-import { SKIN_PLUGIN_ACTION_PERMISSIONS, SKIN_PLUGIN_PERMISSIONS, skinPluginActionPermission, type SkinPluginAction, type SkinPluginDocument, type SkinPluginHostWidget, type SkinPluginWidgetOptions } from "../../../src/shared/skin-plugin.js";
+import { SKIN_PLUGIN_ACTION_PERMISSIONS, SKIN_PLUGIN_PERMISSIONS, skinPluginActionPermissions, type SkinPluginAction, type SkinPluginDocument, type SkinPluginHostWidget, type SkinPluginPermission, type SkinPluginWidgetOptions } from "../../../src/shared/skin-plugin.js";
 import { SKIN_RUNTIME_PLUGIN_DATA_PERMISSIONS } from "../../../src/shared/skin-runtime-plugin-context.js";
 import SkinPluginOutlet from "./SkinPluginOutlet.js";
-import { approveSkinRuntimePlugin, getSkinRuntimePluginApproval, revokeSkinRuntimePluginApprovals } from "../services/skin-runtime-plugin-approval.js";
+import { approveSkinRuntimePlugin, findStoredSkinRuntimePluginApproval, getSkinRuntimePluginApproval, revokeSkinRuntimePluginApprovals } from "../services/skin-runtime-plugin-approval.js";
+import { diffSkinPermissions, groupSkinPermissions } from "../../../src/shared/skin-permission-groups.js";
 import { PROMPT_FOR_SKIN_PERMISSIONS } from "../services/skin-permission-policy.js";
 import { canUseSkin, openInstanceAuthorization } from '../services/instance-authorization.js';
 import { useSkinEditorMode } from "../services/skin-editor-mode.js";
@@ -22,6 +23,7 @@ const SUPPORTED_PERMISSIONS = new Set([
   ...SKIN_PLUGIN_ACTION_PERMISSIONS,
   "ui.surface.replace",
   "ui.input.read",
+  "plugin.storage.local",
 ]);
 type HostActionHandler = (args: Record<string, string | number | boolean>) => void | Promise<void>;
 
@@ -235,9 +237,9 @@ export default defineComponent({
         plugin,
         createRun: (input) => createRun(props.skinId, props.skinVersion, plugin, grant, props.files, props.context, props.readSessionStatus, input),
         onAction: async (action) => {
-          const permission = skinPluginActionPermission(action.type);
+          const requiredPermissions = skinPluginActionPermissions(action.type);
           const currentGrant = approved(plugin);
-          if (!permission || !plugin.permissions.includes(permission) || !currentGrant
+          if (!requiredPermissions.length || !requiredPermissions.some((permission) => plugin.permissions.includes(permission)) || !currentGrant
             || sessions.get(plugin.id) !== session || disposed) {
             throw new Error("The plugin action is no longer approved.");
           }
@@ -322,6 +324,37 @@ export default defineComponent({
       else next.add(pluginId);
       suppressedSurfaces.value = next;
       publishSurfaceState();
+    }
+
+    function permissionLabel(permission: SkinPluginPermission): string {
+      return SKIN_PLUGIN_PERMISSIONS[permission]?.description ?? permission;
+    }
+
+    function renderPermissionDetails(plugin: SkinRuntimePlugin): VNodeChild {
+      const groups = groupSkinPermissions(plugin.permissions);
+      const previous = findStoredSkinRuntimePluginApproval(props.skinId, plugin.id);
+      const diff = diffSkinPermissions(previous ? Object.keys(previous.permissions) : undefined, plugin.permissions);
+      return h("div", { class: "ws-permission-details" }, [
+        diff.added.length > 0 ? h("div", { class: "ws-permission-diff is-added" }, [
+          h("strong", null, "本版本新增 / New in this version"),
+          h("ul", null, diff.added.map((permission) => h("li", { key: permission }, [
+            h("code", null, permission),
+            h("span", null, ` — ${permissionLabel(permission)}`),
+          ]))),
+        ]) : null,
+        diff.removed.length > 0 ? h("div", { class: "ws-permission-diff is-removed" }, [
+          h("strong", null, "不再申请 / Removed"),
+          h("span", null, ` ${diff.removed.join(", ")}`),
+        ]) : null,
+        ...groups.map((group) => h("section", { class: "ws-permission-group", key: group.id }, [
+          h("h4", null, group.title),
+          h("p", { class: "ws-permission-group-help" }, group.description),
+          h("ul", null, group.permissions.map((permission) => h("li", { key: permission }, [
+            h("code", null, permission),
+            h("span", null, ` — ${permissionLabel(permission)}`),
+          ]))),
+        ])),
+      ]);
     }
 
     watch(() => [props.skinId, props.skinVersion, props.plugins, props.files], async () => {
@@ -440,7 +473,7 @@ export default defineComponent({
       const consent = h(Teleport, { to: "body" }, [h("div", { class: "ws-plugin-consent-backdrop", "data-ws-runtime-plugin-consent": "true" }, [
         h("section", { class: "ws-plugin-consent", role: "dialog", "aria-modal": "true", "aria-labelledby": "ws-runtime-plugin-consent-title" }, [
           h("h2", { id: "ws-runtime-plugin-consent-title" }, showApproval ? "运行时插件授权 / Runtime plugin approval" : "运行时插件权限 / Runtime plugin access"),
-          h("p", null, "插件只在隔离的 Wasm Worker 中运行。每次执行均有时限和内存上限；插件不能访问网络、存储、连接地址、密码或身份材料。/ Plugins run in a bounded Wasm worker and cannot access network, storage, connection targets, passwords, or identity material."),
+          h("p", null, "插件只在隔离的 Wasm Worker 中运行。每次执行均有时限和内存上限；除非明确授予本地偏好存储权限，否则不能持久化数据，也不能访问网络、其他插件存储、连接地址、密码或身份材料。/ Plugins run in a bounded Wasm worker. Without explicit local-storage permission they cannot persist data, and they cannot access network, other plugin storage, connection targets, passwords, or identity material."),
           ...listed.map((plugin) => {
             const grant = approved(plugin);
             const error = digestErrors.value[plugin.id];
@@ -448,13 +481,8 @@ export default defineComponent({
             const status = error || unsupported || (grant ? "已授权 / Approved" : "等待授权 / Approval required");
             return h("div", { class: "ws-plugin-consent-item", key: plugin.id }, [
               h("strong", null, `${plugin.name} · ${plugin.mode === "surface" ? "整页界面 / surface" : "组件 / widget"}`),
-              h("ul", null, [
-              ...plugin.permissions.map((permission) => h("li", { key: permission }, [
-                h("code", null, permission),
-                h("span", null, ` — ${SKIN_PLUGIN_PERMISSIONS[permission].description}`),
-              ])),
-                h("li", { key: "status" }, status),
-              ]),
+              renderPermissionDetails(plugin),
+              h("p", { class: "ws-plugin-consent-status" }, status),
             ]);
           }),
           h("p", { class: "ws-plugin-consent-note" }, "插件在隔离的 Wasm worker 中运行；界面与数据能力由 WebSpeak 按下列权限控制。宿主动作只能由可信的明确用户操作触发，并仍会按当前会话和参数校验。数据字段只按清单中的读取权限投影，授权绑定到此皮肤版本、插件清单和所有插件文件的 SHA-256。/ Plugins run in an isolated Wasm worker. WebSpeak gates UI and data capabilities by the permissions below. Host actions require a trusted explicit user event and are still validated against the current session and arguments. Data is projected by the read permissions in the descriptor, and approval is bound to this skin version, descriptor, and every plugin file by SHA-256."),

@@ -4,7 +4,7 @@
 
 :global(html[data-ws-route="webclient"] body) {
   margin: 0;
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 
 :global(html[data-ws-route="webclient"] button),
@@ -7242,6 +7242,7 @@
   max-width: 100%;
   height: min(64vh, 640px);
   min-height: 280px;
+  aspect-ratio: auto;
   box-sizing: border-box;
   place-items: center;
   overflow: hidden;
@@ -7448,32 +7449,6 @@
   height: 4px;
   accent-color: #69d2c7;
   cursor: pointer;
-}
-
-:deep(.screen-share-player:fullscreen) {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: #000;
-}
-
-:deep(.screen-share-player:fullscreen .screen-share-player-stage) {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  max-height: none;
-  aspect-ratio: auto;
-}
-
-:deep(.screen-share-player::backdrop) {
-  background: var(--surface-0);
 }
 
 @keyframes screen-share-wave {
@@ -7917,6 +7892,7 @@
   z-index: 12;
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
   align-items: center;
   gap: 12px;
@@ -7924,6 +7900,10 @@
   overflow: visible;
   background: color-mix(in srgb, var(--surface-1) 96%, var(--accent));
   border-right: 1px solid var(--border);
+}
+
+@media (min-width: 981px) {
+  .app-shell[data-favorite-rail="true"] { grid-template-rows: minmax(0, 1fr); }
 }
 
 .favorite-server-rail-list {
@@ -8411,3 +8391,423 @@
 :deep(.voice-connection-status button:disabled) { opacity: .5; cursor: not-allowed; }
 :deep(.voice-connection-status input:focus-visible), :deep(.voice-connection-status button:focus-visible) { outline: 3px solid var(--accent,#087d74); outline-offset: 2px; }
 .workspace-connection-status { position: fixed; z-index: 40; top: 12px; left: 50%; transform: translateX(-50%); width: min(640px,calc(100% - 28px)); }
+
+:deep(.performance-tabs) {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 12px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+:deep(.performance-tabs button) {
+  flex: 1 1 0;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+:deep(.performance-tabs button:hover) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--surface-1) 72%, transparent);
+}
+
+:deep(.performance-tabs button[data-active="true"]) {
+  color: var(--accent);
+  background: var(--surface-1);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+}
+
+:deep(.performance-events) {
+  display: grid;
+  gap: 10px;
+}
+
+:deep(.performance-events-toolbar) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+:deep(.performance-events-toolbar select) {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+:deep(.performance-auto-scroll) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+:deep(.performance-event-copy) {
+  margin-left: auto;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+:deep(.performance-event-copy:disabled) { opacity: .5; cursor: not-allowed; }
+
+:deep(.performance-event-list) {
+  display: grid;
+  gap: 6px;
+  max-height: 264px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+:deep(.performance-event-empty) {
+  margin: 8px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+:deep(.performance-event-row) {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 150px) minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 9px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 9px;
+  background: var(--surface-2);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+:deep(.performance-event-row[data-level="warning"]) {
+  border-left-color: var(--warning);
+}
+
+:deep(.performance-event-row[data-level="debug"]) {
+  border-left-color: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+
+:deep(.performance-event-row time) {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:deep(.performance-event-row strong) {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:deep(.performance-event-row span) {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+@media (max-width: 560px) {
+  :deep(.performance-event-row) {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
+  :deep(.performance-event-row span) { grid-column: 2; }
+}
+
+/* Semantic notice surfaces adapt to built-in light/dark and legacy skins. */
+:deep(.warning-notice),
+:deep(.error-notice) {
+  color: var(--ws-color-text-secondary, var(--text-muted, #5e6b70));
+  border: 1px solid var(--ws-color-border-subtle, var(--border, #e3e8ea));
+}
+
+:deep(.warning-notice) {
+  background: var(--ws-color-warning-soft, #fff8e9);
+  border-color: color-mix(in srgb, var(--ws-color-warning, #b76e00) 28%, var(--ws-color-border, #e3e8ea));
+}
+
+:deep(.error-notice) {
+  background: var(--ws-color-danger-soft, #fff0ef);
+  border-color: color-mix(in srgb, var(--ws-color-danger, #d13b3b) 26%, var(--ws-color-border, #e3e8ea));
+}
+
+:deep(.warning-notice .notice-symbol) {
+  background: var(--ws-color-warning, #c89143);
+  color: #fff;
+}
+
+:deep(.error-notice .notice-symbol) {
+  background: var(--ws-color-danger, #d95d55);
+  color: #fff;
+}
+
+:deep(.warning-notice a),
+:deep(.error-notice a) {
+  color: var(--ws-color-accent, var(--accent, #0c766e));
+  font-weight: 650;
+  text-decoration: none;
+}
+
+:deep(.warning-notice a:hover),
+:deep(.error-notice a:hover) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Classic welcome body (the independent hero and login card).
+   Preserve the pre-redesign typography, spacing and animated artwork in the
+   shared rules above. Only the official skins opt into this historical palette;
+   the redesigned header and voice workspace retain their own tokens. */
+.ws-skin-root[data-ws-skin="builtin.light"] .join-page {
+  --welcome-canvas: #f7f9f8;
+  --welcome-surface: #fff;
+  --welcome-field: #f1f6f4;
+  --welcome-text: #192120;
+  --welcome-muted: #71807c;
+  --welcome-accent: #006a64;
+  --welcome-border: #e4ece9;
+  background: var(--welcome-canvas);
+}
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-page {
+  --welcome-canvas: #101918;
+  --welcome-surface: #172321;
+  --welcome-field: #202f2c;
+  --welcome-text: #e8f3f0;
+  --welcome-muted: #9bb0aa;
+  --welcome-accent: #69d2c7;
+  --welcome-border: #30413d;
+  background: var(--welcome-canvas);
+}
+.ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) :is(.join-content, .join-footer) {
+  --surface-0: var(--welcome-canvas);
+  --surface-1: var(--welcome-surface);
+  --surface-2: var(--welcome-field);
+  --text-primary: var(--welcome-text);
+  --text-muted: var(--welcome-muted);
+  --accent: var(--welcome-accent);
+  --border: var(--welcome-border);
+  --ws-color-canvas: var(--welcome-canvas);
+  --ws-color-surface: var(--welcome-surface);
+  --ws-color-field: var(--welcome-field);
+  --ws-color-text-primary: var(--welcome-text);
+  --ws-color-text-secondary: var(--welcome-muted);
+  --ws-color-border: var(--welcome-border);
+  --ws-color-accent: var(--welcome-accent);
+  font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+}
+.ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-content {
+  /* Let the complete welcome body scroll if a notice or the identity form
+     increases the card height. Keep the header/footer outside that scroll. */
+  align-items: safe center;
+}
+.ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-card {
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+}
+.ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-card-effects {
+  border-radius: inherit;
+}
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-card :deep(.field-wrap:focus-within) {
+  background: var(--surface-1);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-card :deep(.identity-options summary) {
+  color: var(--accent);
+}
+@media (min-width: 1081px) {
+  .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .promise-item {
+    min-height: 82px;
+  }
+}
+@media (min-width: 1081px) and (max-width: 1280px) {
+  .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-content {
+    grid-template-columns: minmax(0, 1fr) minmax(420px, 460px);
+    gap: 40px;
+  }
+  .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-copy h1 {
+    font-size: clamp(52px, 5.4vw, 72px);
+  }
+}
+@media (min-width: 741px) and (max-width: 1080px) {
+  .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-content {
+    width: min(630px, calc(100% - 64px));
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 32px;
+  }
+  .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-copy h1 {
+    font-size: clamp(48px, 6.6vw, 68px);
+  }
+}
+@media (max-width: 740px) {
+  .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-content {
+    align-items: stretch;
+  }
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header,
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header {
+  width: min(1280px, calc(100% - 56px));
+  min-height: 76px;
+  padding-inline: 0;
+}
+
+@media (max-width: 640px) {
+  .ws-skin-root[data-ws-skin="builtin.light"] .join-header,
+  .ws-skin-root[data-ws-skin="builtin.dark"] .join-header {
+    width: calc(100% - 24px);
+  }
+}
+
+/* Header: quiet enterprise toolbar instead of competing brand-colored pills. */
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.brand-mark),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.brand-mark) {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  box-shadow: 0 8px 20px -12px var(--ws-color-accent);
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.brand-lockup strong),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.brand-lockup strong) {
+  color: var(--ws-color-text-primary);
+  font-size: 18px;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.brand-lockup small),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.brand-lockup small) {
+  color: var(--ws-color-text-tertiary);
+  font-size: 11px;
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.header-note),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.header-note) {
+  min-height: 32px;
+  padding: 0 8px;
+  color: var(--ws-color-text-tertiary);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.github-button),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.github-button),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.qq-button),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.qq-button),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.bilibili-button),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.bilibili-button),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.changelog-button),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.changelog-button),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.guide-button),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.guide-button),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.version-badge) {
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ws-color-text-secondary);
+  box-shadow: none;
+  font-size: 11.5px;
+  font-weight: 650;
+  transform: none;
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.github-button:hover),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.github-button:hover),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.qq-button:hover),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.qq-button:hover),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.bilibili-button:hover),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.bilibili-button:hover),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.changelog-button:hover),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.changelog-button:hover),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.guide-button:hover),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.guide-button:hover) {
+  color: var(--ws-color-accent);
+  background: var(--ws-color-accent-soft);
+  border-color: color-mix(in srgb, var(--ws-color-accent) 24%, var(--ws-color-border));
+  box-shadow: none;
+  transform: none;
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.version-badge),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.version-badge) {
+  color: var(--ws-color-text-tertiary);
+  background: transparent;
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.skin-trigger),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.skin-trigger),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.language-trigger),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.language-trigger) {
+  min-height: 32px;
+  color: var(--ws-color-text-secondary);
+  background: var(--ws-color-surface);
+  border: 1px solid var(--ws-color-border);
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.skin-trigger:hover),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.skin-trigger:hover),
+.ws-skin-root[data-ws-skin="builtin.light"] .join-header :deep(.language-trigger:hover),
+.ws-skin-root[data-ws-skin="builtin.dark"] .join-header :deep(.language-trigger:hover) {
+  color: var(--ws-color-accent);
+  background: var(--ws-color-accent-soft);
+  border-color: color-mix(in srgb, var(--ws-color-accent) 24%, var(--ws-color-border));
+}
+
+/* Final specificity layer: tertiary header actions stay quiet on the unified shell. */
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.header-note),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.github-button),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.qq-button),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.bilibili-button),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.changelog-button),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.guide-button),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.version-badge) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.github-button:hover),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.qq-button:hover),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.bilibili-button:hover),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.changelog-button:hover),
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header :deep(.guide-button:hover) {
+  color: var(--ws-color-accent);
+  border-color: transparent;
+  background: var(--ws-color-accent-soft);
+  box-shadow: none;
+  transform: none;
+}

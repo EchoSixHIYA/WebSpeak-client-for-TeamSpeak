@@ -220,7 +220,7 @@ async function onImport(event: Event): Promise<void> {
   border: 0;
   color: #172033;
   background: transparent;
-  font: 13px/1.45 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 13px/1.45 var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif);
 }
 
 .skin-layout-editor button,
@@ -316,7 +316,7 @@ async function onImport(event: Event): Promise<void> {
 .skin-layout-focus-name small, .skin-layout-focus-size small { color: #475569; font-size: 10px; }
 .skin-layout-focus-size { flex: 0 0 auto; text-align: right; }
 .skin-layout-focus-overlay { position: fixed; z-index: 2147483647; inset: 0; pointer-events: none; }
-.skin-layout-focus-marker { position: fixed; box-sizing: border-box; display: grid; place-items: start; padding: 0 2px; border: 2px solid #15803d; border-radius: 3px; color: #fff; background: #15803d40; font: 700 11px/16px ui-sans-serif, system-ui, sans-serif; }
+.skin-layout-focus-marker { position: fixed; box-sizing: border-box; display: grid; place-items: start; padding: 0 2px; border: 2px solid #15803d; border-radius: 3px; color: #fff; background: #15803d40; font: 700 11px/16px var(--ws-font-sans, ui-sans-serif, system-ui, sans-serif); }
 .skin-layout-focus-marker.is-small { border-color: #b91c1c; background: #b91c1c40; }
 
 @media (max-width: 520px) {

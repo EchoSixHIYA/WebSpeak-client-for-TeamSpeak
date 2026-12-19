@@ -105,7 +105,10 @@ export class PluginRuntime {
   async restart(id:string):Promise<void>{this.revokePlugin(id,"PLUGIN_RESTARTED");const entry=this.entries.get(id);if(entry)entry.stale=true;await this.synchronize(id);}
   directory(voiceToken:string) {
     const participant=this.options.participant(voiceToken);pluginAssert(participant,"PLUGIN_NOT_CONNECTED");
-      return this.options.registry.list().filter(policy=>{try{this.scopeKey(policy,participant);return true;}catch{return false;}}).map(policy=>({manifest:policy.manifest,scope:policy.settings.scope,toolbarPinned:policy.settings.toolbarPinned,runtime:this.status(policy.manifest.id)}));
+      return this.options.registry.list().filter(policy=>{try{this.scopeKey(policy,participant);return true;}catch{return false;}}).map(policy=>{
+        const iconDataUrl=this.options.registry.icon(policy.manifest.id);
+        return {manifest:policy.manifest,scope:policy.settings.scope,toolbarPinned:policy.settings.toolbarPinned,runtime:this.status(policy.manifest.id),...(iconDataUrl?{iconDataUrl}:{})};
+      });
   }
   private scopeKey(policy:InstalledPlugin,participant:PluginParticipant):string{
     pluginAssert(policy.settings.enabled&&policy.settings.trusted,"PLUGIN_DISABLED");
@@ -162,8 +165,52 @@ export class PluginRuntime {
   private context(app:AppSession,participant:PluginParticipant):PluginAppContext{
     const policy=this.options.registry.policy(app.pluginId)!;
     const base=`${app.origin}/apps/${app.id}`;
-    return {...this.requestContext(app,participant),plugin:policy.manifest,connection:{target:participant.target,channelId:participant.channelId,members:participant.members},config:policy.settings.config,theme:app.theme,language:app.language,
-      serverUrl:policy.manifest.server?`${base}/server`:null,socketUrl:policy.manifest.server?`${base.replace(/^http/,"ws")}/server`:null,contextUrl:`${base}/_runtime/context`};
+    const urls={
+      serverUrl:policy.manifest.server?`${base}/server`:null,
+      socketUrl:policy.manifest.server?`${base.replace(/^http/,"ws")}/server`:null,
+      contextUrl:`${base}/_runtime/context`,
+    };
+    const request=this.requestContext(app,participant);
+    if(policy.manifest.apiVersion===2 || !policy.manifest.capabilities) {
+      return {
+        ...request,
+        plugin:policy.manifest,
+        connection:{target:participant.target,channelId:participant.channelId,members:participant.members},
+        config:policy.settings.config,
+        theme:app.theme,
+        language:app.language,
+        ...urls,
+      };
+    }
+
+    const capabilities=new Set(policy.manifest.capabilities);
+    const canReadSession=capabilities.has("host.session.read");
+    const canReadDirectory=capabilities.has("host.directory.read");
+    const connection:PluginAppContext["connection"]={};
+    if(canReadSession){
+      connection.target=participant.target;
+      connection.channelId=participant.channelId;
+    }
+    if(canReadDirectory) connection.members=participant.members;
+
+    return {
+      apiVersion:3,
+      appId:app.publicId,
+      capabilities:[...capabilities],
+      scope:request.scope,
+      ...(canReadSession || canReadDirectory ? {
+        self:{
+          ...(canReadSession?{id:participant.id,nickname:participant.nickname}:{}),
+          ...(canReadDirectory&&participant.uid?{uid:participant.uid}:{}),
+        },
+        connection,
+      }:{}),
+      plugin:policy.manifest,
+      config:policy.settings.config,
+      theme:app.theme,
+      language:app.language,
+      ...urls,
+    };
   }
   private requestContext(app:AppSession,participant:PluginParticipant):PluginRequestContext{
     return {apiVersion:2,appId:app.publicId,self:{id:participant.id,nickname:participant.nickname,...(participant.uid?{uid:participant.uid}:{})},connection:{target:participant.target,channelId:participant.channelId},scope:{type:this.options.registry.policy(app.pluginId)!.settings.scope,key:app.scopeKey}};
@@ -266,9 +313,19 @@ function normalizeOrigin(value:unknown):string{
 }
 function applicationSdk(context:PluginAppContext,eventsUrl:string,id:string):string{
   // No expression evaluator, business RPC, shared rooms, dependency loader, or network allowlist.
-  return `(()=>{let context=${JSON.stringify(context).replace(/</g,'\\u003c')};const listeners=new Set(),closed=new AbortController();document.documentElement.dataset.theme=context.theme;document.documentElement.lang=context.language;
+  // Host RPC is opt-in through manifest capabilities and is answered by the WebSpeak parent window.
+  return `(()=>{let context=${JSON.stringify(context).replace(/</g,'\\u003c')};const listeners=new Set(),closed=new AbortController(),rpcPending=new Map();document.documentElement.dataset.theme=context.theme;document.documentElement.lang=context.language;
+let hostOrigin=null;try{const hostMatch=location.hash.match(/(?:^#|&)ws-host=([^&]+)/);if(hostMatch){const parsed=new URL(decodeURIComponent(hostMatch[1]));if(parsed.protocol==='http:'||parsed.protocol==='https:')hostOrigin=parsed.origin;}}catch{}
+function applyThemeTokens(tokens){if(!tokens||typeof tokens!=='object')return;for(const [key,value] of Object.entries(tokens)){if(/^--[a-z0-9-]+$/i.test(key)&&typeof value==='string')document.documentElement.style.setProperty(key,value);}}
+function onHostMessage(event){if(!hostOrigin||event.origin!==hostOrigin||event.source!==parent)return;const data=event.data;if(!data||typeof data!=='object'||data.appId!==${JSON.stringify(id)})return;
+if(data.type==='webspeak-app-theme-tokens'){applyThemeTokens(data.tokens);return;}
+if(data.type!=='webspeak-app-rpc-response'||data.protocol!==1)return;const pending=rpcPending.get(data.requestId);if(!pending)return;clearTimeout(pending.timer);rpcPending.delete(data.requestId);if(data.ok)pending.resolve(data.value);else pending.reject(new Error(typeof data.code==='string'?data.code:'PLUGIN_RPC_FAILED'));}
+addEventListener('message',onHostMessage);
+function invoke(capability,args){const capabilities=Array.isArray(context.capabilities)?context.capabilities:[];if(!capabilities.includes(capability))return Promise.reject(new Error('PLUGIN_CAPABILITY_DENIED'));if(!hostOrigin||parent===window)return Promise.reject(new Error('PLUGIN_HOST_UNAVAILABLE'));if(rpcPending.size>=16)return Promise.reject(new Error('PLUGIN_RPC_LIMIT'));
+const requestId=(globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():('rpc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
+return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{if(rpcPending.delete(requestId))reject(new Error('PLUGIN_RPC_TIMEOUT'));},10000);rpcPending.set(requestId,{resolve,reject,timer});parent.postMessage({type:'webspeak-app-rpc-request',protocol:1,appId:${JSON.stringify(id)},requestId,capability,args:args&&typeof args==='object'&&!Array.isArray(args)?args:{}},hostOrigin);});}
 const events=new EventSource(${JSON.stringify(eventsUrl)});events.addEventListener('context',event=>{try{context=JSON.parse(event.data);document.documentElement.dataset.theme=context.theme;document.documentElement.lang=context.language;for(const fn of listeners){try{fn(context)}catch{}}}catch{}});
 events.addEventListener('closed',()=>{closed.abort();events.close();parent.postMessage({type:'webspeak-app-closed',id:${JSON.stringify(id)}},'*')});
-window.webspeak=Object.freeze({apiVersion:2,ready:Promise.resolve(context),getContext:()=>context,onContextChange(fn){listeners.add(fn);return()=>listeners.delete(fn)},signal:closed.signal});
-addEventListener('pagehide',()=>{closed.abort();events.close();listeners.clear()},{once:true});})();`;
+window.webspeak=Object.freeze({apiVersion:context.apiVersion,capabilities:Object.freeze(Array.isArray(context.capabilities)?[...context.capabilities]:[]),ready:Promise.resolve(context),getContext:()=>context,onContextChange(fn){listeners.add(fn);return()=>listeners.delete(fn)},invoke,signal:closed.signal});
+addEventListener('pagehide',()=>{closed.abort();events.close();listeners.clear();for(const pending of rpcPending.values()){clearTimeout(pending.timer);pending.reject(new Error('PLUGIN_CLOSED'));}rpcPending.clear();},{once:true});})();`;
 }

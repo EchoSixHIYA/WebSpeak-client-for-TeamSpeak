@@ -74,6 +74,30 @@ export function isHostPartVisuallyReachable(part: string): boolean {
   return false;
 }
 
+/** The normal mobile shell offers reset and library through More > Skin.
+ * Check only host-rendered controls, and fail closed if a skin covers them.
+ * Once More is open, also check its actual skin trigger so a broken skin does
+ * not strand the user after navigating there. */
+export function isMobileRecoveryMenuReachable(moreOpen: boolean): boolean {
+  if (typeof document === "undefined" || typeof window === "undefined") return false;
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  function reachable(selector: string): boolean {
+    const element = document.querySelector<HTMLButtonElement>(selector);
+    if (!element || element.disabled || element.closest("[inert]")) return false;
+    if (typeof element.checkVisibility === "function" && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+    const style = window.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    if (!isHostPartReachable({ display: style.display, visibility: style.visibility, opacity: style.opacity,
+      pointerEvents: style.pointerEvents, clipPath: style.clipPath, clip: style.clip, rect, viewport })) return false;
+    const x = (Math.max(0, rect.left) + Math.min(viewport.width, rect.right)) / 2;
+    const y = (Math.max(0, rect.top) + Math.min(viewport.height, rect.bottom)) / 2;
+    const hit = document.elementFromPoint(x, y);
+    return Boolean(hit && element.contains(hit));
+  }
+  if (!reachable('.ws-skin-root .app-shell .mobile-nav button[data-ws-mobile-more]')) return false;
+  return !moreOpen || reachable('.ws-skin-root .app-shell .mobile-more-panel button[data-ws-part="skin.trigger"]');
+}
+
 /** A monotonically increasing request counter; PluginPanel watches it. */
 const libraryRequests = ref(0);
 export const pluginLibraryRequests = readonly(libraryRequests);

@@ -112,6 +112,20 @@ test("cancelling a pending offer cannot send signaling or restore diagnostics af
   assert.deepEqual(controller.api.screenShareWebRtcStats.peers, []);
 });
 
+test("the local preview follows the acknowledged capture independently of the viewer", async () => {
+  const capture = stream();
+  Object.assign(navigator.mediaDevices, { getDisplayMedia: async () => capture });
+  await controller.api.startScreenShare();
+  assert.equal(controller.api.screenSharePreview.value, null);
+  confirmStart("local");
+  assert.equal(controller.api.screenSharePreview.value, capture);
+  controller.handleMessage({ type: "screenShareJoined", stream: remote });
+  assert.equal(controller.api.screenSharePreview.value, capture);
+  controller.api.stopScreenShare();
+  assert.equal(controller.api.screenSharePreview.value, null);
+  assert.equal(controller.api.screenShareViewing.value, true);
+});
+
 test("a late start acknowledgement cannot cancel a newer capture", async () => {
   await controller.api.startScreenShare();
   const oldRequest = sent.at(-1)?.requestId;
@@ -262,3 +276,31 @@ test("viewer visibility follows the selected stream so the player and card canno
   assert.equal(controller.api.screenShareViewing.value, false);
   assert.equal(controller.api.screenShareViewingStreamId.value, "");
 });
+
+for (const action of ["stop", "leave", "viewerLeft", "remoteStopped", "switch", "disconnect"]) {
+  test("mutual sharing with the same peer isolates " + action, async () => {
+    await controller.api.startScreenShare();
+    confirmStart("local");
+    const other = { ...remote, ownerPeerId: "remote-peer" };
+    controller.handleMessage({ type: "screenShareSignal", streamId: "local", fromPeerId: other.ownerPeerId, signal: { kind: "offer", sdp: "offer" } });
+    await nextTurn();
+    controller.handleMessage({ type: "screenShareJoined", stream: other });
+    await nextTurn();
+    const [sender, receiver] = Peer.instances;
+    assert.equal(Peer.instances.length, 2);
+    assert.equal(sender.closed, false);
+    assert.equal(receiver.closed, false);
+    switch (action) {
+      case "stop": controller.api.stopScreenShare(); break;
+      case "leave": controller.api.leaveScreenShare(); break;
+      case "viewerLeft": controller.handleMessage({ type: "screenShareViewerLeft", streamId: "local", viewerPeerId: other.ownerPeerId }); break;
+      case "remoteStopped": controller.handleMessage({ type: "screenShareStopped", streamId: other.streamId }); break;
+      case "switch": controller.handleMessage({ type: "screenShareJoined", stream: { ...remote, streamId: "next" } }); break;
+      case "disconnect": controller.stopTransport(false); break;
+    }
+    assert.equal(sender.closed, ["stop", "viewerLeft", "disconnect"].includes(action));
+    assert.equal(receiver.closed, !["stop", "viewerLeft"].includes(action));
+    assert.equal(Boolean(controller.api.screenSharePreview.value), !["stop", "disconnect"].includes(action));
+    assert.equal(controller.api.screenShareViewingStreamId.value, action === "switch" ? "next" : receiver.closed ? "" : other.streamId);
+  });
+}

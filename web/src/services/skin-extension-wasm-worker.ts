@@ -15,12 +15,21 @@ import {
   parseSkinExtensionUiInput,
   SKIN_EXTENSION_UI_INPUT_LIMIT_BYTES,
 } from "../../../src/shared/skin-extension-ui-input.js";
+import {
+  decodeSkinPluginStorageMutations,
+  encodeSkinPluginStorageSnapshot,
+  SKIN_PLUGIN_STORAGE_TOTAL_BYTES_LIMIT,
+  type SkinPluginStorageValue,
+  type SkinPluginStorageWireMutation,
+} from "../../../src/shared/skin-plugin-storage.js";
 
 interface RunMessage {
   type: "run";
   bytes: ArrayBuffer;
   approvedPermissions: string[];
   input: string;
+  storage?: string;
+  storageGranted?: boolean;
 }
 
 interface CapabilityResponse {
@@ -35,13 +44,16 @@ interface WasmiInterpreterExports extends WebAssembly.Exports {
   alloc: (size: number) => number;
   run: (modulePointer: number, moduleLength: number, statusPointer: number, statusLength: number,
     uiInputPointer: number, uiInputLength: number, statusPermissionGranted: number,
-    memoryMaximumPages: number, fuel: bigint) => bigint;
+    memoryMaximumPages: number, fuel: bigint, storagePointer: number, storageLength: number,
+    storagePermissionGranted: number) => bigint;
   last_error_code: () => number;
   last_status_read_count: () => number;
   last_ui_input_read_count: () => number;
   last_guest_memory_bytes: () => number;
   last_ui_output_pointer: () => number;
   last_ui_output_length: () => number;
+  last_storage_output_pointer: () => number;
+  last_storage_output_length: () => number;
 }
 
 const scope = self as unknown as {
@@ -73,7 +85,9 @@ scope.addEventListener("message", (event: MessageEvent<unknown>) => {
   if (started || !isPlainRecord(value) || value.type !== "run" || !(value.bytes instanceof ArrayBuffer)
     || typeof value.input !== "string"
     || !Array.isArray(value.approvedPermissions) || value.approvedPermissions.some((permission) => typeof permission !== "string")
-    || Object.keys(value).some((key) => !["type", "bytes", "approvedPermissions", "input"].includes(key))) {
+    || Object.keys(value).some((key) => !["type", "bytes", "approvedPermissions", "input", "storage", "storageGranted"].includes(key))
+    || (value.storage !== undefined && typeof value.storage !== "string")
+    || (value.storageGranted !== undefined && typeof value.storageGranted !== "boolean")) {
     sendError("SKIN_EXTENSION_WASM_JOB_INVALID", "The isolated Wasm job message is invalid.");
     return;
   }
@@ -100,7 +114,26 @@ async function run(job: RunMessage): Promise<void> {
       sendError("SKIN_EXTENSION_UI_INPUT_INVALID", "The local UI input exceeds its bounded size.");
       return;
     }
-    const metadata = validateSkinExtensionWasmImportsAndExports(bytes, job.approvedPermissions);
+    let storageBytes: Uint8Array | null = null;
+    if (job.storageGranted) {
+      if (typeof job.storage !== "string"
+        || new TextEncoder().encode(job.storage).byteLength > SKIN_PLUGIN_STORAGE_TOTAL_BYTES_LIMIT * 2) {
+        sendError("SKIN_EXTENSION_WASM_STORAGE_INVALID", "The approved storage snapshot is missing or too large.");
+        return;
+      }
+      try {
+        const snapshot = JSON.parse(job.storage) as Record<string, SkinPluginStorageValue>;
+        if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) throw new Error("invalid");
+        storageBytes = encodeSkinPluginStorageSnapshot(snapshot);
+      } catch {
+        sendError("SKIN_EXTENSION_WASM_STORAGE_INVALID", "The approved storage snapshot is invalid.");
+        return;
+      }
+    }
+    const approvedPermissions = job.storageGranted
+      ? [...job.approvedPermissions, "plugin.storage.local"]
+      : job.approvedPermissions;
+    const metadata = validateSkinExtensionWasmImportsAndExports(bytes, approvedPermissions);
     const interpreter = await loadWasmiInterpreter();
     const status = metadata.usesSessionStatus ? await requestSessionStatus() : null;
     const statusBytes = status ? new TextEncoder().encode(JSON.stringify(status)) : null;
@@ -109,7 +142,8 @@ async function run(job: RunMessage): Promise<void> {
       return;
     }
 
-    const payloadLength = bytes.byteLength + (statusBytes?.byteLength ?? 0) + inputBytes.byteLength;
+    const storageLength = storageBytes?.byteLength ?? 0;
+    const payloadLength = bytes.byteLength + (statusBytes?.byteLength ?? 0) + inputBytes.byteLength + storageLength;
     const pointer = interpreter.alloc(payloadLength);
     if (!pointer) {
       sendError("SKIN_EXTENSION_WASM_INTERPRETER_MEMORY_LIMIT", "The extension input exceeds the interpreter's bounded memory.");
@@ -120,11 +154,16 @@ async function run(job: RunMessage): Promise<void> {
     if (statusBytes) new Uint8Array(interpreter.memory.buffer, statusPointer, statusBytes.byteLength).set(statusBytes);
     const uiInputPointer = pointer + bytes.byteLength + (statusBytes?.byteLength ?? 0);
     new Uint8Array(interpreter.memory.buffer, uiInputPointer, inputBytes.byteLength).set(inputBytes);
+    const storagePointer = uiInputPointer + inputBytes.byteLength;
+    if (storageBytes) {
+      new Uint8Array(interpreter.memory.buffer, storagePointer, storageLength).set(storageBytes);
+    }
 
     scope.postMessage({ type: "running" });
     const rawResult = interpreter.run(pointer, bytes.byteLength, statusPointer, statusBytes?.byteLength ?? 0,
       uiInputPointer, inputBytes.byteLength, metadata.usesSessionStatus ? 1 : 0,
-      metadata.memoryMaximumPages, SKIN_EXTENSION_WASM_FUEL_LIMIT);
+      metadata.memoryMaximumPages, SKIN_EXTENSION_WASM_FUEL_LIMIT,
+      storagePointer, storageLength, job.storageGranted ? 1 : 0);
     const errorCode = interpreter.last_error_code();
     if (errorCode !== 0) {
       const code = errorCode === 5 ? "SKIN_EXTENSION_WASM_EXECUTION_LIMIT"
@@ -133,7 +172,8 @@ async function run(job: RunMessage): Promise<void> {
             : errorCode === 11 ? "SKIN_EXTENSION_WASM_PERMISSION_INVALID"
           : errorCode === 12 ? "SKIN_EXTENSION_WASM_UI_OUTPUT_INVALID"
             : errorCode === 13 ? "SKIN_EXTENSION_WASM_UI_INPUT_INVALID"
-              : "SKIN_EXTENSION_WASM_INTERPRETER_FAILED";
+              : errorCode === 14 ? "SKIN_EXTENSION_WASM_STORAGE_INVALID"
+                : "SKIN_EXTENSION_WASM_INTERPRETER_FAILED";
       sendError(code, "The extension was rejected or stopped inside the bounded Wasmi interpreter.");
       return;
     }
@@ -174,6 +214,30 @@ async function run(job: RunMessage): Promise<void> {
         return;
       }
     }
+
+    const storageOutputPointer = interpreter.last_storage_output_pointer();
+    const storageOutputLength = interpreter.last_storage_output_length();
+    if (!Number.isSafeInteger(storageOutputPointer) || storageOutputPointer < 0
+      || !Number.isSafeInteger(storageOutputLength) || storageOutputLength < 0
+      || storageOutputLength > SKIN_PLUGIN_STORAGE_TOTAL_BYTES_LIMIT + 4096
+      || (storageOutputLength > 0 && !metadata.usesStorage)
+      || storageOutputPointer > interpreter.memory.buffer.byteLength
+      || storageOutputLength > interpreter.memory.buffer.byteLength - storageOutputPointer) {
+      sendError("SKIN_EXTENSION_WASM_STORAGE_INVALID", "The interpreter returned storage mutations outside its bounded memory range.");
+      return;
+    }
+    let storageMutations: SkinPluginStorageWireMutation[] = [];
+    if (storageOutputLength > 0) {
+      try {
+        storageMutations = decodeSkinPluginStorageMutations(
+          new Uint8Array(interpreter.memory.buffer, storageOutputPointer, storageOutputLength),
+        );
+      } catch {
+        sendError("SKIN_EXTENSION_WASM_STORAGE_INVALID", "The interpreter returned malformed storage mutations.");
+        return;
+      }
+    }
+
     const message = {
       type: "complete",
       result,
@@ -181,6 +245,7 @@ async function run(job: RunMessage): Promise<void> {
       statusReadCount,
       uiInputReadCount,
       uiOutput,
+      storageMutations,
     };
     if (new TextEncoder().encode(JSON.stringify(message)).byteLength > SKIN_EXTENSION_WASM_MESSAGE_LIMIT) {
       sendError("SKIN_EXTENSION_WASM_MESSAGE_SIZE", "The module result exceeds its message limit.");
@@ -212,7 +277,8 @@ async function loadWasmiInterpreter(): Promise<WasmiInterpreterExports> {
     || typeof exports.run !== "function" || typeof exports.last_error_code !== "function"
     || typeof exports.last_status_read_count !== "function" || typeof exports.last_guest_memory_bytes !== "function"
     || typeof exports.last_ui_input_read_count !== "function"
-    || typeof exports.last_ui_output_pointer !== "function" || typeof exports.last_ui_output_length !== "function") {
+    || typeof exports.last_ui_output_pointer !== "function" || typeof exports.last_ui_output_length !== "function"
+    || typeof exports.last_storage_output_pointer !== "function" || typeof exports.last_storage_output_length !== "function") {
     throw new Error("The bounded Wasmi interpreter exposes an incompatible runtime interface.");
   }
   return exports;

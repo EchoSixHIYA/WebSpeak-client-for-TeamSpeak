@@ -75,17 +75,23 @@ export function createScreenShareController(transport: ScreenShareTransport) {
   // source resolution so selecting a high-resolution desktop or game window
   // never changes that source before capture.
   let screenShareOutputSettings: ScreenShareOutputSettings | null = null;
-  const screenSharePeers = new Map<string, RTCPeerConnection>();
-  const screenSharePeerRoles = new Map<string, "owner" | "viewer">();
+  // The same remote client can watch us while we watch them. Keep the wire
+  // peer ID unchanged and isolate all local negotiation state by direction.
+  type PeerRole = "owner" | "viewer";
+  type PeerKey = `${PeerRole}:${string}`;
+  const peerKey = (role: PeerRole, id: string): PeerKey => `${role}:${id}`;
+  const peerIdOf = (key: PeerKey) => key.slice(key.indexOf(":") + 1);
+  const roleOf = (key: PeerKey): PeerRole => key.startsWith("owner:") ? "owner" : "viewer";
+  const screenSharePeers = new Map<PeerKey, RTCPeerConnection>();
   const screenShareWebRtcStats = reactive<ScreenShareWebRtcStats>({ updatedAt: null, capture: null, peers: [] });
-  const screenShareStatsPrevious = new Map<string, { sampledAt: number; bytes: number | null; frames: number | null }>();
+  const screenShareStatsPrevious = new Map<PeerKey, { sampledAt: number; bytes: number | null; frames: number | null }>();
   let screenShareStatsTimer: ReturnType<typeof setInterval> | null = null;
   let screenShareStatsCollecting = false;
   let screenShareStatsGeneration = 0;
-  const screenSharePendingIce = new Map<string, RTCIceCandidateInit[]>();
-  const screenSharePeerStreams = new Map<string, MediaStream>();
-  const screenSharePeerTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  const screenShareLoggedIcePeers = new Set<string>();
+  const screenSharePendingIce = new Map<PeerKey, RTCIceCandidateInit[]>();
+  const screenSharePeerStreams = new Map<PeerKey, MediaStream>();
+  const screenSharePeerTimers = new Map<PeerKey, ReturnType<typeof setTimeout>>();
+  const screenShareLoggedIcePeers = new Set<PeerKey>();
   let screenShareRequestSequence = 0;
   let screenSharePendingStartId = "";
   let screenShareStartCancelled = false;
@@ -133,10 +139,10 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     };
   }
 
-  async function collectScreenSharePeerStats(peerId: string, peer: RTCPeerConnection, role: "owner" | "viewer"): Promise<ScreenSharePeerStats | null> {
+  async function collectScreenSharePeerStats(key: PeerKey, peer: RTCPeerConnection, role: "owner" | "viewer"): Promise<ScreenSharePeerStats | null> {
     try {
       const report = await peer.getStats();
-      if (!isCurrentPeer(peerId, peer)) return null;
+      if (!isCurrentPeer(key, peer)) return null;
       const records = new Map<string, ScreenShareStatsRecord>();
       let mediaStats: ScreenShareStatsRecord | undefined;
       let remoteInboundStats: ScreenShareStatsRecord | undefined;
@@ -166,7 +172,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         ?? screenShareStatsNumber(mediaStats, role === "owner" ? "framesSent" : "framesReceived");
       const bytes = screenShareStatsNumber(mediaStats, role === "owner" ? "bytesSent" : "bytesReceived");
       const now = performance.now();
-      const previous = screenShareStatsPrevious.get(peerId);
+      const previous = screenShareStatsPrevious.get(key);
       const elapsedMs = previous ? now - previous.sampledAt : 0;
       const derivedFrameRate = previous && elapsedMs >= 250 && frames !== null && previous.frames !== null
         ? Math.max(0, ((frames - previous.frames) * 1_000) / elapsedMs)
@@ -174,7 +180,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       const derivedBitrateKbps = previous && elapsedMs >= 250 && bytes !== null && previous.bytes !== null
         ? Math.max(0, ((bytes - previous.bytes) * 8) / elapsedMs)
         : null;
-      screenShareStatsPrevious.set(peerId, { sampledAt: now, bytes, frames });
+      screenShareStatsPrevious.set(key, { sampledAt: now, bytes, frames });
 
       const packetsLost = screenShareStatsNumber(remoteStats ?? mediaStats, "packetsLost");
       const packetsTransferred = screenShareStatsNumber(mediaStats, role === "owner" ? "packetsSent" : "packetsReceived");
@@ -185,7 +191,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       const directFrameRate = screenShareStatsNumber(mediaStats, "framesPerSecond") ?? screenShareStatsNumber(trackStats, "framesPerSecond");
       const directBitrateKbps = screenShareStatsNumber(mediaStats, "bitrate") !== null ? (screenShareStatsNumber(mediaStats, "bitrate") as number) / 1_000 : null;
       return {
-        peerId,
+        peerId: peerIdOf(key),
         role,
         direction: role === "owner" ? "outbound" : "inbound",
         connectionState: peer.connectionState,
@@ -217,9 +223,9 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenShareStatsCollecting = true;
     const generation = screenShareStatsGeneration;
     try {
-      const peers = await Promise.all([...screenSharePeers.entries()].map(async ([peerId, peer]) => {
-        const role = screenSharePeerRoles.get(peerId) ?? "viewer";
-        return collectScreenSharePeerStats(peerId, peer, role);
+      const peers = await Promise.all([...screenSharePeers.entries()].map(async ([key, peer]) => {
+        const role = roleOf(key);
+        return collectScreenSharePeerStats(key, peer, role);
       }));
       if (generation !== screenShareStatsGeneration) return;
       screenShareWebRtcStats.capture = screenShareStatsCapture();
@@ -249,34 +255,33 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenShareWebRtcStats.peers = [];
   }
 
-  function clearScreenSharePeerTimer(peerId: string): void {
-    const timer = screenSharePeerTimers.get(peerId);
+  function clearScreenSharePeerTimer(key: PeerKey): void {
+    const timer = screenSharePeerTimers.get(key);
     if (!timer) return;
     clearTimeout(timer);
-    screenSharePeerTimers.delete(peerId);
+    screenSharePeerTimers.delete(key);
   }
 
-  function armScreenSharePeerTimer(peerId: string): void {
-    if (!screenSharePeers.has(peerId)) return;
-    clearScreenSharePeerTimer(peerId);
-    screenSharePeerTimers.set(peerId, setTimeout(() => {
-      screenSharePeerTimers.delete(peerId);
-      if (!screenSharePeers.has(peerId)) return;
-      traceScreenShare("negotiation-timeout", { peerId });
-      failScreenSharePeer(peerId, "屏幕共享直连协商超时，请确认双方网络允许浏览器直连");
+  function armScreenSharePeerTimer(key: PeerKey): void {
+    if (!screenSharePeers.has(key)) return;
+    clearScreenSharePeerTimer(key);
+    screenSharePeerTimers.set(key, setTimeout(() => {
+      screenSharePeerTimers.delete(key);
+      if (!screenSharePeers.has(key)) return;
+      traceScreenShare("negotiation-timeout", { peerId: peerIdOf(key) });
+      failScreenSharePeer(key, "屏幕共享直连协商超时，请确认双方网络允许浏览器直连");
     }, SCREEN_SHARE_NEGOTIATION_TIMEOUT_MS));
   }
 
-  function closeScreenSharePeer(peerId: string): void {
-    clearScreenSharePeerTimer(peerId);
-    const peer = screenSharePeers.get(peerId);
-    screenSharePeers.delete(peerId);
-    screenSharePeerRoles.delete(peerId);
-    screenShareStatsPrevious.delete(peerId);
-    screenSharePendingIce.delete(peerId);
-    screenShareLoggedIcePeers.delete(peerId);
-    screenSharePeerStreams.get(peerId)?.getTracks().forEach(track => track.stop());
-    screenSharePeerStreams.delete(peerId);
+  function closeScreenSharePeer(key: PeerKey): void {
+    clearScreenSharePeerTimer(key);
+    const peer = screenSharePeers.get(key);
+    screenSharePeers.delete(key);
+    screenShareStatsPrevious.delete(key);
+    screenSharePendingIce.delete(key);
+    screenShareLoggedIcePeers.delete(key);
+    screenSharePeerStreams.get(key)?.getTracks().forEach(track => track.stop());
+    screenSharePeerStreams.delete(key);
     if (peer) {
       peer.onicecandidate = null;
       peer.ontrack = null;
@@ -286,16 +291,26 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     if (!screenSharePeers.size) stopScreenShareStatsPolling();
   }
 
+  function closeShareDirection(role: PeerRole): void {
+    for (const key of screenSharePeers.keys()) {
+      if (roleOf(key) === role) closeScreenSharePeer(key);
+    }
+    // ICE can arrive before the corresponding peer has been created.
+    for (const key of screenSharePendingIce.keys()) {
+      if (roleOf(key) === role) screenSharePendingIce.delete(key);
+    }
+  }
+
   function closeAllScreenSharePeers(): void {
-    for (const peerId of [...screenSharePeers.keys()]) closeScreenSharePeer(peerId);
+    for (const key of [...screenSharePeers.keys()]) closeScreenSharePeer(key);
     for (const timer of screenSharePeerTimers.values()) clearTimeout(timer);
     screenSharePeerTimers.clear();
     screenSharePendingIce.clear();
     stopScreenShareStatsPolling();
   }
 
-  function isCurrentPeer(peerId: string, peer: RTCPeerConnection): boolean {
-    return transport.isOpen() && screenSharePeers.get(peerId) === peer;
+  function isCurrentPeer(key: PeerKey, peer: RTCPeerConnection): boolean {
+    return transport.isOpen() && screenSharePeers.get(key) === peer;
   }
 
   function setScreenShareP2PError(message = "直连 P2P 失败，当前网络无法建立浏览器之间的直接连接") {
@@ -303,16 +318,17 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenShareError.value = message;
   }
 
-  function failScreenSharePeer(peerId: string, message?: string): void {
-    const viewingStream = screenShareStreams.find((stream) => stream.streamId === screenShareViewingStreamId.value && stream.ownerPeerId === peerId);
-    if (viewingStream) sendScreenShareMessage({ type: "screenShareLeave", streamId: viewingStream.streamId });
+  function failScreenSharePeer(key: PeerKey, message?: string): void {
+    const peerId = peerIdOf(key);
+    const viewingId = roleOf(key) === "viewer" ? screenShareViewingStreamId.value : "";
+    if (viewingId) sendScreenShareMessage({ type: "screenShareLeave", streamId: viewingId });
     traceScreenShare("peer-failed", {
       peerId,
-      streamId: viewingStream?.streamId ?? screenShareStreams.find((stream) => stream.streamId === screenShareActiveStreamId.value)?.streamId ?? null,
+      streamId: viewingId || screenShareActiveStreamId.value || null,
       message: message ?? null,
     });
-    closeScreenSharePeer(peerId);
-    if (viewingStream) {
+    closeScreenSharePeer(key);
+    if (viewingId) {
       screenShareViewingStreamId.value = "";
       screenShareRemoteStream.value = null;
     }
@@ -320,7 +336,8 @@ export function createScreenShareController(transport: ScreenShareTransport) {
   }
 
   function createScreenSharePeer(streamId: string, peerId: string, role: "owner" | "viewer"): RTCPeerConnection {
-    const existing = screenSharePeers.get(peerId);
+    const key = peerKey(role, peerId);
+    const existing = screenSharePeers.get(key);
     if (existing) return existing;
     // STUN discovers server-reflexive candidates; it does not carry media.
     // TURN is accepted only when explicitly configured by the deployment, and
@@ -332,8 +349,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       traceScreenShare("peer-create-failed", { streamId, peerId, role, errorName: error instanceof Error ? error.name : "unknown" });
       throw error;
     }
-    screenSharePeers.set(peerId, peer);
-    screenSharePeerRoles.set(peerId, role);
+    screenSharePeers.set(key, peer);
     startScreenShareStatsPolling();
     traceScreenShare("peer-created", { streamId, peerId, role });
     if (role === "owner") {
@@ -365,10 +381,10 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     // keeping the higher-quality codec order for browser-to-browser sharing.
     preferScreenShareCodecs(peer, role === "owner" && peerId.startsWith("ts-viewer-"));
     peer.onicecandidate = (event) => {
-      if (!isCurrentPeer(peerId, peer) || !event.candidate) return;
+      if (!isCurrentPeer(key, peer) || !event.candidate) return;
       const candidate = event.candidate;
-      if (!screenShareLoggedIcePeers.has(peerId)) {
-        screenShareLoggedIcePeers.add(peerId);
+      if (!screenShareLoggedIcePeers.has(key)) {
+        screenShareLoggedIcePeers.add(key);
         traceScreenShare("first-ice-candidate-sent", { streamId, peerId, role });
       }
       sendScreenShareMessage({
@@ -384,30 +400,30 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       });
     };
     peer.ontrack = (event) => {
-      if (!isCurrentPeer(peerId, peer) || role !== "viewer") return;
+      if (!isCurrentPeer(key, peer) || role !== "viewer") return;
       traceScreenShare("remote-track-received", { streamId, peerId, role, kind: event.track.kind, readyState: event.track.readyState });
-      clearScreenSharePeerTimer(peerId);
-      const remote = event.streams[0] ?? screenSharePeerStreams.get(peerId) ?? new MediaStream();
+      clearScreenSharePeerTimer(key);
+      const remote = event.streams[0] ?? screenSharePeerStreams.get(key) ?? new MediaStream();
       if (!event.streams[0]) remote.addTrack(event.track);
-      screenSharePeerStreams.set(peerId, remote);
+      screenSharePeerStreams.set(key, remote);
       screenShareRemoteStream.value = remote;
     };
     peer.onconnectionstatechange = () => {
-      if (!isCurrentPeer(peerId, peer)) return;
+      if (!isCurrentPeer(key, peer)) return;
       traceScreenShare("connection-state", { streamId, peerId, role, state: peer.connectionState });
       // `completed` belongs to RTCIceConnectionState, not the aggregate
       // RTCPeerConnection.connectionState. Treating it as a connection state
       // both trips the type checker and can hide the actual failed/closed
       // transitions we need to handle here.
       if (peer.connectionState === "connected") {
-        clearScreenSharePeerTimer(peerId);
+        clearScreenSharePeerTimer(key);
       } else if (peer.connectionState === "failed") {
-        failScreenSharePeer(peerId);
+        failScreenSharePeer(key);
       }
-      if (peer.connectionState === "closed" && screenSharePeers.get(peerId) === peer) closeScreenSharePeer(peerId);
+      if (peer.connectionState === "closed" && screenSharePeers.get(key) === peer) closeScreenSharePeer(key);
     };
     peer.oniceconnectionstatechange = () => {
-      if (!isCurrentPeer(peerId, peer)) return;
+      if (!isCurrentPeer(key, peer)) return;
       traceScreenShare("ice-connection-state", { streamId, peerId, role, state: peer.iceConnectionState });
     };
     return peer;
@@ -485,32 +501,33 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     try { transceiver.setCodecPreferences([...preferred, ...remaining]); } catch { /* older browsers may reject codec preference changes */ }
   }
 
-  async function flushScreenShareCandidates(peerId: string, peer: RTCPeerConnection): Promise<void> {
-    const pending = screenSharePendingIce.get(peerId) ?? [];
-    screenSharePendingIce.delete(peerId);
+  async function flushScreenShareCandidates(key: PeerKey, peer: RTCPeerConnection): Promise<void> {
+    const pending = screenSharePendingIce.get(key) ?? [];
+    screenSharePendingIce.delete(key);
     for (const candidate of pending) {
-      if (!isCurrentPeer(peerId, peer)) return;
+      if (!isCurrentPeer(key, peer)) return;
       try { await peer.addIceCandidate(candidate); } catch { /* an obsolete candidate can be ignored */ }
     }
   }
 
   async function startScreenShareViewer(stream: ScreenShareStream): Promise<void> {
-    closeAllScreenSharePeers();
+    closeShareDirection("viewer");
+    const key = peerKey("viewer", stream.ownerPeerId);
     screenShareRemoteStream.value = null;
     screenShareViewingStreamId.value = stream.streamId;
     screenShareErrorCode.value = "";
     screenShareError.value = "";
     const peer = createScreenSharePeer(stream.streamId, stream.ownerPeerId, "viewer");
     if (stream.source === "teamspeak") {
-      armScreenSharePeerTimer(stream.ownerPeerId);
+      armScreenSharePeerTimer(key);
       return;
     }
     try {
       const offer = await peer.createOffer();
-      if (!isCurrentPeer(stream.ownerPeerId, peer)) return;
+      if (!isCurrentPeer(key, peer)) return;
       await peer.setLocalDescription(offer);
-      if (!isCurrentPeer(stream.ownerPeerId, peer)) return;
-      armScreenSharePeerTimer(stream.ownerPeerId);
+      if (!isCurrentPeer(key, peer)) return;
+      armScreenSharePeerTimer(key);
       sendScreenShareMessage({
         type: "screenShareSignal",
         streamId: stream.streamId,
@@ -518,7 +535,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         signal: { kind: "offer", sdp: peer.localDescription?.sdp ?? offer.sdp ?? "" },
       });
     } catch {
-      if (isCurrentPeer(stream.ownerPeerId, peer)) failScreenSharePeer(stream.ownerPeerId, "无法创建屏幕共享直连请求，请重试");
+      if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "无法创建屏幕共享直连请求，请重试");
     }
   }
 
@@ -536,14 +553,15 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       return;
     }
     traceScreenShare("native-viewer-request-accepted", { streamId, peerId });
-    closeScreenSharePeer(peerId);
+    const key = peerKey("owner", peerId);
+    closeScreenSharePeer(key);
     const peer = createScreenSharePeer(streamId, peerId, "owner");
     try {
       const offer = await peer.createOffer();
-      if (!isCurrentPeer(peerId, peer)) return;
+      if (!isCurrentPeer(key, peer)) return;
       await peer.setLocalDescription(offer);
-      if (!isCurrentPeer(peerId, peer)) return;
-      armScreenSharePeerTimer(peerId);
+      if (!isCurrentPeer(key, peer)) return;
+      armScreenSharePeerTimer(key);
       const sdp = peer.localDescription?.sdp ?? offer.sdp ?? "";
       traceScreenShare("native-viewer-offer-ready", {
         streamId, peerId,
@@ -560,7 +578,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       });
     } catch (error: unknown) {
       traceScreenShare("native-viewer-offer-failed", { streamId, peerId, errorName: error instanceof Error ? error.name : "unknown" });
-      if (isCurrentPeer(peerId, peer)) failScreenSharePeer(peerId, "无法为 TeamSpeak 观看端创建屏幕共享直连");
+      if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "无法为 TeamSpeak 观看端创建屏幕共享直连");
     }
   }
 
@@ -571,8 +589,11 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       traceScreenShare("signal-ignored-stream-not-found", { streamId, peerId: fromPeerId, signalKind: signal.kind });
       return;
     }
+    const receiving = screenShareViewingStreamId.value === streamId && stream.ownerPeerId === fromPeerId;
+    if (!receiving && screenShareActiveStreamId.value !== streamId) return;
+    const key = peerKey(receiving ? "viewer" : "owner", fromPeerId);
     if (signal.kind === "close") {
-      closeScreenSharePeer(fromPeerId);
+      closeScreenSharePeer(key);
       if (screenShareViewingStreamId.value === streamId) {
         screenShareViewingStreamId.value = "";
         screenShareRemoteStream.value = null;
@@ -581,14 +602,14 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     }
     if (signal.kind === "iceCandidate") {
       if (!signal.candidate) return;
-      const peer = screenSharePeers.get(fromPeerId);
+      const peer = screenSharePeers.get(key);
       const candidate: RTCIceCandidateInit = {
         candidate: signal.candidate,
         ...(signal.sdpMid !== undefined ? { sdpMid: signal.sdpMid } : {}),
         ...(signal.sdpMLineIndex !== undefined ? { sdpMLineIndex: signal.sdpMLineIndex } : {}),
       };
       if (!peer?.remoteDescription) {
-        screenSharePendingIce.set(fromPeerId, [...(screenSharePendingIce.get(fromPeerId) ?? []), candidate]);
+        screenSharePendingIce.set(key, [...(screenSharePendingIce.get(key) ?? []), candidate]);
         return;
       }
       try { await peer.addIceCandidate(candidate); } catch { /* stale ICE is not fatal */ }
@@ -596,69 +617,69 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     }
 
     if (stream.source === "teamspeak" && screenShareViewingStreamId.value === streamId && fromPeerId === stream.ownerPeerId && signal.kind === "offer") {
-      const peer = screenSharePeers.get(fromPeerId) ?? createScreenSharePeer(streamId, fromPeerId, "viewer");
+      const peer = screenSharePeers.get(key) ?? createScreenSharePeer(streamId, fromPeerId, "viewer");
       if (!signal.sdp) return;
-      armScreenSharePeerTimer(fromPeerId);
+      armScreenSharePeerTimer(key);
       try {
         await peer.setRemoteDescription({ type: "offer", sdp: signal.sdp });
-        if (!isCurrentPeer(fromPeerId, peer)) return;
-        await flushScreenShareCandidates(fromPeerId, peer);
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
+        await flushScreenShareCandidates(key, peer);
+        if (!isCurrentPeer(key, peer)) return;
         const answer = await peer.createAnswer();
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
         await peer.setLocalDescription(answer);
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
         sendScreenShareMessage({ type: "screenShareSignal", streamId, targetPeerId: fromPeerId, signal: { kind: "answer", sdp: answer.sdp ?? "" } });
       } catch {
-        if (isCurrentPeer(fromPeerId, peer)) failScreenSharePeer(fromPeerId, "无法回复 TeamSpeak 屏幕共享的直连请求");
+        if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "无法回复 TeamSpeak 屏幕共享的直连请求");
       }
       return;
     }
 
     if (stream.source === "browser" && screenShareActiveStreamId.value === streamId && stream.ownerPeerId === screenShareLocalPeerId() && fromPeerId.startsWith("ts-viewer-") && signal.kind === "answer") {
-      const peer = screenSharePeers.get(fromPeerId);
+      const peer = screenSharePeers.get(key);
       if (!peer || !signal.sdp) return;
       try {
         await peer.setRemoteDescription({ type: "answer", sdp: signal.sdp });
-        if (!isCurrentPeer(fromPeerId, peer)) return;
-        await flushScreenShareCandidates(fromPeerId, peer);
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
+        await flushScreenShareCandidates(key, peer);
+        if (!isCurrentPeer(key, peer)) return;
       } catch {
-        if (isCurrentPeer(fromPeerId, peer)) failScreenSharePeer(fromPeerId, "TeamSpeak 观看端无法完成屏幕共享直连协商");
+        if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "TeamSpeak 观看端无法完成屏幕共享直连协商");
       }
       return;
     }
 
-    if (stream.source === "browser" && stream.ownerPeerId === fromPeerId && signal.kind === "answer") {
-      const peer = screenSharePeers.get(fromPeerId);
+    if (stream.source === "browser" && receiving && signal.kind === "answer") {
+      const peer = screenSharePeers.get(key);
       if (!peer || !signal.sdp) return;
       try {
         await peer.setRemoteDescription({ type: "answer", sdp: signal.sdp });
-        if (!isCurrentPeer(fromPeerId, peer)) return;
-        await flushScreenShareCandidates(fromPeerId, peer);
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
+        await flushScreenShareCandidates(key, peer);
+        if (!isCurrentPeer(key, peer)) return;
       } catch {
-        if (isCurrentPeer(fromPeerId, peer)) failScreenSharePeer(fromPeerId, "观看端无法完成屏幕共享直连协商");
+        if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "观看端无法完成屏幕共享直连协商");
       }
       return;
     }
 
     if (screenShareActiveStreamId.value === streamId && stream.ownerPeerId === screenShareLocalPeerId()) {
-      const peer = screenSharePeers.get(fromPeerId) ?? createScreenSharePeer(streamId, fromPeerId, "owner");
+      const peer = screenSharePeers.get(key) ?? createScreenSharePeer(streamId, fromPeerId, "owner");
       if (signal.kind !== "offer" || !signal.sdp) return;
-      armScreenSharePeerTimer(fromPeerId);
+      armScreenSharePeerTimer(key);
       try {
         await peer.setRemoteDescription({ type: "offer", sdp: signal.sdp });
-        if (!isCurrentPeer(fromPeerId, peer)) return;
-        await flushScreenShareCandidates(fromPeerId, peer);
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
+        await flushScreenShareCandidates(key, peer);
+        if (!isCurrentPeer(key, peer)) return;
         const answer = await peer.createAnswer();
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
         await peer.setLocalDescription(answer);
-        if (!isCurrentPeer(fromPeerId, peer)) return;
+        if (!isCurrentPeer(key, peer)) return;
         sendScreenShareMessage({ type: "screenShareSignal", streamId, targetPeerId: fromPeerId, signal: { kind: "answer", sdp: answer.sdp ?? "" } });
       } catch {
-        if (isCurrentPeer(fromPeerId, peer)) failScreenSharePeer(fromPeerId, "共享端无法完成观看者的直连协商");
+        if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "共享端无法完成观看者的直连协商");
       }
     }
   }
@@ -731,7 +752,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenShareStartGeneration += 1;
     if (screenShareStarting.value) screenShareStartCancelled = true;
     if (screenShareActive.value && screenShareActiveStreamId.value) sendScreenShareMessage({ type: "screenShareStop", streamId: screenShareActiveStreamId.value });
-    closeAllScreenSharePeers();
+    closeShareDirection("owner");
     screenShareLocalStream?.getTracks().forEach((track) => track.stop());
     screenShareLocalStream = null;
     screenShareOutputSettings = null;
@@ -752,7 +773,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
 
   function leaveScreenShare(): void {
     if (screenShareViewingStreamId.value) sendScreenShareMessage({ type: "screenShareLeave", streamId: screenShareViewingStreamId.value });
-    closeAllScreenSharePeers();
+    closeShareDirection("viewer");
     screenShareViewingStreamId.value = "";
     screenShareRemoteStream.value = null;
   }
@@ -822,7 +843,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         const index = screenShareStreams.findIndex((candidate) => candidate.streamId === streamId);
         if (index >= 0) screenShareStreams.splice(index, 1);
         if (screenShareActiveStreamId.value === streamId) {
-          closeAllScreenSharePeers();
+          closeShareDirection("owner");
           screenShareStarting.value = false;
           screenSharePendingStartId = "";
           screenShareStartCancelled = false;
@@ -833,7 +854,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
           screenShareOutputSettings = null;
         }
         if (screenShareViewingStreamId.value === streamId) {
-          closeAllScreenSharePeers();
+          closeShareDirection("viewer");
           screenShareViewingStreamId.value = "";
           screenShareRemoteStream.value = null;
         }
@@ -868,7 +889,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         }
         break;
       case "screenShareViewerLeft":
-        if (typeof msg.viewerPeerId === "string") closeScreenSharePeer(msg.viewerPeerId);
+        if (typeof msg.viewerPeerId === "string" && msg.streamId === screenShareActiveStreamId.value) closeScreenSharePeer(peerKey("owner", msg.viewerPeerId));
         break;
       case "screenShareLeft":
         if (screenShareViewingStreamId.value === String(msg.streamId || "")) leaveScreenShare();
@@ -876,17 +897,18 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       case "screenShareError":
         screenShareErrorCode.value = typeof msg.code === "string" ? msg.code : "";
         screenShareError.value = String(msg.message || "屏幕共享操作失败");
-        if (screenShareStarting.value) {
+        if (screenShareStarting.value && (!msg.requestId || msg.requestId === screenSharePendingStartId)) {
           screenShareStarting.value = false;
           screenSharePendingStartId = "";
           screenShareStartCancelled = false;
           screenShareLocalStream?.getTracks().forEach((track) => track.stop());
           screenShareLocalStream = null;
           screenShareOutputSettings = null;
+          break;
         }
-        if (screenShareViewing.value) {
+        if (screenShareViewing.value && !msg.requestId?.startsWith("screen-start-") && msg.code !== "SCREEN_SHARE_PEER_NOT_FOUND") {
           if (screenShareViewingStreamId.value) sendScreenShareMessage({ type: "screenShareLeave", streamId: screenShareViewingStreamId.value });
-          closeAllScreenSharePeers();
+          closeShareDirection("viewer");
           screenShareViewingStreamId.value = "";
           screenShareRemoteStream.value = null;
         }
@@ -900,6 +922,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     api: {
       screenShareStreams,
       screenShareActive,
+      screenSharePreview: computed(() => screenShareActive.value ? screenShareLocalStream : null),
       screenShareStarting,
       screenShareActiveStreamId,
       screenShareViewing,

@@ -1,0 +1,96 @@
+/* Native fullscreen is a viewport-sized top-layer surface, not a workspace
+ * panel. Do not multiply its dimensions by the desktop UI's 1080p zoom.
+ * The normal scale and the skin's layout resume automatically on exit. */
+#app:has(.screen-share-player:fullscreen, .stage-panel-preview:fullscreen) {
+  --ui-scale: 1;
+}
+
+/* Shared by the built-in stage, standalone player widgets and open skins.
+ * Important declarations in the first cascade layer also take precedence
+ * over important sizing rules in an open skin. */
+@layer ws-native-fullscreen {
+  :is(.screen-share-player, .stage-panel-preview):fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    background: #000 !important;
+  }
+
+  :is(.screen-share-player, .stage-panel-preview):fullscreen::backdrop {
+    background: #000 !important;
+  }
+
+  .screen-share-player:fullscreen > .screen-share-player-stage {
+    position: relative !important;
+    display: grid !important;
+    place-items: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: hidden !important;
+    background: #000 !important;
+  }
+
+  :is(.screen-share-player:fullscreen .screen-share-player-video, .stage-panel-preview:fullscreen > video) {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    object-fit: contain !important;
+    border-radius: 0 !important;
+    background: #000 !important;
+  }
+
+  /* Avoid per-frame backdrop sampling, animated shadows and filtering over
+   * the moving video, especially on large/high-DPI fullscreen displays.
+   * Keep the theme's colors and interactive controls, but make them opaque. */
+  .screen-share-player:fullscreen :is(.screen-share-player-exit, .screen-share-player-viewers, .screen-share-player-live, .screen-share-player-source, .screen-share-player-controls label, .screen-share-player-controls button),
+  .stage-panel-preview:fullscreen .stage-panel-preview-fullscreen {
+    background: var(--surface-1, var(--ws-color-surface, #222)) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+
+  :is(.screen-share-player, .stage-panel-preview):fullscreen,
+  .screen-share-player:fullscreen .screen-share-player-stage,
+  .screen-share-player:fullscreen .screen-share-player-video,
+  .stage-panel-preview:fullscreen > video {
+    filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .screen-share-player:fullscreen .screen-share-player-live i {
+    animation: none !important;
+  }
+}

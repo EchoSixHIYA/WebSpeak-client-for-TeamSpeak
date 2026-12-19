@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en" data-ws-route="webclient">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{--ui-scale:1}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}</style></head>
+<body><div id="app"></div><pre id="result" hidden>pending</pre>
+<script>
+const darkMode = new URLSearchParams(location.search).get("dark") === "1";
+localStorage.setItem("webspeak:theme", darkMode ? "dark" : "light");
+localStorage.setItem("webspeak:active-skin", darkMode ? "builtin.dark" : "builtin.light");
+localStorage.setItem("webspeak:skin-choice", darkMode ? "builtin.dark" : "builtin.light");
+localStorage.setItem("webspeak:language", new URLSearchParams(location.search).get("layout") === "1" ? "zh" : "en");
+localStorage.removeItem("webspeak:workspace-panel-widths");
+localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({schemaVersion:1,allowed:true}));
+</script>
+<script type="module">
+import { createApp, nextTick } from "vue";
+import { createPinia } from "pinia";
+import { createRouter, createMemoryHistory } from "vue-router";
+import WebClient from "/src/views/WebClient.vue";
+import { hostOwnedLayers } from "/src/services/host-owned-layer.ts";
+import "/src/styles/design-tokens.css";
+import "/src/styles/builtin-polish.css";
+import "/src/styles/official-ui.css";
+
+const query = new URLSearchParams(location.search);
+const realFetch = window.fetch.bind(window);
+const manifest = {apiVersion:2,id:"test.notes",name:"Shared notes",version:"1.0.0",author:"Test",license:"MIT",description:"Stage test",scopes:["instance"],client:{entry:"client/index.html"}};
+const railReview=query.get("rail")==="1";
+const iconDataUrl="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAk0lEQVR4nO3awQ3AIAiFYQforD127i7Q6AYcgOYJ/iYcJe9L8IRjGOd67rlDWRm3De3CqMOFEOpQIYQ6TBihDnI2QB0ijFAHAOC59M7vlwIAAACAQwGeHll9ALQYIQAABI8vqw+AFiMEAIDg8WX1AdBihAAAAAAAQNmqD6i8pemxI2sBqIgova0v/V/CDL8rxsq4AMdBIKCog5YGAAAAAElFTkSuQmCC";
+const names=["Music player","Whiteboard","Polls","Game room","Meeting agenda","Files","News","Timer","Radio","Calendar","Tasks","Focus","Recorder","Quiz","Drawing","Weather","Transcription","Bookmarks"];
+const catalog=railReview?[{manifest:{...manifest,icon:"client/icon.png"},iconDataUrl,scope:"instance",toolbarPinned:true,runtime:{state:"client"}},...names.map((name,i)=>({manifest:{...manifest,id:"test.app"+i,name},scope:"instance",toolbarPinned:true,runtime:{state:"client"}})),...['Other app alpha','Other app beta'].map((name,i)=>({manifest:{...manifest,id:"test.other"+i,name},scope:"instance",toolbarPinned:false,runtime:{state:"client"}}))]:[{manifest,scope:"instance",toolbarPinned:true,runtime:{state:"client"}}];
+const skins = ["community.stage-surface","test.css-stage"].map(id => ({id,version:"1.0.0",name:id,author:"Fixture",license:"MIT",minAppVersion:"0.3.5",enabled:true}));
+let opens = 0, cancels = 0;
+window.fetch = (input, init) => {
+  const p = new URL(String(input), location.href).pathname;
+  if (p === "/api/public-config") return Promise.resolve(Response.json({initialized:true,version:"0.3.5",siteName:"WebSpeak",target:"voice.example:9987",accessMode:"open",visitorNumber:42,visitorTotal:100}));
+  if (p === "/api/skins") return Promise.resolve(Response.json({skins,defaultSkinId:query.get("dark")==="1"?"builtin.dark":"builtin.light"}));
+  if (p.startsWith("/api/skins/") && p.endsWith("/package")) return realFetch("/__skin_stage_package?id="+encodeURIComponent(p.split("/")[3]), init);
+  if (p === "/api/plugins") return Promise.resolve(Response.json({plugins:catalog}));
+  if (p.endsWith("/open")) {
+    opens++;
+    const id="b".repeat(43);
+    return Promise.resolve(Response.json({id,manifest,url:query.get("appOrigin")+"/apps/"+id+"/client/index.html"}));
+  }
+  if (p.startsWith("/api/plugins/") && init?.method === "DELETE") cancels++;
+  if (p.startsWith("/api/")) return Promise.resolve(Response.json({ok:true}));
+  return realFetch(input,init);
+};
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const until=async (fn,label)=>{for(let i=0;i<200;i++){const value=fn();if(value)return value;await sleep(50)}throw Error("Timed out: "+label)};
+const expect=(condition,message)=>{if(!condition)throw Error(message)};
+const result=document.querySelector("#result");
+async function publish(value) {
+  result.textContent=JSON.stringify(value);
+  const report=query.get("report");
+  if(report) await realFetch("/__plugin_shortcut_result?id="+encodeURIComponent(report),{method:"POST",body:result.textContent});
+}
+const selector = (s) => document.querySelector(s);
+const frameNode = () => selector(".ws-plugin-browser iframe");
+const visible = (e) => e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0;
+const docked = () => selector(".ws-plugin-docked");
+const panel = () => selector(".ws-plugin-window");
+const rect = (el) => { const r=el.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round); };
+const sameRect=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=1);
+const selected=(prefix, id)=>selector("#"+prefix+"-tab-"+id)?.getAttribute("aria-selected")==="true";
+
+try {
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:"/",component:WebClient}]});
+  const app=createApp(WebClient);app.use(createPinia());app.use(router);await router.push("/");app.mount("#app");
+  const f=await until(()=>window.__voiceStageFixture?.skinReady.value&&window.__voiceStageFixture,"built-in skin");
+  if (query.get("layout")==="1") {
+    const content=await until(()=>{const el=selector('.join-content');return visible(el)?el:null;}, "join page");
+    const copy=selector('.join-copy'),card=selector('.join-card');
+    const identity=await until(()=>selector('.identity-options'),'join form ready');
+    const inside=(el)=>{const r=el.getBoundingClientRect();return r.left>=-1 && r.right<=innerWidth+1 && r.top>=-1 && r.bottom<=innerHeight+1;};
+    const a=copy.getBoundingClientRect(),b=card.getBoundingClientRect(),body=content.getBoundingClientRect(),header=selector('.join-header').getBoundingClientRect();
+    const page=selector('.join-page'),footer=selector('.join-footer');
+    expect(getComputedStyle(content).backgroundColor==='rgba(0, 0, 0, 0)' && parseFloat(getComputedStyle(content).borderTopWidth)===0,"hero and login card must not share a surrounding panel");
+    expect(parseFloat(getComputedStyle(card).borderTopLeftRadius)>=18,"classic independent login card is missing");
+    expect(getComputedStyle(page).backgroundColor===(darkMode?'rgb(16, 25, 24)':'rgb(247, 249, 248)'),"classic homepage palette is missing");
+    expect(parseFloat(getComputedStyle(footer).borderTopWidth)===1,"classic full-width footer divider is missing");
+    expect(visible(await until(()=>selector('.visitor-count'),'visitor count')),"classic visitor badge is missing");
+    if(innerWidth>1080){
+      expect(Math.abs(body.width-Math.min(innerWidth-64,1240))<=2,"home must use the classic 1240px body");
+      expect(Math.abs(body.left-(innerWidth-body.right))<=2 && b.left-a.right>=39,"classic hero and login card must be centered with a visible gap");
+      if(innerWidth>1280){
+        expect(Math.abs(b.width-520)<=2,"classic login card must be 520px wide");
+        expect(Math.abs(parseFloat(getComputedStyle(copy.querySelector('h1')).fontSize)-Math.min(90,Math.max(52,innerWidth*.066)))<1,"classic Chinese title font scale was not restored");
+        expect(Math.abs(parseFloat(getComputedStyle(card.querySelector('h2')).fontSize)-33.75)<.1,"classic login title size was not restored");
+        expect(Math.abs(parseFloat(getComputedStyle(card.querySelector('.field-wrap input')).fontSize)-16.25)<.1,"classic login input size was not restored");
+      }
+      expect(getComputedStyle(card.querySelector('.join-card-effects')).display!=='none',"classic login decoration is missing");
+      expect(parseFloat(getComputedStyle(copy.querySelector('.visitor-count')).borderTopLeftRadius)>=90,"visitor count must use the classic pill shape");
+    }else {
+      expect(Math.abs(a.left-b.left)<=2 && (innerWidth<=740?b.bottom<=a.top+2:a.bottom<=b.top+2),"responsive independent welcome columns are missing");
+    }
+    expect(Math.abs(header.width-innerWidth)<=2,"homepage header must span the full width");
+    if(innerWidth>=981){
+      const bili=selector(".join-header .bilibili-button");
+      expect(visible(bili)&&visible(bili.querySelector(".bilibili-glyph svg rect"))&&bili.getAttribute("aria-label"),"Bilibili icon or accessible link missing");
+    }
+    expect(content.scrollWidth<=content.clientWidth+1,"home overflows horizontally");
+    identity.querySelector('summary').click(); await nextTick();
+    expect(identity.open&&visible(selector('.identity-controls')),"identity disclosure did not open");
+    selector('[data-ws-part="home.identity-import.open"]').scrollIntoView({block:'center'});
+    selector('[data-ws-part="home.identity-import.open"]').click();
+    const modal=await until(()=>{const el=selector('.identity-import-modal');return visible(el)?el:null;},"identity import");
+    expect(inside(modal),"identity import escapes viewport");
+    selector('.identity-import-close').click();await nextTick();
+    identity.querySelector('summary').click();content.scrollTop=0;
+    for(const kind of ['skin','language']){
+      selector('.join-header .'+kind+'-trigger').click();
+      const menu=await until(()=>selector('.'+kind+'-dropdown'),kind+' menu');
+      expect(inside(menu),kind+' dropdown escapes viewport');
+      expect(getComputedStyle(menu.querySelector('.selected')).backgroundImage==='none',kind+' selected row still uses legacy gradient');
+      if(kind==='skin')selector('.join-header .skin-trigger').click();
+      else if(query.get('layoutVisual')!=='menu')selector('.join-header .language-trigger').click();
+    }
+    if(query.get('layoutVisual')==='identity'){identity.querySelector('summary').click();await nextTick();}
+    await publish({ok:true,content:rect(content),copy:rect(copy),card:rect(card),viewport:innerWidth});
+  } else {
+  const people=[{id:1,nickname:"Lin",isSelf:true},{id:2,nickname:"Kael",inputMuted:true},{id:3,nickname:"Faye"},{id:4,nickname:"Momo"}];
+  f.nickname.value="Lin";f.members.push(...people);f.channels.push({id:"1",parentID:"0",name:"Lobby",members:people},{id:"2",parentID:"0",name:"Gaming",members:[]});
+  f.voiceState.tsClientId=1;f.pluginSession.value="a".repeat(43);f.pluginVoiceSocket.value={url:location.origin};f.voiceState.connected=true;f.speakingIds.add(1);f.mobileSection.value="voice";
+  const memberCard=await until(()=>{const el=selector('.stage-panel-voice .voice-card');return visible(el)?el:null;},'member card');
+  const memberAvatar=memberCard.querySelector('.voice-avatar'),shareCard=selector('.stage-panel-voice .stage-share');
+  expect(memberCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"member card did not grow");
+  expect(memberAvatar.getBoundingClientRect().width>=(innerWidth<=740?60:64)-1,"member avatar did not grow");
+  // A memberAvatar update may arrive asynchronously after the initial roster.
+  await nextTick();
+  expect(memberAvatar.textContent.trim()==="L","missing avatar must initially show the nickname initial");
+  f.members[0].avatar=iconDataUrl;
+  await until(()=>{const img=memberAvatar.querySelector(".ws-member-avatar-image");return img?.complete&&img.naturalWidth===48&&visible(img);},"loaded member avatar");
+  expect(memberAvatar.textContent.trim()==="","decoded avatar must replace the initial");
+  f.members[0].avatar="data:image/png;base64,broken";
+  await until(()=>!memberAvatar.querySelector("img")&&memberAvatar.textContent.trim()==="L","invalid avatar fallback");
+  f.members[0].avatar=iconDataUrl;
+  await until(()=>{const img=memberAvatar.querySelector(".ws-member-avatar-image");return img?.complete&&img.naturalWidth===48&&visible(img);},"replacement member avatar");
+  expect(shareCard&&shareCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"share card must match member-card height");
+  if (innerWidth <= 740) {
+    const recoveryVisible=()=>{
+      const layer=hostOwnedLayers().find(item=>item.name==='recovery');
+      return Boolean(layer && [...layer.container.querySelectorAll('[data-ws-host-recovery], [data-ws-host-recovery-toolbar]')].some(visible));
+    };
+    const nav=()=>[...document.querySelectorAll('.mobile-nav > button')];
+    const go=async (index,name)=>{nav()[index].click();await until(()=>selector('.app-shell').classList.contains('mobile-view-'+name),name+' mobile page');await nextTick();};
+    const oneDock=()=>[...document.querySelectorAll('.mobile-member-controls,.mobile-voice-controls')].filter(visible).length;
+    expect(!visible(selector('.workspace-header .stage-header')), 'single voice tab wastes a mobile toolbar row');
+    expect(oneDock()===1&&!visible(selector('.workspace-actions .disconnect-button')),'voice has duplicate audio or exit controls');
+    await go(0,'channels');
+    const leave=selector('.mobile-member-leave'), icon=leave.querySelector('svg'), buttonRect=rect(leave), iconRect=rect(icon);
+    expect(visible(selector('.member-panel'))&&!visible(selector('.workspace'))&&oneDock()===1,'channels page has overlapping workspace or duplicate dock');
+    expect(buttonRect[2]>=44&&buttonRect[3]>=44&&Math.abs(buttonRect[0]+buttonRect[2]/2-iconRect[0]-iconRect[2]/2)<=2&&Math.abs(buttonRect[1]+buttonRect[3]/2-iconRect[1]-iconRect[3]/2)<=2,'channel exit icon is not centered in its touch target');
+    await go(1,'chat');
+    expect(visible(selector('.chat-panel'))&&!visible(selector('.voice-section'))&&!visible(selector('.workspace-header'))&&oneDock()===0,'chat contains hidden-stage chrome or duplicate audio controls');
+    const composer=selector('.message-composer').getBoundingClientRect(), navTop=selector('.mobile-nav').getBoundingClientRect().top;
+    expect(composer.height>0&&composer.bottom<=navTop+1,'message composer overlaps mobile navigation');
+    await go(3,'more');
+    expect(visible(selector('.mobile-more-panel'))&&!visible(selector('.workspace'))&&!visible(selector('.member-panel'))&&oneDock()===0,'More overlaps other pages');
+    await until(()=>!recoveryVisible(),'floating recovery suppressed by accessible More menu');
+    const trigger=selector('.mobile-more-panel .skin-trigger');trigger.click();
+    await until(()=>visible(selector('.mobile-more-panel .skin-library')),'application library in More > Skin');
+    expect(selector('.mobile-more-panel [data-ws-skin-id="builtin.light"]')&&selector('.mobile-more-panel [data-ws-skin-id="builtin.dark"]'),'built-in skin reset is missing from the mobile menu');
+    trigger.click();await nextTick();
+    // If a skin hides More, the trusted recovery path must still be available.
+    const more=nav()[3];more.style.display='none';
+    await until(()=>recoveryVisible(),'trusted recovery after More is hidden');
+    more.style.display='';await until(()=>!recoveryVisible(),'floating recovery dismissed after normal navigation is restored');
+    await go(2,'voice');
+    expect(oneDock()===1&&visible(selector('.stage-panel-voice')),'voice did not recover after navigating the other mobile pages');
+  }
+  if (railReview) {
+    const items=await until(()=>{const list=[...document.querySelectorAll('[data-ws-part="voice.plugin-rail.app"]')];return list.length===19?list:null},"19 pinned apps");
+    const rail=selector('.favorite-server-rail'), list=selector('.ws-plugin-rail'), add=selector('.favorite-server-add');
+    const launcher=await until(()=>selector('[data-ws-part="host.plugins.launcher"]'),"library launcher");
+    if(visible(rail)) {
+      expect(rail.getBoundingClientRect().bottom <= innerHeight+1 && add.getBoundingClientRect().bottom <= innerHeight+1,"plugin rail overflow enlarged the workspace");
+      expect(list.scrollHeight > list.clientHeight,"plugin shortcuts have no scroll area");
+      const serverList=selector(".favorite-server-rail-list"),firstServer=serverList?.querySelector(".favorite-server-button");
+      const centered=(outer,inner)=>{const a=outer.getBoundingClientRect(),b=inner.getBoundingClientRect();return Math.abs(a.left+a.width/2-b.left-b.width/2)<=1&&Math.abs(a.top+a.height/2-b.top-b.height/2)<=1&&b.width<=a.width-2&&b.height<=a.height-2;};
+      if(firstServer){const item=firstServer.getBoundingClientRect(),area=serverList.getBoundingClientRect();expect(item.top>=area.top-1&&item.bottom<=area.bottom+1,"plugin shortcuts clipped the first server icon");expect(centered(firstServer,firstServer.querySelector('.favorite-server-avatar')),"server avatar is not centered");}
+      expect(items.every(item=>centered(item,item.querySelector('.ws-plugin-rail-mark'))),"plugin icon is not centered");
+      const railBox=rail.getBoundingClientRect();
+      expect(items.every(item=>Math.abs(item.getBoundingClientRect().left+item.getBoundingClientRect().width/2-railBox.left-railBox.width/2)<=1),"scrollbar shifts plugin rail off center");
+      const initialStage=rect(selector('.workspace-header'));
+      list.scrollTop=list.scrollHeight;await sleep(80);
+      const last=items.at(-1).getBoundingClientRect(),bounds=list.getBoundingClientRect();
+      expect(list.scrollTop>0&&last.bottom<=bounds.bottom+1&&last.top>=bounds.top-1,"last pinned shortcut is not reachable by scrolling");
+      expect(sameRect(initialStage,rect(selector('.workspace-header')))&&add.getBoundingClientRect().bottom<=innerHeight+1,"scrolling shortcuts moved the main workspace");
+      list.scrollTop=0;await sleep(100);
+      const img=items[0].querySelector('img');await until(()=>img?.complete&&img.naturalWidth===48,"bundled PNG in sidebar");
+      expect(items[1].querySelector('[data-ws-part="voice.plugin-icon"]').textContent.trim()==='M',"old plugin lost its initial fallback");
+      items[0].click();await until(()=>frameNode()&&visible(panel()),"pinned plugin launch");
+      const frame=frameNode(),browsingContext=frame.contentWindow;
+      selector('#stage-tab-voice').click();await nextTick();expect(!visible(panel())&&items[0].getAttribute('data-ws-state')==='minimized',"rail running state not retained");
+      items[0].click();await until(()=>visible(panel()),"pinned plugin restore");expect(frameNode()===frame&&frame.contentWindow===browsingContext&&opens===1,"rail scroll/restore reloaded the plugin");
+    }
+    launcher.click();await until(()=>selector('.ws-plugin-drawer')&&selector('.ws-plugin-drawer ul[data-ws-state="pinned"]'),"grouped library");
+    const drawer=selector('.ws-plugin-drawer');
+    expect(drawer.querySelectorAll('ul[data-ws-state="pinned"] button').length===19&&drawer.querySelectorAll('ul[data-ws-state="other"] button').length===2,"pinned and other groups are not separate");
+    const icon=drawer.querySelector('img');await until(()=>icon?.complete&&icon.naturalWidth===48,"bundled PNG in library");
+    const search=drawer.querySelector('input');search.value='Other app';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();expect(drawer.querySelectorAll('.ws-plugin-drawer-app').length===2,"grouped library search is incorrect");
+    search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();
+    if(!visible(rail)&&query.get('visual')!=='1') {drawer.querySelector('.ws-plugin-drawer-app').click();await until(()=>frameNode()&&visible(panel()),"mobile pinned launch");expect(opens===1,"mobile app did not open");}
+    if (visible(rail) && query.get('visual')!=='1') {
+      const frame=frameNode(),context=frame.contentWindow;
+      await f.onSkinChange('test.css-stage');await until(()=>f.activeSkinId.value==='test.css-stage'&&selector('.ws-plugin-rail-app'), 'CSS skin with many pinned plugins');
+      await sleep(100);
+      const customRail=selector('.favorite-server-rail'),customList=selector('.ws-plugin-rail'),customAdd=selector('.favorite-server-add');
+      expect(customRail.getBoundingClientRect().bottom<=innerHeight+1&&customAdd.getBoundingClientRect().bottom<=innerHeight+1&&customList.scrollHeight>customList.clientHeight,'standard rail in CSS skin does not scroll');
+      expect(frameNode()===frame&&frame.contentWindow===context&&opens===1,'CSS skin switch recreated plugin');
+    }
+    await publish({ok:true,rail:rect(rail),list:rect(list),add:rect(add),count:items.length,opens,drawerGroups:2});
+  } else {
+  const shortcut=await until(()=>selector('[data-ws-part="voice.plugin-rail.app"]')||selector('[data-ws-part="voice.plugin-launcher.shortcut"]'),"plugin shortcut");
+  shortcut.click();
+  const frame=await until(()=>frameNode(),"plugin iframe");const browsingContext=frame.contentWindow;await sleep(200);
+  const checkSame=()=>expect(frameNode()===frame&&frame.contentWindow===browsingContext&&opens===1,"skin or tab switch reloaded the plugin");
+  const checkStage=async(prefix)=>{
+    await until(()=>docked()&&selected(prefix,"plugin")&&visible(panel()),"docked plugin "+prefix);
+    await sleep(150);
+    const host=selector("#"+prefix+"-plugin .stage-plugin-host");
+    expect(host&&sameRect(rect(frame),rect(host)), "plugin does not fill its host: "+JSON.stringify({frame:rect(frame),host:host&&rect(host)}));
+    expect(getComputedStyle(selector(".ws-plugin-titlebar")).display==="none","inner titlebar survived docking");
+    checkSame();
+  };
+  await checkStage("stage");
+  if (innerWidth >= 981) {
+    const side = selector('.member-panel'), voice = selector('.voice-section'), dock = selector('.stage-dock');
+    const audio = selector('.desktop-audio-dock'), host = selector('#stage-plugin .stage-plugin-host');
+    expect(side.contains(dock) && dock.contains(audio) && !voice.contains(dock), 'plugin tab did not move the existing audio dock into the channel tree footer');
+    expect(Math.abs(host.getBoundingClientRect().bottom - voice.getBoundingClientRect().bottom) <= 1, 'audio dock still reserves space in the plugin stage');
+    const tree = selector('.member-tree'), footer = selector('.stage-sidebar-dock-host');
+    expect(tree.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1 && footer.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom + 1, 'channel list and audio footer overlap or overflow');
+    const chat = selector('.chat-panel'), splitter = () => selector('.workspace-splitter-chat');
+    const expandButton = () => selector('.workspace-actions [data-ws-part="voice.chat.expand"]');
+    let originalStartViewTransition = null, viewTransitionCalls = 0;
+    const viewTransitionRecords = [];
+    if (typeof document.startViewTransition === 'function') {
+      const boundStartViewTransition = document.startViewTransition.bind(document);
+      try {
+        Object.defineProperty(document, 'startViewTransition', { configurable: true, writable: true, value: function (callback) {
+          viewTransitionCalls++;
+          const root = document.documentElement;
+          viewTransitionRecords.push({ kind: root.dataset.wsVt || '', x: root.style.getPropertyValue('--ws-chat-collapse-x'), y: root.style.getPropertyValue('--ws-chat-collapse-y') });
+          return boundStartViewTransition(callback);
+        } });
+        originalStartViewTransition = boundStartViewTransition;
+      } catch { /* measurement optional */ }
+    }
+    const expectViewTransition = (before, label, kind) => {
+      if (!originalStartViewTransition) return;
+      expect(viewTransitionCalls > before, label + ' did not animate with a view transition');
+      if (!kind) return;
+      const record = viewTransitionRecords.at(-1);
+      expect(record?.kind === kind, label + ' used view transition kind ' + record?.kind + ' instead of ' + kind);
+      if (kind === 'collapse') expect(record.x && record.y, label + ' did not aim the chat panel at the header # icon');
+    };
+    const key = (element, value) => element.dispatchEvent(new KeyboardEvent('keydown', {key:value,bubbles:true,cancelable:true}));
+    // New built-in workspaces default to the stacked chat layout, so the plugin stage fills the workspace first.
+    expect(selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true', 'new built-in workspaces should default to the stacked chat layout');
+    expect(selector('.app-shell').getAttribute('data-ws-stage-full') === 'true' && !visible(chat), 'default stacked layout did not give the plugin the full workspace');
+    expect(Math.abs(rect(voice)[3] - rect(selector('.workspace-scroll'))[3]) <= 2, 'default full plugin stage did not fill the workspace');
+    selector('#stage-tab-voice').click();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'default stacked chat layout was not applied');
+    expect(visible(selector('.chat-restore-button')), 'default stacked chat lost its dock-right control');
+    expect(side.contains(dock) && dock.contains(audio) && !voice.contains(dock), 'default stacked layout did not dock the audio controls into the channel tree footer');
+    let transitionCalls = viewTransitionCalls;
+    selector('.chat-restore-button').click();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'dock-right control did not restore the side chat dock from the default layout');
+    expectViewTransition(transitionCalls, 'docking the default stacked chat to the right', 'switch');
+    expect(voice.contains(dock) && !side.contains(dock), 'docking chat right kept the audio controls in the channel tree footer');
+    selector('#stage-tab-plugin').click();
+    await checkStage('stage');
+    expect(side.contains(dock) && dock.contains(audio), 'plugin stage did not move the audio dock into the channel tree footer');
+    expect(!selector('.workspace-splitter-channels'), 'channel tree splitter must be removed');
+    expect(splitter(), 'chat splitter unavailable');
+    const original = { side:rect(side)[2], chat:rect(chat)[2], stage:rect(host)[2] };
+    key(splitter(), 'Home');
+    await until(()=>rect(chat)[2] < original.chat && rect(host)[2] > original.stage, 'chat width did not enlarge plugin stage');
+    expect(Math.abs(rect(side)[2]-original.side)<=1, 'resizing chat moved the fixed channel tree');
+    await checkStage('stage');
+    const narrowed = rect(chat)[2];
+    // Narrowing past the minimum hides the chat dock and exposes the header # toggle.
+    transitionCalls = viewTransitionCalls;
+    key(splitter(), 'ArrowRight');
+    await until(()=>expandButton() && !visible(chat), 'chat panel did not collapse below its minimum width');
+    expectViewTransition(transitionCalls, 'collapsing the chat dock', 'collapse');
+    expect(splitter() && !visible(splitter()), 'collapsed chat kept its splitter');
+    expect(expandButton().querySelector('svg')?.outerHTML.includes('M9 3 7 21'), 'header expand control does not use the hash icon');
+    expect(rect(host)[2] > original.stage && Math.abs(rect(side)[2]-original.side)<=1, 'collapsed chat did not enlarge the stage or moved the fixed channel tree');
+    await checkStage('stage');
+    transitionCalls = viewTransitionCalls;
+    expandButton().click();
+    await until(()=>visible(chat) && Math.abs(rect(chat)[2]-narrowed)<=1 && !expandButton(), 'header # control did not restore the saved chat width');
+    expectViewTransition(transitionCalls, 'expanding the chat dock from the header', 'expand');
+    // The chat heading exposes an explicit collapse control.
+    transitionCalls = viewTransitionCalls;
+    selector('.chat-collapse-button').click();
+    await until(()=>expandButton() && !visible(chat), 'chat collapse button did not collapse the panel');
+    expectViewTransition(transitionCalls, 'collapsing the chat dock from its heading', 'collapse');
+    expandButton().click();
+    await until(()=>visible(chat) && Math.abs(rect(chat)[2]-narrowed)<=1 && !expandButton(), 'header # control did not restore the saved chat width');
+    key(splitter(), 'ArrowLeft');
+    await until(()=>rect(chat)[2] > narrowed && Math.abs(rect(side)[2]-original.side)<=1, 'chat width did not grow with the keyboard');
+    const resetAndRedockChat = async () => {
+      const beforeReset = viewTransitionCalls;
+      splitter().dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+      await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && selector('.app-shell').getAttribute('data-ws-stage-full') === 'true' && !visible(chat), 'double-click did not reset to the default stacked layout');
+      expectViewTransition(beforeReset, 'resetting to the default stacked layout', 'switch');
+      selector('#stage-tab-voice').click();
+      await until(()=>visible(selector('.chat-restore-button')) && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'default stacked layout was not restored after reset');
+      selector('.chat-restore-button').click();
+      await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(rect(chat)[2]-original.chat)<=1 && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'restoring the side dock after reset failed');
+      selector('#stage-tab-plugin').click();await checkStage('stage');
+    };
+    const splitterHitBox = () => until(()=>{
+      const handle = splitter();
+      if (document.documentElement.dataset.wsVt || !visible(handle)) return null;
+      const box = handle.getBoundingClientRect();
+      return handle.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)) ? box : null;
+    },'chat splitter is not hit-testable after the layout transition');
+    await resetAndRedockChat();
+    if (query.get('pointerDrag') === '1') {
+      const handle = splitter(), panel = chat;
+      const before = {panel:rect(panel)[2], stage:rect(host)[2], side:rect(side)[2]};
+      const box = await splitterHitBox();
+      window.__workspaceDragFixture = {phase:'widen', side:handle.dataset.wsSide, x:box.x + box.width/2, y:box.y + box.height/2, captured:false};
+      await until(()=>handle.dataset.dragging === 'true', 'mouse capture never started');
+      expect(getComputedStyle(frame).pointerEvents === 'none', 'plugin input is not suppressed while dragging');
+      window.__workspaceDragFixture.captured = true;
+      await until(()=>handle.dataset.dragging === 'false' && rect(panel)[2] > before.panel + 10, 'mouse drag did not widen the chat dock');
+      expect(rect(host)[2] < before.stage - 10, 'mouse drag did not resize the plugin stage');
+      expect(Math.abs(rect(side)[2]-before.side)<=1, 'mouse drag moved the fixed channel tree');
+      expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after mouse release');
+      await checkStage('stage');
+      window.__workspaceDragFixture = null;
+      await resetAndRedockChat();
+      // Dragging right past the minimum hides the chat dock behind the header # toggle.
+      const collapseBox = await splitterHitBox();
+      window.__workspaceDragFixture = {phase:'collapse', side:splitter().dataset.wsSide, x:collapseBox.x + collapseBox.width/2, y:collapseBox.y + collapseBox.height/2, captured:false, distance: Math.max(40, Math.ceil(before.panel) - 240 + 30)};
+      await until(()=>splitter()?.dataset.dragging === 'true', 'collapse drag never started');
+      window.__workspaceDragFixture.captured = true;
+      await until(()=>expandButton() && !visible(panel) && !selector('.app-shell').getAttribute('data-ws-resizing'), 'narrowing drag did not collapse the chat dock');
+      expect(rect(host)[2] > before.stage + 10 && Math.abs(rect(side)[2]-before.side)<=1, 'collapsed chat did not enlarge the stage or moved the fixed channel tree');
+      expect(getComputedStyle(frame).pointerEvents !== 'none', 'plugin input still suppressed after collapse drag');
+      await checkStage('stage');
+      const savedWidth = Number(splitter().getAttribute('aria-valuenow'));
+      const minimum = Number(splitter().getAttribute('aria-valuemin'));
+      expect(savedWidth >= minimum && savedWidth < before.panel, 'collapse drag did not retain a narrower valid chat width');
+      expandButton().click();
+      await until(()=>visible(panel) && Math.abs(rect(panel)[2]-savedWidth)<=1, 'header # control did not restore the last visible chat width after a collapse drag');
+      await checkStage('stage');
+      window.__workspaceDragFixture = null;
+    }
+    const mic = dock.querySelector('.microphone-header-toggle');
+    await until(()=>!document.documentElement.dataset.wsVt, 'chat expansion transition did not finish');
+    mic.focus();
+    await until(()=>{
+      const popover = selector('.dock-microphone-panel'), bounds = popover.getBoundingClientRect();
+      return getComputedStyle(popover).visibility === 'visible' && popover.contains(document.elementFromPoint(bounds.right-12,bounds.top+20));
+    }, 'sidebar microphone popover is clipped or covered by the plugin');
+    mic.blur();
+    selector('#stage-tab-voice').click();await until(()=>voice.contains(dock) && dock.contains(audio),'floating voice audio dock');
+    expect(!visible(panel()) && selected('stage','voice'), 'switching back to voice did not hide plugin');checkSame();
+    // Pulling the chat dock wider than half the workspace stacks it below the voice stage and docks audio into the channel tree footer.
+    const sideLimit = Number(splitter().getAttribute('aria-valuemax'));
+    key(splitter(), 'End');
+    await until(()=>Math.abs(rect(chat)[2] - sideLimit) <= 1, 'chat width did not reach its side-dock maximum');
+    transitionCalls = viewTransitionCalls;
+    key(splitter(), 'ArrowLeft');
+    await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && !visible(splitter()), 'pulling chat wider did not stack it below the voice stage');
+    expectViewTransition(transitionCalls, 'stacking chat below the voice stage', 'switch');
+    expect(Math.abs(rect(side)[2]-original.side)<=1, 'stacking chat moved the fixed channel tree');
+    const voiceBox = voice.getBoundingClientRect(), chatBox = chat.getBoundingClientRect();
+    expect(chatBox.top >= voiceBox.bottom - 1, 'stacked chat is not placed below the voice stage');
+    expect(chatBox.left <= voiceBox.left + 120 && chatBox.width >= voiceBox.width - 60, 'stacked chat does not span the workspace');
+    const voiceHeightLimit = Math.min(420, Math.max(280, innerHeight * 0.44)) + 2;
+    expect(voiceBox.height <= voiceHeightLimit, 'stacked voice stage takes too much height from the chat');
+    const tabsBox = selector('.chat-panel .chat-tabs').getBoundingClientRect(), headingBox = selector('.chat-panel .chat-heading').getBoundingClientRect();
+    expect(tabsBox.top < headingBox.top, 'stacked chat did not restore tabs above the heading');
+    expect(getComputedStyle(selector('.chat-panel .chat-heading .section-kicker')).display !== 'none', 'stacked chat heading lost its kicker');
+    expect(side.contains(dock) && dock.contains(audio) && !voice.contains(dock), 'stacked chat did not dock the audio controls into the channel tree footer');
+    const footerNow = selector('.stage-sidebar-dock-host');
+    expect(tree.getBoundingClientRect().bottom <= footerNow.getBoundingClientRect().top + 1 && footerNow.getBoundingClientRect().bottom <= side.getBoundingClientRect().bottom + 1, 'channel list and audio footer overlap or overflow when chat is stacked');
+    const scroller = selector('.workspace-scroll');
+    const workspaceBox = selector('.workspace').getBoundingClientRect();
+    expect(getComputedStyle(scroller).overflowY === 'auto' && scroller.scrollHeight <= scroller.clientHeight + 1, 'stacked layout should fit the viewport without scrolling');
+    const composerBox = selector('.message-composer').getBoundingClientRect();
+    expect(visible(selector('.message-composer')) && composerBox.bottom <= workspaceBox.bottom - 8, 'chat composer is not visible in the stacked layout');
+    expect(Math.abs(chat.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom) <= 16, 'stacked chat does not fill the remaining viewport height');
+    expect(getComputedStyle(selector('.chat-panel .message-list')).overflowY === 'auto', 'stacked messages do not scroll internally');
+    // Opening a plugin while chat is stacked gives the plugin the whole workspace, like collapsed chat.
+    selector('#stage-tab-plugin').click();
+    await until(()=>selector('.app-shell').getAttribute('data-ws-stage-full') === 'true' && !visible(chat), 'plugin tab did not take over the workspace while chat was stacked');
+    expect(selected('stage','plugin'), 'plugin tab did not activate');
+    expect(getComputedStyle(scroller).overflowY === 'hidden', 'plugin full stage still scrolls the stacked workspace');
+    expect(Math.abs(rect(voice)[3] - rect(scroller)[3]) <= 2, 'plugin stage did not fill the workspace height');
+    expect(Math.abs(rect(voice)[2] - rect(scroller)[2]) <= 2, 'plugin stage did not take the full workspace width');
+    expect(side.contains(dock) && dock.contains(audio) && !voice.contains(dock), 'plugin full stage did not keep the audio controls in the channel tree footer');
+    await checkStage('stage');
+    selector('#stage-tab-voice').click();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'closing the plugin did not restore the stacked chat layout');
+    expect(side.contains(dock) && !voice.contains(dock), 'restored stacked chat did not keep the audio controls in the channel tree footer');
+    // Viewing or previewing a screen share takes over the workspace just like a plugin.
+    const shareStream={streamId:"builtin-share",ownerPeerId:"p3",ownerClientId:3,ownerNickname:"Faye",source:"browser",viewers:[],viewerCount:1};
+    f.screenShareStreams.push(shareStream);
+    f.screenShareViewingStreamId.value="builtin-share";await nextTick();
+    await until(()=>selected('stage','screen')&&selector('.app-shell').getAttribute('data-ws-stage-full')==='true'&&!visible(chat),'screen share did not take over the workspace while chat was stacked');
+    expect(visible(selector('#stage-screen'))&&visible(selector('[data-ws-part="voice.screen-player.fullscreen"]')),'screen share stage or fullscreen control is missing');
+    expect(Math.abs(rect(voice)[3]-rect(scroller)[3])<=2 && Math.abs(rect(voice)[2]-rect(scroller)[2])<=2,'screen share stage did not fill the workspace');
+    f.screenShareViewingStreamId.value="";await nextTick();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && selected('stage','voice') && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1,'leaving screen share did not restore the stacked chat layout');
+    f.screenShareStreams.splice(f.screenShareStreams.indexOf(shareStream),1);
+    f.activeStage.value="preview";await nextTick();
+    await until(()=>selector('.app-shell').getAttribute('data-ws-stage-full')==='true'&&!visible(chat),'screen share preview did not take over the workspace while chat was stacked');
+    expect(Math.abs(rect(voice)[3]-rect(scroller)[3])<=2 && Math.abs(rect(voice)[2]-rect(scroller)[2])<=2,'screen share preview did not fill the workspace');
+    f.activeStage.value="voice";await nextTick();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-stage-full') && selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && visible(chat),'returning from screen share preview did not restore the stacked chat layout');
+    // Collapsing the stacked chat hides it behind the header # toggle, and re-expanding keeps the stacked layout.
+    transitionCalls = viewTransitionCalls;
+    selector('.chat-collapse-button').click();
+    await until(()=>expandButton() && !visible(chat) && !selector('.app-shell').getAttribute('data-ws-chat-stacked'), 'stacked chat did not collapse behind the header # toggle');
+    expectViewTransition(transitionCalls, 'collapsing the stacked chat', 'collapse');
+    expect(voice.contains(dock) && !side.contains(dock), 'collapsing stacked chat did not restore the floating audio controls');
+    expandButton().click();
+    await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 're-expanding collapsed stacked chat did not keep the stacked layout');
+    expect(side.contains(dock) && !voice.contains(dock), 're-expanded stacked chat did not redock the audio controls into the channel tree footer');
+    const restoreDock = selector('.chat-restore-button');
+    expect(restoreDock && visible(restoreDock), 'stacked chat lost its dock-right control');
+    transitionCalls = viewTransitionCalls;
+    restoreDock.click();
+    await until(()=>!selector('.app-shell').getAttribute('data-ws-chat-stacked') && visible(splitter()) && Math.abs(chat.getBoundingClientRect().top - voice.getBoundingClientRect().top) <= 2, 'dock-right control did not restore the side chat dock');
+    expectViewTransition(transitionCalls, 'restoring the side chat dock', 'switch');
+    expect(voice.contains(dock) && !side.contains(dock), 'restoring the side chat dock did not return the floating audio controls');
+    splitter().dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+    await until(()=>selector('.app-shell').getAttribute('data-ws-chat-stacked') === 'true' && visible(chat) && chat.getBoundingClientRect().top >= voice.getBoundingClientRect().bottom - 1, 'double-click did not reset the restored chat dock to the default stacked layout');
+    expect(Math.abs(rect(side)[2]-original.side)<=1, 'restoring the chat dock moved the fixed channel tree');
+    selector('#stage-tab-plugin').click();await checkStage('stage');
+    expect(side.contains(dock) && dock.contains(audio) && selector('.desktop-audio-dock')===audio, 'audio dock remounted on stage switch');
+  } else if (innerWidth <= 740) {
+    expect(!selector('.stage-dock-sidebar') && visible(selector('.mobile-voice-controls')), 'mobile audio controls were displaced');
+  } else {
+    expect(selector('.voice-section').contains(selector('.stage-dock')), 'tablet audio dock was displaced');
+  }
+  if (query.get('audioVisual') === '1') {
+    await publish({ok:true,frame:rect(frame),footer:rect(selector('.stage-sidebar-dock-host'))});
+  } else {
+  await f.onSkinChange("community.stage-surface");
+  await until(()=>f.activeSkinId.value==="community.stage-surface"&&selector('[data-ws-plugin-widget="voice.stage-content"]'),"example surface");
+  await checkStage("skin-stage");
+  expect(selector('[data-ws-plugin-widget="voice.stage-tabs"]')?.contains(selector("#skin-stage-tab-plugin")),"tabs not mounted in author-selected widget");
+  selector("#skin-stage-tab-voice").click();await nextTick();
+  expect(!visible(panel())&&selected("skin-stage","voice"),"voice tab did not hide the iframe");
+  selector("#skin-stage-tab-plugin").click();await checkStage("skin-stage");
+  // The layout author can move the stage to its own clipped scroll container.
+  const stageWrapper=selector('[data-ws-plugin-widget="voice.stage-content"]');
+  stageWrapper.style.overflow="hidden";stageWrapper.style.padding="0 0 0 24px";
+  await checkStage("skin-stage");
+  stageWrapper.style.transform="translate(28px,16px)";
+  await checkStage("skin-stage");
+  stageWrapper.style.opacity="0";
+  await until(()=>!visible(panel()),"hidden stage must also hide the body-mounted iframe");
+  checkSame();stageWrapper.style.opacity="";await checkStage("skin-stage");
+  stageWrapper.style.transform="";await checkStage("skin-stage");
+  stageWrapper.style.padding=""; stageWrapper.style.overflow="";
+  f.screenShareStreams.push({streamId:"sample",ownerPeerId:"p2",ownerClientId:2,ownerNickname:"Kael",source:"browser",viewers:[],viewerCount:1});
+  f.screenShareViewingStreamId.value="sample";await nextTick();
+  await until(()=>selected("skin-stage","screen")&&visible(selector("#skin-stage-screen")),"screen-share tab");
+  selector("#skin-stage-tab-plugin").click();await checkStage("skin-stage");
+  if (query.get("visual")==="1") {
+    await publish({ok:true,skin:f.activeSkinId.value,frame:rect(frame),host:rect(selector("#skin-stage-plugin .stage-plugin-host"))});
+  } else {
+    await f.onSkinChange("test.css-stage");
+    await until(()=>f.activeSkinId.value==="test.css-stage"&&selector("#stage-tab-plugin"),"manifest opt-in");
+    await checkStage("stage");
+    if (innerWidth<=740) {
+      const nav=()=>[...document.querySelectorAll('.mobile-nav > button')];
+      nav()[1].click();await until(()=>visible(selector('.chat-panel'))&&!visible(selector('.voice-section'))&&!visible(panel()),'CSS stage skin hides the plugin while chatting');
+      checkSame();
+      nav()[3].click();await until(()=>visible(selector('.mobile-more-panel')),'CSS stage skin More page');
+      const recovery=hostOwnedLayers().find(layer=>layer.name==='recovery');
+      await until(()=>![...recovery.container.querySelectorAll('[data-ws-host-recovery], [data-ws-host-recovery-toolbar]')].some(visible),'CSS stage skin uses normal mobile recovery menu');
+      checkSame();nav()[2].click();await checkStage('stage');
+    }
+    await f.onSkinChange("community.ts3-classic-console");
+    await until(()=>f.activeSkinId.value==="community.ts3-classic-console"&&!docked()&&visible(panel()),"legacy floating skin");
+    expect(visible(selector(".ws-plugin-titlebar")),"floating skin lost its titlebar");
+    checkSame();
+    await f.onSkinChange("builtin.dark");
+    await checkStage("stage");
+    const close = selector(".stage-close"), pluginTab = selector("#stage-tab-plugin");
+    expect(close.parentElement === pluginTab.parentElement && pluginTab.nextElementSibling === close, "legacy skin tab selector or close placement changed");
+    const closeBox = close.getBoundingClientRect(), tabBox = pluginTab.getBoundingClientRect();
+    expect(closeBox.left >= tabBox.left && closeBox.right <= tabBox.right + 1 && closeBox.top >= tabBox.top && closeBox.bottom <= tabBox.bottom + 1, "close control must be visually inside the plugin tab");
+    selector("#stage-tab-voice").click();await nextTick();
+    expect(close.isConnected && visible(close), "inactive plugin tab lost its close control");
+    close.click();await nextTick();await sleep(50);
+    expect(!frameNode()&&selected("stage","voice")&&cancels===1,"close from stage did not retire one plugin session");
+    await publish({ok:true,opens,cancels});
+  }
+  }
+  }
+  }
+} catch(error) { await publish({error:String(error?.stack||error)}); }
+</script>
+</body></html>

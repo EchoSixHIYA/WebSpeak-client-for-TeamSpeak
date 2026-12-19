@@ -17,11 +17,13 @@ import {
 } from "../../../src/shared/skin-plugin.js";
 import { parseSkinExtensionUiOutput } from "../../../src/shared/skin-extension-ui.js";
 import { parseSkinExtensionUiInput } from "../../../src/shared/skin-extension-ui-input.js";
-import { approveSkinPluginComponents, getMissingSkinPluginApprovals, isSkinPluginComponentApproved, revokeSkinPluginApprovals } from "../services/skin-plugin-approval.js";
+import { approveSkinPluginComponents, findStoredSkinPluginPermissions, getMissingSkinPluginApprovals, isSkinPluginComponentApproved, revokeSkinPluginApprovals } from "../services/skin-plugin-approval.js";
+import { diffSkinPermissions, groupSkinPermissions } from "../../../src/shared/skin-permission-groups.js";
 import { createSkinPluginAssetUrlCache } from "../services/skin-plugin-asset-urls.js";
 import { PROMPT_FOR_SKIN_PERMISSIONS } from "../services/skin-permission-policy.js";
 import { canUseSkin, openInstanceAuthorization } from '../services/instance-authorization.js';
 import { useSkinEditorMode } from "../services/skin-editor-mode.js";
+import { SkinPluginKv } from "../../../src/shared/skin-plugin-storage.js";
 
 type Scalar = string | number | boolean;
 const LOCAL_STATE_SCOPE_LIMIT = 128;
@@ -76,6 +78,9 @@ export default defineComponent({
     const manageOpen = ref(false);
     const refresh = ref(0);
     const stateByComponent = reactive<Record<string, Record<string, Record<string, Scalar>>>>({});
+    const persistenceMeta = new Map<string, { componentId: string; allowed: boolean }>();
+    const kvStores = new Map<string, SkinPluginKv | null>();
+    let statePersistTimer: number | undefined;
     const assetUrls = createSkinPluginAssetUrlCache();
     const validatedDocument = computed(() => {
       let document: SkinPluginDocument;
@@ -144,13 +149,60 @@ export default defineComponent({
       }
     }, { immediate: true });
     watch(activeSurface, (surface) => emit("surface-change", Boolean(surface)), { immediate: true, flush: "sync" });
+    watch(stateByComponent, () => {
+      if (![...persistenceMeta.values()].some((meta) => meta.allowed)) return;
+      if (statePersistTimer !== undefined) window.clearTimeout(statePersistTimer);
+      statePersistTimer = window.setTimeout(() => {
+        for (const [stateKey, scopes] of Object.entries(stateByComponent)) {
+          const meta = persistenceMeta.get(stateKey);
+          if (!meta?.allowed) continue;
+          try {
+            persistenceKv()?.set(`ui-state:${meta.componentId}`, scopes);
+          } catch {
+            // Quota or unavailable storage must not break the in-memory UI.
+          }
+        }
+      }, 180);
+    }, { deep: true });
 
     function componentStateKey(component: SkinPluginComponent): string {
       return JSON.stringify([props.skinId, props.skinVersion, props.componentNamespace, component.id, component.stateScope ?? "", [...component.permissions].sort()]);
     }
 
+    function isPlainRecord(value: unknown): value is Record<string, unknown> {
+      return Boolean(value) && typeof value === "object" && !Array.isArray(value)
+        && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+    }
+
+    function canPersistComponentState(component: SkinPluginComponent): boolean {
+      return props.extensionPermissions.includes("plugin.storage.local")
+        || component.permissions.includes("plugin.storage.local");
+    }
+
+    function persistenceKv(): SkinPluginKv | null {
+      const namespace = props.componentNamespace || props.skinId;
+      if (!kvStores.has(namespace)) {
+        try {
+          kvStores.set(namespace, new SkinPluginKv(props.skinId, namespace, window.localStorage));
+        } catch {
+          kvStores.set(namespace, null);
+        }
+      }
+      return kvStores.get(namespace) ?? null;
+    }
+
+    function readPersistedScopes(component: SkinPluginComponent): unknown {
+      if (!canPersistComponentState(component)) return null;
+      try {
+        return persistenceKv()?.get(`ui-state:${component.id}`) ?? null;
+      } catch {
+        return null;
+      }
+    }
+
     function localState(component: SkinPluginComponent, context: SafeContext): Record<string, Scalar> {
       const key = componentStateKey(component);
+      persistenceMeta.set(key, { componentId: component.id, allowed: canPersistComponentState(component) });
       const defaults = component.state ?? {};
       let scopedStates = stateByComponent[key];
       if (!scopedStates) {
@@ -165,6 +217,19 @@ export default defineComponent({
           delete scopedStates[Object.keys(scopedStates)[0]];
         }
         state = { ...defaults };
+        const persistedScopes = readPersistedScopes(component);
+        const persistedState = isPlainRecord(persistedScopes) && isPlainRecord(persistedScopes[scopeKey])
+          ? persistedScopes[scopeKey]
+          : null;
+        if (persistedState) {
+          for (const [stateKey, defaultValue] of Object.entries(defaults)) {
+            const storedValue = persistedState[stateKey];
+            if (typeof storedValue === typeof defaultValue
+              && (typeof storedValue === "string" || typeof storedValue === "number" || typeof storedValue === "boolean")) {
+              state[stateKey] = storedValue;
+            }
+          }
+        }
         scopedStates[scopeKey] = state;
         return state;
       }
@@ -177,8 +242,30 @@ export default defineComponent({
       return state;
     }
 
-    function permissionLabel(permission: string): string {
-      return SKIN_PLUGIN_PERMISSIONS[permission as keyof typeof SKIN_PLUGIN_PERMISSIONS]?.description ?? permission;
+    function permissionLabel(permission: SkinPluginPermission): string {
+      return SKIN_PLUGIN_PERMISSIONS[permission]?.description ?? permission;
+    }
+
+    function renderPermissionDetails(component: SkinPluginComponent) {
+      const groups = groupSkinPermissions(component.permissions);
+      const diff = diffSkinPermissions(findStoredSkinPluginPermissions(props.skinId, component), component.permissions);
+      return h("div", { class: "ws-permission-details" }, [
+        diff.added.length > 0 ? h("div", { class: "ws-permission-diff is-added" }, [
+          h("strong", null, "新版本新增 / New permissions"),
+          h("ul", null, diff.added.map((permission) => h("li", { key: permission }, [
+            h("code", null, permission),
+            h("span", null, ` — ${permissionLabel(permission)}`),
+          ]))),
+        ]) : null,
+        ...groups.map((group) => h("section", { class: "ws-permission-group", key: group.id }, [
+          h("h4", null, group.title),
+          h("p", { class: "ws-permission-group-help" }, group.description),
+          h("ul", null, group.permissions.map((permission) => h("li", { key: permission }, [
+            h("code", null, permission),
+            h("span", null, ` — ${permissionLabel(permission)}`),
+          ]))),
+        ])),
+      ]);
     }
 
     function resolvePath(path: string, context: SafeContext, state: Record<string, Scalar>): unknown {
@@ -435,7 +522,17 @@ export default defineComponent({
       refresh.value += 1;
     }
 
-    onUnmounted(() => assetUrls.clear());
+    watch(() => [props.skinId, props.componentNamespace] as const, () => {
+      kvStores.clear();
+      persistenceMeta.clear();
+    });
+
+    onUnmounted(() => {
+      if (statePersistTimer !== undefined) window.clearTimeout(statePersistTimer);
+      kvStores.clear();
+      persistenceMeta.clear();
+      assetUrls.clear();
+    });
 
     return () => {
       const nodes: VNodeChild[] = renderedComponents.value.map((component) => {
@@ -486,9 +583,9 @@ export default defineComponent({
           h("p", null, "此皮肤包含会读取公开语音界面数据或请求宿主动作的组件。只有你批准的组件才会启用。/ This skin requests limited access for its components. Only approved components will run."),
           ...requested.map((component) => h("div", { class: "ws-plugin-consent-item", key: component.id }, [
             h("strong", null, interpolate(component.name, props.data, localState(component, props.data))),
-            h("ul", null, component.permissions.map((permission) => h("li", { key: permission }, permissionLabel(permission)))),
+            renderPermissionDetails(component),
           ])),
-          h("p", { class: "ws-plugin-consent-note" }, "页面可以替换公开客户端外观；内置控件仍由 WebSpeak 处理。皮肤不能运行脚本、访问网络或存储，也不能读取连接地址、密码和身份材料。/ A surface can replace the public client UI while built-in controls remain host-owned. Skins cannot run code, access network or storage, or read connection targets, passwords, or identity material."),
+          h("p", { class: "ws-plugin-consent-note" }, "页面可以替换公开客户端外观；内置控件仍由 WebSpeak 处理。除明确列出的隔离偏好存储外，皮肤不能运行脚本、访问网络或原始浏览器存储，也不能读取连接地址、密码和身份材料。/ A surface can replace the public client UI while built-in controls remain host-owned. Except for explicitly listed isolated preference storage, skins cannot run code, access network or raw browser storage, or read connection targets, passwords, or identity material."),
           h("div", { class: "ws-plugin-consent-actions" }, [
             ...(hasMissing ? [h("button", { type: "button", class: "secondary", onClick: closeOrDisable }, "暂不启用 / Keep disabled")]
               : [h("button", { type: "button", class: "secondary", onClick: revokeAll }, "撤销全部授权 / Revoke all access")]),

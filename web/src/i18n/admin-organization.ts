@@ -1,4 +1,5 @@
 const zh = {
+  overviewPeak: "会话峰值", overviewUptime: "运行时长", overviewActions: "快捷操作",
   adminWsGroup: "WebSpeak 实例", adminTsGroup: "TeamSpeak 服务", adminOptional: "可选",
   adminInstanceSettings: "接入与站点", adminInstanceLead: "配置此 WebSpeak 实例的语音接入、站点展示和网络传输。",
   adminInstanceOperations: "会话与运维", adminInstanceOperationsLead: "管理浏览器会话、访问邀请、连接日志和实例备份。",
@@ -49,6 +50,7 @@ const zh = {
 } as const;
 type Keys = keyof typeof zh;
 const en = {
+  overviewPeak: "Peak sessions", overviewUptime: "Uptime", overviewActions: "Quick actions",
   adminWsGroup: "WebSpeak instance", adminTsGroup: "TeamSpeak service", adminOptional: "Optional",
   adminInstanceSettings: "Access & site", adminInstanceLead: "Configure voice access, site presentation and network transport for this WebSpeak instance.",
   adminInstanceOperations: "Sessions & maintenance", adminInstanceOperationsLead: "Manage browser sessions, access invites, connection logs and instance backups.",
@@ -98,6 +100,7 @@ const en = {
   adminTsNotEnabled: "Not enabled", adminTsConfigured: "Enabled · read on demand", adminTsConfigurationSaved: "Status requests use the saved connection. Opening this page does not automatically connect to TS.",
 } satisfies Record<Keys, string>;
 const de = {
+  overviewPeak: "Sitzungsspitze", overviewUptime: "Betriebszeit", overviewActions: "Schnellaktionen",
   adminWsGroup: "WebSpeak-Instanz", adminTsGroup: "TeamSpeak-Dienst", adminOptional: "Optional",
   adminInstanceSettings: "Zugang & Website", adminInstanceLead: "Sprachzugang, Website-Darstellung und Netzwerktransport dieser WebSpeak-Instanz konfigurieren.",
   adminInstanceOperations: "Sitzungen & Wartung", adminInstanceOperationsLead: "Browsersitzungen, Einladungen, Verbindungsprotokolle und Instanzsicherungen verwalten.",
@@ -147,6 +150,7 @@ const de = {
   adminTsNotEnabled: "Nicht aktiviert", adminTsConfigured: "Aktiviert · Abruf bei Bedarf", adminTsConfigurationSaved: "Statusabfragen verwenden die gespeicherte Verbindung. Diese Seite verbindet nicht automatisch mit TS.",
 } satisfies Record<Keys, string>;
 const ru = {
+  overviewPeak: "Пик сеансов", overviewUptime: "Время работы", overviewActions: "Быстрые действия",
   adminWsGroup: "Экземпляр WebSpeak", adminTsGroup: "Служба TeamSpeak", adminOptional: "Необязательно",
   adminInstanceSettings: "Доступ и сайт", adminInstanceLead: "Настройте голосовой доступ, оформление сайта и сетевой транспорт этого экземпляра WebSpeak.",
   adminInstanceOperations: "Сеансы и обслуживание", adminInstanceOperationsLead: "Управляйте сеансами браузеров, приглашениями, журналами подключений и резервными копиями.",
@@ -196,6 +200,7 @@ const ru = {
   adminTsNotEnabled: "Не включено", adminTsConfigured: "Включено · чтение по запросу", adminTsConfigurationSaved: "Статус запрашивается с сохранёнными настройками. Открытие страницы не подключается к TS автоматически.",
 } satisfies Record<Keys, string>;
 const ja = {
+  overviewPeak: "最大セッション数", overviewUptime: "稼働時間", overviewActions: "クイック操作",
   adminWsGroup: "WebSpeak インスタンス", adminTsGroup: "TeamSpeak サービス", adminOptional: "任意",
   adminInstanceSettings: "接続とサイト", adminInstanceLead: "この WebSpeak の音声接続、サイト表示、ネットワーク転送を設定します。",
   adminInstanceOperations: "セッションと保守", adminInstanceOperationsLead: "ブラウザーの接続、招待、接続ログ、バックアップを管理します。",

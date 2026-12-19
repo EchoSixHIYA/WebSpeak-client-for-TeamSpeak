@@ -7,8 +7,8 @@ import darkCss from "../skins/builtin/dark/skin.css?inline";
 
 const THEME_KEY = "webspeak:theme";
 const SKIN_STYLE_ELEMENT_ID = "webspeak-active-built-in-skin";
-const LIGHT_THEME_COLOR = "#006a64";
-const DARK_THEME_COLOR = "#101918";
+const LIGHT_THEME_COLOR = "#f5f7f8";
+const DARK_THEME_COLOR = "#0e1214";
 let activeThemeMode: ThemeMode = "system";
 
 const builtinSkins = {
@@ -37,6 +37,7 @@ export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: bo
   // Keep data-theme for the admin console's independent appearance rules.
   // Built-in skin CSS is scoped to public roots and can never restyle /admin.
   root.dataset.theme = theme;
+  root.dataset.wsAppearance = dark ? "dark" : "light";
   if (root.style) root.style.colorScheme = dark ? "dark" : "light";
   if (typeof document.querySelector === "function" && typeof document.createElement === "function" && document.head) {
     let themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

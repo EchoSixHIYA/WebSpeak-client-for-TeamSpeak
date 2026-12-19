@@ -455,6 +455,29 @@ test("omitted channel members preserve known data and avatars reject a different
   assert.equal(voice.channels[0].members[0].avatar, "correct");
 });
 
+test("directory refresh retains an incremental avatar only for the same identity", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1, members: [{ id: 7, uid: "user", nickname: "Visitor" }] });
+  socket.receive({ type: "memberAvatar", id: 7, uid: "user", avatar: "correct" });
+  const directory = (uid, avatar) => ({ type: "channelList", channels: [{
+    id: "1", parentID: "0", name: "Lobby", members: [{
+      id: 7, uid, nickname: "Renamed", ...(avatar === undefined ? {} : { avatar }),
+    }],
+  }] });
+  socket.receive(directory("user"));
+  assert.equal(voice.members[0].avatar, "correct");
+  assert.equal(voice.channels[0].members[0].avatar, "correct");
+  socket.receive(directory("user", "new"));
+  assert.equal(voice.members[0].avatar, "new");
+  socket.receive({ type: "memberAvatar", id: 7, uid: "user", avatar: "" });
+  socket.receive(directory("user"));
+  assert.equal(voice.members[0].avatar, undefined);
+  socket.receive({ type: "memberAvatar", id: 7, uid: "user", avatar: "old" });
+  socket.receive(directory("different-user"));
+  assert.equal(voice.members[0].avatar, undefined);
+  assert.equal(voice.channels[0].members[0].avatar, undefined);
+});
+
 test("explicit disconnect and replacement target clear all session history and notifications", async () => {
   const socket = await connect();
   socket.receive({ type: "connected", tsClientId: 1 });

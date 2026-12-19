@@ -74,7 +74,7 @@
             data-ws-part="voice.channel-tree.avatar"
             :style="avatarStyle(member.nickname, member.isSelf, member.avatar)"
             aria-hidden="true"
-          >{{ member.avatar ? '' : avatarInitial(member.nickname) }}</span>
+          ><MemberAvatarContent :avatar="member.avatar" :initial="avatarInitial(member.nickname)" /></span>
           <span class="ws-voice-channel-member-name" data-ws-part="voice.channel-tree.member-name">{{ member.nickname }}</span>
           <span v-if="member.isSelf" class="ws-voice-channel-member-self">你</span>
           <Icon
@@ -169,7 +169,7 @@
             :class="{ 'is-speaking': isSpeaking(member) }"
             :style="avatarStyle(member.nickname, member.isSelf, member.avatar)"
             aria-hidden="true"
-          >{{ member.avatar ? '' : avatarInitial(member.nickname) }}</span>
+          ><MemberAvatarContent :avatar="member.avatar" :initial="avatarInitial(member.nickname)" /></span>
           <span class="ws-voice-channel-member-name" data-ws-part="voice.channel-tree.member-name">
             {{ member.isSelf ? t('you') : member.nickname }}
           </span>
@@ -233,6 +233,7 @@
 <script setup lang="ts">
 import { computed, type CSSProperties } from "vue";
 import Icon from "../Icon.vue";
+import MemberAvatarContent from "./MemberAvatarContent.vue";
 import ChannelSpacer from "./ChannelSpacer.vue";
 import { channelDisplayName, getChannelSpacer } from "../../../../src/shared/channel-spacer.js";
 import type { ChannelMember } from "../../composables/useVoiceWebSocket.js";
