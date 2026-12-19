@@ -97,6 +97,7 @@ import {
   type PluginHostCapability,
 } from '../../../src/shared/plugin-capabilities.js';
 import { pluginTranslations, type PluginTextKey } from '../i18n/plugins.js';
+import { instanceAuthorizationCopy } from '../i18n/instance-authorization.js';
 import { pluginWindowTranslations } from '../i18n/plugin-window.js';
 import type { SiteLanguage } from '../../../src/site-copy.js';
 import { thirdPartyAllowed } from '../services/instance-authorization.js';
@@ -246,6 +247,7 @@ function detectTheme() {
 }
 const frameSrc = computed(() => {
   if (!current.value) return '';
+  if (current.value.manifest.apiVersion === 2) return current.value.url;
   return `${current.value.url}#ws-host=${encodeURIComponent(location.origin)}`;
 });
 const rpcLimiter = new PluginRpcRateLimiter();
@@ -269,7 +271,7 @@ function collectThemeTokens(): Record<string, string> {
   return tokens;
 }
 function publishThemeTokens() {
-  if (!current.value || !frame.value?.contentWindow) return;
+  if (!current.value || !frame.value?.contentWindow || !pluginHostCapabilityGranted(current.value.manifest, 'host.theme.read')) return;
   frame.value.contentWindow.postMessage({
     type: 'webspeak-app-theme-tokens',
     appId: current.value.id,
@@ -366,6 +368,15 @@ function stop() {
   ++epoch; pending?.abort(); pending = undefined; rpcLimiter.reset(); const old = opening; opening = undefined; current.value = null; appView.value = false; busy.value = false;
   if (old) void old.client.cancelOpen(old.key).catch(() => undefined);
 }
+function confirmPluginControls(app: PluginAppLaunch): boolean {
+  const copy = instanceAuthorizationCopy[props.language];
+  const actions: string[] = [];
+  if (pluginHostCapabilityGranted(app.manifest, 'host.audio.control')) actions.push(copy.audio);
+  if (pluginHostCapabilityGranted(app.manifest, 'host.chat.send')) actions.push(copy.chat);
+  if (actions.length === 0) return true;
+  // Ask in trusted browser UI, before mounting the app. A reopened app needs fresh consent.
+  return window.confirm([copy.controlPrompt, app.manifest.id, ...actions.map(action => '• ' + action)].join('\n'));
+}
 async function launch(id: string) {
   if (!thirdPartyAllowed.value || !props.connected || !props.sessionToken || busy.value) return;
   if (drawerOpen.value) dialogLibrary.value = false;
@@ -377,6 +388,7 @@ async function launch(id: string) {
     const app = await service.open(id, { openId: key, theme: theme.value, language: props.language }, controller.signal);
     if (owner !== epoch) return;
     if (new URL(app.url).origin === location.origin) throw new Error('PLUGIN_SEPARATE_ORIGIN_REQUIRED');
+    if (!confirmPluginControls(app)) { stop(); return; }
     current.value = app; appView.value = true;
     focusAppWindow();
   } catch (e) {
@@ -406,7 +418,7 @@ watch([docked, current, visible, stageTitle, error], () => {
 });
 watch([() => props.toolbarTarget, () => props.presentation], () => { drawerOpen.value = false; });
 async function message(event: MessageEvent) {
-  if (!current.value || event.source !== frame.value?.contentWindow || event.origin !== new URL(current.value.url).origin || !pluginRecord(event.data)) return;
+  if (!thirdPartyAllowed.value || !props.connected || !current.value || event.source !== frame.value?.contentWindow || event.origin !== new URL(current.value.url).origin || !pluginRecord(event.data)) return;
   if (event.data.type === 'webspeak-app-closed' && event.data.id === current.value.id) { stop(); error.value = tr('context'); return; }
 
   if (!isPluginRpcRequest(event.data, current.value.id)) return;

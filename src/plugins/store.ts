@@ -74,7 +74,10 @@ export class PluginStore {
     try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); } catch { throw new PluginError("PLUGIN_INVALID"); }
     const pack = parsePluginPackage(value);
     const actual = pack.manifest, listed = metadata.manifest;
+    const granted = actual.capabilities ?? [], advertised = listed.capabilities ?? [];
     pluginAssert(actual.id === listed.id && actual.version === listed.version
+      && actual.apiVersion === listed.apiVersion
+      && granted.length === advertised.length && granted.every(capability => advertised.includes(capability))
       && actual.client.entry === listed.client.entry && actual.server?.entry === listed.server?.entry
       && actual.scopes.length === listed.scopes.length && actual.scopes.every(scope => listed.scopes.includes(scope)),
       "PLUGIN_PACKAGE_MISMATCH");

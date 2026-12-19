@@ -64,13 +64,24 @@ test('v3 plugins receive a minimal browser context until session or directory ca
  const pack=await application();
  pack.manifest.apiVersion=3;
  pack.manifest.capabilities=[];
- await env.install(false,'instance',pack);
+ await env.install(false,'server',pack);
  const launch=await env.launch(),root=new URL(launch.url).origin+'/apps/'+launch.id;
  const minimal=await(await fetch(root+'/_runtime/context')).json();
  assert.equal(minimal.apiVersion,3);
  assert.deepEqual(minimal.capabilities,[]);
  assert.equal(minimal.self,undefined);
  assert.equal(minimal.connection,undefined);
+ assert.equal(minimal.scope.type,'server');
+ assert.doesNotMatch(JSON.stringify(minimal),/one\.example|:9987|#1/);
+ const bob=env.participants.get('b'.repeat(43))!;
+ bob.target='one.example:9987';bob.channelId='1';
+ const scopeForBob=async()=>{
+  const app=await env.launch(pack.manifest.id,'b'.repeat(43));
+  return (await (await fetch(new URL(app.url).origin+'/apps/'+app.id+'/_runtime/context')).json()).scope.key;
+ };
+ assert.equal(await scopeForBob(),minimal.scope.key);
+ bob.channelId='2';
+ assert.notEqual(await scopeForBob(),minimal.scope.key);
 
  const sessionPack=await application();
  sessionPack.manifest.id='test.session-app';
@@ -83,6 +94,7 @@ test('v3 plugins receive a minimal browser context until session or directory ca
  assert.equal(sessionContext.self.nickname,'测试参与者甲');
  assert.equal(sessionContext.connection.channelId,'1');
  assert.equal(sessionContext.connection.members,undefined);
+ assert.equal(sessionContext.connection.target,undefined);
 });
 
 test('arbitrary backend HTTP and bidirectional WebSocket routes receive authenticated context and no host credentials',async t=>{
@@ -146,6 +158,31 @@ import { createAdminApi } from '../src/services/admin-api.js';
 import { PluginStore } from '../../src/plugins/store.js';
 import { createHash } from 'node:crypto';
 
+test('v3 store validates the exact capability set, independent of ordering', async t => {
+ const env = await environment(t);
+ const pack = await application();
+ pack.manifest.apiVersion = 3;
+ pack.manifest.capabilities = ['host.chat.send', 'host.theme.read'];
+ const bytes = JSON.stringify(pack);
+ const sha256 = createHash('sha256').update(bytes).digest('hex');
+ const { id } = pack.manifest;
+ let capabilities = ['host.theme.read'];
+ const store = new PluginStore(async url => {
+  if (String(url).endsWith('/index.json')) return Response.json({schemaVersion:2,plugins:[{id,repository:'https://github.com/example/app'}]});
+  if (String(url).endsWith('/plugin.json')) return Response.json({manifest:{...pack.manifest,capabilities},package:{ref:'fixed-commit',path:'app.wplugin',sha256}});
+  return new Response(bytes);
+ });
+ async function install() {
+  const {entries:[entry]} = await store.list();
+  return store.install(env.registry, {id,revision:entry.revision,installedRevision:null});
+ }
+ await assert.rejects(install(), /PLUGIN_PACKAGE_MISMATCH/);
+ capabilities = ['host.theme.read', 'host.audio.control'];
+ await assert.rejects(install(), /PLUGIN_PACKAGE_MISMATCH/);
+ capabilities = ['host.theme.read', 'host.chat.send'];
+ assert.deepEqual((await install()).manifest.capabilities, pack.manifest.capabilities);
+});
+
 test('v2 admin HTTP requires authentication, origin, CSRF and renewed trust; secrets remain private',async t=>{
  const env=await environment(t),database=new WebSpeakDatabase(path.join(env.directory,'admin.db')),logger=createLogger();
  env.cleanup.push(()=>database.close());
@@ -171,7 +208,7 @@ test('v2 admin HTTP requires authentication, origin, CSRF and renewed trust; sec
  const catalog=await api.pluginStore();assert.equal(catalog.entries[0].manifest?.apiVersion,2);
  packageBytes='tampered';await assert.rejects(api.installPlugin({id:pack.manifest.id,revision:catalog.entries[0].revision,installedRevision:null}),/PLUGIN_CHECKSUM/);packageBytes=bytes;
  const original=listedManifest;
- for (const change of [{version:'9.0.0'},{server:undefined},{scopes:['instance'] as const}]) {
+ for (const change of [{apiVersion:3 as const,capabilities:[]},{version:'9.0.0'},{server:undefined},{scopes:['instance'] as const}]) {
   listedManifest={...original,...change,...(change.scopes?{scopes:[...change.scopes]}:{})};
   const {entries:[entry]}=await api.pluginStore();
   await assert.rejects(api.installPlugin({id:pack.manifest.id,revision:entry.revision,installedRevision:null}),/PLUGIN_PACKAGE_MISMATCH/);

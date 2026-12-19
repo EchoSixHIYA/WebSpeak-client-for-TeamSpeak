@@ -103,8 +103,8 @@ if (webspeak.capabilities.includes('host.window.control')) {
 | `apiVersion` | `2` 或显式申请能力的 `3` |
 | `capabilities` | v3 清单声明的宿主桥能力；v2 旧包不提供 `invoke` 授权 |
 | `plugin` | manifest |
-| `self` | 当前公开 `id/nickname/uid?` |
-| `connection` | 真实 `target/channelId` 和当前频道公开 `members`（`id/nickname/uid?`） |
+| `self` | v2 提供公开的 `id/nickname/uid?`。v3 的 `id/nickname` 需要 `host.session.read`，`uid` 需要 `host.directory.read`。 |
+| `connection` | v2 包含 `target/channelId` 和当前频道公开 `members`。v3 仅按能力提供 `channelId` 和 `members`，不下发 `target`。 |
 | `scope` | `{type:"server"|"instance",key:string}`；分组标识不能直接当文件路径 |
 | `config` | 管理员公开 JSON，所有参与者可读 |
 | `theme/language` | `light/dark` 和 `zh/en/de/ru/ja`，同步到 `<html data-theme>` 与 `lang` |
@@ -123,7 +123,11 @@ if (webspeak.capabilities.includes('host.window.control')) {
 }
 ```
 
-当前稳定能力：
+v3 应用在 `server` 范围内使用不透明的 `scope.key`。同一网关进程中，同一插件、TS 目标和频道的参与者拿到相同标识。网关重启后标识会变化，应用应仅用它进行运行期间的分组。受信任的 Node 后端仍可从 `request.webspeak` 读取真实连接信息，请勿将其原样返回浏览器。
+
+商店要求包内的 API 版本和能力集合与上架声明一致。声明 `host.audio.control` 或 `host.chat.send` 的应用在打开时会显示单独的权限确认。拒绝后宿主取消打开请求。最小化和恢复沿用本次授权，关闭后重新打开需要再次确认。
+
+当前稳定能力如下
 
 | 能力 | 调用参数 / 返回 |
 | --- | --- |
@@ -135,7 +139,7 @@ if (webspeak.capabilities.includes('host.window.control')) {
 | `host.chat.send` | `{text}`，通过当前用户和当前频道发送一条普通文本消息。 |
 | `host.directory.read` | 允许上下文包含当前频道成员公开列表和成员 `uid`。 |
 
-调用方式为 `await webspeak.invoke(capability, args)`。宿主会校验 iframe 来源、窗口 source、本次运行实例、清单能力、参数形状和固定窗口频率；插件不能传入任意 DOM、函数、URL、语音凭据或原生对象。RPC 只代表用户打开并授权该应用后的宿主桥，不代表服务端插件进程拥有这些能力。主题变量也会在皮肤切换时通过父窗口消息推送给已打开的应用，插件可继续使用自己的样式，不强制使用 WebSpeak 组件。
+调用方式为 `await webspeak.invoke(capability, args)`。宿主会校验 iframe 来源、窗口 source、本次运行实例、清单能力、参数形状和固定窗口频率；插件不能传入任意 DOM、函数、URL、语音凭据或原生对象。RPC 只代表用户打开并授权该应用后的宿主桥，不代表服务端插件进程拥有这些能力。主题变量也会在皮肤切换时通过父窗口消息推送给声明了 `host.theme.read` 的应用，插件可继续使用自己的样式，不强制使用 WebSpeak 组件。
 
 运行时 URL 含临时凭证，不应持久化、广播或记录。`webspeak.signal` 在撤销或退出时中止，仍需清理自己的定时器、网络、媒体和订阅。应用应提供两种基础配色及适合的语言回退。
 

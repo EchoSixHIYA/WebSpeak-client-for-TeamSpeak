@@ -9,6 +9,7 @@
         <div class="ws-authorization-mark" aria-hidden="true">◈</div>
         <h2>{{ copy.title }}</h2>
         <p>{{ copy.description }}</p>
+        <p>{{ copy.controls }}</p>
         <p>{{ copy.alternative }}</p>
         <label><input v-model="checked" type="checkbox" /><span>{{ copy.choice }}</span></label>
         <footer>

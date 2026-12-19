@@ -2,7 +2,7 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { createServer as createHttpsServer, type ServerOptions } from "node:https";
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { createReadStream } from "node:fs";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 import type { Socket } from "node:net";
 import type { Logger } from "../logger.js";
@@ -27,6 +27,8 @@ export class PluginRuntime {
   private readonly entries = new Map<string, ApplicationEntry>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly sessions = new Map<string, AppSession>();
+  // v3 scope keys group participants without exposing a private TS address.
+  private readonly scopeSecret = randomBytes(32);
   private readonly openings = new Map<string, {cancelled:boolean; expires:number; appId?:string}>();
   private readonly server: Server | ReturnType<typeof createHttpsServer>;
   private readonly sockets = new Set<Socket>();
@@ -113,7 +115,11 @@ export class PluginRuntime {
   private scopeKey(policy:InstalledPlugin,participant:PluginParticipant):string{
     pluginAssert(policy.settings.enabled&&policy.settings.trusted,"PLUGIN_DISABLED");
     if(policy.settings.scope==="instance")return "instance";
-    pluginAssert(policy.settings.targets.includes(participant.target),"PLUGIN_NOT_ALLOWED");return `${participant.target}#${participant.channelId}`;
+    pluginAssert(policy.settings.targets.includes(participant.target),"PLUGIN_NOT_ALLOWED");
+    if (policy.manifest.apiVersion === 2) return `${participant.target}#${participant.channelId}`;
+    return createHmac("sha256", this.scopeSecret)
+      .update(JSON.stringify([policy.manifest.id, participant.target, participant.channelId]))
+      .digest("base64url");
   }
   private appOrigin(mainOrigin:string):string{
     pluginAssert(this.listening,"PLUGIN_RUNTIME_UNAVAILABLE");
@@ -171,7 +177,7 @@ export class PluginRuntime {
       contextUrl:`${base}/_runtime/context`,
     };
     const request=this.requestContext(app,participant);
-    if(policy.manifest.apiVersion===2 || !policy.manifest.capabilities) {
+    if(policy.manifest.apiVersion===2) {
       return {
         ...request,
         plugin:policy.manifest,
@@ -183,12 +189,11 @@ export class PluginRuntime {
       };
     }
 
-    const capabilities=new Set(policy.manifest.capabilities);
+    const capabilities=new Set(policy.manifest.capabilities ?? []);
     const canReadSession=capabilities.has("host.session.read");
     const canReadDirectory=capabilities.has("host.directory.read");
     const connection:PluginAppContext["connection"]={};
     if(canReadSession){
-      connection.target=participant.target;
       connection.channelId=participant.channelId;
     }
     if(canReadDirectory) connection.members=participant.members;
@@ -213,7 +218,8 @@ export class PluginRuntime {
     };
   }
   private requestContext(app:AppSession,participant:PluginParticipant):PluginRequestContext{
-    return {apiVersion:2,appId:app.publicId,self:{id:participant.id,nickname:participant.nickname,...(participant.uid?{uid:participant.uid}:{})},connection:{target:participant.target,channelId:participant.channelId},scope:{type:this.options.registry.policy(app.pluginId)!.settings.scope,key:app.scopeKey}};
+    const policy = this.options.registry.policy(app.pluginId)!;
+    return {apiVersion:policy.manifest.apiVersion,appId:app.publicId,self:{id:participant.id,nickname:participant.nickname,...(participant.uid?{uid:participant.uid}:{})},connection:{target:participant.target,channelId:participant.channelId},scope:{type:policy.settings.scope,key:app.scopeKey}};
   }
   private validate(app:AppSession):PluginParticipant|null{
     const policy=this.options.registry.policy(app.pluginId),participant=this.options.participant(app.voiceToken);

@@ -66,6 +66,7 @@ try {
   const frame = document.querySelector(".ws-plugin-browser iframe");
   const panel = document.querySelector(".ws-plugin-window");
   expect(frame && shown(panel), "shortcut failed to launch the plugin");
+  expect(!new URL(frame.src).hash, "v2 routers must keep their URL fragment");
   shortcut().click();
   await nextTick();
   expect(!shown(panel), "shortcut failed to minimize");
@@ -118,6 +119,23 @@ try {
   await nextTick();
   await sleep(30);
   expect(!shortcut() && !document.querySelector("iframe") && cancels === 2, "disconnect did not retire the plugin session");
+  // A previous instance-level decision cannot silently authorize v3 control.
+  manifest.apiVersion = 3;
+  manifest.capabilities = ["host.audio.control", "host.chat.send"];
+  const prompts = [];
+  window.confirm = message => { prompts.push(message); return prompts.length === 2; };
+  connected.value = true;
+  await sleep(120);
+  shortcut().click();
+  await sleep(120);
+  expect(prompts[0]?.includes(manifest.id) && prompts[0].includes("microphone") && prompts[0].includes("messages"), "control consent omits sensitive actions");
+  expect(!document.querySelector("iframe") && cancels === 3, "declining control did not cancel the launch");
+  shortcut().click();
+  await sleep(120);
+  const approved = document.querySelector("iframe");
+  expect(approved && new URL(approved.src).hash.startsWith("#ws-host="), "approved v3 app missing host bridge");
+  shortcut().click();await nextTick();shortcut().click();await nextTick();
+  expect(prompts.length === 2 && document.querySelector("iframe") === approved, "restoring an approved app repeated the prompt");
   app.unmount();
   await publish({ ok: true, opens, cancels });
 } catch (error) { await publish({ error: String(error?.stack || error) }); }
