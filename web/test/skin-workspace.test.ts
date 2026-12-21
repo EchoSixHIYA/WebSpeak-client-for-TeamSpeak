@@ -74,7 +74,7 @@ test("the example stage surface package imports in the browser and gateway", asy
   const browser = await importSkinPack(new File([new Uint8Array(bytes)], "stage-surface.wskin"));
   const gateway = validateSkinArchive(bytes);
   assert.equal(browser.id, "community.stage-surface");
-  assert.equal(browser.minAppVersion, "0.3.6-dev.1");
+  assert.equal(browser.minAppVersion, "0.3.6");
   assert.equal(gateway.manifest.minAppVersion, browser.minAppVersion);
   assert.equal(gateway.manifest.id, browser.id);
   const source = JSON.stringify(browser.pluginData);

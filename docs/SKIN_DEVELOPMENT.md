@@ -394,7 +394,7 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 
 为内容组件提供实际可用的宽高（例如 CSS Grid 的 minmax(0, 1fr) 单元格），可用横向或纵向布局。插件 iframe 保持在宿主 body 下，宿主按舞台矩形定位并随父级的滚动和尺寸变化裁剪，切换标签或皮肤不移动 iframe。不要用 CSS 覆盖已选面板的显隐或用高层级元素遮住舞台；插件内部的 HTML 和 CSS 仍归功能插件作者所有。
 
-Stage Surface 的最低版本为 `0.3.6-dev.1`，`0.3.5` 的导入器不支持其主题字段和舞台组件。可查看 [Stage Surface 源码](examples/stage-surface/) 和 [stage-surface.wskin](examples/stage-surface.wskin)。修改源码后运行 `npm run skin:stage:build` 重新打包。示例使用独立的顶部标签和三栏工作区。现有运行时 Wasm 输出的 host widget 白名单维持原样，舞台通过声明式 components.json 提供。
+Stage Surface 的最低版本为 `0.3.6`，`0.3.5` 的导入器不支持其主题字段和舞台组件。可查看 [Stage Surface 源码](examples/stage-surface/) 和 [stage-surface.wskin](examples/stage-surface.wskin)。修改源码后运行 `npm run skin:stage:build` 重新打包。示例使用独立的顶部标签和三栏工作区。现有运行时 Wasm 输出的 host widget 白名单维持原样，舞台通过声明式 components.json 提供。
 
 ## 当前运行时数据与权限
 

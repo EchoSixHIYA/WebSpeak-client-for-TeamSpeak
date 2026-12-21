@@ -10,5 +10,5 @@
   "entry": "skin.css",
   "components": "components.json",
   "theme": "theme.json",
-  "minAppVersion": "0.3.6-dev.1"
+  "minAppVersion": "0.3.6"
 }

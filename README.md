@@ -42,6 +42,12 @@ Open an invite, choose a nickname and allow microphone access. WebSpeak connects
 
 </details>
 
+## [What’s new in 0.3.6](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.6)
+
+- **During a call**, drag the panel dividers, collapse chat for a larger screen share, or switch between the room and an app using tabs.
+- **In audio settings**, automatic microphone gain is on by default. You can still adjust the input level or [turn automatic gain off](./docs/MICROPHONE_AGC.md).
+- **In the plugin and skin stores**, downloads retry the same revision through the GitHub Contents API if GitHub Raw is interrupted. Plugin package names now support version numbers.
+
 <a id="documentation"></a>
 
 ## Documentation
@@ -103,6 +109,14 @@ docker compose up -d
 | `.wplugin` | Independent apps with a browser UI and an optional Node.js service | [Guide](./docs/PLUGIN_DEVELOPMENT.md) · [Agent Skill](./.agents/skills/webspeak-plugin-development/SKILL.md) · [Catalog](https://github.com/Huddle-Up-Forge/webspeak-plugin) |
 
 Install packages under `/admin/skins` or `/admin/plugins`. Review plugin code and dependencies before enabling a backend. It runs with the operating system permissions of the WebSpeak service account.
+
+### Try an app in a voice room
+
+1. In `/admin/plugins`, install a package from the store. Check the repository and requested capabilities, fill in any required settings and choose the scope. Mark the plugin as trusted and enable it. Repeat the review after each plugin update.
+2. Join a room within that scope and open the app library. Select an app to open it, or pin it for quick access. Apps that request audio control or chat sending through API v3 ask for your approval when opened.
+3. Switch back to the room using the tab bar. Close the app tab to end its session. Reopening an app that requests those controls prompts for approval again.
+
+Skin authors can try the [Stage Surface example](./docs/examples/stage-surface/) to see how a custom skin places the tab bar and the active app in separate parts of the workspace.
 
 ## Contribute
 

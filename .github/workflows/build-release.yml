@@ -9,7 +9,7 @@ on:
       version:
         description: Release version without the v prefix
         required: true
-        default: 0.3.5
+        default: 0.3.6
         type: string
 
 permissions:
@@ -133,8 +133,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Build native Opus against the same glibc baseline on both architectures.
           - arch: x64
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}

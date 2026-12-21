@@ -350,6 +350,18 @@ In `/admin/plugins`, expand the plugin’s advanced settings and choose the opti
 
 <a id="latest-release-notes"></a>
 
+### [v0.3.6](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.6) · 2026-12-21
+
+**Voice workspace, automatic mic gain and plugin downloads**
+
+- **Workspace** ([#81](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/81)). Drag a divider to resize panels or collapse chat to give screen sharing more room. Switch between the voice room and apps in tabs and close apps directly from the tab bar. The mobile layout and admin console have also been updated.
+- **Screen sharing and members.** Open a shared screen preview in full screen. Hidden players now release resources after you exit full screen or switch tabs. This release also fixes channel nesting, member avatars and server banners.
+- **Automatic microphone gain** ([#79](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/79)) is on by default to reduce differences in speaking volume. Turn it off in audio settings if you prefer. The microphone keeps working if the gain processor fails to start.
+- **Plugin and skin stores.** If GitHub Raw disconnects or rate-limits a request, WebSpeak retries the same revision through the GitHub Contents API. Plugin filenames can include version numbers. Installation still checks the SHA-256 digest and manifest.
+- **Extensions.** Plugin API v2 remains supported. API v3 grants only declared capabilities and asks for confirmation when opening apps that control audio or send chat messages. Skin extensions can request isolated local preference storage. The Stage Surface example shows how to customize workspace tabs and content.
+
+**Before upgrading** back up your data and keys. Both Linux archives are built on Ubuntu 24.04. After updating a plugin, review its code, mark it as trusted and enable it again in `/admin/plugins`.
+
 ### [v0.3.5](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.5) · 2026-12-15
 
 **Server discovery, call recovery and channel sounds**

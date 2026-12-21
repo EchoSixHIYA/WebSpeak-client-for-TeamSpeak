@@ -31,7 +31,7 @@ const railReview=query.get("rail")==="1";
 const iconDataUrl="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAk0lEQVR4nO3awQ3AIAiFYQforD127i7Q6AYcgOYJ/iYcJe9L8IRjGOd67rlDWRm3De3CqMOFEOpQIYQ6TBihDnI2QB0ijFAHAOC59M7vlwIAAACAQwGeHll9ALQYIQAABI8vqw+AFiMEAIDg8WX1AdBihAAAAAAAQNmqD6i8pemxI2sBqIgova0v/V/CDL8rxsq4AMdBIKCog5YGAAAAAElFTkSuQmCC";
 const names=["Music player","Whiteboard","Polls","Game room","Meeting agenda","Files","News","Timer","Radio","Calendar","Tasks","Focus","Recorder","Quiz","Drawing","Weather","Transcription","Bookmarks"];
 const catalog=railReview?[{manifest:{...manifest,icon:"client/icon.png"},iconDataUrl,scope:"instance",toolbarPinned:true,runtime:{state:"client"}},...names.map((name,i)=>({manifest:{...manifest,id:"test.app"+i,name},scope:"instance",toolbarPinned:true,runtime:{state:"client"}})),...['Other app alpha','Other app beta'].map((name,i)=>({manifest:{...manifest,id:"test.other"+i,name},scope:"instance",toolbarPinned:false,runtime:{state:"client"}}))]:[{manifest,scope:"instance",toolbarPinned:true,runtime:{state:"client"}}];
-const skins = ["community.stage-surface","test.css-stage"].map(id => ({id,version:id==="community.stage-surface"?"1.0.1":"1.0.0",name:id,author:"Fixture",license:"MIT",minAppVersion:"0.3.6-dev.1",enabled:true}));
+const skins = ["community.stage-surface","test.css-stage"].map(id => ({id,version:id==="community.stage-surface"?"1.0.1":"1.0.0",name:id,author:"Fixture",license:"MIT",minAppVersion:"0.3.6",enabled:true}));
 let opens = 0, cancels = 0;
 window.fetch = (input, init) => {
   const p = new URL(String(input), location.href).pathname;
