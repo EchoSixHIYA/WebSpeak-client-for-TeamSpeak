@@ -65,6 +65,7 @@
   }
   .mobile-more-panel > .section-kicker { display: none; }
   .mobile-more-panel button { flex-shrink: 0; }
+  .mobile-more-panel .mobile-more-link { flex-shrink: 0; min-height: 46px; }
   .mobile-nav button { min-height: 48px; }
   .mobile-member-controls, .mobile-voice-controls {
     display: flex;

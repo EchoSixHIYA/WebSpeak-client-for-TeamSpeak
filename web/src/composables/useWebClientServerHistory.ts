@@ -8,7 +8,7 @@ import {
   type FavoriteServer,
   type RecentServer,
 } from "../services/local-persistence.js";
-import { mergeQuickServers, type QuickServer } from "../services/quick-servers.js";
+import { mergeQuickServers, quickServerId, type QuickServer } from "../services/quick-servers.js";
 import { combineTeamSpeakTarget, splitTeamSpeakTarget } from "../services/teamspeak-target.js";
 
 type Translator = (key: string, variables?: Record<string, string | number>) => string;
@@ -184,5 +184,5 @@ export function useWebClientServerHistory({
 }
 
 function serverKey(address: string): string {
-  return address.trim().toLowerCase();
+  return quickServerId(address);
 }

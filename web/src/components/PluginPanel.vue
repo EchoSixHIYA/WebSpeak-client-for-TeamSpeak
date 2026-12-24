@@ -19,10 +19,13 @@
         <template v-for="group in libraryGroups" :key="group.id">
           <h3 v-if="group.label" class="ws-plugin-group-label" data-ws-part="voice.plugin-drawer.group">{{ group.label }}</h3>
           <ul :data-ws-state="group.id">
-          <li v-for="entry in group.entries" :key="entry.manifest.id">
+          <li v-for="entry in group.entries" :key="entry.manifest.id" class="ws-plugin-drawer-row">
             <button type="button" class="ws-plugin-drawer-app" data-ws-part="voice.plugin-drawer.app" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" @click="launch(entry.manifest.id)">
               <PluginAppIcon class="ws-plugin-drawer-mark" :name="entry.manifest.name" :src="entry.iconDataUrl" />
-              <span>{{ entry.manifest.name }}</span><span v-if="isAppRunning(entry.manifest.id)" class="ws-plugin-library-running-dot" aria-hidden="true" /><span v-else-if="entry.toolbarPinned && !group.label" aria-hidden="true">★</span>
+              <span>{{ entry.manifest.name }}</span><span v-if="isAppRunning(entry.manifest.id)" class="ws-plugin-library-running-dot" aria-hidden="true" />
+            </button>
+            <button type="button" class="ws-plugin-pin-toggle" :class="{ active: isPinned(entry) }" data-ws-part="voice.plugin-pin-toggle" :data-ws-state="isPinned(entry) ? 'pinned' : 'unpinned'" :aria-pressed="isPinned(entry)" :aria-label="isPinned(entry) ? ui.unpinFromRail : ui.pinToRail" :title="isPinned(entry) ? ui.unpinFromRail : ui.pinToRail" @click.stop="togglePinned(entry)">
+              <Icon name="pin" :size="14" />
             </button>
           </li>
           </ul>
@@ -31,9 +34,9 @@
     </div>
   </Teleport>
   <Teleport v-if="railTarget" :to="railTarget">
-    <div v-if="thirdPartyAllowed && connected && sessionToken && pinnedApps.length" class="ws-plugin-rail" data-ws-part="voice.plugin-rail.list" :data-theme="theme" role="group" :aria-label="tr('title')">
+    <div v-if="thirdPartyAllowed && connected && sessionToken && pinnedApps.length" ref="pluginRailList" class="ws-plugin-rail" data-ws-part="voice.plugin-rail.list" :data-theme="theme" role="group" :aria-label="tr('title')" @pointerdown="pluginRailSort.onPointerDown">
       <span v-if="groupedRail" class="ws-plugin-rail-heading" data-ws-part="voice.plugin-rail.heading" :title="ui.railApps">{{ ui.railApps }}</span>
-      <button v-for="entry in pinnedApps" :key="entry.manifest.id" type="button" class="ws-plugin-rail-app" :class="{ active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id) }" data-ws-part="voice.plugin-rail.app" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @click="toggleShortcut(entry.manifest.id)">
+      <button v-for="entry in displayedPinnedApps" :key="entry.manifest.id" type="button" :class="['ws-plugin-rail-app', { active: isAppOpen(entry.manifest.id), running: isAppRunning(entry.manifest.id), dragging: pluginRailSort.draggingId.value === entry.manifest.id }]" data-ws-part="voice.plugin-rail.app" :data-rail-drag-id="entry.manifest.id" :data-ws-state="isAppOpen(entry.manifest.id) ? 'open' : isAppRunning(entry.manifest.id) ? 'minimized' : 'idle'" :disabled="busy || entry.runtime.state === 'failed'" :title="entry.runtime.error || entry.manifest.name" :aria-label="entry.manifest.name" :aria-pressed="isAppOpen(entry.manifest.id)" @contextmenu.prevent="openPluginMenu(entry.manifest.id, contextMenuPoint($event, $event.currentTarget))" @click="toggleShortcut(entry.manifest.id)">
         <PluginAppIcon class="ws-plugin-rail-mark" :name="entry.manifest.name" :src="entry.iconDataUrl" />
         <span v-if="isAppRunning(entry.manifest.id)" class="ws-plugin-rail-dot" aria-hidden="true" />
         <span class="ws-plugin-rail-tooltip" aria-hidden="true"><strong>{{ entry.manifest.name }}</strong></span>
@@ -70,7 +73,12 @@
               <PluginAppIcon class="ws-plugin-app-mark" :name="entry.manifest.name" :src="entry.iconDataUrl" />
               <div class="ws-plugin-entry-copy"><h3>{{ entry.manifest.name }}</h3><small>v{{ entry.manifest.version }} · {{ entry.scope === 'server' ? tr('server') : tr('instance') }}</small><p>{{ entry.manifest.description }}</p></div>
               <p v-if="entry.runtime.state === 'failed'" class="ws-plugin-entry-error">{{ entry.runtime.error }}</p>
-              <button type="button" :disabled="busy || entry.runtime.state === 'failed'" @click="launch(entry.manifest.id)">{{ tr('open') }} <span aria-hidden="true">↗</span></button>
+              <div class="ws-plugin-entry-actions">
+                <button type="button" class="ws-plugin-pin-button" :class="{ active: isPinned(entry) }" data-ws-part="voice.plugin-pin-button" :data-ws-state="isPinned(entry) ? 'pinned' : 'unpinned'" :aria-pressed="isPinned(entry)" @click="togglePinned(entry)">
+                  <Icon name="pin" :size="14" /><span>{{ isPinned(entry) ? ui.unpinFromRail : ui.pinToRail }}</span>
+                </button>
+                <button type="button" :disabled="busy || entry.runtime.state === 'failed'" @click="launch(entry.manifest.id)">{{ tr('open') }} <span aria-hidden="true">↗</span></button>
+              </div>
             </article>
             </template>
           </div>
@@ -82,11 +90,31 @@
       </section>
     </div>
   </Teleport>
+  <RailActionMenu
+    :open="Boolean(pluginRailMenu)"
+    :title="pluginRailMenu?.name ?? ''"
+    :items="pluginRailMenuItems"
+    :x="pluginRailMenu?.x ?? 0"
+    :y="pluginRailMenu?.y ?? 0"
+    :sheet="isMobileViewport === true"
+    :close-label="tr('close')"
+    @select="onPluginMenuSelect"
+    @close="pluginRailMenu = null"
+  />
 </template>
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import Icon from './Icon.vue';
 import PluginAppIcon from './web-client/PluginAppIcon.vue';
+import RailActionMenu from './web-client/RailActionMenu.vue';
 import { createPluginAppClient, type AvailablePluginApp, type PluginAppClient } from '../services/plugin-app-client.js';
+import { useRailSortable, type RailMenuPoint } from '../composables/useRailSortable.js';
+import {
+  orderPluginApps,
+  pluginAppEffectivePinned,
+  type PluginRailLayout,
+  type RailPluginOption,
+} from '../services/rail-layout.js';
 import { type PluginAppLaunch, pluginRecord } from '../../../src/shared/plugins.js';
 import {
   isPluginRpcRequest,
@@ -115,9 +143,17 @@ const props = defineProps<{
   groupedRail?: boolean;
   presentation: NonNullable<SkinPluginWidgetOptions['pluginPresentation']>;
   stageTarget?: HTMLElement | null;
+  pluginRailLayout?: PluginRailLayout;
+  isMobileViewport?: boolean;
   onHostInvoke?: (capability: PluginHostCapability, args: Record<string, string | number | boolean>) => Promise<unknown> | unknown;
 }>();
-const emit = defineEmits<{ stage: [state: { open: boolean; title: string; visible: boolean }] }>();
+const emit = defineEmits<{
+  stage: [state: { open: boolean; title: string; visible: boolean }];
+  appsChange: [apps: RailPluginOption[]];
+  setPinned: [id: string, pinned: boolean];
+  reorderPinned: [ids: string[]];
+  openManage: [];
+}>();
 const docked = computed(() => Boolean(props.stageTarget));
 const dockStyle = shallowRef<Record<string, string>>();
 const tr = (key: PluginTextKey) => pluginTranslations[props.language][key];
@@ -218,17 +254,48 @@ watch([() => props.stageTarget, visible], ([target, shown], _, cleanup) => {
     window.removeEventListener('scroll', invalidate, true);
   });
 }, { flush: 'post' });
+function isPinned(entry: AvailablePluginApp): boolean {
+  return pluginAppEffectivePinned(entry, props.pluginRailLayout);
+}
+const pinnedApps = computed(() => orderPluginApps(available.value, props.pluginRailLayout));
 const filtered = computed(() => available.value
   .filter(entry => `${entry.manifest.name} ${entry.manifest.description}`.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))
-  .sort((a, b) => Number(b.toolbarPinned) - Number(a.toolbarPinned)));
-const pinnedApps = computed(() => available.value.filter(entry => entry.toolbarPinned));
+  .sort((a, b) => Number(isPinned(b)) - Number(isPinned(a))));
 const libraryGroups = computed(() => {
-  const pinned = filtered.value.filter(entry => entry.toolbarPinned);
-  const other = filtered.value.filter(entry => !entry.toolbarPinned);
+  const pinned = pinnedApps.value.filter(entry => filtered.value.includes(entry));
+  const other = filtered.value.filter(entry => !isPinned(entry));
   if (!pinned.length) return other.length ? [{ id: 'all', label: '', entries: other }] : [];
   return [{ id: 'pinned', label: ui.value.pinned, entries: pinned }, ...(other.length ? [{ id: 'other', label: ui.value.otherApps, entries: other }] : [])];
 });
 const inlinePinnedApps = computed(() => (props.railTarget || props.presentation === 'drawer-side' ? [] : pinnedApps.value));
+const pluginRailList = ref<HTMLElement | null>(null);
+const pluginRailMenu = ref<{ appId: string; name: string; x: number; y: number } | null>(null);
+const pluginRailMenuItems = computed(() => {
+  if (!pluginRailMenu.value) return [];
+  return [
+    { id: 'open', label: tr('open'), icon: 'panel-right' },
+    { id: 'unpin', label: ui.value.unpinFromRail, icon: 'pin' },
+    { id: 'manage', label: ui.value.manageRail, icon: 'sliders' },
+  ];
+});
+const pluginRailSort = useRailSortable({
+  container: pluginRailList,
+  itemSelector: '[data-rail-drag-id]',
+  onReorder: ids => emit('reorderPinned', ids),
+  onContext: (id, point) => openPluginMenu(id, point),
+});
+const displayedPinnedApps = computed(() => pluginRailSort.applyPreview(pinnedApps.value, entry => entry.manifest.id));
+watch(available, entries => {
+  emit('appsChange', entries.map(entry => ({
+    id: entry.manifest.id,
+    name: entry.manifest.name,
+    description: entry.manifest.description,
+    scope: entry.scope,
+    toolbarPinned: entry.toolbarPinned,
+    runtimeState: entry.runtime.state,
+    ...(entry.iconDataUrl ? { iconDataUrl: entry.iconDataUrl } : {}),
+  })));
+}, { immediate: true });
 let epoch = 0, pending: AbortController | undefined, opening: { client: PluginAppClient; key: string } | undefined, observer: MutationObserver | undefined;
 let drag: { id: number; x: number; y: number; left: number; top: number; handle: HTMLElement; moved: boolean } | undefined;
 let resizeObserver: ResizeObserver | undefined;
@@ -331,6 +398,48 @@ function fitDrawer() {
 }
 function isAppRunning(id: string) { return current.value?.manifest.id === id; }
 function isAppOpen(id: string) { return isAppRunning(id) && visible.value && appView.value; }
+function togglePinned(entry: AvailablePluginApp): void {
+  emit('setPinned', entry.manifest.id, !isPinned(entry));
+}
+function contextMenuPoint(event: MouseEvent, element: EventTarget | null): RailMenuPoint {
+  if (event.clientX || event.clientY) return { clientX: event.clientX, clientY: event.clientY };
+  const rect = (element instanceof HTMLElement ? element : null)?.getBoundingClientRect();
+  return { clientX: rect ? rect.left + rect.width / 2 : 24, clientY: rect ? rect.top + rect.height / 2 : innerHeight - 24 };
+}
+function openPluginMenu(id: string, point: RailMenuPoint): void {
+  if (pluginRailMenu.value?.appId === id) return;
+  const entry = available.value.find(item => item.manifest.id === id);
+  if (!entry) return;
+  pluginRailMenu.value = { appId: id, name: entry.manifest.name, x: Math.round(point.clientX), y: Math.round(point.clientY) };
+}
+function onPluginMenuSelect(action: string): void {
+  const menu = pluginRailMenu.value;
+  if (!menu) return;
+  if (action === 'unpin') emit('setPinned', menu.appId, false);
+  else if (action === 'manage') emit('openManage');
+  else if (action === 'open') openApp(menu.appId);
+  pluginRailMenu.value = null;
+}
+function openApp(id: string): void {
+  if (!thirdPartyAllowed.value || !props.connected || !props.sessionToken || busy.value) return;
+  if (isAppOpen(id)) { focusAppWindow(); return; }
+  if (isAppRunning(id)) {
+    drawerOpen.value = false;
+    dialogLibrary.value = false;
+    detectTheme();
+    visible.value = true;
+    appView.value = true;
+    focusAppWindow();
+    return;
+  }
+  dialogLibrary.value = false;
+  void launch(id);
+}
+function openLibrary(): void {
+  if (!thirdPartyAllowed.value || !props.connected || !props.sessionToken) return;
+  if (props.presentation === 'dialog') openLibraryDialog();
+  else openDrawer();
+}
 function toggleShortcut(id: string) {
   if (!thirdPartyAllowed.value || !props.connected || !props.sessionToken || busy.value) return;
   if (isAppOpen(id)) { minimize(); return; }
@@ -407,7 +516,7 @@ function reveal() {
 function hideStage() {
   if (docked.value && visible.value) visible.value = false;
 }
-defineExpose({ reveal, hideStage, close });
+defineExpose({ reveal, hideStage, close, openLibrary });
 const stageTitle = computed(() => appView.value ? current.value?.manifest.name ?? '' : '');
 watch([docked, current, visible, stageTitle, error], () => {
   emit('stage', {

@@ -1381,7 +1381,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     box-shadow: none;
   }
 
-  .favorite-server-button, .favorite-server-add {
+  .favorite-server-button, .favorite-server-add, .favorite-server-manage {
     width: 42px;
     height: 42px;
     flex-basis: 42px;
@@ -1391,6 +1391,29 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
   .favorite-server-add {
     border: 1px dashed var(--ws-color-border-strong);
     background: transparent;
+  }
+
+  .favorite-server-manage {
+    border: 1px dashed var(--ws-color-border-strong);
+    background: transparent;
+    color: var(--ws-color-text-secondary);
+  }
+
+  .favorite-server-manage:hover,
+  .favorite-server-manage:focus-visible {
+    color: var(--ws-color-text-primary);
+    background: var(--ws-color-field);
+    border-color: var(--ws-color-accent);
+  }
+
+  .favorite-server-rail .favorite-server-rail-item.dragging .favorite-server-button {
+    border-color: var(--ws-color-accent);
+    box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--ws-color-text-primary) 24%, transparent);
+  }
+
+  .favorite-server-rail .ws-plugin-rail-app.dragging {
+    border-color: var(--ws-color-accent);
+    box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--ws-color-text-primary) 24%, transparent);
   }
 
   .channel-live, .voice-card > span, .voice-card strong small {
@@ -1835,7 +1858,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
      not fit the 34px content box of the redesigned 42px button. */
   .favorite-server-rail .favorite-server-button,
   .favorite-server-rail .ws-plugin-rail-app,
-  .favorite-server-rail .favorite-server-add {
+  .favorite-server-rail .favorite-server-add,
+  .favorite-server-rail .favorite-server-manage {
     box-sizing: border-box;
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -1882,6 +1906,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     border-radius: 4px;
   }
   .favorite-server-rail .ws-plugin-rail-dot { right: 0; bottom: 0; }
+  .favorite-server-rail .favorite-server-manage { margin-top: 0; }
+  .favorite-server-rail .favorite-server-add { margin-top: auto; }
   .favorite-server-rail .favorite-server-rail-list,
   .favorite-server-rail .ws-plugin-rail {
     scrollbar-width: none;
@@ -1988,6 +2014,30 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
     border-color: var(--ws-color-border); box-shadow: none;
   }
   .mobile-more-panel { color: var(--ws-color-text-primary); background: var(--ws-color-canvas); }
+  .mobile-more-panel .mobile-more-link {
+    color: var(--ws-color-text-primary);
+    background: var(--ws-color-field);
+    border-color: var(--ws-color-border);
+  }
+  .mobile-more-panel .mobile-more-link:hover,
+  .mobile-more-panel .mobile-more-link:focus-visible {
+    color: var(--ws-color-accent);
+    border-color: var(--ws-color-accent);
+  }
+  .voice-admin-console {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
+    color: var(--ws-color-text-secondary);
+    text-decoration: none;
+  }
+  .voice-admin-console:hover,
+  .voice-admin-console:focus-visible {
+    color: var(--ws-color-text-primary);
+    background: var(--ws-color-field);
+  }
+  .voice-admin-console:focus-visible { outline: 2px solid var(--ws-color-accent); outline-offset: 2px; }
   @media (max-width: 740px) {
     .join-page { --join-gutter: 16px; }
     :is(.qq-modal-card, .channel-password-modal, .identity-import-modal, .favorite-server-dialog, .screen-share-settings-modal) {
