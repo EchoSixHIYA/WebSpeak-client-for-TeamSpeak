@@ -14,6 +14,7 @@ test("all command payloads preserve request IDs through the shared parser", () =
     setMicrophoneMuted: { muted: false }, setAccompanimentActive: { active: true },
     setMemberVolume: { clientId: 2, volume: 0 }, latencyProbe: { sequence: "old" }, audioStatsProbe: { sequence: "new" },
     audioCaps: { downlinkVersion: 3, maxFrameMs: 40, codecs: ["pcm", "opus"] },
+    compatDownlinkTicket: {},
     clientPing: { visibility: "hidden" },
   };
   for (const [type, payload] of Object.entries(payloads)) {

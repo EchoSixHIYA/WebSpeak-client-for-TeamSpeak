@@ -196,8 +196,8 @@ export function createCompatPlayback(options: CompatPlaybackOptions): CompatPlay
           worklet = null;
           fallback = null;
           chosen = "fallback";
-          fallbackPlayback("legacy");
-          for (const frame of pending) fallback?.play(frame.clientId, frame.codec, frame.data);
+          const target = fallbackPlayback("legacy");
+          for (const frame of pending) target.play(frame.clientId, frame.codec, frame.data);
         }
         const engine = select(context);
         if (engine === "fallback") {
