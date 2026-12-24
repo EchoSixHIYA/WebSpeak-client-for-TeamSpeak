@@ -25,7 +25,7 @@
 .ws-plugin-rail-app:hover,.ws-plugin-rail-app:focus-visible,.ws-plugin-rail-app.active{border-radius:13px;border-color:var(--accent,#5265df);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#5265df) 22%,transparent)}
 .ws-plugin-rail-app.active::before{position:absolute;left:-10px;width:4px;height:22px;content:"";background:var(--accent,#5265df);border-radius:0 4px 4px 0}
 .ws-plugin-rail-app:disabled{opacity:.5;cursor:not-allowed}
-.ws-plugin-rail-app.dragging{z-index:3;cursor:grabbing;opacity:.88;transform:scale(1.05);box-shadow:0 10px 24px #080e3538}
+.ws-plugin-rail-app.dragging{z-index:3;cursor:grabbing;opacity:.88;transform:scale(1.05);box-shadow:0 10px 24px rgba(8,14,20,.28)}
 .ws-plugin-rail-mark{display:grid;width:36px;height:36px;place-items:center;border-radius:11px;background:color-mix(in srgb,var(--accent,#5265df) 14%,transparent);color:var(--accent,#5265df);font-size:16px;font-weight:800;line-height:1;text-transform:uppercase}
 .ws-plugin-rail-dot{position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border:2px solid var(--surface-1,#fff);border-radius:50%;background:var(--accent,#5265df)}
 .ws-plugin-rail[data-theme="dark"] .ws-plugin-rail-dot{border-color:var(--surface-1,#171c27)}
@@ -308,6 +308,16 @@ html[data-theme="dark"] .rail-action-menu {
 .rail-action-menu.is-sheet .rail-action-menu-item { min-height: 48px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
 
 .rail-manage-backdrop {
+  /* Host overlay teleported to body: keep its palette independent of skin roots. */
+  --text-primary: #172024;
+  --text-muted: #5e6b70;
+  --surface-1: #ffffff;
+  --surface-2: #f1f4f5;
+  --border: #e3e8ea;
+  --accent: #0c766e;
+  --danger: #d13b3b;
+  --ws-color-on-accent: #ffffff;
+  --ws-shadow-overlay: 0 24px 56px -16px rgba(9, 14, 14, .24), 0 4px 12px rgba(9, 14, 14, .08);
   position: fixed;
   inset: 0;
   z-index: 10100;
@@ -318,6 +328,19 @@ html[data-theme="dark"] .rail-action-menu {
   background: rgba(9, 14, 14, .48);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+}
+
+html[data-ws-appearance="dark"] .rail-manage-backdrop,
+html[data-theme="dark"] .rail-manage-backdrop {
+  --text-primary: #edf3f3;
+  --text-muted: #a7b4b8;
+  --surface-1: #151b1e;
+  --surface-2: #20282c;
+  --border: #2a3337;
+  --accent: #62d4c7;
+  --danger: #ff8b86;
+  --ws-color-on-accent: #05231f;
+  --ws-shadow-overlay: 0 28px 72px -18px rgba(0, 0, 0, .72);
 }
 
 .rail-manage-dialog {

@@ -72,7 +72,6 @@ const menuElement = ref<HTMLElement | null>(null);
 const menuStyle = ref<Record<string, string>>({});
 const menuReady = ref(false);
 let previousFocus: HTMLElement | null = null;
-let skipRestore = false;
 
 function requestClose(): void {
   emit("close");
@@ -114,7 +113,6 @@ function onKeyDown(event: KeyboardEvent): void {
 
 function choose(item: RailActionMenuItem): void {
   if (item.disabled) return;
-  skipRestore = true;
   emit("select", item.id);
   emit("close");
 }
@@ -168,17 +166,14 @@ function detachListeners(): void {
 watch(() => props.open, (open) => {
   if (open) {
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    skipRestore = false;
     attachListeners();
     void positionMenu();
   } else {
     detachListeners();
     menuReady.value = false;
-    if (!skipRestore) {
-      const target = previousFocus?.isConnected ? previousFocus : null;
-      previousFocus = null;
-      target?.focus({ preventScroll: true });
-    }
+    const target = previousFocus?.isConnected ? previousFocus : null;
+    previousFocus = null;
+    target?.focus({ preventScroll: true });
   }
 }, { immediate: true });
 

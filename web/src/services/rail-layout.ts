@@ -112,7 +112,7 @@ export function orderRailServers<T extends { id: string; label: string }>(favori
   const result: T[] = [];
   const seen = new Set<string>();
   for (const rawId of order) {
-    const id = rawId.trim().toLowerCase();
+    const id = quickServerId(rawId);
     const favorite = byId.get(id);
     if (!favorite || seen.has(id)) continue;
     result.push(favorite);

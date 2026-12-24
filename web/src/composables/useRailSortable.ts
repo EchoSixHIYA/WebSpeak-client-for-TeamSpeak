@@ -44,6 +44,8 @@ export function useRailSortable({ container, itemSelector, idAttribute = "data-r
     initialIds?: string[];
     others?: string[];
     centers?: Map<string, number>;
+    captured?: boolean;
+    captureTarget?: HTMLElement;
   }
 
   function blockCaptureClick(event: MouseEvent): void {
@@ -143,6 +145,13 @@ export function useRailSortable({ container, itemSelector, idAttribute = "data-r
     active.initialIds = initialIds;
     active.others = others;
     active.centers = centers;
+    if (typeof root.setPointerCapture === "function") {
+      try {
+        root.setPointerCapture(active.pointerId);
+        active.captured = true;
+        active.captureTarget = root;
+      } catch { /* Pointer capture is best-effort; window listeners still drive the drag. */ }
+    }
     draggingId.value = active.id;
     previewIds.value = initialIds;
     return true;
@@ -205,6 +214,10 @@ export function useRailSortable({ container, itemSelector, idAttribute = "data-r
     window.removeEventListener("pointercancel", onPointerCancel);
     window.removeEventListener("blur", onWindowBlur);
     window.removeEventListener("keydown", onKeyDown);
+    if (active?.captured && active.captureTarget && typeof active.captureTarget.hasPointerCapture === "function"
+      && active.captureTarget.hasPointerCapture(active.pointerId)) {
+      try { active.captureTarget.releasePointerCapture(active.pointerId); } catch { /* Element may already be detached. */ }
+    }
     if (keepClickBlocker && (active?.moved || active?.longPressed)) {
       // A click follows pointerup on the same task; keep the blocker long enough to swallow it.
       setTimeout(() => removeClickBlocker?.(), 80);

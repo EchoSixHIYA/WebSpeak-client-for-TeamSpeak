@@ -1225,7 +1225,7 @@ import { useWebClientServerHistory } from "../composables/useWebClientServerHist
 import { getInitialLanguage, type Language } from "../i18n/web-client.js";
 import { clearLocalData as clearStoredLocalData, isLocalPersistenceAvailable, loadLocalPreferences, loadStoredIdentity, removeStoredIdentity, saveLocalPreferences, saveStoredIdentity, type FavoriteServer } from "../services/local-persistence.js";
 import { isQuickServerAddressLabel, quickServerTargetKey, quickServerTargetsEqual, type QuickServer } from "../services/quick-servers.js";
-import { moveRailItemByOffset, orderRailServers, type RailPluginOption } from "../services/rail-layout.js";
+import { orderRailServers, type RailPluginOption } from "../services/rail-layout.js";
 import { requestIdentityProviderLogin as dispatchIdentityProviderLogin } from "../services/identity-provider.js";
 import type { InstalledSkin, SkinHomeCopy } from "../services/skin-pack.js";
 import { isPublicSkinEnabled } from "../services/skin-catalog.js";
@@ -1910,7 +1910,9 @@ function onPluginRailAppsChange(apps: RailPluginOption[]): void {
 }
 
 function setPluginRailPinned(id: string, pinned: boolean): void {
+  const previous = railCustomization.layout.value;
   railCustomization.setPluginPinned(id, pinned);
+  if (railCustomization.layout.value === previous) return;
   showToast(t(pinned ? "railPinnedToast" : "railPluginUnpinnedToast"));
 }
 

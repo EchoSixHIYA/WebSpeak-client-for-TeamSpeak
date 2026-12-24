@@ -1,4 +1,5 @@
 <template>
+  <Teleport to="body">
   <div
     class="rail-manage-backdrop"
     data-ws-part="voice.rail-manage.backdrop"
@@ -247,6 +248,7 @@
       </footer>
     </section>
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
