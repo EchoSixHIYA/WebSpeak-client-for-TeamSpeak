@@ -213,6 +213,23 @@ function orderPinned<T extends { toolbarPinned: boolean }>(
     .map(({ app }) => app);
 }
 
+function clampPluginLayout(
+  order: readonly string[],
+  pins: Record<string, boolean>,
+  priorityId?: string,
+): PluginRailLayout {
+  const clampedOrder = order.slice(0, MAX_RAIL_PLUGINS);
+  const clampedPins: Record<string, boolean> = {};
+  const keep = (id: string) => {
+    if (Object.keys(clampedPins).length >= MAX_RAIL_PLUGINS) return;
+    if (Object.prototype.hasOwnProperty.call(pins, id)) clampedPins[id] = pins[id];
+  };
+  if (priorityId) keep(priorityId);
+  for (const id of clampedOrder) keep(id);
+  for (const id of Object.keys(pins)) keep(id);
+  return { order: [...clampedOrder], pins: clampedPins };
+}
+
 export function setPluginRailPinned(
   layout: RailLayout,
   target: string,
@@ -222,14 +239,13 @@ export function setPluginRailPinned(
   const key = normalizeRailTargetKey(target);
   if (!key || !PLUGIN_ID.test(appId)) return layout;
   const current = layout.pluginLayouts[key] ?? { order: [], pins: {} };
-  const order = pinned
-    ? current.order.includes(appId) ? [...current.order] : [...current.order, appId]
-    : current.order.filter((id) => id !== appId);
+  const baseOrder = current.order.filter((id) => id !== appId);
+  const order = pinned ? [...baseOrder.slice(0, MAX_RAIL_PLUGINS - 1), appId] : baseOrder;
   return {
     ...layout,
     pluginLayouts: {
       ...layout.pluginLayouts,
-      [key]: { order, pins: { ...current.pins, [appId]: pinned } },
+      [key]: clampPluginLayout(order, { ...current.pins, [appId]: pinned }, appId),
     },
   };
 }
@@ -245,12 +261,12 @@ export function setPluginRailOrder(
   const visible = sanitizePluginOrder(orderedVisibleIds) ?? [];
   const current = layout.pluginLayouts[key];
   const currentOrder = current?.order ?? [];
-  const order = [...visible, ...currentOrder.filter((id) => !visible.includes(id))];
+  const order = [...visible, ...currentOrder.filter((id) => !visible.includes(id))].slice(0, MAX_RAIL_PLUGINS);
   return {
     ...layout,
     pluginLayouts: {
       ...layout.pluginLayouts,
-      [key]: { order, pins: { ...(current?.pins ?? {}) } },
+      [key]: clampPluginLayout(order, { ...(current?.pins ?? {}) }),
     },
   };
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  MAX_RAIL_PLUGINS,
   RAIL_LAYOUT_STORAGE_KEY,
   clearRailLayout,
   createEmptyRailLayout,
@@ -190,4 +191,27 @@ test("sanitizing a written layout rejects unknown fields and target maps over th
   });
   assert.deepEqual(sanitized.pluginLayouts, {});
   assert.deepEqual(Object.keys(sanitized).sort(), ["pluginLayouts", "schemaVersion", "serverOrder"]);
+});
+
+test("plugin pin and reorder stay within MAX_RAIL_PLUGINS so writes are not discarded", () => {
+  const ids = Array.from({ length: MAX_RAIL_PLUGINS }, (_, index) => `plugin.${index}`);
+  const hidden = Array.from({ length: MAX_RAIL_PLUGINS }, (_, index) => `hidden.${index}`);
+  let layout = createEmptyRailLayout();
+  for (const id of [...ids, ...hidden]) {
+    layout = setPluginRailPinned(layout, "voice.example:9987", id, true);
+  }
+  const stored = pluginRailLayout(layout, "voice.example:9987");
+  assert.ok(stored);
+  assert.equal(stored.order.length, MAX_RAIL_PLUGINS);
+  assert.ok(Object.keys(stored.pins).length <= MAX_RAIL_PLUGINS);
+  assert.equal(stored.order[stored.order.length - 1], "hidden.79");
+
+  const storage = memoryStorage();
+  assert.equal(writeRailLayout(layout, storage), true);
+  assert.deepEqual(pluginRailLayout(parseRailLayout(storage.values[RAIL_LAYOUT_STORAGE_KEY]), "voice.example:9987"), stored);
+
+  layout = setPluginRailOrder(layout, "voice.example:9987", [...ids].reverse());
+  const reordered = pluginRailLayout(layout, "voice.example:9987");
+  assert.equal(reordered?.order.length, MAX_RAIL_PLUGINS);
+  assert.equal(reordered?.order[0], "plugin.79");
 });

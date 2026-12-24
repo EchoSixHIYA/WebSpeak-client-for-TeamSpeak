@@ -339,6 +339,8 @@ html[data-theme="dark"] .rail-manage-backdrop {
   --border: #2a3337;
   --accent: #62d4c7;
   --danger: #ff8b86;
+  --danger-surface: #a63232;
+  --danger-on-surface: #ffffff;
   --ws-color-on-accent: #05231f;
   --ws-shadow-overlay: 0 28px 72px -18px rgba(0, 0, 0, .72);
 }
@@ -517,7 +519,11 @@ html[data-theme="dark"] .rail-manage-backdrop {
 }
 
 .rail-manage-primary:hover:not(:disabled) { filter: brightness(1.06); }
-.rail-manage-primary.is-danger { color: #ffffff; background: var(--danger, #d63838); border-color: var(--danger, #d63838); }
+.rail-manage-primary.is-danger {
+  color: var(--danger-on-surface, #ffffff);
+  background: var(--danger-surface, #d63838);
+  border-color: var(--danger-surface, #d63838);
+}
 .rail-manage-secondary:disabled,
 .rail-manage-primary:disabled { opacity: .45; cursor: not-allowed; }
 .rail-manage-secondary:focus-visible,
