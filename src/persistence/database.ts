@@ -6,6 +6,7 @@ import type { AdminCredential } from "../security/admin-password.js";
 import type { TeamSpeakProtocol } from "../server/teamspeak-adapter.js";
 import { DEFAULT_WEBRTC_UDP_PORT_RANGE } from "../server/webrtc-config.js";
 import type { VoiceProfileSetting } from "../shared/voice-profile.js";
+import { isVoiceIngressMode, legacyAssumeCloudflareToIngressMode, type VoiceIngressMode } from "../shared/voice-ingress.js";
 
 export const DATABASE_SCHEMA_VERSION = 13;
 const VOICE_SETTINGS_META_KEY = "voice_settings_v1";
@@ -41,6 +42,7 @@ export interface PersistedSettings {
   voiceOpusWs: boolean | null;
   voiceJitterMaxMs: number | null;
   voiceDownlinkFrameMs: 20 | 40 | null;
+  voiceIngressMode: VoiceIngressMode | null;
   voiceAssumeCloudflare: boolean | null;
   voiceAutoRelayRetry: boolean | null;
   relayConfigured: boolean;
@@ -77,6 +79,7 @@ export interface SettingsUpdate {
   voiceOpusWs?: boolean | null;
   voiceJitterMaxMs?: number | null;
   voiceDownlinkFrameMs?: 20 | 40 | null;
+  voiceIngressMode?: VoiceIngressMode | null;
   voiceAssumeCloudflare?: boolean | null;
   voiceAutoRelayRetry?: boolean | null;
   relayConfigured: boolean;
@@ -781,12 +784,16 @@ export class WebSpeakDatabase {
   }
 
   /** Optional settings must survive a code-only rollback to the 0.3.3 schema. */
-  private readVoiceSettings(): Pick<PersistedSettings, "voiceProfile" | "voiceTurnUrls" | "voiceTurnSecretEncrypted" | "voiceTurnTtlSeconds" | "voiceOpusWs" | "voiceJitterMaxMs" | "voiceDownlinkFrameMs" | "voiceAssumeCloudflare" | "voiceAutoRelayRetry"> {
+  private readVoiceSettings(): Pick<PersistedSettings, "voiceProfile" | "voiceTurnUrls" | "voiceTurnSecretEncrypted" | "voiceTurnTtlSeconds" | "voiceOpusWs" | "voiceJitterMaxMs" | "voiceDownlinkFrameMs" | "voiceIngressMode" | "voiceAssumeCloudflare" | "voiceAutoRelayRetry"> {
     let value: Record<string, unknown> = {};
     try {
       const parsed: unknown = JSON.parse(this.getMeta(VOICE_SETTINGS_META_KEY) ?? "{}");
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) value = parsed as Record<string, unknown>;
     } catch { /* A malformed optional value inherits the deployment defaults. */ }
+    const legacyAssumeCloudflare = typeof value.voiceAssumeCloudflare === "boolean" ? value.voiceAssumeCloudflare : null;
+    const voiceIngressMode: VoiceIngressMode | null = isVoiceIngressMode(value.voiceIngressMode)
+      ? value.voiceIngressMode
+      : legacyAssumeCloudflare === null ? null : legacyAssumeCloudflareToIngressMode(legacyAssumeCloudflare);
     return {
       voiceProfile: value.voiceProfile === "legacy" || value.voiceProfile === "adaptive" || value.voiceProfile === "auto"
         ? value.voiceProfile : null,
@@ -799,7 +806,8 @@ export class WebSpeakDatabase {
         ? Number(value.voiceJitterMaxMs) : null,
       voiceDownlinkFrameMs: value.voiceDownlinkFrameMs === 20 || value.voiceDownlinkFrameMs === 40
         ? value.voiceDownlinkFrameMs : null,
-      voiceAssumeCloudflare: typeof value.voiceAssumeCloudflare === "boolean" ? value.voiceAssumeCloudflare : null,
+      voiceIngressMode,
+      voiceAssumeCloudflare: legacyAssumeCloudflare,
       voiceAutoRelayRetry: typeof value.voiceAutoRelayRetry === "boolean" ? value.voiceAutoRelayRetry : null,
     };
   }

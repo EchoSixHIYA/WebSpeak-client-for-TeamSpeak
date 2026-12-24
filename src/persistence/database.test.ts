@@ -15,7 +15,7 @@ test("voice overrides preserve schema 13 and survive an old binary updating ordi
   const encrypted = encryptSecret("turn-test-secret-value", Buffer.alloc(32, 7), "webspeak:voice-turn-rest-secret:v1");
   database.updateSettings({ ...database.getSettings(), voiceProfile: "adaptive", voiceTurnUrls: "turn:turn.example.com:3478",
     voiceTurnSecretEncrypted: encrypted, voiceTurnTtlSeconds: 3600, voiceOpusWs: true, voiceJitterMaxMs: 200,
-    voiceDownlinkFrameMs: 40, voiceAssumeCloudflare: true, voiceAutoRelayRetry: false });
+    voiceDownlinkFrameMs: 40, voiceIngressMode: "cloudflare-tunnel", voiceAssumeCloudflare: true, voiceAutoRelayRetry: false });
   database.close();
   const legacy = new DatabaseSync(filename);
   try {
@@ -33,10 +33,15 @@ test("voice overrides preserve schema 13 and survive an old binary updating ordi
     assert.equal(settings.voiceOpusWs, true);
     assert.equal(settings.voiceJitterMaxMs, 200);
     assert.equal(settings.voiceDownlinkFrameMs, 40);
+    assert.equal(settings.voiceIngressMode, "cloudflare-tunnel");
     assert.equal(settings.voiceAssumeCloudflare, true);
     assert.equal(settings.voiceAutoRelayRetry, false);
     reopened.setMeta("voice_settings_v1", "invalid-json");
     assert.equal(reopened.getSettings().voiceProfile, null);
+    reopened.setMeta("voice_settings_v1", JSON.stringify({ voiceAssumeCloudflare: true }));
+    assert.equal(reopened.getSettings().voiceIngressMode, "cloudflare-tunnel");
+    reopened.setMeta("voice_settings_v1", JSON.stringify({ voiceAssumeCloudflare: false }));
+    assert.equal(reopened.getSettings().voiceIngressMode, "auto");
   } finally { reopened.close(); }
 });
 

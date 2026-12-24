@@ -324,6 +324,17 @@ test("X-Real-IP is used only for a trusted single-hop proxy", () => {
   );
 });
 
+test("a trusted Cloudflare tunnel may expose the client only via CF-Connecting-IP", () => {
+  const trusted = createTrustedProxies(["127.0.0.1"]);
+  assert.equal(resolveClientIp(ipRequest("127.0.0.1", { "cf-connecting-ip": "203.0.113.9" }), trusted), "203.0.113.9");
+  assert.equal(resolveClientIp(ipRequest("192.0.2.7", { "cf-connecting-ip": "203.0.113.9" }), trusted), "192.0.2.7");
+  assert.equal(
+    resolveClientIp(ipRequest("127.0.0.1", { "cf-connecting-ip": "203.0.113.9", "x-real-ip": "198.51.100.4" }), trusted),
+    "198.51.100.4",
+    "X-Real-IP keeps precedence when both headers are present",
+  );
+});
+
 test("an all-trusted chain reports the furthest address instead of inventing one", () => {
   const trusted = createTrustedProxies(["127.0.0.1"]);
   assert.equal(resolveClientIp(ipRequest("127.0.0.1", { "x-forwarded-for": "127.0.0.1" }), trusted), "127.0.0.1");

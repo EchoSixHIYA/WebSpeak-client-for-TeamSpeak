@@ -14,6 +14,11 @@ import {
 } from "../shared/voice-ice.js";
 import { createTurnRestCredential, type TurnRestConfig } from "./turn-credentials.js";
 import { normalizeVoiceProfileSetting, type VoiceProfileSetting } from "../shared/voice-profile.js";
+import {
+  ingressModeToAssumeCloudflare,
+  normalizeVoiceIngressMode,
+  type VoiceIngressMode,
+} from "../shared/voice-ingress.js";
 
 export interface VoiceIceConfig {
   servers: VoiceIceServer[];
@@ -22,13 +27,15 @@ export interface VoiceIceConfig {
   transportPolicy: VoiceIceTransportPolicy;
   /** werift policy; use `relay` only when the gateway itself is behind NAT. */
   gatewayTransportPolicy: VoiceIceTransportPolicy;
-  /** Per-connection audio profile: direct traffic defaults to legacy. */
+  /** Per-connection audio profile: `auto` always resolves to adaptive. */
   profile: VoiceProfileSetting;
   opusWebSocket: boolean;
   jitterMaxMs: number;
   /** Compatibility downlink batch tick. 40 ms halves messages and adds up to 20 ms. */
   downlinkFrameMs: 20 | 40;
-  /** Treat every voice ingress as Cloudflare even if reverse-proxy headers were stripped. */
+  /** Explicit browser ingress mode: auto, direct DNS or Cloudflare Tunnel. */
+  ingressMode: VoiceIngressMode;
+  /** Legacy boolean derived from `ingressMode`; kept for older callers. */
   assumeCloudflare: boolean;
   /** Allow one automatic relay-only WebRTC retry after a direct-path failure. */
   autoRelayRetry: boolean;
@@ -42,6 +49,7 @@ export interface VoiceIceSettings {
   opusWebSocket: boolean;
   jitterMaxMs: number;
   downlinkFrameMs: 20 | 40;
+  ingressMode: VoiceIngressMode;
   assumeCloudflare: boolean;
   autoRelayRetry: boolean;
 }
@@ -57,6 +65,7 @@ export const DEFAULT_VOICE_ICE_CONFIG: VoiceIceConfig = {
   opusWebSocket: true,
   jitterMaxMs: VOICE_JITTER_DEFAULT_MS,
   downlinkFrameMs: 20,
+  ingressMode: "auto",
   assumeCloudflare: false,
   autoRelayRetry: true,
 };
@@ -112,6 +121,11 @@ export function readVoiceIceConfig(env: NodeJS.ProcessEnv = process.env): VoiceI
   const turnRest = turnUrls.length && secret.length >= VOICE_TURN_MIN_SECRET_LENGTH
     ? { urls: turnUrls, secret, ttlSeconds }
     : undefined;
+  const legacyAssumeCloudflare = parseBoolean(env.WEBSPEAK_ASSUME_CLOUDFLARE, false);
+  const legacyIngressMode: VoiceIngressMode = legacyAssumeCloudflare ? "cloudflare-tunnel" : "auto";
+  const ingressMode = env.WEBSPEAK_VOICE_INGRESS_MODE?.trim()
+    ? normalizeVoiceIngressMode(env.WEBSPEAK_VOICE_INGRESS_MODE, legacyIngressMode)
+    : legacyIngressMode;
   return {
     ...DEFAULT_VOICE_ICE_CONFIG,
     servers,
@@ -124,7 +138,8 @@ export function readVoiceIceConfig(env: NodeJS.ProcessEnv = process.env): VoiceI
     opusWebSocket: parseBoolean(env.WEBSPEAK_VOICE_OPUS_WS, true),
     jitterMaxMs: parseInteger(env.WEBSPEAK_VOICE_JITTER_MAX_MS, VOICE_JITTER_DEFAULT_MS, VOICE_JITTER_MIN_MS, VOICE_JITTER_MAX_MS),
     downlinkFrameMs: env.WEBSPEAK_VOICE_FRAME_MS?.trim() === "40" ? 40 : 20,
-    assumeCloudflare: parseBoolean(env.WEBSPEAK_ASSUME_CLOUDFLARE, false),
+    ingressMode,
+    assumeCloudflare: ingressModeToAssumeCloudflare(ingressMode),
     autoRelayRetry: parseBoolean(env.WEBSPEAK_VOICE_AUTO_RELAY_RETRY, true),
   };
 }
@@ -152,7 +167,8 @@ export function voiceConfigSettings(config: VoiceIceConfig): VoiceIceSettings {
     opusWebSocket: config.opusWebSocket,
     jitterMaxMs: config.jitterMaxMs,
     downlinkFrameMs: config.downlinkFrameMs,
-    assumeCloudflare: config.assumeCloudflare,
+    ingressMode: config.ingressMode,
+    assumeCloudflare: ingressModeToAssumeCloudflare(config.ingressMode),
     autoRelayRetry: config.autoRelayRetry,
   };
 }

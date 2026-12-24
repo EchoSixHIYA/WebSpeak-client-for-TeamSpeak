@@ -687,6 +687,7 @@ function readSettingsInput(body: Record<string, unknown>): AdminSettingsInput {
     voiceOpusWs: typeof body.voiceOpusWs === "boolean" ? body.voiceOpusWs : undefined,
     voiceJitterMaxMs: readOptionalInteger(body, "voiceJitterMaxMs"),
     voiceDownlinkFrameMs: body.voiceDownlinkFrameMs === 20 || body.voiceDownlinkFrameMs === 40 ? body.voiceDownlinkFrameMs : undefined,
+    voiceIngressMode: body.voiceIngressMode === undefined ? undefined : body.voiceIngressMode as AdminSettingsInput["voiceIngressMode"],
     voiceAssumeCloudflare: typeof body.voiceAssumeCloudflare === "boolean" ? body.voiceAssumeCloudflare : undefined,
     voiceAutoRelayRetry: typeof body.voiceAutoRelayRetry === "boolean" ? body.voiceAutoRelayRetry : undefined,
     relaySettingsAction: readRelaySettingsAction(body.relaySettingsAction),

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readVoiceIceConfig, resolveVoiceIceServers } from "./voice-ice-config.js";
+import { readVoiceIceConfig, resolveScreenShareIceServers, resolveVoiceIceServers } from "./voice-ice-config.js";
+import { createTurnRestCredential } from "./turn-credentials.js";
+import { DEFAULT_SCREEN_SHARE_ICE_SERVERS } from "../shared/screen-share.js";
 
 test("voice ICE env parses static servers and direct-first defaults", () => {
   const config = readVoiceIceConfig({
@@ -13,6 +15,7 @@ test("voice ICE env parses static servers and direct-first defaults", () => {
   assert.equal(config.opusWebSocket, true);
   assert.equal(config.jitterMaxMs, 300);
   assert.equal(config.downlinkFrameMs, 20);
+  assert.equal(config.ingressMode, "auto");
   assert.equal(config.assumeCloudflare, false);
   assert.equal(config.autoRelayRetry, true);
   assert.equal(config.turnRest, undefined);
@@ -28,6 +31,26 @@ test("voice profile is explicit-only for Opus and can force legacy or adaptive",
   assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_FRAME_MS: "40" }).downlinkFrameMs, 40);
   assert.equal(readVoiceIceConfig({ WEBSPEAK_ASSUME_CLOUDFLARE: "1" }).assumeCloudflare, true);
   assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_AUTO_RELAY_RETRY: "0" }).autoRelayRetry, false);
+});
+
+test("voice ingress mode parses the three-state option and keeps the legacy toggle as a mapping", () => {
+  const defaults = readVoiceIceConfig({});
+  assert.equal(defaults.ingressMode, "auto");
+  assert.equal(defaults.assumeCloudflare, false);
+
+  const direct = readVoiceIceConfig({ WEBSPEAK_VOICE_INGRESS_MODE: "direct-dns", WEBSPEAK_ASSUME_CLOUDFLARE: "1" });
+  assert.equal(direct.ingressMode, "direct-dns");
+  assert.equal(direct.assumeCloudflare, false);
+
+  const tunnel = readVoiceIceConfig({ WEBSPEAK_VOICE_INGRESS_MODE: "cloudflare-tunnel" });
+  assert.equal(tunnel.ingressMode, "cloudflare-tunnel");
+  assert.equal(tunnel.assumeCloudflare, true);
+
+  const legacy = readVoiceIceConfig({ WEBSPEAK_ASSUME_CLOUDFLARE: "1" });
+  assert.equal(legacy.ingressMode, "cloudflare-tunnel");
+  assert.equal(legacy.assumeCloudflare, true);
+
+  assert.equal(readVoiceIceConfig({ WEBSPEAK_VOICE_INGRESS_MODE: "unknown" }).ingressMode, "auto");
 });
 
 test("TURN REST env mints a per-session credential and keeps direct-first policy", () => {

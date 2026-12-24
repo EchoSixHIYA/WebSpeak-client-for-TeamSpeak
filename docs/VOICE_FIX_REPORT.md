@@ -2,14 +2,14 @@
 
 ## 范围
 
-本文件说明网页/信令通过 Cloudflare Tunnel、WebRTC 媒体尽量直连 UDP 的兼容性
-改动。默认行为是 `WEBSPEAK_VOICE_PROFILE=auto`：
+> 历史实现记录：本文中的 `auto` 默认分流描述已被后续改动取代。当前
+> `WEBSPEAK_VOICE_PROFILE=auto` 统一使用 `adaptive`，接入方式改由
+> `WEBSPEAK_VOICE_INGRESS_MODE` / 管理台“接入方式”控制（`auto`、
+> `direct-dns`、`cloudflare-tunnel`）；最新说明见
+> [`CLOUDFLARE_TUNNEL_VOICE.md`](CLOUDFLARE_TUNNEL_VOICE.md)。
 
-- 非 Cloudflare 请求保持 `legacy`：80ms 固定窗口、超限 `clear()`、裸
-  1920-byte PCM、旧 WebRTC mixer。
-- 只有来自受信任代理且带 Cloudflare 标记的请求才自动进入 `adaptive`。
-- 显式 `legacy` 或 `adaptive` 覆盖自动判定。
-- TURN 是可选后备，不默认强制 `relay`。
+本文件说明网页/信令通过 Cloudflare Tunnel、WebRTC 媒体尽量直连 UDP 的兼容性
+改动。
 
 本文件是内部实现说明，不代表整体验收、发布或实际部署证明。
 

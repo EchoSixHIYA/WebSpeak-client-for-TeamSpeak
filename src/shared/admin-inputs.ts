@@ -1,3 +1,5 @@
+import type { VoiceIngressMode } from "./voice-ingress.js";
+
 export interface AdminSettingsInput {
   target: string;
   serverPassword?: string;
@@ -23,6 +25,7 @@ export interface AdminSettingsInput {
   voiceOpusWs?: boolean;
   voiceJitterMaxMs?: number;
   voiceDownlinkFrameMs?: 20 | 40;
+  voiceIngressMode?: VoiceIngressMode;
   voiceAssumeCloudflare?: boolean;
   voiceAutoRelayRetry?: boolean;
   relaySettingsAction?: "keep" | "replace" | "remove";

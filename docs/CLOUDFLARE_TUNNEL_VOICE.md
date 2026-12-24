@@ -10,70 +10,93 @@
 - **TURN 只做后备**：手机流量、公司网络或 UDP 被拦时，才让媒体走
   `turn:`/`turns:`，不默认全程 `relay`。`turn:` 不需要域名或证书，可以继续用
   同一个公网 IP。
-- **CFT 是增量路径**：默认 `WEBSPEAK_VOICE_PROFILE=auto`，非可信 Cloudflare
-  请求继续使用原有的 80ms 固定窗口、裸 1920 字节 PCM 和旧混音参数；只有
-  经过可信 Cloudflare 代理的请求（或显式 `adaptive`）才启用自适应 buffer /
-  pacer / 修正后的 RTP marker。不配置 CFT、TURN 或新变量时，直连部署保持原行为。
-- **兼容模式是兜底而非二等路径**：v3 批量下行、音频时钟、p95 抖动、丢包隐藏
-  和 Opus 默认协商都只对 `adaptive` 生效；完全不能 UDP 的客户端仍能通话。
+- **先选接入方式**：管理台「服务器 → 网络」顶部的 **接入方式** 区分
+  `自动识别`、`Cloudflare Tunnel` 和 `正常 DNS 解析`。Tunnel 模式下网页/信令
+  走隧道，媒体地址不允许回退到 Cloudflare 边缘 `Host`；正常 DNS 模式下域名直接
+  解析到网关公网 IP，留空媒体地址时允许按访问入口推断。
+- **音频模式统一**：默认 `voiceProfile=auto` 统一使用自适应 buffer / 独立兼容
+  音频下行 / Opus / pacer / 修正后的 RTP marker，不再按直连或 Tunnel 自动切换
+  旧时序；`legacy` 只作为显式回滚项保留。
+- **兼容模式是兜底而非二等路径**：WebRTC 无法建立或媒体地址不可达时，浏览器
+  仍能通过兼容 WebSocket 语音通话；v3 批量下行、音频时钟、p95 抖动、丢包隐藏
+  和 Opus 默认协商都在 `adaptive` 下生效。
 
 ## 兼容性矩阵
 
-| 部署 | 媒体路径 | 音频 profile | 需要 TURN |
-| --- | --- | --- | --- |
-| 直连，无 CFT | 浏览器 → 网关 UDP `40000–40099` | `legacy`（默认） | 否 |
-| 直连，显式 `PROFILE=adaptive` | 同上，直连优先 | `adaptive` | 否 |
-| CFT + 显式公网 IP | 浏览器 → 网关 UDP，CF 只走信令 | `adaptive` | 否 |
-| CFT + 无公网媒体地址 | 无直连；兼容模式或 TURN | `adaptive` | 是（若需要 WebRTC） |
-| 手机/UDP 被拦 | TURN relay 后备 | `adaptive` | 是 |
+| 接入方式 / 部署 | 网页与信令 | WebRTC 媒体路径 | 默认音频 profile | 需要 TURN |
+| --- | --- | --- | --- | --- |
+| `direct-dns` 正常 DNS 解析 | 域名 A/AAAA 直连网关 HTTPS/WSS | 浏览器 → 网关 UDP `40000–40099` | `adaptive` | 否 |
+| `direct-dns` + 显式公网媒体地址 | 同上 | 优先使用显式公网 IP/域名 | `adaptive` | 否 |
+| `cloudflare-tunnel` + 显式公网 IP | Cloudflare Tunnel 回源 | 浏览器 → 网关公网 IP UDP，CF 只走信令 | `adaptive` | 否 |
+| `cloudflare-tunnel` + 无公网媒体地址 | Cloudflare Tunnel 回源 | 无直连；使用独立兼容 WebSocket 语音 | `adaptive` | 是（若需要 WebRTC） |
+| `auto` 自动识别 | 按部署实际入口 | 识别为 Tunnel 时禁用 Host 回退，否则允许 Host 推断 | `adaptive` | Tunnel 且无媒体地址时需要 |
+| 手机/UDP 被拦 | 任意 | TURN relay 后备 | `adaptive` | 是 |
 
-`legacy` 不是“禁用 WebRTC”，它只锁定旧音频时序和旧帧路径；WebRTC、STUN、
-UDP 端口仍按原配置工作。
+`legacy` 不是“禁用 WebRTC”，它只锁定旧 80 ms 音频时序和旧帧路径；WebRTC、
+STUN、UDP 端口仍按原配置工作。
 
 ## 1. 管理控制台与部署检查
 
 ### 1.1 管理控制台（推荐）
 
-管理台“服务器 → 语音”提供与部署相关的全部开关，不再需要仅为 CFT/TURN
-修改环境变量：
+管理台「服务器 → 网络」顶部提供 **接入方式**，并在「服务器 → 语音」提供音频和
+TURN 开关，日常 CFT/TURN 调整不再需要修改环境变量：
 
-- **语音模式**：`自动`（推荐，直连走 `legacy`、可信 Cloudflare 代理走
-  `adaptive`）、`兼容模式`、`自适应`。
+- **接入方式**（`voiceIngressMode`，三选一）：`自动识别`（默认）、
+  `Cloudflare Tunnel`、`正常 DNS 解析`。卡片下方会显示当前生效路径摘要，并在
+  Tunnel 未填公网媒体地址且未配 TURN、或正常 DNS 模式留空媒体地址时给出非阻塞
+  提示。
+- **语音模式**：`自动`（推荐，统一 `adaptive`）、`自适应`、以及仅作显式回滚的
+  `兼容模式`（`legacy`）。
 - **兼容模式 Opus**：默认开启（auto）。仅 `adaptive` 生效；浏览器没有
   WebCodecs `AudioEncoder` 或编码器初始化失败时自动回退 PCM，不会因为开关
   打开就发不出声音。
 - **自适应 jitter 上限**：80–500 ms，配置自适应缓冲目标的上限；它不是严格的
   播放前瞻上限，调低也不会恢复旧版超限 `clear()` 行为。
-- **兼容模式调优**：兼容模式帧长 `20/40 ms`、直连失败后自动 TURN 重试、
-  入口强制按 Cloudflare 处理。默认 `20 ms`、自动重试开启、强制识别关闭。
+- **兼容模式调优**：兼容模式帧长 `20/40 ms`、直连失败后自动 TURN 重试。
+  默认 `20 ms`、自动重试开启；原先的“入口强制按 Cloudflare 处理”已移入
+  **接入方式**，不再作为双重配置来源。
 - **TURN 后备**：TURN REST URL、共享密钥和凭证有效期。TURN 只在直连 UDP
   失败后使用，不作为默认路径。直连失败且存在 TURN 时，浏览器会自动做一次
   relay-only 重试（约 3 秒后），兼容音频在此期间继续播放；自动重试可在
   “兼容模式调优”里关闭。
 
 保存后对**新的语音连接**生效，不需要重启网关。配置持久化在数据库中：控制台
-非空值覆盖对应环境变量，未配置的字段继续继承环境变量；清空 TURN URL 或在
-控制台移除密钥会显式停用 TURN。TURN 共享密钥使用网关主密钥加密存储，管理
+已保存的接入方式优先于环境变量，未配置的字段继续继承环境变量；清空 TURN URL
+或在控制台移除密钥会显式停用 TURN。TURN 共享密钥使用网关主密钥加密存储，管理
 API 只返回“是否已配置”，不会把明文回传浏览器。
 
 静态 `WEBSPEAK_VOICE_ICE_SERVERS` 以及浏览器/网关的 `transportPolicy` 仍由
 环境变量控制，控制台刻意不提供“全程 relay”开关，避免误把直连优先改成中继
 优先；需要排障时再临时设置环境变量并重启。
 
-Cloudflare 判定只接受来自 `WEBSPEAK_TRUSTED_PROXIES` 中直接相邻代理的
-`cf-ray`、`cf-connecting-ip` 或包含 `cloudflare` 的 `cdn-loop`。默认只信任
-本机回环地址；cloudflared 若从其他地址连接，应把其来源 IP/CIDR 加入该变量。
-直连客户端自行注入这些头不会被当作 Cloudflare，也不会切换到 `adaptive`。
+**接入方式判定**：
+
+- `cloudflare-tunnel`：无论请求头是否残留 `cf-*`，都按 Tunnel 处理，禁止用
+  Cloudflare 边缘 `Host` 作为媒体地址；未填 `webRtcPublicHost` 且没有 TURN 时
+  给出提示，WebRTC 将不可直连，客户端走独立兼容 WebSocket 语音或 TURN。
+- `direct-dns`：忽略代理注入的 Cloudflare 请求头（包括 `cf-ray`、
+  `cf-connecting-ip`、`cdn-loop`），允许按 `Origin`、`X-Forwarded-Host`、`Host`
+  推断媒体地址；留空公网媒体地址时提示确认域名解析到网关公网地址。
+- `auto`：只接受来自 `WEBSPEAK_TRUSTED_PROXIES` 中直接相邻代理的 `cf-ray`、
+  `cf-connecting-ip` 或包含 `cloudflare` 的 `cdn-loop` 来识别 Tunnel。默认只
+  信任本机回环地址；cloudflared 若从其他地址连接，应把其来源 IP/CIDR 加入该
+  变量。受信代理未提供 `X-Forwarded-For` / `X-Real-IP` 时，客户端地址会回退
+  读取 `CF-Connecting-IP`；非受信来源继续忽略所有转发头。
 
 ### 1.2 部署检查清单
 
-1. 管理台“服务器 → 语音”先选 `自动`，再在“高级参数 → 公网媒体地址”填写网关的**公网 IP**，例如 `192.0.2.10`，不要填 Cloudflare 的代理域名。保存后重新连接。
+1. 管理台“服务器 → 网络”顶部先选 **接入方式**：Cloudflare Tunnel 选
+   `Cloudflare Tunnel`，域名直连选 `正常 DNS 解析`，不确定时保留 `自动识别`。
+   再在“公网媒体地址”填写网关的**公网 IP**（例如 `192.0.2.10`）；Cloudflare
+   Tunnel 场景不要填 Cloudflare 代理域名。保存后重新连接。
 2. 主机防火墙/安全组放行 `40000–40099/UDP`，并确认云厂商安全组也放行。
 3. 如果网关本身在 NAT 后面，需要把 UDP 端口映射到网关，或给网关一个
    可直连的公网地址；仅做 TCP 端口映射不够。
-4. `webrtc_public_host` 为空时，直连部署仍可按请求入口推断；但通过
-   Cloudflare 的请求不会再拿 CF 边缘 `Host` 当 ICE 地址，避免“看起来
-   配置好了、实际没有媒体路径”。Cloudflare 场景请显式填写公网媒体地址。
+4. `webRtcPublicHost` 为空时：`正常 DNS 解析` 仍可按请求入口推断，建议直接
+   填公网 IP；`Cloudflare Tunnel` 不再拿 CF 边缘 `Host` 当 ICE 地址，并会
+   提示 WebRTC 无直连、将回退兼容 WebSocket 语音，需要 WebRTC 时请显式填写
+   公网媒体地址或配置 TURN。`自动识别` 则按受信代理头决定是否允许 Host 回退。
 5. “服务器 → 语音”里的 **WebRTC** 总开关必须打开；只填公网媒体地址但关闭
    WebRTC 时，`connected` 仍会报告 `webrtcAvailable=false`。
 
@@ -104,7 +127,8 @@ CFT/TURN 调整建议直接用控制台，避免同时维护两套配置。
 
 | 变量 | 默认 | 作用 |
 | --- | --- | --- |
-| `WEBSPEAK_VOICE_PROFILE` | `auto` | `auto`：非可信 Cloudflare 请求用 `legacy`，可信 Cloudflare 代理请求用 `adaptive`；也可显式 `legacy`/`adaptive`。非 CFT 不配置时保持原行为。 |
+| `WEBSPEAK_VOICE_INGRESS_MODE` | `auto` | 接入方式：`auto`（受信代理头识别 Cloudflare）、`direct-dns`（正常 DNS 解析直连，忽略 CF 头并允许 Host 推断）或 `cloudflare-tunnel`（强制 Tunnel，禁用 Host 回退）。控制台“接入方式”设置优先。 |
+| `WEBSPEAK_VOICE_PROFILE` | `auto` | `auto`（统一 `adaptive`；WebRTC 不可用时使用新版兼容 WebSocket 语音）、`adaptive` 或仅用于显式回滚的 `legacy`。 |
 | `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY` | `all` | 浏览器 ICE 策略。直连优先保持 `all`；只有确认 UDP 完全不可用才设 `relay`。 |
 | `WEBSPEAK_VOICE_GATEWAY_ICE_TRANSPORT_POLICY` | `all` | werift 网关侧策略。网关自身在 NAT 后才考虑 `relay`。 |
 | `WEBSPEAK_VOICE_ICE_SERVERS` | 空 | 静态 ICE 列表，JSON 数组或逗号分隔的 STUN URL；最多 8 个。 |
@@ -115,11 +139,12 @@ CFT/TURN 调整建议直接用控制台，避免同时维护两套配置。
 | `WEBSPEAK_VOICE_JITTER_MAX_MS` | `300` | 自适应 jitter buffer 的上限，范围 80–500；仅 `adaptive` 生效。 |
 | `WEBSPEAK_VOICE_FRAME_MS` | `20` | 兼容模式帧长 `20` 或 `40`。40 ms 会把下行批量消息再减半，客户端上行 PCM 也按 40 ms 打包并由服务端拆回 20 ms；每个说话人最多多出 20 ms 等待。控制台“兼容模式调优”里的对应设置优先。 |
 | `WEBSPEAK_VOICE_AUTO_RELAY_RETRY` | `1` | 设为 `0` 关闭首次直连失败后的自动 relay-only 重试；控制台开关优先。 |
-| `WEBSPEAK_ASSUME_CLOUDFLARE` | 空 | 设为 `1` 时把语音入口一律按 Cloudflare 处理，适用于反向代理清掉了 `cf-ray` 等头但实际仍走 CFT 的部署；控制台开关优先。 |
+| `WEBSPEAK_ASSUME_CLOUDFLARE` | 空 | 旧兼容变量：设为 `1` 等价于 `WEBSPEAK_VOICE_INGRESS_MODE=cloudflare-tunnel`，适用于代理清掉 `cf-ray` 等头但实际仍走 CFT 的部署；新部署建议使用新变量，控制台“接入方式”优先。 |
 
 示例（直连优先 + TURN 后备）：
 
 ```bash
+WEBSPEAK_VOICE_INGRESS_MODE=auto
 WEBSPEAK_VOICE_PROFILE=auto
 WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all
 WEBSPEAK_VOICE_GATEWAY_ICE_TRANSPORT_POLICY=all
@@ -128,9 +153,9 @@ WEBSPEAK_TURN_REST_SECRET='<与 coturn 相同的密钥>'
 WEBSPEAK_TURN_REST_TTL_SECONDS=21600
 ```
 
-直连部署若也想启用自适应 buffer / pacer，显式设置
-`WEBSPEAK_VOICE_PROFILE=adaptive`；这会改变非 CFT 的音频时序，但不是开通
-CFT 的必选项。
+`auto` 已统一使用自适应音频时序；只有需要回滚旧 80 ms 行为时才显式设置
+`WEBSPEAK_VOICE_PROFILE=legacy`。直连部署可以在控制台“接入方式”选择
+`正常 DNS 解析`，避免反向代理残留的 Cloudflare 头被误判。
 
 `turn:` 的 UDP/TCP 3478 适合大多数场景；如已给 coturn 配好证书，可再加
 `turns:turn.example.com:5349?transport=tcp`。TURN 的 relay 端口默认
@@ -147,9 +172,17 @@ TLS 控制连接。因此 `turns:` 在 `iceUseTcp: false` 下仍可用。该结�
 
 ## 3. 兼容模式（PCM/Opus over WebSocket）
 
-兼容模式不依赖 UDP，任何部署都可用。以下自适应/Opus/pacer 只在
-`voiceProfile=adaptive` 时生效；`legacy` 直连保留原来的 80ms 固定窗口，
-超过窗口会 `clear()` 解码器并重建，和旧版一致。
+兼容模式不依赖 UDP，任何部署都可用。以下自适应 / Opus / pacer 只在
+`voiceProfile=adaptive` 时生效；默认 `auto` 统一解析为 `adaptive`，只有显式
+选择 `legacy` 才回到原来的 80 ms 固定窗口和旧帧路径，超过窗口会 `clear()`
+解码器并重建，和旧版一致。
+
+自适应分支在 WebRTC 不可用或协商期间使用独立的兼容音频连接
+`/ws/compat-audio`：控制 WebSocket 签发一次性短效票据，音频下行不再与控制
+消息混用；WebRTC 成功接管后客户端会关闭该连接，避免双路音频叠加。客户端对
+该连接使用指数退避重连（1s → 2s → 4s → 8s，上限 10s，`4003/4004/4009` 等
+终止码不重连），并启用 25s 应用层心跳与 10s pong 超时；服务端对 `ping` 回复
+`pong`，并在 WebRTC 活跃或控制连接关闭时拒绝/关闭兼容音频连接。
 
 自适应分支：
 
@@ -205,22 +238,29 @@ legacy 分支：
    音频不应中断；relay 成功后横幅消失。
 3. 对未下发 WebRTC 的路径（关闭 WebRTC、无媒体路径或浏览器不支持）测
    2–3 分钟兼容模式。确认连接 `connected` 消息中的 `voiceProfile` 为
-   `adaptive`，且 `audioDownlinkVersions` 包含 `3`；浏览器应在发
-   `audioCaps` 后收到 `audioConfig.downlinkVersion=3`。`bufferResets`
+   `adaptive`，且 `audioDownlinkVersions` 包含 `3`（支持 v4 独立兼容音频
+   连接时为 `[2,3,4]`）；浏览器应在发 `audioCaps` 后收到
+   `audioConfig.downlinkVersion`。`bufferResets`
    不应持续增长、没有解码器反复重建；若为 `legacy`，看到旧 80ms 行为是
    预期的。
 4. 兼容模式统计里 `downlinkBatchMessages` 应明显小于
    `downlinkBatchEntries`（多人同时说话时约等于“tick 数”而不是“包数”）；
    `skippedFrames`/`concealedFrames` 偶发增长正常，持续快速增长才说明目标
    缓冲或网络异常。
-5. 关闭 CFT 或直连部署时，确认 `voiceProfile=legacy`、没有
-   `audioDownlinkVersions`，旧客户端行为不变。
+5. 默认 `auto` 下无论直连还是 Tunnel，`connected` 都应报告
+   `voiceProfile=adaptive`；只有显式选择 `兼容模式`（`legacy`）时才应看到
+   80 ms 固定窗口、无 `audioDownlinkVersions` 的旧行为。
 
 **回滚**
 
-- 恢复非 CFT 旧行为：在管理台“语音模式”选 `兼容模式`，或设置
-  `WEBSPEAK_VOICE_PROFILE=legacy`（没有控制台覆盖时）。legacy 会恢复
+- 回滚旧音频时序：在管理台“服务器 → 语音 → 语音模式”选 `兼容模式`（`legacy`），
+  或设置 `WEBSPEAK_VOICE_PROFILE=legacy`（没有控制台覆盖时）。legacy 会恢复
   80ms/`clear()`、裸 PCM、旧 WebRTC mixer；不需要回退前端构建。
+- 调整接入方式：在管理台“服务器 → 网络”顶部切换 `自动识别` /
+  `Cloudflare Tunnel` / `正常 DNS 解析`，或设置
+  `WEBSPEAK_VOICE_INGRESS_MODE`。旧 `WEBSPEAK_ASSUME_CLOUDFLARE=1` 仍然兼容，
+  映射为 `cloudflare-tunnel`；若代理清掉了 `cf-*` 头且无法用控制台切换，可临时
+  使用旧变量。
 - 关闭兼容模式 Opus：在管理台取消“兼容模式使用 Opus”，或设置
   `WEBSPEAK_VOICE_OPUS_WS=0`；注意只有 `adaptive` 会下发 Opus 能力。
 - 回退 v3 批量下行：设置 `WEBSPEAK_VOICE_FRAME_MS=20` 只影响 tick，不会回退
@@ -234,11 +274,13 @@ legacy 分支：
   `WEBSPEAK_TURN_REST_URLS` / `WEBSPEAK_TURN_REST_SECRET` 环境变量；浏览器
   只保留直连/STUN；不要为了“排障”把
   `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY` 改成 `relay`，那会掩盖直连问题。
-- 媒体地址配置错误时，先清空管理台“公网媒体地址”并确认非 Cloudflare
-  直连入口，再检查防火墙；Cloudflare 请求下留空会禁用直连，需要 TURN。
-- 语音覆盖配置保存在现有 metadata 表，数据库保持 schema 13；TURN 密钥仍加密。
-  回退到 0.3.3 时旧程序会忽略新增元数据，不影响启动，也不会清除这些配置。
-  自动更新失败时可以继续使用现有代码回滚流程，无需降级数据库。
+- 媒体地址配置错误时，先清空管理台“公网媒体地址”，确认接入方式与入口一致
+  （正常 DNS 解析允许 Host 推断；Cloudflare Tunnel 下留空会禁用直连，需要
+  公网媒体地址或 TURN），再检查防火墙。
+- 语音覆盖配置（含 `voiceIngressMode`）保存在现有 metadata 表，数据库保持
+  schema 13；TURN 密钥仍加密。回退到 0.3.3 时旧程序会忽略新增元数据，不影响
+  启动，也不会清除这些配置。自动更新失败时可以继续使用现有代码回滚流程，
+  无需降级数据库。
 
 ## 5. 已知限制
 

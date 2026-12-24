@@ -175,7 +175,7 @@ test("server identity lookup waits until the directory sync publishes the connec
   assert.ok(f.bridge.getActiveCount() > 0);
 });
 
-test("a direct connection keeps the legacy audio profile and the original media path", { timeout: 5_000 }, async t => {
+test("a direct connection defaults to the adaptive audio profile without inventing a media host", { timeout: 5_000 }, async t => {
   const f = await fixture(t, {
     webRtc: { enabled: true, stunServer: "stun:stun.example.invalid:3478" },
     voiceIce: {
@@ -186,18 +186,20 @@ test("a direct connection keeps the legacy audio profile and the original media 
       opusWebSocket: false,
       jitterMaxMs: 300,
       downlinkFrameMs: 20,
+      ingressMode: "auto",
       assumeCloudflare: false,
       autoRelayRetry: true,
     },
   });
   const connected = await waitForBufferedMessage<Record<string, unknown>>(f.messages, "connected");
-  assert.equal(connected.voiceProfile, "legacy");
+  assert.equal(connected.voiceProfile, "adaptive");
   assert.equal(connected.voiceRelayAutoRetry, true);
   assert.equal(connected.webrtcAvailable, true);
   assert.equal(connected.webrtcUnavailableReason, undefined);
-  assert.equal(connected.audioFrameVersion, undefined);
-  assert.equal(connected.audioUplinkCodecs, undefined);
-  assert.equal(connected.audioJitterMaxMs, undefined);
+  assert.equal(connected.audioFrameVersion, 2);
+  assert.deepEqual(connected.audioDownlinkVersions, [2, 3, 4]);
+  assert.deepEqual(connected.audioUplinkCodecs, ["pcm"]);
+  assert.equal(connected.audioJitterMaxMs, 300);
   assert.equal(connected.voiceIceTransportPolicy, "all");
   assert.deepEqual(connected.voiceIceServers, [{ urls: "stun:stun.example.invalid:3478" }]);
 });
@@ -213,6 +215,7 @@ test("the console can force a Cloudflare ingress and disable automatic relay ret
       opusWebSocket: false,
       jitterMaxMs: 300,
       downlinkFrameMs: 20,
+      ingressMode: "cloudflare-tunnel",
       assumeCloudflare: true,
       autoRelayRetry: false,
     },
@@ -235,6 +238,7 @@ test("an explicit adaptive profile enables the new audio path on a direct connec
       opusWebSocket: true,
       jitterMaxMs: 300,
       downlinkFrameMs: 20,
+      ingressMode: "auto",
       assumeCloudflare: false,
       autoRelayRetry: true,
     },
@@ -243,7 +247,7 @@ test("an explicit adaptive profile enables the new audio path on a direct connec
   assert.equal(connected.voiceProfile, "adaptive");
   assert.equal(connected.webrtcAvailable, true);
   assert.equal(connected.audioFrameVersion, 2);
-  assert.deepEqual(connected.audioDownlinkVersions, [2, 3]);
+  assert.deepEqual(connected.audioDownlinkVersions, [2, 3, 4]);
   assert.deepEqual(connected.audioFrameMsOptions, [20]);
   assert.deepEqual(connected.audioUplinkCodecs, ["pcm", "opus"]);
   assert.equal(connected.audioJitterMaxMs, 300);
@@ -260,6 +264,7 @@ test("a Cloudflare request opts into adaptive audio without inventing an ICE hos
       opusWebSocket: false,
       jitterMaxMs: 300,
       downlinkFrameMs: 20,
+      ingressMode: "auto",
       assumeCloudflare: false,
       autoRelayRetry: true,
     },
@@ -270,11 +275,116 @@ test("a Cloudflare request opts into adaptive audio without inventing an ICE hos
   assert.equal(connected.webrtcAvailable, false);
   assert.equal(connected.webrtcUnavailableReason, "NO_MEDIA_PATH");
   assert.equal(connected.audioFrameVersion, 2);
-  assert.deepEqual(connected.audioDownlinkVersions, [2, 3]);
+  assert.deepEqual(connected.audioDownlinkVersions, [2, 3, 4]);
   assert.deepEqual(connected.audioFrameMsOptions, [20]);
   assert.deepEqual(connected.audioUplinkCodecs, ["pcm"]);
   assert.equal(connected.audioJitterMaxMs, 300);
   assert.deepEqual(connected.voiceIceServers, []);
+});
+
+test("direct-dns ingress ignores Cloudflare headers and keeps the request host as media path", { timeout: 5_000 }, async t => {
+  const f = await fixture(t, {
+    webRtc: { enabled: true },
+    voiceIce: {
+      servers: [],
+      transportPolicy: "all",
+      gatewayTransportPolicy: "all",
+      profile: "auto",
+      opusWebSocket: false,
+      jitterMaxMs: 300,
+      downlinkFrameMs: 20,
+      ingressMode: "direct-dns",
+      assumeCloudflare: false,
+      autoRelayRetry: true,
+    },
+    headers: { "cf-ray": "test-ray", "cf-connecting-ip": "203.0.113.9" },
+  });
+  const connected = await waitForBufferedMessage<Record<string, unknown>>(f.messages, "connected");
+  assert.equal(connected.voiceProfile, "adaptive");
+  assert.equal(connected.webrtcAvailable, true);
+  assert.equal(connected.webrtcUnavailableReason, undefined);
+});
+
+test("cloudflare-tunnel ingress disables host fallback even without Cloudflare headers", { timeout: 5_000 }, async t => {
+  const f = await fixture(t, {
+    webRtc: { enabled: true },
+    voiceIce: {
+      servers: [],
+      transportPolicy: "all",
+      gatewayTransportPolicy: "all",
+      profile: "auto",
+      opusWebSocket: false,
+      jitterMaxMs: 300,
+      downlinkFrameMs: 20,
+      ingressMode: "cloudflare-tunnel",
+      assumeCloudflare: true,
+      autoRelayRetry: true,
+    },
+  });
+  const connected = await waitForBufferedMessage<Record<string, unknown>>(f.messages, "connected");
+  assert.equal(connected.webrtcAvailable, false);
+  assert.equal(connected.webrtcUnavailableReason, "NO_MEDIA_PATH");
+});
+
+test("compat audio socket requires a one-time ticket, answers pings and rejects active WebRTC", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  // The loopback address is exposed on the control socket via its upgrade URL host.
+  const controlUrl = f.socket.url ? new URL(f.socket.url) : null;
+  const port = controlUrl?.port;
+  assert.ok(port, "control socket must expose the loopback gateway port");
+
+  const compatSockets: WebSocket[] = [];
+  t.after(() => { for (const socket of compatSockets) socket.terminate(); });
+  const openCompat = (ticket: string) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws/compat-audio?ticket=${encodeURIComponent(ticket)}`);
+    compatSockets.push(socket);
+    return socket;
+  };
+
+  const noTicket = openCompat("");
+  const [noTicketCode] = await once(noTicket, "close") as [number, Buffer];
+  assert.equal(noTicketCode, 4001);
+
+  const requestTicket = async () => {
+    const pending = waitForMessage<{ ticket: string }>(f.socket, "compatDownlinkTicket");
+    f.socket.send(JSON.stringify({ type: "compatDownlinkTicket", requestId: "compat-1", payload: {} }));
+    return pending;
+  };
+  const { ticket } = await requestTicket();
+  assert.ok(ticket);
+  const compat = openCompat(ticket);
+  await once(compat, "open");
+  const pong = new Promise<string>(resolve => {
+    compat.on("message", (data, binary) => { if (!binary) resolve(data.toString()); });
+  });
+  compat.send(JSON.stringify({ type: "ping" }));
+  assert.deepEqual(JSON.parse(await pong), { type: "pong" });
+
+  const replay = openCompat(ticket);
+  const [replayCode] = await once(replay, "close") as [number, Buffer];
+  assert.equal(replayCode, 4001, "a ticket cannot be replayed");
+
+  const entry = [...f.entries.values()][0]!;
+  const originalPeer = (entry as unknown as { webrtc: unknown }).webrtc;
+  try {
+    (entry as unknown as { webrtc: unknown }).webrtc = { isConnected: true };
+    const active = openCompat((await requestTicket()).ticket);
+    const [activeCode] = await once(active, "close") as [number, Buffer];
+    assert.equal(activeCode, 4009);
+  } finally {
+    (entry as unknown as { webrtc: unknown }).webrtc = originalPeer;
+  }
+
+  for (let index = 0; index < 4; index += 1) await requestTicket();
+  const limited = waitForMessage<{ error: { code: string } }>(f.socket, "error");
+  f.socket.send(JSON.stringify({ type: "compatDownlinkTicket", requestId: "compat-limit", payload: {} }));
+  assert.equal((await limited).error.code, "RATE_LIMITED");
+
+  if (compat.readyState !== WebSocket.CLOSED) {
+    const closed = once(compat, "close");
+    compat.close();
+    await closed;
+  }
 });
 
 test("an adaptive client upgrades to one v3 batch per tick", { timeout: 5_000 }, async t => {
@@ -283,7 +393,8 @@ test("an adaptive client upgrades to one v3 batch per tick", { timeout: 5_000 },
     voiceIce: {
       servers: [], transportPolicy: "all", gatewayTransportPolicy: "all",
       profile: "adaptive", opusWebSocket: false, jitterMaxMs: 300,
-      downlinkFrameMs: 40, assumeCloudflare: false, autoRelayRetry: true,
+      downlinkFrameMs: 40, ingressMode: "auto",
+      assumeCloudflare: false, autoRelayRetry: true,
     },
   });
   await waitForBufferedMessage(f.messages, "connected");
@@ -315,7 +426,8 @@ test("a voice ICE getter is resolved when a new connection is accepted", { timeo
         opusWebSocket: false,
         jitterMaxMs: 300,
         downlinkFrameMs: 20,
-        assumeCloudflare: false,
+        ingressMode: "auto",
+      assumeCloudflare: false,
         autoRelayRetry: true,
       };
     },

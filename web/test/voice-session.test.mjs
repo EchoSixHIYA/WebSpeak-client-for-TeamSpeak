@@ -3523,6 +3523,36 @@ test("v3 negotiation sends audioCaps and plays one batched tunnel message", asyn
   assert.equal(AudioDecoderStub.instances.length, decodersBefore + 1, "one batch creates one decoder for the remote speaker");
 });
 
+test("v4 compat audio socket opens from a ticket, ignores terminal 4009 and closes when WebRTC becomes ready", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300, webrtcAvailable: true,
+  });
+  await nextTurn();
+  const caps = socket.messages.find(message => message?.type === "audioCaps");
+  assert.equal(caps?.payload?.downlinkVersion, 4);
+  socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 1);
+  socket.receive({ type: "compatDownlinkTicket", ticket: "compat-1", expiresAt: Date.now() + 30_000 });
+  const first = TestSocket.instances.at(-1);
+  assert.equal(first.url, "wss://gateway.example/ws/compat-audio?ticket=compat-1");
+  first.onopen?.();
+  const timersBeforeTerminal = browserTimers.size;
+  first.close(4009, "WEBRTC_ACTIVE");
+  assert.equal(first.readyState, TestSocket.CLOSED);
+  assert.ok(browserTimers.size <= timersBeforeTerminal, "terminal 4009 clears heartbeats without scheduling a reconnect");
+
+  socket.receive({ type: "compatDownlinkTicket", ticket: "compat-2", expiresAt: Date.now() + 30_000 });
+  const second = TestSocket.instances.at(-1);
+  assert.equal(second.url, "wss://gateway.example/ws/compat-audio?ticket=compat-2");
+  second.onopen?.();
+  socket.receive({ type: "webrtcAnswer", payload: { sdp: { type: "answer", sdp: "compat-ready-answer" } } });
+  await nextTurn();
+  assert.equal(second.readyState, TestSocket.CLOSED, "WebRTC ready closes the compatibility socket to prevent dual audio");
+  assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 1, "closing on WebRTC ready must not schedule another ticket request");
+});
+
 test("a 40 ms audioConfig changes the compatibility capture frame size", async () => {
   const socket = await connect();
   socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive" });
