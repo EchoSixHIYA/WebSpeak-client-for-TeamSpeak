@@ -115,21 +115,21 @@
       <path d="m10 11.15 2-1.05 2 1.05-2 1.45z" fill="#f2a53d" stroke="none" />
       <path d="m5.8 18.55-2.1 2.1 3.75-.45m10.75-1.65 2.1 2.1-3.75-.45" fill="#f2a53d" stroke="#f2a53d" stroke-width="1.5" />
     </template>
-        <template v-else-if="name === 'sliders'">
-          <path d="M3 6h12M19 6h2M3 12h4M11 12h10M3 18h10M17 18h4" />
-          <circle cx="17" cy="6" r="2" />
-          <circle cx="9" cy="12" r="2" />
-          <circle cx="15" cy="18" r="2" />
-        </template>
+    <template v-else-if="name === 'sliders'">
+      <path d="M3 6h12M19 6h2M3 12h4M11 12h10M3 18h10M17 18h4" />
+      <circle cx="17" cy="6" r="2" />
+      <circle cx="9" cy="12" r="2" />
+      <circle cx="15" cy="18" r="2" />
+    </template>
     <path v-else-if="name === 'pin'" d="M12 17v5M8 3h8l-1 6 3 3H6l3-3-1-6Z" />
     <path v-else-if="name === 'arrow-up'" d="M12 19V5m0 0-5 5m5-5 5 5" />
     <path v-else-if="name === 'arrow-down'" d="M12 5v14m0 0-5-5m5 5 5-5" />
     <g v-else-if="name === 'grip'" fill="currentColor" stroke="none">
-          <circle cx="9" cy="6" r="1.3" /><circle cx="15" cy="6" r="1.3" />
-          <circle cx="9" cy="12" r="1.3" /><circle cx="15" cy="12" r="1.3" />
-          <circle cx="9" cy="18" r="1.3" /><circle cx="15" cy="18" r="1.3" />
-        </g>
-<path v-else-if="name === 'check'" d="m5 12 4 4L19 6" />
+      <circle cx="9" cy="6" r="1.3" /><circle cx="15" cy="6" r="1.3" />
+      <circle cx="9" cy="12" r="1.3" /><circle cx="15" cy="12" r="1.3" />
+      <circle cx="9" cy="18" r="1.3" /><circle cx="15" cy="18" r="1.3" />
+    </g>
+    <path v-else-if="name === 'check'" d="m5 12 4 4L19 6" />
     <circle v-else cx="12" cy="12" r="8" />
   </svg>
 </template>
