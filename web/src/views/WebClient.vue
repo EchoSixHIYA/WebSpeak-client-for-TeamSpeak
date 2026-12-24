@@ -1536,6 +1536,7 @@ const audioSettingsState = {
   microphonePermissionRetryPending,
   microphoneGuidanceTarget,
   microphoneReady,
+  microphoneUnavailable,
   audioContextState,
   microphoneProcessing,
   microphoneMuted,
@@ -1553,17 +1554,21 @@ const audioSettingsState = {
   accompanimentWhileHidden,
 };
 
-function handleMicrophoneRetry(): void {
+function handleMicrophoneRetry(): Promise<boolean> {
   // retryMicrophonePermission() must run synchronously inside the click so the
   // browser still treats the permission prompt as user-initiated.
   const pending = retryMicrophonePermission();
   void pending.then((ok) => {
-    if (ok) showToast(t(microphoneMuted.value ? "microphonePermissionRestoredMuted" : "microphonePermissionRestored"));
-    else if (voiceState.connected) showToast(t("microphonePermissionStillBlocked"));
+    if (!ok && voiceState.connected) showToast(t("microphonePermissionStillBlocked"));
   });
+  return pending;
 }
-watch(microphoneReady, (ready, previous) => {
-  if (ready && !previous && voiceState.connected && !microphoneMuted.value) showToast(t("microphonePermissionRestored"));
+// Success toasts belong to the unavailable -> available transition so manual
+// retries and site-setting auto-recovery report once, while a normal first
+// join (never unavailable) stays quiet.
+watch(microphoneUnavailable, (unavailable, previous) => {
+  if (!previous || unavailable || !voiceState.connected || !microphoneReady.value) return;
+  showToast(t(microphoneMuted.value ? "microphonePermissionRestoredMuted" : "microphonePermissionRestored"));
 });
 
 

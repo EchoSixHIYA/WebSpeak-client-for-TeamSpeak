@@ -6,6 +6,7 @@ import {
   isMicrophonePermissionError,
   queryMicrophonePermission,
   requestMicrophonePermission,
+  shouldRecoverMicrophoneWithWebRtc,
   watchMicrophonePermission,
 } from "./microphone-permission.ts";
 
@@ -209,4 +210,13 @@ test("detectMicrophoneGuidanceTarget maps user agents to setup instructions", ()
     setGlobal("navigator", navigatorShape);
     assert.equal(detectMicrophoneGuidanceTarget(), expected, String(navigatorShape.userAgent));
   }
+});
+
+test("shouldRecoverMicrophoneWithWebRtc never restarts a failed WebRTC session", () => {
+  const ready = { webRtcAvailable: true, webRtcFailed: false, peerConnectionSupported: true, socketOpen: true };
+  assert.equal(shouldRecoverMicrophoneWithWebRtc(ready), true);
+  assert.equal(shouldRecoverMicrophoneWithWebRtc({ ...ready, webRtcFailed: true }), false, "compatibility fallback stays on capture recovery");
+  assert.equal(shouldRecoverMicrophoneWithWebRtc({ ...ready, webRtcAvailable: false }), false);
+  assert.equal(shouldRecoverMicrophoneWithWebRtc({ ...ready, peerConnectionSupported: false }), false);
+  assert.equal(shouldRecoverMicrophoneWithWebRtc({ ...ready, socketOpen: false }), false);
 });

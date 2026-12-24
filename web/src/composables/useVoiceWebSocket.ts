@@ -38,6 +38,7 @@ import {
   isMicrophonePermissionError,
   queryMicrophonePermission,
   requestMicrophonePermission,
+  shouldRecoverMicrophoneWithWebRtc,
   watchMicrophonePermission,
   type MicrophoneGuidanceTarget,
   type MicrophonePermissionFailure,
@@ -1307,6 +1308,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       workletSupported: audioWorkletSupported(ctx!),
     });
     try {
+      if (permissionPrimePromise) {
+        // The connect-click probe may still be waiting for the user's answer;
+        // let it settle so a dismissal can arm the suppression guard below
+        // instead of issuing a second automatic prompt mid-handshake.
+        await permissionPrimePromise;
+        assertCurrent();
+      }
       if (suppressAutoPrompt && microphonePermissionFailure.value) {
         // The user dismissed the connect-click prompt; wait for an explicit
         // retry instead of popping a second browser prompt automatically.
@@ -1468,8 +1476,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   async function acquireMicrophoneForRetry(sequence: number): Promise<boolean> {
     if (!isMicrophoneRetryCurrent(sequence)) return false;
     const socket = ws.value;
-    const useWebRtc = webRtcAvailable && !webRtcFailed && typeof RTCPeerConnection !== "undefined"
-      && socket !== null && socket.readyState === WebSocket.OPEN;
+    const useWebRtc = shouldRecoverMicrophoneWithWebRtc({
+      webRtcAvailable,
+      webRtcFailed,
+      peerConnectionSupported: typeof RTCPeerConnection !== "undefined",
+      socketOpen: socket !== null && socket.readyState === WebSocket.OPEN,
+    });
     if (useWebRtc && socket) {
       await startWebRtcTransport(sequence, socket);
     } else {
@@ -1494,12 +1506,27 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (permissionRecoveryPromise) return permissionRecoveryPromise;
     if (microphoneStartPromise) {
       // An acquisition (maybe the browser prompt from session start) is already
-      // in flight: observe it instead of opening a second request.
+      // in flight: observe it under the same single-flight/pending guard
+      // instead of opening a second request.
       const pendingStart = microphoneStartPromise;
-      return pendingStart.then(
-        () => state.connected && microphoneReady.value,
-        () => false,
-      );
+      const promise = (async (): Promise<boolean> => {
+        microphonePermissionRetryPending.value = true;
+        try {
+          try {
+            await pendingStart;
+          } catch {
+            return false;
+          }
+          return state.connected && microphoneReady.value;
+        } finally {
+          if (permissionRecoveryPromise === promise) {
+            permissionRecoveryPromise = null;
+            microphonePermissionRetryPending.value = false;
+          }
+        }
+      })();
+      permissionRecoveryPromise = promise;
+      return promise;
     }
     const sequence = voiceConnection.generation;
     suppressAutoPrompt = false;
@@ -1553,6 +1580,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (!state.connected || microphoneReady.value) return Promise.resolve(false);
     if (permissionRecoveryPromise) return permissionRecoveryPromise;
     const sequence = voiceConnection.generation;
+    // Permission is already granted in site settings, so any earlier
+    // connect-click dismissal must no longer suppress automatic acquisition.
+    suppressAutoPrompt = false;
+    suppressedPermissionError = null;
     const promise = (async (): Promise<boolean> => {
       microphonePermissionRetryPending.value = true;
       try {
@@ -1931,9 +1962,6 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     clearAudioNotice();
     permissionRecoveryPromise = null;
     microphonePermissionRetryPending.value = false;
-    // Only the connect-click probe of this join may carry a failure forward;
-    // a failure left over from an earlier session must not leak into this one.
-    if (!suppressAutoPrompt) microphonePermissionFailure.value = null;
     state.connecting = true;
     state.reconnecting = false;
     state.reconnectAttempt = 0;
@@ -2169,6 +2197,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     clearAudioNotice();
     permissionRecoveryPromise = null;
     microphonePermissionRetryPending.value = false;
+    if (!preserveConnection) {
+      // Leaving the room ends the previous session's permission conclusion;
+      // connect()/reconnect keep it so a just-shown prompt result survives.
+      microphonePermissionFailure.value = null;
+      suppressAutoPrompt = false;
+      suppressedPermissionError = null;
+    }
     state.connected = false;
     state.connecting = false;
     state.reconnecting = false;

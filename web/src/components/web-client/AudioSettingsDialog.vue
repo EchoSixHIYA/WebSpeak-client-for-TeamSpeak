@@ -90,14 +90,16 @@
               ><button
                 type="button"
                 class="microphone-toggle"
-                :class="{ muted: microphoneMuted }"
+                :class="{ muted: microphoneMuted || microphoneUnavailable }"
+                :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : undefined"
+                :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : undefined"
                 :aria-pressed="!microphoneMuted"
                 @click="toggleMicrophone"
                 ><Icon
-                  :name="microphoneMuted ? 'mic-off' : 'mic'"
+                  :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'"
                   :size="16"
                 />
-                {{ microphoneMuted ? t("unmuteMic") : t("muteMic") }}</button
+                {{ microphoneUnavailable ? t("microphonePermissionRetry") : microphoneMuted ? t("unmuteMic") : t("muteMic") }}</button
               ></div
             ><label class="settings-form-row">
               <span><strong>{{ t("noiseSuppression") }}</strong><small>{{ t("noiseSuppressionHint") }}</small></span>
@@ -289,7 +291,7 @@
                     : t("audioUnknown")
               }}</strong></div
             ><p
-              v-if="microphoneError"
+              v-if="microphoneError && (microphonePermissionFailure || microphoneReady)"
               class="settings-error"
               >{{ localizedMessage(microphoneError) }}</p
             ><div class="mode-note"
@@ -337,6 +339,7 @@ type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
   | "microphonePermissionRetryPending"
   | "microphoneGuidanceTarget"
   | "microphoneReady"
+  | "microphoneUnavailable"
   | "audioContextState"
   | "microphoneMuted"
   | "noiseSuppressionMode"
@@ -397,6 +400,7 @@ const {
   microphonePermissionRetryPending,
   microphoneGuidanceTarget,
   microphoneReady,
+  microphoneUnavailable,
   audioContextState,
   microphoneMuted,
   noiseSuppressionMode,

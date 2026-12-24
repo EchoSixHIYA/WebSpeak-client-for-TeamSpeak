@@ -221,3 +221,17 @@ export function detectMicrophoneGuidanceTarget(): MicrophoneGuidanceTarget {
   if (/Safari\//i.test(userAgent)) return "safari";
   return "other";
 }
+
+/**
+ * Decide whether microphone recovery should rebuild the WebRTC transport or
+ * only restore compatibility capture. A session that already fell back from
+ * WebRTC must not restart negotiation on a permission retry.
+ */
+export function shouldRecoverMicrophoneWithWebRtc(input: {
+  webRtcAvailable: boolean;
+  webRtcFailed: boolean;
+  peerConnectionSupported: boolean;
+  socketOpen: boolean;
+}): boolean {
+  return input.webRtcAvailable && !input.webRtcFailed && input.peerConnectionSupported && input.socketOpen;
+}
