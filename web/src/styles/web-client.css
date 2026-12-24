@@ -3453,6 +3453,123 @@
   justify-content: flex-start;
 }
 
+/* Floating corner variant: keeps microphone recovery actionable without
+   pushing the voice workspace down or covering the main stage. */
+html[data-ws-route="webclient"] .ws-skin-root .reconnect-banner.microphone-recovery.microphone-recovery-floating {
+  position: fixed;
+  z-index: 36;
+  top: 82px;
+  right: 24px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(360px, calc(100% - 48px));
+  margin: 0;
+  padding: 11px 13px;
+  color: #52645c;
+  border-color: #f0dfbd;
+  border-radius: 9px;
+  background: #fffdf6;
+  box-shadow: 0 8px 22px rgba(88, 65, 28, .12);
+  animation: toast-in .25s ease-out;
+}
+
+.microphone-recovery-floating .microphone-recovery-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.microphone-recovery-floating .microphone-recovery-copy strong {
+  color: #8f6532;
+  font-size: 12px;
+}
+
+.microphone-recovery-dismiss {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  padding: 3px;
+  color: #9b8a6e;
+  background: transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.microphone-recovery-dismiss:hover {
+  color: #735020;
+  background: #f9eed9;
+}
+
+.microphone-recovery-floating .microphone-recovery-copy > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: #52645c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.microphone-recovery-floating .microphone-recovery-error {
+  font-size: 11px;
+}
+
+.microphone-recovery-floating .microphone-recovery-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 6px 12px;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root .reconnect-banner.microphone-recovery.microphone-recovery-floating .microphone-recovery-retry {
+  min-height: 30px;
+  padding: 0 11px;
+  color: #735020;
+  border: 1px solid #e5cf9f;
+  background: #f6e7c8;
+  box-shadow: none;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root .reconnect-banner.microphone-recovery.microphone-recovery-floating .microphone-recovery-retry:hover:not(:disabled) {
+  background: #efd9ac;
+  box-shadow: none;
+}
+
+.microphone-recovery-floating .microphone-recovery-steps {
+  flex: 1 1 140px;
+  max-width: none;
+}
+
+.microphone-recovery-floating .microphone-recovery-steps summary {
+  justify-content: flex-start;
+  min-height: 26px;
+  color: #8f6532;
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.microphone-recovery-floating .microphone-recovery-steps summary:hover {
+  text-decoration: underline;
+}
+
+.microphone-recovery-floating .microphone-recovery-steps p {
+  padding: 8px 10px;
+  color: #52645c;
+  background: #fff8e9;
+  border: 1px solid #f0dfbd;
+  border-radius: 6px;
+}
+
+.microphone-recovery-floating ~ .poke-banner {
+  top: 200px;
+}
+
 .reconnect-actions {
   display: flex;
   align-items: center;
@@ -5242,6 +5359,13 @@
   .poke-banner {
     top: calc(82px / var(--ui-scale));
     right: calc(24px / var(--ui-scale));
+  }
+  html[data-ws-route="webclient"] .ws-skin-root .reconnect-banner.microphone-recovery.microphone-recovery-floating {
+    top: calc(82px / var(--ui-scale));
+    right: calc(24px / var(--ui-scale));
+  }
+  .microphone-recovery-floating ~ .poke-banner {
+    top: calc(200px / var(--ui-scale));
   }
 }
 

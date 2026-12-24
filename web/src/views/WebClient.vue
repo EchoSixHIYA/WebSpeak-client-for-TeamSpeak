@@ -634,13 +634,16 @@
           ></div
         >
         <MicrophonePermissionNotice
-          v-if="microphoneUnavailable"
+          v-if="microphoneUnavailable && !microphoneNoticeDismissed"
           :failure="microphonePermissionFailure"
           :target="microphoneGuidanceTarget"
           :retrying="microphonePermissionRetryPending"
           :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
           :t="t"
+          floating
+          dismissible
           @retry="handleMicrophoneRetry"
+          @dismiss="microphoneNoticeDismissed = true"
         />
         <div
           v-for="poke in visiblePokes"
@@ -1554,7 +1557,21 @@ const audioSettingsState = {
   accompanimentWhileHidden,
 };
 
+const microphoneNoticeDismissed = ref(false);
+watch(microphonePermissionFailure, () => {
+  microphoneNoticeDismissed.value = false;
+});
+watch(microphoneUnavailable, (unavailable, previous) => {
+  // A new session that is still missing the microphone should show the notice again.
+  if (unavailable && !previous) microphoneNoticeDismissed.value = false;
+});
+watch(microphonePermissionRetryPending, (pending, previous) => {
+  // A retry started from the mic dock should bring the notice back if it still fails.
+  if (previous && !pending && microphoneUnavailable.value) microphoneNoticeDismissed.value = false;
+});
+
 function handleMicrophoneRetry(): Promise<boolean> {
+  microphoneNoticeDismissed.value = false;
   // retryMicrophonePermission() must run synchronously inside the click so the
   // browser still treats the permission prompt as user-initiated.
   const pending = retryMicrophonePermission();

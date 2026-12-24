@@ -6,7 +6,7 @@ import { createServer } from "vite";
 import { createSSRApp, ref } from "vue";
 import { renderToString } from "@vue/server-renderer";
 
-let vite, AudioSettingsDialog;
+let vite, AudioSettingsDialog, MicrophonePermissionNotice;
 
 before(async () => {
   vite = await createServer({
@@ -18,6 +18,7 @@ before(async () => {
     appType: "custom",
   });
   ({ default: AudioSettingsDialog } = await vite.ssrLoadModule("/src/components/web-client/AudioSettingsDialog.vue"));
+  ({ default: MicrophonePermissionNotice } = await vite.ssrLoadModule("/src/components/web-client/MicrophonePermissionNotice.vue"));
 });
 
 after(async () => { await vite?.close(); });
@@ -139,4 +140,36 @@ test("a healthy settings dialog keeps the normal mute control and hides recovery
   assert.match(html, /class="microphone-toggle"/);
   assert.match(html, />\s*muteMic\s*</);
   assert.doesNotMatch(html, /microphonePermissionRetryHint/);
+});
+
+test("the floating notice is dismissible and keeps browser steps collapsed", async () => {
+  const html = await renderToString(createSSRApp(MicrophonePermissionNotice, {
+    failure: "blocked",
+    target: "chromium",
+    retrying: false,
+    errorMessage: "",
+    t: key => key,
+    floating: true,
+    dismissible: true,
+  }));
+  assert.match(html, /microphone-recovery-floating/);
+  assert.match(html, /microphone-recovery-dismiss/);
+  assert.match(html, /aria-label="close"/);
+  assert.match(html, /<details[^>]*class="microphone-recovery-steps"[^>]*><summary>/);
+  assert.doesNotMatch(html, /<details[^>]*open/);
+  assert.match(html, /microphonePermissionBlockedHint/);
+});
+
+test("the compact settings notice stays inline without a dismiss button", async () => {
+  const html = await renderToString(createSSRApp(MicrophonePermissionNotice, {
+    failure: "blocked",
+    target: "chromium",
+    retrying: false,
+    errorMessage: "",
+    t: key => key,
+    compact: true,
+  }));
+  assert.match(html, /microphone-recovery compact/);
+  assert.doesNotMatch(html, /microphone-recovery-floating/);
+  assert.doesNotMatch(html, /microphone-recovery-dismiss/);
 });

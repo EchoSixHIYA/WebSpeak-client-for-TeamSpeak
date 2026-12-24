@@ -1,12 +1,24 @@
 <template>
   <div
     class="reconnect-banner degraded microphone-recovery"
-    :class="{ compact }"
+    :class="{ compact, 'microphone-recovery-floating': floating }"
     data-ws-part="voice.microphone-recovery"
     role="alert"
   >
     <div class="microphone-recovery-copy">
-      <strong>{{ title }}</strong>
+      <div class="microphone-recovery-heading">
+        <strong>{{ title }}</strong>
+        <button
+          v-if="dismissible"
+          type="button"
+          class="microphone-recovery-dismiss"
+          :aria-label="t('close')"
+          :title="t('close')"
+          @click="emit('dismiss')"
+        >
+          <Icon name="close" :size="14" />
+        </button>
+      </div>
       <span>{{ hint }}</span>
       <p
         v-if="!failure && errorMessage"
@@ -55,8 +67,10 @@ const props = withDefaults(defineProps<{
   errorMessage: string;
   t: (key: string) => string;
   compact?: boolean;
-}>(), { compact: false });
-const emit = defineEmits<{ retry: [] }>();
+  floating?: boolean;
+  dismissible?: boolean;
+}>(), { compact: false, floating: false, dismissible: false });
+const emit = defineEmits<{ retry: []; dismiss: [] }>();
 
 const title = computed(() => {
   switch (props.failure) {
@@ -90,11 +104,12 @@ const steps = computed(() => {
   }
 });
 
-// If a manual retry still fails, surface the browser instructions right away
-// instead of leaving the user behind a collapsed disclosure.
+// In the inline settings dialog, surface browser instructions after a failed
+// retry. The floating corner notice stays collapsed so it never covers the
+// voice workspace; users can open the steps on demand.
 const showSteps = ref(false);
 watch(() => props.retrying, (retrying, previous) => {
-  if (previous && !retrying && props.failure) showSteps.value = true;
+  if (!props.floating && previous && !retrying && props.failure) showSteps.value = true;
 });
 
 function onToggle(event: Event): void {
