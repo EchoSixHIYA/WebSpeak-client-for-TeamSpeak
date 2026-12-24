@@ -111,4 +111,3 @@ test("explicitly configured screen share ICE servers take precedence over TURN R
   const servers = resolveScreenShareIceServers(config, "session-a", configured, 1_000_000);
   assert.deepEqual(servers, configured);
 });
-
