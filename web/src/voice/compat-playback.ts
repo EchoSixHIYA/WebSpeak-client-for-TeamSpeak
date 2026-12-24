@@ -577,7 +577,9 @@ class WorkletEngine {
           speaker.decodedFrames += 1;
         }
       } catch {
+        if (this.disposed || !speakerStillOwned(this.speakers, speaker)) return;
         this.options.onDecodeError();
+        this.recoverWasmFailure(speaker);
       } finally {
         speaker.wasmPumping = false;
       }

@@ -328,6 +328,13 @@ test("cloudflare-tunnel ingress disables host fallback even without Cloudflare h
 
 test("compat audio socket requires a one-time ticket, answers pings and rejects active WebRTC", { timeout: 5_000 }, async t => {
   const f = await fixture(t);
+  const config = waitForMessage<{ downlinkVersion: number }>(f.socket, "audioConfig");
+  f.socket.send(JSON.stringify({
+    type: "audioCaps",
+    requestId: "caps-compat",
+    payload: { downlinkVersion: 4, maxFrameMs: 20, codecs: ["pcm"] },
+  }));
+  assert.equal((await config).downlinkVersion, 4);
   // The loopback address is exposed on the control socket via its upgrade URL host.
   const controlUrl = f.socket.url ? new URL(f.socket.url) : null;
   const port = controlUrl?.port;

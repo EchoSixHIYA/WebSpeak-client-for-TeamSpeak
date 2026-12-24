@@ -2314,6 +2314,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         try {
           socket.send(JSON.stringify({ type: "ping" }));
         } catch {
+          // A failed send means the socket is no longer usable; closing lets
+          // onclose drive reconnect instead of silently stopping the heartbeat.
+          try { socket.close(4000, "compat heartbeat send failed"); } catch { /* close drives recovery */ }
           return;
         }
         if (compatAudioPongTimer !== null) window.clearTimeout(compatAudioPongTimer);

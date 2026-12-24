@@ -191,6 +191,7 @@ interface WebClientEntry extends SessionDirectoryState {
   events: SessionEventCoordinator | null;
   eventLog: ServerEvent[];
   audioTransport: SessionAudioTransport | null;
+  audioDownlinkVersion: 2 | 3 | 4;
   isAlive: boolean;
   lastPongAt: number;
   missedHeartbeats: number;
@@ -280,14 +281,14 @@ export class VoiceBridge {
     this.upgradeHandler = upgradeHandler;
     server.on("upgrade", upgradeHandler);
     this.compatWss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
-      const url = new URL(req.url ?? "/", `https://${req.headers.host ?? "localhost"}`);
+      const url = new URL(req.url ?? "/", "http://localhost");
       const issued = this.compatDownlinkTickets.consume(url.searchParams.get("ticket") ?? "");
       const entry = issued ? this.entries.get(issued.entryId) : undefined;
       if (!issued || !entry) {
         ws.close(4001, "Compat downlink ticket required");
         return;
       }
-      if (entry.voiceProfile !== "adaptive" || !entry.audioTransport) {
+      if (entry.voiceProfile !== "adaptive" || entry.audioDownlinkVersion !== 4 || !entry.audioTransport) {
         ws.close(4003, "Compat downlink unavailable");
         return;
       }
@@ -321,7 +322,7 @@ export class VoiceBridge {
     this.startHeartbeat();
 
     this.wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
-      const url = new URL(req.url ?? "/", `https://${req.headers.host ?? "localhost"}`);
+      const url = new URL(req.url ?? "/", "http://localhost");
       const connection = this.resolveConnection(url);
       if (!connection) {
         ws.close(4001, "Join ticket required");
@@ -337,7 +338,6 @@ export class VoiceBridge {
         ws.close(4006, "ACCELERATION_UNAVAILABLE");
         return;
       }
-      const clientIp = resolveClientIp(req, this.trustedProxies);
       const voiceIce = this.getVoiceIceConfig();
       // Cloudflare Tunnel forwards the public hostname in `Host`, but that
       // hostname points at Cloudflare's edge, not at this origin's UDP ports.
@@ -350,6 +350,7 @@ export class VoiceBridge {
         isCloudflareRequest(req, this.trustedProxies),
       );
       const cloudflareRequest = ingressPolicy.cloudflareRequest;
+      const clientIp = resolveClientIp(req, this.trustedProxies, cloudflareRequest);
       const webrtcPublicHost = resolveWebRtcPublicHost(req, { allowHostFallback: ingressPolicy.allowHostFallback });
       const voiceProfile = resolveVoiceProfile(voiceIce?.profile ?? "auto", cloudflareRequest);
       let identity;
@@ -433,6 +434,7 @@ export class VoiceBridge {
         events: null,
         eventLog: [],
         audioTransport: null,
+        audioDownlinkVersion: 2,
         whisperTargetIds: new Set(),
         whisperActive: false,
         isAlive: true,
@@ -851,6 +853,7 @@ export class VoiceBridge {
             ? ["pcm", "opus"]
             : ["pcm"];
           if (entry!.voiceProfile !== "adaptive") {
+            entry!.audioDownlinkVersion = 2;
             sendJson({ type: "audioConfig", downlinkVersion: 2, frameMs: 20, uplinkCodecs, jitterMaxMs: 80 });
             return;
           }
@@ -859,10 +862,12 @@ export class VoiceBridge {
             // Raw per-packet downlink: frames are sent as they arrive from
             // TeamSpeak and buffered in the browser AudioWorklet, so jitter
             // absorption no longer depends on a Node batch timer.
+            entry!.audioDownlinkVersion = 4;
             sendJson({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs, jitterMaxMs });
             return;
           }
           const frameMs = Math.min(command.payload.maxFrameMs, voiceIce?.downlinkFrameMs ?? 20) as 20 | 40;
+          entry!.audioDownlinkVersion = 3;
           entry!.audioTransport?.setDownlinkBatch(frameMs);
           sendJson({
             type: "audioConfig",
@@ -874,7 +879,7 @@ export class VoiceBridge {
           return;
         }
         if (command.type === "compatDownlinkTicket") {
-          if (entry!.voiceProfile !== "adaptive") {
+          if (entry!.voiceProfile !== "adaptive" || entry!.audioDownlinkVersion !== 4) {
             sendProtocolError(sendJson, "COMPAT_DOWNLINK_UNAVAILABLE", "兼容模式独立下行不可用", command.requestId);
             return;
           }
@@ -1411,7 +1416,11 @@ function isTrustedProxy(address: string, trustedProxies: BlockList): boolean {
  * anything, and whatever we return is shown as the source in the admin
  * connection log.
  */
-export function resolveClientIp(request: IncomingMessage, trustedProxies: BlockList): string {
+export function resolveClientIp(
+  request: IncomingMessage,
+  trustedProxies: BlockList,
+  allowCloudflareHeader = true,
+): string {
   const direct = normalizeClientIp(request.socket.remoteAddress);
   if (!direct || !isTrustedProxy(direct, trustedProxies)) return direct ?? "unknown";
 
@@ -1430,7 +1439,8 @@ export function resolveClientIp(request: IncomingMessage, trustedProxies: BlockL
   if (!hops.length) {
     // A single-hop proxy may be configured to send only X-Real-IP, and
     // cloudflared can expose the client only through CF-Connecting-IP.
-    for (const header of ["x-real-ip", "cf-connecting-ip"] as const) {
+    const headers = allowCloudflareHeader ? ["x-real-ip", "cf-connecting-ip"] as const : ["x-real-ip"] as const;
+    for (const header of headers) {
       const realIp = normalizeClientIp(firstHeader(request.headers[header]));
       if (realIp && !isTrustedProxy(realIp, trustedProxies)) return realIp;
     }

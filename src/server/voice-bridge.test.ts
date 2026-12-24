@@ -333,6 +333,11 @@ test("a trusted Cloudflare tunnel may expose the client only via CF-Connecting-I
     "198.51.100.4",
     "X-Real-IP keeps precedence when both headers are present",
   );
+  assert.equal(
+    resolveClientIp(ipRequest("127.0.0.1", { "cf-connecting-ip": "203.0.113.9" }), trusted, false),
+    "127.0.0.1",
+    "direct-dns ignores CF-Connecting-IP even from a trusted proxy",
+  );
 });
 
 test("an all-trusted chain reports the furthest address instead of inventing one", () => {
