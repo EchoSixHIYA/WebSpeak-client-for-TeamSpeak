@@ -783,7 +783,7 @@
                   :class="{ muted: microphoneMuted || microphoneUnavailable }"
                   :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : t('microphone')"
                   :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
-                  :aria-pressed="!microphoneMuted"
+                  :aria-pressed="microphoneUnavailable ? undefined : !microphoneMuted"
                   @click="toggleMicrophone"
                   ><Icon
                     :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'"
@@ -865,7 +865,7 @@
       >
         <div v-if="builtinWorkspace && wideWorkspace" v-show="sidebarDockActive" ref="sidebarDockTarget" class="stage-sidebar-dock-host"></div>
         <div v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls" role="toolbar" :aria-label="t('desktopAudioControls')">
-          <button type="button" class="mobile-voice-toggle" :class="{ muted: microphoneMuted || microphoneUnavailable }" :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : t('microphone')" :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')" :aria-pressed="!microphoneMuted" @click="toggleMicrophone"><Icon :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'" :size="20" /><span>{{ t('microphone') }}</span></button>
+          <button type="button" class="mobile-voice-toggle" :class="{ muted: microphoneMuted || microphoneUnavailable }" :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : t('microphone')" :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')" :aria-pressed="microphoneUnavailable ? undefined : !microphoneMuted" @click="toggleMicrophone"><Icon :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'" :size="20" /><span>{{ t('microphone') }}</span></button>
           <button type="button" class="mobile-voice-toggle" :class="{ muted: outputMuted }" :aria-label="t('speaker')" :title="outputMuted ? t('outputMuted') : t('speaker')" :aria-pressed="!outputMuted" @click="toggleOutputMute"><Icon :name="outputMuted ? 'volume-off' : 'volume'" :size="20" /><span>{{ t('speaker') }}</span></button>
           <button type="button" class="mobile-member-leave" :aria-label="t('exit')" :title="t('exit')" @click="leaveVoiceWorkspace"><Icon name="door" :size="18" /></button>
         </div>
@@ -2393,7 +2393,7 @@ const skinPluginWidgets = {
         type: "button",
         class: ["mobile-voice-toggle", "mobile-microphone-toggle", microphoneMuted.value && "muted"],
         "aria-label": t("microphone"),
-        "aria-pressed": !microphoneMuted.value,
+        "aria-pressed": microphoneUnavailable.value ? undefined : !microphoneMuted.value,
         onClick: toggleMicrophone,
       }, [h(Icon, { name: microphoneMuted.value ? "mic-off" : "mic", size: 20 }), h("span", null, t("microphone"))]),
       h("button", {

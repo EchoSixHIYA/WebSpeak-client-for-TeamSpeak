@@ -112,7 +112,10 @@ export function classifyMicrophonePermissionFailure(
   }
   if (/denied by (?:the )?(?:system|os|operating system)/i.test(message)) return "system";
   if (name === "SECURITYERROR" || microphoneBlockedByPolicy()) return "policy";
-  return "blocked";
+  // Browsers such as Chromium raise NotAllowedError with "Permission denied"
+  // even when the user only dismissed the prompt and the site permission is
+  // still "prompt" (a retry can show the prompt again).
+  return permissionState === "denied" ? "blocked" : "dismissed";
 }
 
 /**

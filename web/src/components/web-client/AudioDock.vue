@@ -22,7 +22,7 @@
           :class="{ muted: microphoneMuted || microphoneUnavailable }"
           :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('unmuteMic') : t('muteMic')"
           :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
-          :aria-pressed="!microphoneMuted"
+          :aria-pressed="microphoneUnavailable ? undefined : !microphoneMuted"
           aria-haspopup="dialog"
           @click="toggleMicrophone"
           ><Icon

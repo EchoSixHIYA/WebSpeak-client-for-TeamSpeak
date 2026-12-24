@@ -1377,7 +1377,22 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         recordTrack(microphoneTrack.readyState);
         microphoneTrack.addEventListener("mute", () => recordTrack("mute"));
         microphoneTrack.addEventListener("unmute", () => recordTrack("unmute"));
-        microphoneTrack.addEventListener("ended", () => recordTrack("ended"));
+        microphoneTrack.addEventListener("ended", () => {
+          recordTrack("ended");
+          if (micStream !== nextStream || !state.connected) return;
+          stopMicrophone();
+          void queryMicrophonePermission().then(permission => {
+            if (micStream || !state.connected) return;
+            microphonePermissionState.value = permission;
+            if (permission === "denied" || permission === "prompt") {
+              audioPermission.value = "denied";
+              microphonePermissionFailure.value = permission === "denied" ? "blocked" : "dismissed";
+              sessionTrace.record("microphone.permission", { state: "track-ended", permission });
+            } else {
+              setMicrophoneError(new DOMException("Microphone track ended", "NotReadableError"));
+            }
+          });
+        });
       }
       Object.assign(microphoneProcessing, nextCapture.processing);
       sessionTrace.record("microphone.denoise", {
@@ -1509,7 +1524,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       // in flight: observe it under the same single-flight/pending guard
       // instead of opening a second request.
       const pendingStart = microphoneStartPromise;
-      const promise = (async (): Promise<boolean> => {
+      let promise!: Promise<boolean>;
+      promise = (async (): Promise<boolean> => {
         microphonePermissionRetryPending.value = true;
         try {
           try {
@@ -1534,7 +1550,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     // Must stay the first asynchronous operation: browsers only show the
     // permission prompt while the click's transient activation is alive.
     const probe = requestMicrophonePermission();
-    const promise = (async (): Promise<boolean> => {
+    let promise!: Promise<boolean>;
+    promise = (async (): Promise<boolean> => {
       microphonePermissionRetryPending.value = true;
       try {
         try {
@@ -1584,7 +1601,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     // connect-click dismissal must no longer suppress automatic acquisition.
     suppressAutoPrompt = false;
     suppressedPermissionError = null;
-    const promise = (async (): Promise<boolean> => {
+    let promise!: Promise<boolean>;
+    promise = (async (): Promise<boolean> => {
       microphonePermissionRetryPending.value = true;
       try {
         try {
@@ -1624,7 +1642,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     suppressAutoPrompt = false;
     suppressedPermissionError = null;
     const probe = requestMicrophonePermission();
-    const promise = (async () => {
+    let promise!: Promise<void>;
+    promise = (async () => {
       try {
         await probe;
         audioPermission.value = "granted";

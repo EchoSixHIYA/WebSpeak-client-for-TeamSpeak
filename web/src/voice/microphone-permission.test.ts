@@ -67,7 +67,9 @@ test("classifyMicrophonePermissionFailure tells dismissed, blocked, system and p
 
   const denied = new DOMException("Permission denied", "NotAllowedError");
   assert.equal(classifyMicrophonePermissionFailure(denied, "denied"), "blocked");
-  assert.equal(classifyMicrophonePermissionFailure(denied, "prompt"), "blocked");
+  assert.equal(classifyMicrophonePermissionFailure(denied, "prompt"), "dismissed");
+  assert.equal(classifyMicrophonePermissionFailure(denied, "unknown"), "dismissed");
+  assert.equal(classifyMicrophonePermissionFailure(denied, "unsupported"), "dismissed");
 
   const system = new DOMException("Permission denied by system", "NotAllowedError");
   assert.equal(classifyMicrophonePermissionFailure(system, "denied"), "system");

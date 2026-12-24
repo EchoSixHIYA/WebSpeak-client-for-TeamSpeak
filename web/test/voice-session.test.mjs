@@ -4335,6 +4335,7 @@ test("a still-denied retry returns false and concurrent clicks share one probe",
   const onUnhandled = reason => unhandled.push(reason);
   process.on("unhandledRejection", onUnhandled);
   t.after(() => process.off("unhandledRejection", onUnhandled));
+  installPermissionStatus("denied");
   let calls = 0;
   navigator.mediaDevices.getUserMedia = async () => {
     calls++;

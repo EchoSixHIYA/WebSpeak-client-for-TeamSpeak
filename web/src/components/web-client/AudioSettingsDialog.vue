@@ -93,7 +93,7 @@
                 :class="{ muted: microphoneMuted || microphoneUnavailable }"
                 :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : undefined"
                 :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : undefined"
-                :aria-pressed="!microphoneMuted"
+                :aria-pressed="microphoneUnavailable ? undefined : !microphoneMuted"
                 @click="toggleMicrophone"
                 ><Icon
                   :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'"

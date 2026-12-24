@@ -103,7 +103,7 @@ test("the settings microphone toggle mirrors the unavailable state instead of pr
   assert.match(html, /class="muted microphone-toggle"/);
   assert.match(html, /aria-label="microphonePermissionRetryHint"/);
   assert.match(html, /title="microphonePermissionRetryHint"/);
-  assert.match(html, /aria-pressed="true"/);
+  assert.doesNotMatch(html, /class="muted microphone-toggle"[^>]*aria-pressed/);
   assert.match(html, />\s*microphonePermissionRetry\s*</);
   assert.doesNotMatch(html, /muteMic|unmuteMic/);
 });
