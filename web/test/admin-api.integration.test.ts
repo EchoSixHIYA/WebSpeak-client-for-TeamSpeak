@@ -285,6 +285,18 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
     api.saveSettings({ ...(await api.settings()), voiceIngressMode: "invalid" as never }),
     (error: any) => error.code === "INVALID_VOICE_INGRESS_MODE",
   );
+  await assert.rejects(
+    api.saveSettings({ ...(await api.settings()), voiceIngressMode: null as never }),
+    (error: any) => error.code === "INVALID_VOICE_INGRESS_MODE",
+  );
+  const { voiceIngressMode: _omittedIngressMode, ...legacySettings } = await api.settings();
+  assert.equal(_omittedIngressMode, "direct-dns");
+  const legacyTunnel = await api.saveSettings({ ...legacySettings, voiceAssumeCloudflare: true });
+  assert.equal(legacyTunnel.settings.voiceIngressMode, "cloudflare-tunnel", "legacy boolean true maps to tunnel");
+  assert.equal(service.getVoiceIceConfig().ingressMode, "cloudflare-tunnel");
+  const legacyAuto = await api.saveSettings({ ...legacySettings, voiceAssumeCloudflare: false });
+  assert.equal(legacyAuto.settings.voiceIngressMode, "auto", "legacy boolean false maps to auto when no ingress mode is sent");
+  assert.equal(service.getVoiceIceConfig().ingressMode, "auto");
   const settings = service.getAdminSettings();
   assert.deepEqual(adminResponses.settings({ ...settings, passwordAction: "remove", serverPassword: "injected" }), settings);
   const created = await api.createInvite({ channel: "Lobby", expiresInHours: 1, maxUses: 1 });

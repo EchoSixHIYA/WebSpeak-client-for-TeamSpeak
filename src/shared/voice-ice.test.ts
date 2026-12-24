@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   hasVoiceTurnServer,
+  isVoiceMediaIpHost,
   normalizeVoiceIceServers,
   normalizeVoiceIceTransportPolicy,
   normalizeVoiceTurnRestUrls,
@@ -46,4 +47,13 @@ test("TURN REST URL input is strict and keeps direct-first configuration bounded
   assert.equal(normalizeVoiceTurnRestUrls("stun:stun.example.com:3478"), null);
   assert.equal(normalizeVoiceTurnRestUrls("https://turn.example.com"), null);
   assert.equal(normalizeVoiceTurnRestUrls("turn:turn.example.com:3478\nbad"), null);
+});
+
+test("media host IP detection distinguishes literals from DNS names", () => {
+  for (const ip of ["192.0.2.10", " 192.0.2.10 ", "[2001:db8::1]", "2001:db8::1"]) {
+    assert.equal(isVoiceMediaIpHost(ip), true, ip);
+  }
+  for (const host of ["", "voice.example.com", "192.0.2.999", "not-an-ip", "256.0.0.1"]) {
+    assert.equal(isVoiceMediaIpHost(host), false, host);
+  }
 });

@@ -398,6 +398,7 @@ import type { useAdminServerSettings } from "../../composables/useAdminServerSet
 import type { useAdminI18n } from "../../composables/useAdminI18n.js";
 import type { AdminTranslationKey } from "../../i18n/admin.js";
 import { DEFAULT_WELCOME_TEXTS, type SiteLanguage } from "../../../../src/site-copy.js";
+import { isVoiceMediaIpHost } from "../../../../src/shared/voice-ice.js";
 
 type WelcomeLanguage = SiteLanguage;
 type WelcomeTextField = "welcomeText" | "welcomeTextEn" | "welcomeTextDe" | "welcomeTextRu" | "welcomeTextJa";
@@ -453,7 +454,7 @@ const ingressWarnings = computed<AdminTranslationKey[]>(() => {
   const hasPublicHost = serverForm.webRtcPublicHost.trim().length > 0;
   if (mode === "cloudflare-tunnel") {
     if (!hasPublicHost && !hasTurnConfigured.value) warnings.push("voiceIngressHintTunnelNoMedia");
-    if (hasPublicHost) warnings.push("voiceIngressHintTunnelHost");
+    if (hasPublicHost && !isVoiceMediaIpHost(serverForm.webRtcPublicHost)) warnings.push("voiceIngressHintTunnelHost");
   } else if (mode === "direct-dns" && !hasPublicHost) {
     warnings.push("voiceIngressHintDirectNoHost");
   }

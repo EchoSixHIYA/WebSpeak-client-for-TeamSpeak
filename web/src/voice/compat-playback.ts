@@ -344,8 +344,6 @@ class WorkletEngine {
     }
     if (typeof data.droppedFrames === "number" && Number.isFinite(data.droppedFrames)) {
       this.telemetry.droppedFrames += Math.max(0, Math.round(data.droppedFrames));
-    } else if (typeof data.droppedSamples === "number" && Number.isFinite(data.droppedSamples)) {
-      this.telemetry.droppedFrames += Math.max(0, Math.round(data.droppedSamples / 960));
     }
   }
 
@@ -588,7 +586,6 @@ class WorkletEngine {
 
   clear(clientId: number): void {
     this.closeSpeaker(clientId);
-    this.pendingVolumes.delete(clientId);
     this.wasmFailures.delete(clientId);
     this.node?.port.postMessage({ type: "clear", clientId });
     for (let index = this.pending.length - 1; index >= 0; index -= 1) {
@@ -605,6 +602,7 @@ class WorkletEngine {
   }
 
   private closeSpeaker(clientId: number): void {
+    this.pendingVolumes.delete(clientId);
     const speaker = this.speakers.get(clientId);
     if (!speaker) return;
     this.speakers.delete(clientId);

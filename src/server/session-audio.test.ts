@@ -358,6 +358,34 @@ for (const changedRoute of ["webrtc", "reconnecting", "backpressure"] as const) 
   });
 }
 
+test("queued v3 audio is discarded if a dedicated compat socket attaches before the batch tick", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  t.after(() => f.transport.close());
+  f.transport.setDownlinkBatch(20);
+  f.transport.receiveTeamSpeak(f.remote());
+  const compat = {
+    readyState: 1 as const,
+    bufferedAmount: 0,
+    sent: [] as Buffer[],
+    send(packet: Buffer) { this.sent.push(packet); },
+  };
+  assert.equal(f.transport.attachCompatDownlink(compat), true);
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 0, "old control-socket batch is not sent after compat attach");
+  assert.equal(compat.sent.length, 0, "stale v3 batch is not forwarded to the compat socket");
+  assert.equal(f.audio.downlinkBatchMessages, 0);
+  assert.equal(f.audio.downlinkBatchDroppedFrames, 1);
+  assert.equal(f.audio.egressDroppedFrames, 1);
+  f.transport.detachCompatDownlink(compat);
+  f.transport.receiveTeamSpeak(f.remote());
+  f.state.now = 40;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 1, "batch recovers after the compat socket detaches");
+  assert.equal(f.audio.downlinkBatchMessages, 1);
+});
+
 test("batch drops accumulate across enqueue congestion, flush congestion and socket errors", t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const f = fixture();

@@ -514,8 +514,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   let compatAudioReconnectDelayMs = 1_000;
   let compatAudioHeartbeatTimer: number | null = null;
   let compatAudioPongTimer: number | null = null;
+  let compatAudioMissedPongs = 0;
   const COMPAT_AUDIO_MIN_RECONNECT_MS = 1_000;
   const COMPAT_AUDIO_MAX_RECONNECT_MS = 10_000;
+  const COMPAT_AUDIO_RECONNECT_JITTER = 0.2;
   const COMPAT_AUDIO_HEARTBEAT_MS = 25_000;
   const COMPAT_AUDIO_PONG_TIMEOUT_MS = 10_000;
   const remotePlayback = createCompatPlayback({
@@ -2300,6 +2302,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       window.clearTimeout(compatAudioPongTimer);
       compatAudioPongTimer = null;
     }
+    compatAudioMissedPongs = 0;
   }
 
   function startCompatAudioHeartbeat(socket: WebSocket): void {
@@ -2317,6 +2320,11 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         compatAudioPongTimer = window.setTimeout(() => {
           compatAudioPongTimer = null;
           if (compatAudioSocket !== socket) return;
+          compatAudioMissedPongs += 1;
+          // A single lost pong can be tunnel or event-loop jitter; only two
+          // consecutive unanswered heartbeat cycles justify rebuilding.
+          if (compatAudioMissedPongs < 2) return;
+          compatAudioMissedPongs = 0;
           try { socket.close(4000, "compat heartbeat timeout"); } catch { /* close drives recovery */ }
         }, COMPAT_AUDIO_PONG_TIMEOUT_MS);
         schedule();
@@ -2359,7 +2367,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
 
   function scheduleCompatAudioReconnect(): void {
     if (compatAudioTicketTimer !== null) return;
-    const delay = compatAudioReconnectDelayMs;
+    const delay = Math.min(COMPAT_AUDIO_MAX_RECONNECT_MS, Math.round(compatAudioReconnectDelayMs * (1 + Math.random() * COMPAT_AUDIO_RECONNECT_JITTER)));
     compatAudioReconnectDelayMs = Math.min(COMPAT_AUDIO_MAX_RECONNECT_MS, compatAudioReconnectDelayMs * 2);
     compatAudioTicketTimer = window.setTimeout(() => {
       compatAudioTicketTimer = null;
@@ -2411,9 +2419,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       } else if (typeof payload === "string") {
         try {
           const message = JSON.parse(payload) as { type?: unknown };
-          if (message?.type === "pong" && compatAudioPongTimer !== null) {
-            window.clearTimeout(compatAudioPongTimer);
-            compatAudioPongTimer = null;
+          if (message?.type === "pong") {
+            if (compatAudioPongTimer !== null) {
+              window.clearTimeout(compatAudioPongTimer);
+              compatAudioPongTimer = null;
+            }
+            compatAudioMissedPongs = 0;
           }
         } catch { /* ignore non-control messages */ }
       }

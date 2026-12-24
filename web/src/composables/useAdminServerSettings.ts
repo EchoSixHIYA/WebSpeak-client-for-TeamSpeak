@@ -18,7 +18,7 @@ function emptyForm() {
     welcomeDefaults: { ...DEFAULT_WELCOME_TEXTS }, webRtcPublicHost: "", webRtcIpv6Enabled: false, webRtcStunServer: "", webRtcEnabled: false, webRtcUdpStart: 40000, webRtcUdpEnd: 40099,
     voiceProfile: "auto" as "auto" | "legacy" | "adaptive", voiceTurnUrls: "", voiceTurnSecret: "", voiceTurnSecretAction: "keep" as SecretAction,
     hasVoiceTurnSecret: false, voiceTurnTtlSeconds: 21600, voiceOpusWs: true, voiceJitterMaxMs: 300,
-    voiceDownlinkFrameMs: 20 as 20 | 40, voiceIngressMode: "auto" as VoiceIngressMode, voiceAssumeCloudflare: false, voiceAutoRelayRetry: true,
+    voiceDownlinkFrameMs: 20 as 20 | 40, voiceIngressMode: "auto" as VoiceIngressMode, voiceAutoRelayRetry: true,
     relayNodes: [] as RelayNodeForm[], lastTestAt: null as string | null, lastTestLatencyMs: null as number | null };
 }
 type ServerForm = ReturnType<typeof emptyForm>;

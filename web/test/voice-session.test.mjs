@@ -3553,6 +3553,112 @@ test("v4 compat audio socket opens from a ticket, ignores terminal 4009 and clos
   assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 1, "closing on WebRTC ready must not schedule another ticket request");
 });
 
+test("v4 compat audio heartbeat only rebuilds after two consecutive missed pong cycles", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300, webrtcAvailable: true,
+  });
+  await nextTurn();
+  socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  socket.receive({ type: "compatDownlinkTicket", ticket: "compat-heartbeat", expiresAt: Date.now() + 30_000 });
+  const compat = TestSocket.instances.at(-1);
+  const realSetTimeout = window.setTimeout;
+  const realClearTimeout = window.clearTimeout;
+  const timers = new Map();
+  let nextTimerId = 1;
+  window.setTimeout = (callback, ms) => {
+    const id = nextTimerId++;
+    timers.set(id, { callback, ms });
+    return id;
+  };
+  window.clearTimeout = id => { timers.delete(id); };
+  const runTimer = expectedMs => {
+    const entry = [...timers.entries()].find(([, timer]) => timer.ms === expectedMs);
+    assert.ok(entry, `expected a ${expectedMs} ms timer, got [${[...timers.values()].map(timer => timer.ms).join(", ")}]`);
+    timers.delete(entry[0]);
+    entry[1].callback();
+  };
+  let heartbeatCloseCode = 0;
+  const closeCompat = compat.close.bind(compat);
+  compat.close = (code = 1000, reason = "") => {
+    if (reason === "compat heartbeat timeout") heartbeatCloseCode = code;
+    closeCompat(code, reason);
+  };
+  try {
+    compat.onopen?.();
+    runTimer(25_000);
+    assert.deepEqual(compat.messages, [{ type: "ping" }]);
+    runTimer(10_000);
+    assert.equal(compat.readyState, TestSocket.OPEN, "one missed pong cycle keeps the connection");
+
+    runTimer(25_000);
+    compat.onmessage?.({ data: JSON.stringify({ type: "pong" }) });
+    assert.equal([...timers.values()].some(timer => timer.ms === 10_000), false, "pong clears the pending timeout");
+    runTimer(25_000);
+    runTimer(10_000);
+    assert.equal(compat.readyState, TestSocket.OPEN, "pong reset the consecutive missed-cycle count");
+
+    runTimer(25_000);
+    runTimer(10_000);
+    assert.equal(compat.readyState, TestSocket.CLOSED, "the second consecutive missed cycle rebuilds the socket");
+    assert.equal(heartbeatCloseCode, 4000);
+    assert.equal(compat.messages.filter(message => message.type === "ping").length, 4);
+    voice.disconnect();
+  } finally {
+    voice.disconnect();
+    window.setTimeout = realSetTimeout;
+    window.clearTimeout = realClearTimeout;
+  }
+});
+
+test("v4 compat audio reconnect uses jittered exponential backoff capped at ten seconds", async t => {
+  t.mock.method(Math, "random", () => 1);
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300,
+  });
+  await nextTurn();
+  const realSetTimeout = window.setTimeout;
+  const realClearTimeout = window.clearTimeout;
+  const timers = new Map();
+  let nextTimerId = 1;
+  window.setTimeout = (callback, ms) => {
+    const id = nextTimerId++;
+    timers.set(id, { callback, ms });
+    return id;
+  };
+  window.clearTimeout = id => { timers.delete(id); };
+  const runTimer = expectedMs => {
+    const entry = [...timers.entries()].find(([, timer]) => timer.ms === expectedMs);
+    assert.ok(entry, `expected a ${expectedMs} ms timer, got [${[...timers.values()].map(timer => timer.ms).join(", ")}]`);
+    timers.delete(entry[0]);
+    entry[1].callback();
+  };
+  try {
+    socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+    socket.receive({ type: "compatDownlinkTicket", ticket: "compat-backoff-0", expiresAt: Date.now() + 30_000 });
+    const first = TestSocket.instances.at(-1);
+    runTimer(2_000); // expire the ticket-request fallback while the socket is open
+    first.close(1006, "network lost");
+    for (const [attempt, expectedMs] of [1200, 2400, 4800, 9600, 10000].entries()) {
+      runTimer(expectedMs);
+      await nextTurn();
+      socket.receive({ type: "compatDownlinkTicket", ticket: `compat-backoff-${attempt + 1}`, expiresAt: Date.now() + 30_000 });
+      const next = TestSocket.instances.at(-1);
+      assert.notEqual(next, first);
+      runTimer(2_000); // expire the ticket-request fallback while the socket is open
+      next.close(1006, "network lost");
+    }
+    voice.disconnect();
+  } finally {
+    voice.disconnect();
+    window.setTimeout = realSetTimeout;
+    window.clearTimeout = realClearTimeout;
+  }
+});
+
 test("a 40 ms audioConfig changes the compatibility capture frame size", async () => {
   const socket = await connect();
   socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive" });

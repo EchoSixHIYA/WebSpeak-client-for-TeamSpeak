@@ -140,6 +140,96 @@ test("compat worklet unpacks interleaved f32 AudioData into planar PCM", async t
   playback.dispose();
 });
 
+test("compat worklet unpacks planar f32 AudioData into left and right PCM planes", async t => {
+  installGlobals(t);
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(),
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+  });
+  playback.play(10, 5, opusFrame);
+  await flush();
+  const decoder = FakeDecoder.instances.at(-1)!;
+  const leftPlane = new Float32Array([0.1, 0.2]);
+  const rightPlane = new Float32Array([0.3, 0.4]);
+  const calls: unknown[] = [];
+  const wasClosed = emitDecoded(decoder, {
+    format: "f32-planar",
+    numberOfFrames: 2,
+    numberOfChannels: 2,
+    copyTo(destination, options) {
+      calls.push(options);
+      destination.set(options && (options as { planeIndex?: number }).planeIndex === 1 ? rightPlane : leftPlane);
+    },
+  });
+  assert.equal(wasClosed(), true);
+  assert.deepEqual(calls, [
+    { planeIndex: 0, format: "f32-planar" },
+    { planeIndex: 1, format: "f32-planar" },
+  ]);
+  const pcm = FakeWorkletNode.instances[0]!.port.messages.find(entry => entry.message.type === "pcm");
+  assert.ok(pcm, "decoded planar PCM must be posted to the worklet");
+  const left = pcm.message.left as Float32Array, right = pcm.message.right as Float32Array;
+  assert.deepEqual(Array.from(left), [Math.fround(0.1), Math.fround(0.2)]);
+  assert.deepEqual(Array.from(right), [Math.fround(0.3), Math.fround(0.4)]);
+  assert.equal(pcm.message.frames, 2);
+  playback.dispose();
+});
+
+test("compat worklet falls back to WASM for unsupported AudioData formats and frees it on dispose", async t => {
+  installGlobals(t);
+  let decodeErrors = 0;
+  let freed = 0;
+  let factories = 0;
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(),
+    getVolume: () => 1,
+    onDecodeError() { decodeErrors++; },
+    onDrop() {},
+    createWasmDecoder: async () => {
+      factories++;
+      return { ready: Promise.resolve(), decodeFrame: async () => ({}), free() { freed++; } };
+    },
+  });
+  playback.play(15, 4, opusFrame);
+  await flush();
+  const decoder = FakeDecoder.instances.at(-1)!;
+  const wasClosed = emitDecoded(decoder, {
+    format: "s16",
+    numberOfFrames: 2,
+    numberOfChannels: 1,
+    copyTo() { assert.fail("unsupported format must not be copied"); },
+  });
+  await flush();
+  await flush();
+  assert.equal(wasClosed(), true);
+  assert.equal(decodeErrors, 1);
+  assert.equal(decoder.closed, 1, "WebCodecs decoder is closed when switching to WASM");
+  assert.equal(factories, 1);
+  playback.dispose();
+  assert.equal(freed, 1, "dispose frees the active WASM decoder");
+});
+
+test("compat worklet counts explicit droppedFrames and ignores legacy droppedSamples", async t => {
+  installGlobals(t);
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(),
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+  });
+  playback.play(16, 4, opusFrame);
+  await flush();
+  const node = FakeWorkletNode.instances[0]!;
+  node.port.onmessage?.({ data: { type: "telemetry", maxBufferedMs: 120, underruns: 1, droppedSamples: 1_920 } });
+  assert.equal(playback.getStats().skippedFrames, 0, "legacy sample counts must not be converted at a fixed 960 samples/frame");
+  node.port.onmessage?.({ data: { type: "telemetry", droppedFrames: 3 } });
+  assert.equal(playback.getStats().skippedFrames, 3);
+  assert.equal(playback.getStats().lateFrames, 1);
+  playback.dispose();
+});
+
 test("compat worklet falls back after three WASM init failures and disconnects its node", async t => {
   installGlobals(t, { audioDecoder: false });
   let decodeErrors = 0;
