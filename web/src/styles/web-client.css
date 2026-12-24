@@ -3367,6 +3367,92 @@
   font-size: 11px;
 }
 
+.microphone-recovery {
+  align-items: flex-start;
+}
+
+.microphone-recovery-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.microphone-recovery-copy strong {
+  font-size: 13px;
+}
+
+.microphone-recovery-copy span,
+.microphone-recovery-error {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.microphone-recovery-error {
+  color: #8f4540;
+}
+
+.microphone-recovery-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.microphone-recovery-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+.microphone-recovery-steps {
+  max-width: 420px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.microphone-recovery-steps summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 32px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.microphone-recovery-steps p {
+  margin: 4px 0 0;
+  text-align: left;
+}
+
+.microphone-recovery.compact {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+}
+
+.microphone-recovery.compact .microphone-recovery-actions {
+  align-items: stretch;
+  width: 100%;
+}
+
+.microphone-recovery.compact .microphone-recovery-steps {
+  max-width: none;
+}
+
+.microphone-recovery.compact .microphone-recovery-steps summary {
+  justify-content: flex-start;
+}
+
 .reconnect-actions {
   display: flex;
   align-items: center;
@@ -3751,6 +3837,16 @@
   .reconnect-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+  .microphone-recovery-actions {
+    align-items: stretch;
+    width: 100%;
+  }
+  .microphone-recovery-retry {
+    width: 100%;
+  }
+  .microphone-recovery-steps summary {
+    justify-content: flex-start;
   }
 }
 

@@ -71,14 +71,17 @@
               >{{ localizedMessage(audioSettingsError) }}</p
             ><p class="audio-diagnostic"
               ><span>{{ t("permission") }}</span
-              ><strong :class="`permission-${audioPermission}`">{{
-                audioPermission === "granted"
-                  ? t("permissionGranted")
-                  : audioPermission === "denied"
-                    ? t("permissionDenied")
-                    : t("permissionUnknown")
-              }}</strong></p
-            ><div class="microphone-control"
+              ><strong :class="`permission-${audioPermission}`">{{ permissionText }}</strong></p
+            ><MicrophonePermissionNotice
+              v-if="microphonePermissionFailure || (!microphoneReady && microphoneError)"
+              compact
+              :failure="microphonePermissionFailure"
+              :target="microphoneGuidanceTarget"
+              :retrying="microphonePermissionRetryPending"
+              :error-message="microphoneError ? localizedMessage(microphoneError) : ''"
+              :t="t"
+              @retry="emit('retry-microphone')"
+            /><div class="microphone-control"
               ><div
                 ><label class="settings-label">{{ t("microphoneState") }}</label
                 ><p class="settings-hint">{{
@@ -314,6 +317,7 @@ import { computed, ref, type CSSProperties } from "vue";
 import { micTestPlaybackSource } from "../../voice/microphone-test.js";
 import Icon from "../Icon.vue";
 import AudioDeviceSelect from "./AudioDeviceSelect.vue";
+import MicrophonePermissionNotice from "./MicrophonePermissionNotice.vue";
 import { useDialogFocus } from "../../composables/useDialogFocus.js";
 import type { useVoiceWebSocket } from "../../composables/useVoiceWebSocket.js";
 import type { useWebClientAudioControls } from "../../composables/useWebClientAudioControls.js";
@@ -328,6 +332,11 @@ type AudioSettingsState = Pick<ReturnType<typeof useVoiceWebSocket>,
   | "selectedOutputDeviceId"
   | "outputDeviceSupported"
   | "audioPermission"
+  | "microphonePermissionState"
+  | "microphonePermissionFailure"
+  | "microphonePermissionRetryPending"
+  | "microphoneGuidanceTarget"
+  | "microphoneReady"
   | "audioContextState"
   | "microphoneMuted"
   | "noiseSuppressionMode"
@@ -369,7 +378,7 @@ const props = withDefaults(defineProps<{
   localizedMessage: (message: string) => string;
   rangeStyle: (value: number, max: number) => CSSProperties;
 }>(), { platform: "mobile" });
-const emit = defineEmits<{ close: []; "update:accompanimentWhileHidden": [enabled: boolean] }>();
+const emit = defineEmits<{ close: []; "update:accompanimentWhileHidden": [enabled: boolean]; "retry-microphone": [] }>();
 const dialog = ref<HTMLElement | null>(null);
 const { onDialogKeydown } = useDialogFocus(dialog, () => emit("close"));
 
@@ -383,6 +392,11 @@ const {
   selectedOutputDeviceId,
   outputDeviceSupported,
   audioPermission,
+  microphonePermissionState,
+  microphonePermissionFailure,
+  microphonePermissionRetryPending,
+  microphoneGuidanceTarget,
+  microphoneReady,
   audioContextState,
   microphoneMuted,
   noiseSuppressionMode,
@@ -419,6 +433,13 @@ const {
 function onAccompanimentWhileHiddenChange(event: Event): void {
   emit("update:accompanimentWhileHidden", (event.target as HTMLInputElement).checked);
 }
+
+const permissionText = computed(() => {
+  if (microphonePermissionFailure.value === "dismissed") return props.t("permissionDismissed");
+  if (microphonePermissionFailure.value || audioPermission.value === "denied") return props.t("permissionDenied");
+  if (audioPermission.value === "granted" || microphonePermissionState.value === "granted") return props.t("permissionGranted");
+  return props.t("permissionUnknown");
+});
 
 const inputDeviceOptions = computed(() => [
   { value: "", label: props.t("defaultMicrophone") },

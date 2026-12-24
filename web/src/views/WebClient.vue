@@ -633,6 +633,15 @@
             ></div
           ></div
         >
+        <MicrophonePermissionNotice
+          v-if="microphoneUnavailable"
+          :failure="microphonePermissionFailure"
+          :target="microphoneGuidanceTarget"
+          :retrying="microphonePermissionRetryPending"
+          :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
+          :t="t"
+          @retry="handleMicrophoneRetry"
+        />
         <div
           v-for="poke in visiblePokes"
           :key="poke.id"
@@ -771,13 +780,13 @@
                 <button
                   type="button"
                   class="mobile-voice-toggle"
-                  :class="{ muted: microphoneMuted }"
-                  :aria-label="t('microphone')"
-                  :title="microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
+                  :class="{ muted: microphoneMuted || microphoneUnavailable }"
+                  :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : t('microphone')"
+                  :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
                   :aria-pressed="!microphoneMuted"
                   @click="toggleMicrophone"
                   ><Icon
-                    :name="microphoneMuted ? 'mic-off' : 'mic'"
+                    :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'"
                     :size="18"
                   /><span>{{ t("microphone") }}</span></button
                 >
@@ -799,7 +808,7 @@
                   <div v-if="selfMember" class="stage-self">
                     <span :style="{ ...avatarStyle(selfMember.nickname, true, selfMember.avatar), color: 'var(--ws-color-accent)' }"><MemberAvatarContent :avatar="selfMember.avatar" :initial="avatarInitial(selfMember.nickname)" /></span>
                     <div><strong>{{ selfMember.nickname }}</strong>
-                      <small>{{ microphoneMuted ? t("microphoneMuted") : isSpeaking(selfMember) ? t("speaking") : t("microphoneActive") }}</small>
+                      <small>{{ microphoneUnavailable ? t("microphoneUnavailable") : microphoneMuted ? t("microphoneMuted") : isSpeaking(selfMember) ? t("speaking") : t("microphoneActive") }}</small>
                     </div>
                   </div>
                   <button class="stage-leave" type="button" :title="t('exitVoice')" :aria-label="t('exitVoice')" @click="leaveVoiceWorkspace">
@@ -856,7 +865,7 @@
       >
         <div v-if="builtinWorkspace && wideWorkspace" v-show="sidebarDockActive" ref="sidebarDockTarget" class="stage-sidebar-dock-host"></div>
         <div v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls" role="toolbar" :aria-label="t('desktopAudioControls')">
-          <button type="button" class="mobile-voice-toggle" :class="{ muted: microphoneMuted }" :aria-label="t('microphone')" :title="microphoneMuted ? t('microphoneMuted') : t('microphoneActive')" :aria-pressed="!microphoneMuted" @click="toggleMicrophone"><Icon :name="microphoneMuted ? 'mic-off' : 'mic'" :size="20" /><span>{{ t('microphone') }}</span></button>
+          <button type="button" class="mobile-voice-toggle" :class="{ muted: microphoneMuted || microphoneUnavailable }" :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : t('microphone')" :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')" :aria-pressed="!microphoneMuted" @click="toggleMicrophone"><Icon :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'" :size="20" /><span>{{ t('microphone') }}</span></button>
           <button type="button" class="mobile-voice-toggle" :class="{ muted: outputMuted }" :aria-label="t('speaker')" :title="outputMuted ? t('outputMuted') : t('speaker')" :aria-pressed="!outputMuted" @click="toggleOutputMute"><Icon :name="outputMuted ? 'volume-off' : 'volume'" :size="20" /><span>{{ t('speaker') }}</span></button>
           <button type="button" class="mobile-member-leave" :aria-label="t('exit')" :title="t('exit')" @click="leaveVoiceWorkspace"><Icon name="door" :size="18" /></button>
         </div>
@@ -885,13 +894,15 @@
         <h2>{{ t("mobileMore") }}</h2>
         <button
           type="button"
-          :class="{ muted: microphoneMuted }"
+          :class="{ muted: microphoneMuted || microphoneUnavailable }"
+          :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : undefined"
+          :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : undefined"
           @click="toggleMicrophone"
           ><Icon
-            :name="microphoneMuted ? 'mic-off' : 'mic'"
+            :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'"
             :size="18"
           />
-          {{ microphoneMuted ? t("unmuteMic") : t("muteMic") }}</button
+          {{ microphoneUnavailable ? t("microphonePermissionRetryHint") : microphoneMuted ? t("unmuteMic") : t("muteMic") }}</button
         >
         <button
           type="button"
@@ -1056,6 +1067,7 @@
       :controls="audioControls"
       :microphone-error="voiceState.microphoneError"
       :platform="platformProfile"
+      @retry-microphone="handleMicrophoneRetry"
       @update:accompaniment-while-hidden="setAccompanimentWhileHidden"
       :t="t"
       :localized-message="localizedMessage"
@@ -1107,6 +1119,7 @@ import VisitorCount from "../components/web-client/VisitorCount.vue";
 import ScreenShareSettingsDialog from "../components/web-client/ScreenShareSettingsDialog.vue";
 import ScreenSharePlayer from "../components/web-client/ScreenSharePlayer.vue";
 import AudioDock from "../components/web-client/AudioDock.vue";
+import MicrophonePermissionNotice from "../components/web-client/MicrophonePermissionNotice.vue";
 import WhisperControls from "../components/web-client/WhisperControls.vue";
 import AudioSettingsDialog from "../components/web-client/AudioSettingsDialog.vue";
 import ChannelPasswordDialog from "../components/web-client/ChannelPasswordDialog.vue";
@@ -1191,6 +1204,12 @@ const {
   selectedOutputDeviceId,
   outputDeviceSupported,
   audioPermission,
+  microphonePermissionState,
+  microphonePermissionFailure,
+  microphonePermissionRetryPending,
+  microphoneGuidanceTarget,
+  microphoneReady,
+  microphoneUnavailable,
   audioContextState,
   microphoneProcessing,
   identityMaterial,
@@ -1234,6 +1253,8 @@ const {
   setWhisperTargets,
   setWhisperActive,
   setMicrophoneMuted,
+  retryMicrophonePermission,
+  primeMicrophonePermission,
   accompanimentActive,
   accompanimentErrorCode,
   accompanimentWhileHidden,
@@ -1460,6 +1481,9 @@ const skinHomeFeatures = computed(() => {
 const audioControls = useWebClientAudioControls({
   settingsOpen,
   microphoneMuted,
+  microphoneUnavailable,
+  microphonePermissionRetryPending,
+  retryMicrophonePermission: handleMicrophoneRetry,
   noiseSuppressionMode,
   inputVolume,
   voxThreshold,
@@ -1497,7 +1521,7 @@ function reconnectMobile(): void {
   reconnectNow(inviteToken.value);
 }
 const { toggleMicrophone, stopWhisperTalk } = audioControls;
-const audioDockState = { microphoneMuted, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive, backgroundCallActive };
+const audioDockState = { microphoneMuted, microphoneUnavailable, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive, backgroundCallActive };
 const audioSettingsState = {
   backgroundCallActive,
   backgroundCallInterrupted,
@@ -1507,6 +1531,11 @@ const audioSettingsState = {
   selectedOutputDeviceId,
   outputDeviceSupported,
   audioPermission,
+  microphonePermissionState,
+  microphonePermissionFailure,
+  microphonePermissionRetryPending,
+  microphoneGuidanceTarget,
+  microphoneReady,
   audioContextState,
   microphoneProcessing,
   microphoneMuted,
@@ -1523,6 +1552,19 @@ const audioSettingsState = {
   testAudioDryUrl,
   accompanimentWhileHidden,
 };
+
+function handleMicrophoneRetry(): void {
+  // retryMicrophonePermission() must run synchronously inside the click so the
+  // browser still treats the permission prompt as user-initiated.
+  const pending = retryMicrophonePermission();
+  void pending.then((ok) => {
+    if (ok) showToast(t(microphoneMuted.value ? "microphonePermissionRestoredMuted" : "microphonePermissionRestored"));
+    else if (voiceState.connected) showToast(t("microphonePermissionStillBlocked"));
+  });
+}
+watch(microphoneReady, (ready, previous) => {
+  if (ready && !previous && voiceState.connected && !microphoneMuted.value) showToast(t("microphonePermissionRestored"));
+});
 
 
 function initialServerTarget() {
@@ -1650,7 +1692,10 @@ const {
   channelPasswordDialog,
   serverPasswordDialog,
   chatTab,
-  beforeConnect: enableScreenWakeLockForSession,
+  beforeConnect: () => {
+    primeMicrophonePermission();
+    enableScreenWakeLockForSession();
+  },
   connect,
   disconnect,
   switchChannel,

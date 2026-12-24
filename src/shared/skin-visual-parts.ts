@@ -126,6 +126,8 @@ export const PROTECTED_PART_IDS: ReadonlySet<string> = new Set([
   "voice.connection-status.reconnect",
   "voice.connection-status.nickname.input",
   "voice.audio-status",
+  "voice.microphone-recovery",
+  "voice.microphone-recovery.retry",
   "voice.audio-dock",
   "voice.audio-dock.microphone",
   "voice.audio-dock.output",

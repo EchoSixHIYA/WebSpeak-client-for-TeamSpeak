@@ -19,14 +19,14 @@
         <button
           type="button"
           class="dock-audio-button microphone-header-toggle"
-          :class="{ muted: microphoneMuted }"
-          :title="microphoneMuted ? t('unmuteMic') : t('muteMic')"
-          :aria-label="microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
+          :class="{ muted: microphoneMuted || microphoneUnavailable }"
+          :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('unmuteMic') : t('muteMic')"
+          :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
           :aria-pressed="!microphoneMuted"
           aria-haspopup="dialog"
           @click="toggleMicrophone"
           ><Icon
-            :name="microphoneMuted ? 'mic-off' : 'mic'"
+            :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'"
             :size="18"
         /></button>
         <div
@@ -133,12 +133,12 @@ import type { useVoiceWebSocket } from "../../composables/useVoiceWebSocket.js";
 import type { useWebClientAudioControls } from "../../composables/useWebClientAudioControls.js";
 
 const props = defineProps<{
-  model: Pick<ReturnType<typeof useVoiceWebSocket>, "microphoneMuted" | "inputVolume" | "outputVolume" | "outputMuted" | "noiseSuppressionMode" | "accompanimentActive" | "backgroundCallActive">;
+  model: Pick<ReturnType<typeof useVoiceWebSocket>, "microphoneMuted" | "microphoneUnavailable" | "inputVolume" | "outputVolume" | "outputMuted" | "noiseSuppressionMode" | "accompanimentActive" | "backgroundCallActive">;
   controls: Pick<ReturnType<typeof useWebClientAudioControls>, "toggleMicrophone" | "toggleNoiseSuppression" | "onInputVolume" | "onOutputVolume" | "onNoiseSuppressionChange" | "toggleAccompaniment">;
   t: (key: string) => string;
   rangeStyle: (value: number, max: number) => Record<string, string>;
 }>();
-const { microphoneMuted, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive, backgroundCallActive } = props.model;
+const { microphoneMuted, microphoneUnavailable, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive, backgroundCallActive } = props.model;
 const { toggleMicrophone, onInputVolume, onOutputVolume, onNoiseSuppressionChange, toggleAccompaniment } = props.controls;
 const emit = defineEmits<{ settings: []; outputMute: [] }>();
 </script>
