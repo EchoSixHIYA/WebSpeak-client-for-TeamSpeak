@@ -25,7 +25,7 @@ import { parseClientCommand } from "./voice-protocol.js";
 import { isRecoverable, reconnectDelayMs, reconnectWindowOpen } from "./reconnect-policy.js";
 import { WebRtcAudioSession, type WebRtcAudioOptions, type WebRtcAudioSessionOptions, type WebRtcSessionDescription } from "./webrtc-audio.js";
 import type { AccelerationRelayOptions, ConfiguredAccelerationRelay } from "./acceleration-relay.js";
-import { normalizeScreenShareIceServers, parseScreenShareMessage, type ScreenShareIceServer } from "./screen-share.js";
+import { parseScreenShareMessage, type ScreenShareIceServer } from "./screen-share.js";
 import { OpusEncoder } from "./opus-codec.js";
 import { avatarDataUrl } from "./directory-view.js";
 import type { PluginParticipant } from "../shared/plugins.js";
@@ -36,7 +36,7 @@ import {
   type VoiceIceServer,
   type VoiceIceTransportPolicy,
 } from "../shared/voice-ice.js";
-import { resolveVoiceIceServers, type VoiceIceConfig } from "./voice-ice-config.js";
+import { resolveScreenShareIceServers, resolveVoiceIceServers, type VoiceIceConfig } from "./voice-ice-config.js";
 import { resolveVoiceProfile, type VoiceProfile } from "../shared/voice-profile.js";
 import { resolveVoiceIngressPolicy } from "../shared/voice-ingress.js";
 
@@ -141,7 +141,7 @@ export interface VoiceBridgeOptions {
   webRtc?: WebRtcAudioOptions | (() => WebRtcAudioOptions);
   /** TURN / ICE deployment configuration; resolved for each new connection. */
   voiceIce?: VoiceIceConfig | (() => VoiceIceConfig);
-  screenShareIceServers?: ScreenShareIceServer[] | (() => ScreenShareIceServer[]);
+  screenShareIceServers?: ScreenShareIceServer[] | (() => ScreenShareIceServer[] | undefined);
   acceleration?: ConfiguredAccelerationRelay[] | (() => ConfiguredAccelerationRelay[]);
   accelerationName?: string | (() => string | undefined);
   // Addresses whose forwarding headers may be believed. Unset means loopback
@@ -543,7 +543,7 @@ export class VoiceBridge {
               : ["pcm"] as ("pcm" | "opus")[],
             audioJitterMaxMs: voiceIce?.jitterMaxMs ?? 300,
           } : {}),
-          screenShareIceServers: this.getScreenShareIceServers(),
+          screenShareIceServers: this.getScreenShareIceServers(entry!.id, voiceIce),
           accelerated: Boolean(entry!.acceleration),
           ...(entry!.pluginSession ? { pluginSession: entry!.pluginSession } : {}),
           ...(entry!.rememberIdentity ? { identity: tsClient.getIdentityString() } : {}),
@@ -1217,10 +1217,10 @@ export class VoiceBridge {
     return normalizeVoiceIceServers(servers);
   }
 
-  private getScreenShareIceServers(): ScreenShareIceServer[] {
+  private getScreenShareIceServers(entryId: string, config = this.getVoiceIceConfig()): ScreenShareIceServer[] {
     const configured = this.options.screenShareIceServers;
     const servers = typeof configured === "function" ? configured() : configured;
-    return normalizeScreenShareIceServers(servers);
+    return resolveScreenShareIceServers(config, entryId, servers);
   }
 
   private getAccelerationOptions(relayId = ""): ConfiguredAccelerationRelay | undefined {

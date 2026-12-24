@@ -19,6 +19,11 @@ import {
   normalizeVoiceIngressMode,
   type VoiceIngressMode,
 } from "../shared/voice-ingress.js";
+import {
+  DEFAULT_SCREEN_SHARE_ICE_SERVERS,
+  normalizeScreenShareIceServers,
+  type ScreenShareIceServer,
+} from "../shared/screen-share.js";
 
 export interface VoiceIceConfig {
   servers: VoiceIceServer[];
@@ -156,6 +161,45 @@ export function resolveVoiceIceServers(
     servers.push(createTurnRestCredential(config.turnRest, sessionId, nowMs));
   }
   return normalizeVoiceIceServers(servers);
+}
+
+/** Expand configured TURN REST URLs so browsers receive UDP and TCP relay options. */
+function screenShareTurnUrls(urls: readonly string[]): string[] {
+  const expanded: string[] = [];
+  for (const url of urls) {
+    const match = /^(turns?):([^?\s]+)/i.exec(url.trim());
+    if (!match) continue;
+    const scheme = match[1]!.toLowerCase();
+    const host = match[2]!;
+    const candidates = scheme === "turns"
+      ? [`turns:${host}?transport=tcp`]
+      : [`turn:${host}?transport=udp`, `turn:${host}?transport=tcp`];
+    for (const candidate of candidates) {
+      if (!expanded.includes(candidate)) expanded.push(candidate);
+    }
+  }
+  return expanded;
+}
+
+/**
+ * Screen-share peer connections keep the default public STUN servers and,
+ * unless the operator configured an explicit screen-share ICE list, append a
+ * per-connection TURN REST credential minted from the voice TURN REST settings.
+ * Direct candidates are still gathered first; TURN is only a relay fallback.
+ */
+export function resolveScreenShareIceServers(
+  config: VoiceIceConfig | undefined,
+  sessionId: string,
+  configured?: readonly ScreenShareIceServer[],
+  nowMs = Date.now(),
+): ScreenShareIceServer[] {
+  if (configured?.length) return normalizeScreenShareIceServers(configured);
+  const servers: ScreenShareIceServer[] = DEFAULT_SCREEN_SHARE_ICE_SERVERS.map((server) => ({ ...server }));
+  if (config?.turnRest) {
+    const urls = screenShareTurnUrls(config.turnRest.urls);
+    if (urls.length) servers.push(createTurnRestCredential({ ...config.turnRest, urls }, sessionId, nowMs));
+  }
+  return normalizeScreenShareIceServers(servers);
 }
 
 export function voiceConfigSettings(config: VoiceIceConfig): VoiceIceSettings {

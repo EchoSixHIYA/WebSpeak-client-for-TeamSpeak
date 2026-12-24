@@ -975,12 +975,36 @@ test("an unidentified private sender cannot become a later member with the same 
   assert.equal(chat.conversations.value[0].name, "Unknown old sender");
 });
 
-function channelView(t, channels) {
+function channelView(t, channels, selectedChannelId = ref("")) {
   const scope = effectScope();
   t.after(() => scope.stop());
-  return scope.run(() => useWebClientChannels({ channels, members: [], clientId: ref(1), selectedChannelId: ref(""),
+  return scope.run(() => useWebClientChannels({ channels, members: [], clientId: ref(1), selectedChannelId,
     channelName: ref(""), memberQuery: ref(""), whisperTargetIds: new Set(), t: key => key }));
 }
+
+test("current channel and member cards follow confirmed membership, including external moves", async t => {
+  const socket = await connect();
+  const self = { id: 1, uid: "self", nickname: "Self" };
+  const peer = { id: 2, uid: "peer", nickname: "Peer" };
+  socket.receive({ type: "connected", tsClientId: 1, members: [self, peer] });
+  const directory = (selfChannelId) => ({ type: "channelList", channels: [
+    { id: "1", parentID: "0", name: "Lobby", members: selfChannelId === "1" ? [self] : [] },
+    { id: "2", parentID: "0", name: "Room", members: selfChannelId === "2" ? [self, peer] : [peer] },
+  ] });
+  socket.receive(directory("1"));
+  const selection = ref("1");
+  const view = channelView(t, voice.channels, selection);
+  selection.value = "2";
+  assert.equal(view.currentChannel.value.id, "1");
+  assert.deepEqual(view.currentMembers.value.map(member => member.id), [1]);
+  socket.receive({ type: "channelSwitched", channelId: "2" });
+  assert.equal(view.currentChannelName.value, "Lobby", "the stage waits for confirmed directory membership");
+  socket.receive(directory("2"));
+  assert.equal(view.currentChannelName.value, "Room");
+  assert.deepEqual(view.currentMembers.value.map(member => member.id), [1, 2]);
+  socket.receive(directory("1"));
+  assert.equal(view.currentChannel.value.id, "1", "an external move overrides the earlier selection");
+});
 
 test("cyclic, orphaned and duplicate channel entries produce a finite unique tree", t => {
   const view = channelView(t, [

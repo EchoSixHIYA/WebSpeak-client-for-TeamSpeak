@@ -194,11 +194,15 @@ export function useWebClientConnection({
     const target = currentServerTarget();
     const attempt = ++channelSelectionAttempt;
     attemptedChannelCredential = null;
-    void loadStoredChannelPassword(target, channel.id).then((password) => {
+    const switchWithPassword = (password: string) => {
       if (attempt !== channelSelectionAttempt || selectedChannelId.value !== channel.id || target !== currentServerTarget()) return;
       attemptedChannelCredential = password ? { target, channelId: channel.id, password } : null;
       switchChannel(channel.id, password);
-    });
+    };
+    // Only protected channels and legacy directories with an unknown lock
+    // state need to wait for a saved password lookup.
+    if (channel.passwordProtected === false) switchWithPassword("");
+    else void loadStoredChannelPassword(target, channel.id).then(switchWithPassword);
   }
 
   function submitChannelPassword(): void {

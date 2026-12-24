@@ -83,6 +83,39 @@ test("live movement and departure update directory, sharing callbacks and whispe
   assert.deepEqual(f.events.map(item => item.kind), ["channelExit", "left"]);
 });
 
+test("the confirmed SDK channel is published before its queued move callback, without rolling back rapid switches", t => {
+  const f = fixture(t);
+  f.client.emit("directorySnapshot", {
+    channels: [channel(1n, "Lobby"), channel(2n, "Room"), channel(3n, "Den")],
+    clients: [member(1), member(2, 2n)],
+  });
+  f.coordinator.syncSelf();
+  f.phase.published = true;
+  f.phase.connected = true;
+  const ownChannel = () => f.state.channelTree.find(item => item.members?.some(m => m.id === 1))?.id;
+
+  f.coordinator.syncConfirmedChannel(2n);
+  assert.equal(ownChannel(), "1", "an acknowledgement must not override a still-unconfirmed SDK view");
+  assert.equal(f.messages.length, 0);
+  f.phase.channelId = 2n;
+  f.coordinator.syncConfirmedChannel(2n);
+  assert.equal(ownChannel(), "2");
+  assert.equal(f.messages.at(-1)?.type, "channelList");
+  f.phase.channelId = 3n;
+  f.coordinator.syncConfirmedChannel(3n);
+  assert.equal(ownChannel(), "3");
+  const messagesBeforeCallbacks = f.messages.length;
+  f.client.emit("clientMoved", { id: 1, targetChannelID: 2n });
+  f.client.emit("clientMoved", { id: 1, targetChannelID: 3n });
+  assert.equal(ownChannel(), "3");
+  assert.equal(f.messages.length, messagesBeforeCallbacks, "queued callbacks must not republish old or duplicate self moves");
+  assert.deepEqual(f.callbacks.filter(item => item.kind === "move").map(item => item.value), [[1, 2n], [1, 3n]]);
+
+  f.phase.channelId = 1n;
+  f.client.emit("clientMoved", { id: 1, targetChannelID: 1n });
+  assert.equal(ownChannel(), "1", "a subsequent real move still updates the directory");
+});
+
 test("channel entry and exit events stay scoped to the session's own channel", t => {
   const f = fixture(t);
   f.client.emit("directorySnapshot", { channels: [channel(1n, "Lobby"), channel(2n, "Room"), channel(3n, "Den")], clients: [member(1)] });

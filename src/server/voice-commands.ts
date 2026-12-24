@@ -2,6 +2,7 @@ import type { ServerMessage } from "../shared/server-messages.js";
 import type { ChannelInfo } from "../shared/voice-models.js";
 import type { ClientCommand } from "../shared/client-commands.js";
 import type { TSClient } from "./ts-client.js";
+import type { SessionEventCoordinator } from "./session-events.js";
 import type { WebRtcAudioSession } from "./webrtc-audio.js";
 import { snapshotAudioStatus, type AudioStatsSource } from "./audio-stats.js";
 import { pingTeamSpeakSession } from "./network-probe.js";
@@ -11,6 +12,7 @@ import { teamSpeakServerErrorCode } from "../errors.js";
 export interface VoiceCommandContext extends AudioStatsSource {
   tsClient: Pick<TSClient, "execCommandWithResponse" | "switchChannel" | "getClientId" | "getChannelId" | "moveClient" | "sendTextMessage" | "poke" | "setAway" | "setInputMuted" | "setAccompanimentActive">;
   channelTree: ChannelInfo[];
+  events?: Pick<SessionEventCoordinator, "syncConfirmedChannel"> | null;
   rememberChannelPassword?: (id: string, password: string) => void;
   members: ReadonlyMap<number, { uid?: string }>;
   whisperTargetIds: Set<number>;
@@ -61,22 +63,21 @@ export async function handleCommand(
 
   if (command.type === "switchChannel") {
     const rawId = command.payload.channelId;
+    const channelId = BigInt(rawId);
     const channelPassword = typeof command.payload.password === "string" ? command.payload.password : "";
     try {
-      await entry.tsClient.switchChannel(BigInt(rawId), channelPassword || undefined);
+      await entry.tsClient.switchChannel(channelId, channelPassword || undefined);
       if (channelPassword) entry.rememberChannelPassword?.(rawId, channelPassword);
     } catch (error: unknown) {
       const rawMessage = error instanceof Error ? error.message : String(error);
-      if (/already member/i.test(rawMessage)) {
-        sendJson({ type: "channelSwitched", requestId: command.requestId, channelId: rawId });
+      if (!/already member/i.test(rawMessage)) {
+        const operation = classifyOperationError(error, "CHANNEL_SWITCH_FAILED", "频道切换失败");
+        sendJson({ type: "error", requestId: command.requestId, error: { code: operation.code, message: operation.message, recoverable: false } });
         return;
       }
-      const operation = classifyOperationError(error, "CHANNEL_SWITCH_FAILED", "频道切换失败");
-      sendJson({ type: "error", requestId: command.requestId, error: { code: operation.code, message: operation.message, recoverable: false } });
-      return;
     }
     sendJson({ type: "channelSwitched", requestId: command.requestId, channelId: rawId });
-    sendJson({ type: "channelList", channels: entry.channelTree });
+    entry.events?.syncConfirmedChannel(channelId);
     return;
   }
 

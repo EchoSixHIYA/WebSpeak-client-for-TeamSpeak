@@ -870,6 +870,23 @@ for (const order of ["kick-first", "disconnect-first"] as const) {
 }
 
 
+test("a successful channel switch publishes the confirmed roster before the delayed SDK move event", { timeout: 5_000 }, async t => {
+  const f = await fixture(t, { configureSdk(sdk) {
+    sdk.directory = {
+      channels: [1n, 2n].map(id => ({ id, parentID: 0n, order: 0n, name: `Room ${id}`, description: "" })),
+      clients: [1, 2].map(id => ({ id, uid: `user-${id}`, nickname: `User ${id}`, channelID: BigInt(id), type: 1, serverGroups: [] })),
+    };
+  } });
+  while (!messageTypes(f.messages).includes("channelList")) await nextTurn();
+  const switched = waitForMessage(f.socket, "channelSwitched");
+  const directory = waitForMessage<{ channels: import("../shared/voice-models.js").ChannelInfo[] }>(f.socket, "channelList");
+  f.socket.send(JSON.stringify({ type: "switchChannel", requestId: "switch", payload: { channelId: "2" } }));
+  assert.equal((await switched).channelId, "2");
+  const updated = await directory;
+  assert.deepEqual(updated.channels.find(item => item.id === "1")?.members?.map(member => member.id), []);
+  assert.deepEqual(updated.channels.find(item => item.id === "2")?.members?.map(member => member.id), [1, 2]);
+});
+
 test("workspace invitations use authenticated session credentials and remember only successful channel passwords", async t => {
   let credentials: unknown;
   const f = await fixture(t, { connection: { serverPassword: "server-secret", invitationTarget: { host: "original.example.com", port: 9987 } },
