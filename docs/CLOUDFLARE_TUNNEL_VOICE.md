@@ -48,18 +48,19 @@ TURN 开关，日常 CFT/TURN 调整不再需要修改环境变量：
   提示。
 - **语音模式**：`自动`（推荐，统一 `adaptive`）、`自适应`、以及仅作显式回滚的
   `兼容模式`（`legacy`）。
-- **兼容模式 Opus**：默认开启（auto）。仅 `adaptive` 生效；浏览器没有
+- **自适应模式 Opus**：默认开启。仅 `adaptive` 生效；浏览器没有
   WebCodecs `AudioEncoder` 或编码器初始化失败时自动回退 PCM，不会因为开关
-  打开就发不出声音。
+  打开就发不出声音。`legacy` 兼容模式固定使用 PCM。
 - **自适应 jitter 上限**：80–500 ms，配置自适应缓冲目标的上限；它不是严格的
   播放前瞻上限，调低也不会恢复旧版超限 `clear()` 行为。
-- **兼容模式调优**：兼容模式帧长 `20/40 ms`、直连失败后自动 TURN 重试。
-  默认 `20 ms`、自动重试开启；原先的“入口强制按 Cloudflare 处理”已移入
+- **兼容链路调优**：自适应 v3 批量帧长 `20/40 ms`、直连失败后自动 TURN 重试。
+  帧长仅在旧客户端回退到 v3 批量下行时生效，当前浏览器使用 v4 逐包下行且固定
+  20 ms；默认 `20 ms`、自动重试开启。原先的“入口强制按 Cloudflare 处理”已移入
   **接入方式**，不再作为双重配置来源。
 - **TURN 后备**：TURN REST URL、共享密钥和凭证有效期。TURN 只在直连 UDP
   失败后使用，不作为默认路径。直连失败且存在 TURN 时，浏览器会自动做一次
   relay-only 重试（约 3 秒后），兼容音频在此期间继续播放；自动重试可在
-  “兼容模式调优”里关闭。
+  “兼容链路调优”里关闭。
 
 保存后对**新的语音连接**生效，不需要重启网关。配置持久化在数据库中：控制台
 已保存的接入方式优先于环境变量，未配置的字段继续继承环境变量；清空 TURN URL
@@ -135,9 +136,9 @@ CFT/TURN 调整建议直接用控制台，避免同时维护两套配置。
 | `WEBSPEAK_TURN_REST_URLS` | 空 | coturn REST 的 `turn:`/`turns:` URL，逗号分隔；最多 8 个。 |
 | `WEBSPEAK_TURN_REST_SECRET` | 空 | 与 coturn `static-auth-secret` 相同的密钥，至少 16 字符才启用。 |
 | `WEBSPEAK_TURN_REST_TTL_SECONDS` | `21600` | TURN 临时凭证有效期，范围 300–86400。 |
-| `WEBSPEAK_VOICE_OPUS_WS` | `1` | 兼容模式是否允许浏览器用 WebCodecs 发 Opus；仅 `adaptive` 生效，默认 auto：浏览器不支持时自动回退 PCM。设为 `0` 可强制 PCM。 |
+| `WEBSPEAK_VOICE_OPUS_WS` | `1` | 自适应模式是否允许浏览器用 WebCodecs 发 Opus；仅 `adaptive` 生效，默认开启：浏览器不支持时自动回退 PCM，`legacy` 固定使用 PCM。设为 `0` 可强制 PCM。 |
 | `WEBSPEAK_VOICE_JITTER_MAX_MS` | `300` | 自适应 jitter buffer 的上限，范围 80–500；仅 `adaptive` 生效。 |
-| `WEBSPEAK_VOICE_FRAME_MS` | `20` | 兼容模式帧长 `20` 或 `40`。40 ms 会把下行批量消息再减半，客户端上行 PCM 也按 40 ms 打包并由服务端拆回 20 ms；每个说话人最多多出 20 ms 等待。控制台“兼容模式调优”里的对应设置优先。 |
+| `WEBSPEAK_VOICE_FRAME_MS` | `20` | 自适应 v3 批量帧长 `20` 或 `40`，仅在旧客户端回退到 v3 批量下行时生效；当前浏览器使用 v4 逐包下行且固定 20 ms。v3 下 40 ms 会把下行批量消息再减半，客户端上行 PCM 也按 40 ms 打包并由服务端拆回 20 ms；每个说话人最多多出 20 ms 等待。控制台“兼容链路调优”里的对应设置优先。 |
 | `WEBSPEAK_VOICE_AUTO_RELAY_RETRY` | `1` | 设为 `0` 关闭首次直连失败后的自动 relay-only 重试；控制台开关优先。 |
 | `WEBSPEAK_ASSUME_CLOUDFLARE` | 空 | 旧兼容变量：设为 `1` 等价于 `WEBSPEAK_VOICE_INGRESS_MODE=cloudflare-tunnel`，适用于代理清掉 `cf-ray` 等头但实际仍走 CFT 的部署；新部署建议使用新变量，控制台“接入方式”优先。 |
 
@@ -170,9 +171,9 @@ WEBSPEAK_TURN_REST_TTL_SECONDS=21600
 TLS 控制连接。因此 `turns:` 在 `iceUseTcp: false` 下仍可用。该结论是源码
 级核实，未在真实 coturn 上做端到端联调。
 
-## 3. 兼容模式（PCM/Opus over WebSocket）
+## 3. WebSocket 兼容传输（PCM/Opus over WebSocket）
 
-兼容模式不依赖 UDP，任何部署都可用。以下自适应 / Opus / pacer 只在
+WebSocket 兼容传输不依赖 UDP，任何部署都可用。以下自适应 / Opus / pacer 只在
 `voiceProfile=adaptive` 时生效；默认 `auto` 统一解析为 `adaptive`，只有显式
 选择 `legacy` 才回到原来的 80 ms 固定窗口和旧帧路径，超过窗口会 `clear()`
 解码器并重建，和旧版一致。
@@ -186,7 +187,20 @@ TLS 控制连接。因此 `turns:` 在 `iceUseTcp: false` 下仍可用。该结�
 pong 不会立刻断开；服务端对 `ping` 回复 `pong`，并在 WebRTC 活跃或控制
 连接关闭时拒绝/关闭兼容音频连接。
 
-自适应分支：
+自适应分支的两种下行（由 `audioCaps` / `audioConfig` 协商，优先 v4）：
+
+**v4 独立兼容音频下行（默认路径）**：协商到 `downlinkVersion: 4` 且
+`voiceProfile=adaptive` 时，服务端通过控制连接签发一次性短效票据，客户端用它
+打开 `/ws/compat-audio`，按 `[codec:u8][clientId:u16be][opus]` 单帧下行；上行
+仍走控制连接。播放器基于 `AudioWorklet` 渲染线程：每个 speaker 独立 FIFO、
+48 ms 启动缓冲、180–300 ms 有界积压，宿主侧只做 Opus 解码（WebCodecs 优先、
+WASM 回退）并传输 planar PCM。该路径**不使用**发送端时钟锚点、p95 抖动估计、
+PLC 或周期性插帧/跳帧，也不更新 v3 批量统计；`getStats()` 中
+`bufferResets`/`concealedFrames` 恒为 0，`skippedFrames`/`lateFrames` 反映
+worklet 队列丢弃与欠载。
+
+**v3 批量下行 / v2 逐包（旧后端与回退路径）**：仅在协商结果为 3 或 2、或前端
+未发 `audioCaps` 时生效。
 
 - **v3 批量下行**：服务端按 20/40 ms tick 把同一时刻多个说话人的包合并成一条
   二进制消息（`0xF3` 头 + 音频时钟 + 每发言人 entry），消息数从“每包一条”降
@@ -245,10 +259,14 @@ legacy 分支：
    `audioConfig.downlinkVersion`。`bufferResets`
    不应持续增长、没有解码器反复重建；若为 `legacy`，看到旧 80ms 行为是
    预期的。
-4. 兼容模式统计里 `downlinkBatchMessages` 应明显小于
-   `downlinkBatchEntries`（多人同时说话时约等于“tick 数”而不是“包数”）；
-   `skippedFrames`/`concealedFrames` 偶发增长正常，持续快速增长才说明目标
-   缓冲或网络异常。
+4. 若 `audioConfig.downlinkVersion` 为 `4`（默认），确认独立连接
+   `/ws/compat-audio` 已建立并持续收到单帧，WebRTC 接管后该连接被关闭；
+   此时 `bufferResets`/`concealedFrames` 应保持 0，统计不再更新
+   `downlinkBatchMessages`/`downlinkBatchEntries`，`skippedFrames` 持续快速
+   增长才说明 worklet 积压或网络异常。若协商结果为 v3（旧后端/回退），
+   `downlinkBatchMessages` 应明显小于 `downlinkBatchEntries`（多人同时说话时
+   约等于“tick 数”而不是“包数”），且 `skippedFrames`/`concealedFrames`
+   偶发增长正常、持续快速增长才说明目标缓冲或网络异常。
 5. 默认 `auto` 下无论直连还是 Tunnel，`connected` 都应报告
    `voiceProfile=adaptive`；只有显式选择 `兼容模式`（`legacy`）时才应看到
    80 ms 固定窗口、无 `audioDownlinkVersions` 的旧行为。
@@ -263,7 +281,7 @@ legacy 分支：
   `WEBSPEAK_VOICE_INGRESS_MODE`。旧 `WEBSPEAK_ASSUME_CLOUDFLARE=1` 仍然兼容，
   映射为 `cloudflare-tunnel`；若代理清掉了 `cf-*` 头且无法用控制台切换，可临时
   使用旧变量。
-- 关闭兼容模式 Opus：在管理台取消“兼容模式使用 Opus”，或设置
+- 关闭自适应模式 Opus：在管理台取消“自适应模式使用 Opus”，或设置
   `WEBSPEAK_VOICE_OPUS_WS=0`；注意只有 `adaptive` 会下发 Opus 能力。
 - 回退 v3 批量下行：设置 `WEBSPEAK_VOICE_FRAME_MS=20` 只影响 tick，不会回退
   协议；要强制旧格式，可让前端不发送 `audioCaps`（回退前端构建），或临时在

@@ -365,7 +365,6 @@
             <input v-model="serverForm.voiceAutoRelayRetry" type="checkbox" />
             <span><strong>{{ tr('voiceAutoRelayRetry') }}</strong><small>{{ tr('voiceAutoRelayRetryLead') }}</small></span>
           </label>
-          <small class="field-help">{{ tr('voiceApplyHint') }}</small>
         </section>
         <section class="settings-subsection turn-card">
           <header class="settings-subsection-heading"><div><h4>{{ tr('turnSettings') }}</h4><p class="card-help">{{ tr('turnLead') }}</p></div></header>

@@ -71,7 +71,7 @@
 
 - 管理台“服务器 → 网络”提供三种接入方式（`auto`、`direct-dns`、
   `cloudflare-tunnel`）；“服务器 → 语音”提供 profile、Opus、jitter 上限、
-  TURN REST 配置，以及 20/40ms 兼容模式帧长和自动 TURN 重试。旧
+  TURN REST 配置，以及自适应 20/40ms v3 批量帧长和自动 TURN 重试。旧
   `voiceAssumeCloudflare` 表单字段不再种入；服务端仍兼容旧布尔入参和环境变量
   并映射到新的接入方式。
 - 非空控制台值覆盖环境变量；未修改字段保持数据库 `NULL`，继续继承环境变量。
@@ -104,7 +104,7 @@ WEBSPEAK_TURN_REST_TTL_SECONDS=21600
 - 0.3.3 会忽略并保留这些元数据，可以在自动更新健康检查失败后直接恢复旧代码。
 - 恢复旧音频行为：显式选择 `legacy`，或确保没有控制台覆盖后设置
   `WEBSPEAK_VOICE_PROFILE=legacy`；`auto` 不再按入口回退旧时序。
-- 关闭兼容模式 Opus：取消控制台选项或设置 `WEBSPEAK_VOICE_OPUS_WS=0`。
+- 关闭自适应模式 Opus：取消控制台选项或设置 `WEBSPEAK_VOICE_OPUS_WS=0`。
 - 回退批量下行：v3 批量下行随 `adaptive` 生效，回退前端构建让浏览器不再发送
   `audioCaps` 时新服务端会自动走 v2；v4 独立兼容音频连接在能力协商后启用，
   回退到 0.3.3 前端时新服务端同样回退到控制连接上的 v2/v3 路径。
