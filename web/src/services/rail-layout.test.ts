@@ -243,3 +243,20 @@ test("plugin pin and reorder stay within MAX_RAIL_PLUGINS so writes are not disc
   assert.equal(reordered?.order.length, MAX_RAIL_PLUGINS);
   assert.equal(reordered?.order[0], "plugin.79");
 });
+
+test("target keys survive repeated browser saves for SRV, nickname and IPv6 connections", () => {
+  const storage = memoryStorage();
+  const targets = ["Voice.Example", "voice.example:9987", "[2001:db8::1]:9987", "[2001:db8::1]:9988",
+    "Lobby", "https://named.myteamspeak.com/lookup?name=Lobby#9987", "constructor", "__proto__"];
+  let layout = createEmptyRailLayout();
+  for (const [i, target] of targets.entries()) {
+    assert.equal(pluginRailLayout(layout, target), undefined);
+    layout = setPluginRailPinned(layout, target, "app." + i, true);
+    assert.equal(writeRailLayout(layout, storage), true);
+    layout = readRailLayout(storage);
+  }
+  for (const [i, target] of targets.entries()) {
+    assert.deepEqual(pluginRailLayout(layout, target)?.order, ["app." + i], target);
+  }
+  assert.deepEqual(pluginRailLayout(layout, "VOICE.EXAMPLE#9987")?.order, ["app.1"]);
+});

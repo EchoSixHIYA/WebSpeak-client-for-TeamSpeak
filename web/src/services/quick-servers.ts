@@ -1,5 +1,5 @@
 import type { FavoriteServer, RecentServer } from "./local-persistence.js";
-import { splitTeamSpeakTarget } from "./teamspeak-target.js";
+import { combineTeamSpeakTarget, splitTeamSpeakTarget } from "./teamspeak-target.js";
 
 export interface QuickServer {
   id: string;
@@ -18,12 +18,12 @@ export function quickServerId(address: string): string {
   return address.trim().toLowerCase();
 }
 
-/** Canonical host:port key shared by target comparison and per-server rail layout. */
+/** Canonical connection key shared by target comparison and per-server rail layout. */
 export function quickServerTargetKey(address: string): string {
   const target = splitTeamSpeakTarget(address);
-  const host = target.address.trim().toLowerCase();
-  const port = target.port.trim();
-  return host ? `${host}:${port}` : "";
+  // The key itself is read as a target on every save. Preserve SRV discovery,
+  // bracketed IPv6 and nickname lookup URLs through those round trips.
+  return combineTeamSpeakTarget(target.address, target.port).toLowerCase();
 }
 
 export function isSafeQuickServerIcon(value: unknown): value is string {
