@@ -103,6 +103,7 @@ test("the settings microphone toggle mirrors the unavailable state instead of pr
   assert.match(html, /data-ws-part="voice\.microphone-recovery"/);
   assert.match(html, /class="muted microphone-toggle"/);
   assert.match(html, /aria-label="microphonePermissionRetryHint"/);
+  assert.match(html, />\s*microphoneUnavailable\s*</);
   assert.match(html, /title="microphonePermissionRetryHint"/);
   assert.doesNotMatch(html, /class="muted microphone-toggle"[^>]*aria-pressed/);
   assert.match(html, />\s*microphonePermissionRetry\s*</);
@@ -155,7 +156,7 @@ test("the floating notice is dismissible and keeps browser steps collapsed", asy
   assert.match(html, /microphone-recovery-floating/);
   assert.match(html, /microphone-recovery-dismiss/);
   assert.match(html, /aria-label="close"/);
-  assert.match(html, /<details[^>]*class="microphone-recovery-steps"[^>]*><summary>/);
+  assert.match(html, /<details[^>]*class="microphone-recovery-steps"[^>]*><summary\b[^>]*>/);
   assert.doesNotMatch(html, /<details[^>]*open/);
   assert.match(html, /microphonePermissionBlockedHint/);
 });

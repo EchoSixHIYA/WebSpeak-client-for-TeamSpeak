@@ -85,7 +85,7 @@
               ><div
                 ><label class="settings-label">{{ t("microphoneState") }}</label
                 ><p class="settings-hint">{{
-                  microphoneMuted ? t("microphoneMutedHint") : t("microphoneActiveHint")
+                  microphoneUnavailable ? t("microphoneUnavailable") : microphoneMuted ? t("microphoneMutedHint") : t("microphoneActiveHint")
                 }}</p></div
               ><button
                 type="button"

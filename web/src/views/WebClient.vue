@@ -633,36 +633,38 @@
             ></div
           ></div
         >
-        <MicrophonePermissionNotice
-          v-if="microphoneUnavailable && !microphoneNoticeDismissed"
-          :failure="microphonePermissionFailure"
-          :target="microphoneGuidanceTarget"
-          :retrying="microphonePermissionRetryPending"
-          :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
-          :t="t"
-          floating
-          dismissible
-          @retry="handleMicrophoneRetry"
-          @dismiss="microphoneNoticeDismissed = true"
-        />
-        <div
-          v-for="poke in visiblePokes"
-          :key="poke.id"
-          class="poke-banner"
-          data-ws-part="voice.poke"
-          role="status"
-          ><Icon
-            name="bell"
-            :size="17" /><span
-            ><strong>{{ poke.invokerName }}</strong> {{ t("pokedYou")
-            }}<small v-if="poke.message">：{{ poke.message }}</small></span
-          ><button
-            type="button"
-            @click="dismissPoke(poke.id)"
+        <div class="workspace-notifications">
+          <MicrophonePermissionNotice
+            v-if="microphoneUnavailable && !microphoneNoticeDismissed"
+            :failure="microphonePermissionFailure"
+            :target="microphoneGuidanceTarget"
+            :retrying="microphonePermissionRetryPending"
+            :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
+            :t="t"
+            floating
+            dismissible
+            @retry="handleMicrophoneRetry"
+            @dismiss="microphoneNoticeDismissed = true"
+          />
+          <div
+            v-for="poke in visiblePokes"
+            :key="poke.id"
+            class="poke-banner"
+            data-ws-part="voice.poke"
+            role="status"
             ><Icon
-              name="close"
-              :size="15" /></button
-        ></div>
+              name="bell"
+              :size="17" /><span
+              ><strong>{{ poke.invokerName }}</strong> {{ t("pokedYou")
+              }}<small v-if="poke.message">：{{ poke.message }}</small></span
+            ><button
+              type="button"
+              @click="dismissPoke(poke.id)"
+              ><Icon
+                name="close"
+                :size="15" /></button
+          ></div>
+        </div>
 
         <div
           class="workspace-scroll"
@@ -2408,11 +2410,11 @@ const skinPluginWidgets = {
     ? h("div", { class: "mobile-voice-controls", role: "toolbar", "aria-label": t("desktopAudioControls") }, [
       h("button", {
         type: "button",
-        class: ["mobile-voice-toggle", "mobile-microphone-toggle", microphoneMuted.value && "muted"],
-        "aria-label": t("microphone"),
+        class: ["mobile-voice-toggle", "mobile-microphone-toggle", (microphoneMuted.value || microphoneUnavailable.value) && "muted"],
+        "aria-label": microphoneUnavailable.value ? t("microphonePermissionRetryHint") : t("microphone"),
         "aria-pressed": microphoneUnavailable.value ? undefined : !microphoneMuted.value,
         onClick: toggleMicrophone,
-      }, [h(Icon, { name: microphoneMuted.value ? "mic-off" : "mic", size: 20 }), h("span", null, t("microphone"))]),
+      }, [h(Icon, { name: microphoneMuted.value || microphoneUnavailable.value ? "mic-off" : "mic", size: 20 }), h("span", null, t("microphone"))]),
       h("button", {
         type: "button",
         class: ["mobile-voice-toggle", "mobile-output-toggle", outputMuted.value && "muted"],
