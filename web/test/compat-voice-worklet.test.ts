@@ -188,3 +188,16 @@ test("a short talk spurt plays after a bounded wait instead of leaking into the 
   w.pcm(10, 0.25);
   assert.ok(w.runSamples(128).every(value => value === 0));
 });
+
+test("a normal end of speech is not a late packet, but a short starvation gap is counted once", () => {
+  const w = loadWorklet();
+  const count = () => w.telemetry.reduce((total, sample) => total + Number(sample.underruns), 0);
+  w.pcm(10, 0.5, 1920);
+  w.runSamples(24000);
+  assert.equal(count(), 0, "draining the last chunk and going quiet is expected");
+  w.pcm(10, 0.5, 1920);
+  w.runSamples(3840);
+  w.pcm(10, 0.5, 1920);
+  w.runSamples(24000);
+  assert.equal(count(), 1, "only the brief gap during playback is counted");
+});

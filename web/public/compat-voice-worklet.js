@@ -74,6 +74,7 @@ class CompatVoicePlayerProcessor extends AudioWorkletProcessor {
         chunks: [],
         buffered: 0,
         started: false,
+        drainedAt: null,
         gain: this.pendingVolumes.get(clientId) ?? 1,
         lastSeen: currentTime,
       };
@@ -93,6 +94,13 @@ class CompatVoicePlayerProcessor extends AudioWorkletProcessor {
     if (frames <= 0 || frames > left.length) return;
     if (right !== null && (!(right instanceof Float32Array) || right.length < frames)) return;
     const speaker = this.ensureSpeaker(clientId);
+    // The raw stream has no end-of-speech marker. Count a gap only if audio
+    // resumes within the jitter window. A longer pause starts a new talk spurt.
+    if (speaker.drainedAt !== null) {
+      const gap = currentTime - speaker.drainedAt;
+      if (gap > 0 && gap < this.maxBufferedSeconds) this.underruns += 1;
+      speaker.drainedAt = null;
+    }
     speaker.chunks.push({ left, right, frames, offset: 0 });
     speaker.buffered += frames;
     speaker.lastSeen = currentTime;
@@ -170,23 +178,17 @@ class CompatVoicePlayerProcessor extends AudioWorkletProcessor {
         this.speakers.delete(clientId);
         continue;
       }
-      if (speaker.buffered <= 0) {
-        if (speaker.started) {
-          speaker.started = false;
-          this.underruns += 1;
-        }
-        continue;
-      }
+      if (speaker.buffered <= 0) continue;
       if (!speaker.started) {
         // A final packet may be shorter than the start buffer. Drain it after
         // one quiet interval instead of replaying it with the next talk spurt.
         if (speaker.buffered < startSamples && now - speaker.lastSeen < this.startBufferedSeconds) continue;
         speaker.started = true;
       }
-      this.consume(speaker, leftOut, rightOut, speaker.gain, 0);
+      const written = this.consume(speaker, leftOut, rightOut, speaker.gain, 0);
       if (speaker.buffered <= 0) {
         speaker.started = false;
-        this.underruns += 1;
+        speaker.drainedAt = now + written / sampleRate;
       }
     }
 

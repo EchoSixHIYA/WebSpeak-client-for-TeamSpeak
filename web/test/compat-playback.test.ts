@@ -228,6 +228,7 @@ test("compat worklet counts explicit droppedFrames and ignores legacy droppedSam
   node.port.onmessage?.({ data: { type: "telemetry", droppedFrames: 3 } });
   assert.equal(playback.getStats().skippedFrames, 3);
   assert.equal(playback.getStats().lateFrames, 1);
+  assert.equal(playback.getStats().bufferTargetMs, 48, "report start buffer, not the overflow limit");
   playback.dispose();
 });
 

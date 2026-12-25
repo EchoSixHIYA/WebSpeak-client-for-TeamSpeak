@@ -631,7 +631,7 @@ class WorkletEngine {
 
   getStats(): FallbackPlaybackStats {
     return {
-      bufferTargetMs: this.maxBufferMs,
+      bufferTargetMs: START_BUFFER_MS,
       bufferResets: 0,
       maxBufferAheadMs: Math.round(this.telemetry.maxBufferedMs),
       skippedFrames: this.telemetry.droppedFrames,
