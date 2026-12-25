@@ -7,6 +7,7 @@ import type { TSClient, TSVoiceData } from "./ts-client.js";
 import type { WebRtcAudioSession } from "./webrtc-audio.js";
 import { AudioPacer } from "./audio-pacer.js";
 import { DownlinkBatcher } from "./downlink-batcher.js";
+import { COMPAT_DOWNLINK_MAX_BUFFERED_BYTES, encodeCompatDownlinkPacket } from "./compat-downlink.js";
 import {
   VOICE_MAX_OPUS_FRAME_BYTES,
   VOICE_OPUS_TAG,
@@ -37,6 +38,11 @@ export interface VoiceEncoder {
   dispose(): void;
 }
 
+export type CompatDownlinkSocket = Pick<WebSocket, "readyState" | "bufferedAmount"> & {
+  send(packet: Buffer): void;
+  close?(code?: number, reason?: string): void;
+};
+
 export interface SessionAudioOptions {
   audio: AudioFlowStats;
   socket: Pick<WebSocket, "readyState" | "bufferedAmount"> & { send(packet: Buffer): void };
@@ -62,6 +68,7 @@ export class SessionAudioTransport {
   private readonly logger: LoggerType | null;
   private readonly pacer: AudioPacer | null;
   private downlinkBatcher: DownlinkBatcher | null = null;
+  private compatSocket: CompatDownlinkSocket | null = null;
   private downlinkBufferedBytes = MAX_BUFFERED_BYTES;
   private downlinkRejectedFrames = 0;
   private downlinkBatchDroppedFrames = 0;
@@ -117,7 +124,7 @@ export class SessionAudioTransport {
         // route and backpressure so queued WS audio cannot outlive a switch.
         const bufferedBytes = this.options.socket.bufferedAmount;
         this.options.audio.egressPeakBufferedBytes = Math.max(this.options.audio.egressPeakBufferedBytes, bufferedBytes);
-        if (!this.isCurrent() || !this.options.isReady() || this.mediaPeer()
+        if (!this.isCurrent() || !this.options.isReady() || this.mediaPeer() || this.compatSocket
           || bufferedBytes > this.downlinkBufferedBytes) return false;
         try {
           this.options.socket.send(Buffer.from(packet));
@@ -143,6 +150,55 @@ export class SessionAudioTransport {
         audio.downlinkBatchLateTicks = Math.max(audio.downlinkBatchLateTicks, stats.lateTicks);
       },
     });
+  }
+
+  /**
+   * Attach the dedicated compatibility-mode audio socket. The caller owns the
+   * WebSocket lifecycle and ticket validation; this transport only writes raw
+   * per-packet frames to it while no WebRTC media peer is active.
+   */
+  attachCompatDownlink(socket: CompatDownlinkSocket): boolean {
+    if (this.closed || this.mediaPeer()) return false;
+    if (this.compatSocket && this.compatSocket !== socket) {
+      this.closeCompatDownlink(1012, "Compat downlink replaced");
+    }
+    this.compatSocket = socket;
+    return true;
+  }
+
+  detachCompatDownlink(socket: CompatDownlinkSocket): void {
+    if (this.compatSocket === socket) this.compatSocket = null;
+  }
+
+  private closeCompatDownlink(code: number, reason: string): void {
+    const socket = this.compatSocket;
+    this.compatSocket = null;
+    try { socket?.close?.(code, reason); } catch { /* already closed */ }
+  }
+
+  private sendCompatDownlink(data: TSVoiceData): void {
+    const socket = this.compatSocket;
+    const stats = this.options.audio;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      this.compatSocket = null;
+      return;
+    }
+    const bufferedBytes = socket.bufferedAmount;
+    stats.egressPeakBufferedBytes = Math.max(stats.egressPeakBufferedBytes, bufferedBytes);
+    if (bufferedBytes > COMPAT_DOWNLINK_MAX_BUFFERED_BYTES) {
+      stats.egressDroppedFrames++;
+      return;
+    }
+    try {
+      socket.send(encodeCompatDownlinkPacket(data.codec, data.clientId, data.data));
+      stats.egressFrames++;
+      const sentAt = this.clock();
+      if (stats.egressSentLastAt !== null) stats.egressSentMaxGapMs = Math.max(stats.egressSentMaxGapMs, sentAt - stats.egressSentLastAt);
+      stats.egressSentFirstAt ??= sentAt;
+      stats.egressSentLastAt = sentAt;
+    } catch {
+      stats.egressDroppedFrames++;
+    }
   }
 
   private recordIngress(): void {
@@ -297,6 +353,10 @@ export class SessionAudioTransport {
       stats.egressDroppedFrames++;
       return;
     }
+    if ((data.codec === 4 || data.codec === 5) && (data.data.length < 1 || data.data.length > MAX_OPUS_FRAME_BYTES)) {
+      stats.egressDroppedFrames++;
+      return;
+    }
     if (stats.egressLastAt !== null) stats.egressMaxGapMs = Math.max(stats.egressMaxGapMs, now - stats.egressLastAt);
     stats.egressFirstAt ??= now;
     stats.egressLastAt = now;
@@ -304,9 +364,20 @@ export class SessionAudioTransport {
     stats.egressFramesByClient[key] = (stats.egressFramesByClient[key] ?? 0) + 1;
     const peer = this.mediaPeer();
     if (peer) {
+      if (this.compatSocket) this.closeCompatDownlink(4009, "WEBRTC_ACTIVE");
       try { peer.pushTeamSpeakVoice(data); stats.egressFrames++; }
       catch { stats.egressDroppedFrames++; }
       return;
+    }
+    // Compatibility mode with the AudioWorklet player negotiates a dedicated
+    // raw socket. One TeamSpeak frame is written immediately as one binary
+    // message; no server-side batch timer or pacer sits in the audio path.
+    if (this.compatSocket) {
+      if (this.compatSocket.readyState === WebSocket.OPEN) {
+        this.sendCompatDownlink(data);
+        return;
+      }
+      this.compatSocket = null;
     }
     const bufferedBytes = this.options.socket.bufferedAmount;
     stats.egressPeakBufferedBytes = Math.max(stats.egressPeakBufferedBytes, bufferedBytes);
@@ -342,6 +413,7 @@ export class SessionAudioTransport {
     this.pacer?.close();
     this.downlinkBatcher?.close();
     this.downlinkBatcher = null;
+    this.closeCompatDownlink(1001, "session closed");
     const encoder = this.encoder;
     this.encoder = null;
     try { encoder?.dispose(); } catch { /* other session resources must still be released */ }

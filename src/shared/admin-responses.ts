@@ -40,6 +40,7 @@ const settings = object({
   voiceOpusWs: value => value === undefined ? true : boolean(value),
   voiceJitterMaxMs: value => value === undefined ? 300 : number(value),
   voiceDownlinkFrameMs: value => value === undefined ? 20 : value === 20 || value === 40 ? value : invalid(),
+  voiceIngressMode: value => value === undefined ? "auto" as const : choice("auto", "direct-dns", "cloudflare-tunnel")(value),
   voiceAssumeCloudflare: value => value === undefined ? false : boolean(value),
   voiceAutoRelayRetry: value => value === undefined ? true : boolean(value),
   relayConfigured: boolean, relayEnabled: boolean, relayName: text, relayTarget: text, hasRelayToken: boolean,

@@ -61,6 +61,7 @@ export class SessionEventCoordinator {
   private closed = false;
   private clientId = 0;
   private channelId = 0n;
+  private confirmedSelfChannelAwaitingEvent = 0n;
   private directoryStatusRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly options: SessionEventOptions) {
@@ -131,6 +132,18 @@ export class SessionEventCoordinator {
     });
     this.listenDirectory("clientMoved", info => {
       if (info.targetChannelID === undefined || info.targetChannelID === 0n) return;
+      if (info.id === this.clientId && this.confirmedSelfChannelAwaitingEvent !== 0n) {
+        if (info.targetChannelID === this.confirmedSelfChannelAwaitingEvent && this.channelId === info.targetChannelID) {
+          this.confirmedSelfChannelAwaitingEvent = 0n;
+          this.directory.applyClientMoved(info.id, info.targetChannelID);
+          return;
+        }
+        // The SDK view can be ahead of queued move callbacks when several
+        // switches are acknowledged close together.
+        const sdkChannelId = client.getChannelId();
+        if (sdkChannelId !== 0n && sdkChannelId !== info.targetChannelID) return;
+        this.confirmedSelfChannelAwaitingEvent = 0n;
+      }
       options.onClientMove(info.id, info.targetChannelID);
       const previousChannel = this.directory.channelOf(info.id);
       const member = state.members.get(info.id);
@@ -217,6 +230,20 @@ export class SessionEventCoordinator {
     }
   }
 
+  syncConfirmedChannel(channelId: bigint): void {
+    if (!this.isCurrent() || !this.options.isConnected() || !this.clientId || this.channelId === channelId) return;
+    // The command acknowledgement can arrive before the SDK dispatches its
+    // queued clientMoved event, even though its directory already knows the
+    // new channel. Publish that confirmed membership immediately.
+    if (this.options.client.getChannelId() !== channelId) return;
+    this.confirmedSelfChannelAwaitingEvent = channelId;
+    this.options.onClientMove(this.clientId, channelId);
+    this.channelId = channelId;
+    this.directory.applyClientMoved(this.clientId, channelId);
+    this.refresh();
+    this.publishDirectory();
+  }
+
   scheduleAvatars(): void { this.avatars.schedule(); }
 
   /** The session's own channel; unknown (0n) before the SDK reports it. */
@@ -277,6 +304,7 @@ export class SessionEventCoordinator {
     this.avatars.reset();
     this.clientId = 0;
     this.channelId = 0n;
+    this.confirmedSelfChannelAwaitingEvent = 0n;
     this.directory.clear();
     this.options.state.channelTree = [];
     this.options.state.members.clear();

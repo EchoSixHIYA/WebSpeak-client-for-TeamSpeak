@@ -250,6 +250,7 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   assert.equal(savedVoice.settings.voiceOpusWs, true);
   assert.equal(savedVoice.settings.voiceJitterMaxMs, 200);
   assert.equal(savedVoice.settings.voiceDownlinkFrameMs, 40);
+  assert.equal(savedVoice.settings.voiceIngressMode, "cloudflare-tunnel");
   assert.equal(savedVoice.settings.voiceAssumeCloudflare, true);
   assert.equal(savedVoice.settings.voiceAutoRelayRetry, false);
   assert.equal(JSON.stringify(savedVoice).includes("fixture-turn-shared-secret"), false, "the TURN secret must never be returned");
@@ -262,6 +263,7 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   assert.equal(voiceConfig.opusWebSocket, true);
   assert.equal(voiceConfig.jitterMaxMs, 200);
   assert.equal(voiceConfig.downlinkFrameMs, 40);
+  assert.equal(voiceConfig.ingressMode, "cloudflare-tunnel");
   assert.equal(voiceConfig.assumeCloudflare, true);
   assert.equal(voiceConfig.autoRelayRetry, false);
   assert.deepEqual(voiceConfig.turnRest, {
@@ -274,6 +276,27 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   const removedTurnSecret = await api.saveSettings({ ...(await api.settings()), voiceTurnSecretAction: "remove" });
   assert.equal(removedTurnSecret.settings.hasVoiceTurnSecret, false);
   assert.equal(service.getVoiceIceConfig().turnRest, undefined);
+  const directIngress = await api.saveSettings({ ...(await api.settings()), voiceIngressMode: "direct-dns" });
+  assert.equal(directIngress.settings.voiceIngressMode, "direct-dns");
+  assert.equal(directIngress.settings.voiceAssumeCloudflare, false);
+  assert.equal(service.getVoiceIceConfig().ingressMode, "direct-dns");
+  assert.equal(service.getVoiceIceConfig().assumeCloudflare, false);
+  await assert.rejects(
+    api.saveSettings({ ...(await api.settings()), voiceIngressMode: "invalid" as never }),
+    (error: any) => error.code === "INVALID_VOICE_INGRESS_MODE",
+  );
+  await assert.rejects(
+    api.saveSettings({ ...(await api.settings()), voiceIngressMode: null as never }),
+    (error: any) => error.code === "INVALID_VOICE_INGRESS_MODE",
+  );
+  const { voiceIngressMode: _omittedIngressMode, ...legacySettings } = await api.settings();
+  assert.equal(_omittedIngressMode, "direct-dns");
+  const legacyTunnel = await api.saveSettings({ ...legacySettings, voiceAssumeCloudflare: true });
+  assert.equal(legacyTunnel.settings.voiceIngressMode, "cloudflare-tunnel", "legacy boolean true maps to tunnel");
+  assert.equal(service.getVoiceIceConfig().ingressMode, "cloudflare-tunnel");
+  const legacyAuto = await api.saveSettings({ ...legacySettings, voiceAssumeCloudflare: false });
+  assert.equal(legacyAuto.settings.voiceIngressMode, "auto", "legacy boolean false maps to auto when no ingress mode is sent");
+  assert.equal(service.getVoiceIceConfig().ingressMode, "auto");
   const settings = service.getAdminSettings();
   assert.deepEqual(adminResponses.settings({ ...settings, passwordAction: "remove", serverPassword: "injected" }), settings);
   const created = await api.createInvite({ channel: "Lobby", expiresInHours: 1, maxUses: 1 });

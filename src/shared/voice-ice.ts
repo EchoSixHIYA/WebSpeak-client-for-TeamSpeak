@@ -15,6 +15,15 @@ export function normalizeVoiceMediaHost(value: unknown): string | null {
   return host.toLowerCase();
 }
 
+/** True when the normalized media host is an IPv4 or IPv6 literal rather than a DNS name. */
+export function isVoiceMediaIpHost(value: string): boolean {
+  const host = value.trim().replace(/^\[|\]$/g, "");
+  if (!host) return false;
+  if (host.includes(":")) return normalizeVoiceMediaHost(host) !== null;
+  const octets = host.split(".");
+  return octets.length === 4 && octets.every(octet => /^\d{1,3}$/.test(octet) && Number(octet) <= 255);
+}
+
 /** UDP STUN discovery only; TURN credentials are supplied separately. */
 export function normalizeVoiceStunServer(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 300) return null;

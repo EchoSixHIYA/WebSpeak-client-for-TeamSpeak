@@ -39,7 +39,7 @@ const errorLabels: Record<string, AdminTranslationKey> = {
   INVALID_PASSWORD: "invalidPassword", INVALID_ADMIN_PASSWORD: "setupPasswordShort", PASSWORD_CHANGE_REQUIRED: "changePasswordLead", RATE_LIMITED: "rateLimited",
   INVALID_WEBRTC_PUBLIC_HOST: "invalidWebRtcNetworkError", INVALID_WEBRTC_STUN_SERVER: "invalidWebRtcNetworkError", INVALID_WEBRTC_IPV6: "invalidWebRtcNetworkError",
   INVALID_WEBRTC_PORT_RANGE: "invalidWebRtcPortRangeError", WEBRTC_PORT_LOCKED: "webRtcPortLockedError",
-  INVALID_VOICE_PROFILE: "invalidVoiceProfileError", INVALID_VOICE_TURN_URLS: "invalidVoiceTurnUrlsError",
+  INVALID_VOICE_PROFILE: "invalidVoiceProfileError", INVALID_VOICE_INGRESS_MODE: "invalidVoiceIngressModeError", INVALID_VOICE_TURN_URLS: "invalidVoiceTurnUrlsError",
   INVALID_VOICE_TURN_SECRET: "invalidVoiceTurnSecretError", INVALID_VOICE_TURN_TTL: "invalidVoiceTurnTtlError",
   INVALID_VOICE_OPUS: "invalidVoiceSettingsError", INVALID_VOICE_JITTER_MAX: "invalidVoiceJitterError",
   INVALID_VOICE_FRAME_MS: "invalidVoiceFrameMsError", INVALID_VOICE_ASSUME_CLOUDFLARE: "invalidVoiceSettingsError",

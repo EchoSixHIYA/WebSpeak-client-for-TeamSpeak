@@ -20,6 +20,7 @@ import { normalizeVoiceMediaHost, normalizeVoiceStunServer, normalizeVoiceTurnRe
 import type { WebRtcAudioOptions } from "../server/webrtc-audio.js";
 import { DEFAULT_VOICE_ICE_CONFIG, type VoiceIceConfig } from "../server/voice-ice-config.js";
 import { isVoiceProfileSetting } from "../shared/voice-profile.js";
+import { ingressModeToAssumeCloudflare, isVoiceIngressMode, legacyAssumeCloudflareToIngressMode, type VoiceIngressMode } from "../shared/voice-ingress.js";
 import { DEFAULT_ACCELERATION_RELAY_PORT, type ConfiguredAccelerationRelay } from "../server/acceleration-relay.js";
 import { DEFAULT_WEBRTC_UDP_PORT_RANGE, WEBRTC_UDP_PORT_MAX, WEBRTC_UDP_PORT_MIN } from "../server/webrtc-config.js";
 import { DEFAULT_WELCOME_TEXTS, resolveWelcomeTexts } from "../site-copy.js";
@@ -131,6 +132,7 @@ export class AdminService {
   getAdminSettings(): AdminSettings {
     const settings = this.database.getSettings();
     const turn = this.resolveVoiceTurnSettings(settings);
+    const voiceIngressMode = this.effectiveVoiceIngressMode(settings);
     return {
       target: settingsTarget(settings),
       hasPassword: Boolean(settings.tsPasswordEncrypted),
@@ -158,7 +160,8 @@ export class AdminService {
       voiceOpusWs: settings.voiceOpusWs ?? this.voiceIceDefaults.opusWebSocket,
       voiceJitterMaxMs: settings.voiceJitterMaxMs ?? this.voiceIceDefaults.jitterMaxMs,
       voiceDownlinkFrameMs: settings.voiceDownlinkFrameMs ?? this.voiceIceDefaults.downlinkFrameMs,
-      voiceAssumeCloudflare: settings.voiceAssumeCloudflare ?? this.voiceIceDefaults.assumeCloudflare,
+      voiceIngressMode,
+      voiceAssumeCloudflare: ingressModeToAssumeCloudflare(voiceIngressMode),
       voiceAutoRelayRetry: settings.voiceAutoRelayRetry ?? this.voiceIceDefaults.autoRelayRetry,
       relayConfigured: settings.relayConfigured,
       relayEnabled: settings.relayEnabled,
@@ -186,6 +189,7 @@ export class AdminService {
   getVoiceIceConfig(): VoiceIceConfig {
     const settings = this.database.getSettings();
     const turn = this.resolveVoiceTurnSettings(settings);
+    const voiceIngressMode = this.effectiveVoiceIngressMode(settings);
     const turnRest = turn.urls.length > 0 && turn.secret.length >= VOICE_TURN_MIN_SECRET_LENGTH
       ? { urls: turn.urls, secret: turn.secret, ttlSeconds: turn.ttlSeconds }
       : undefined;
@@ -198,9 +202,16 @@ export class AdminService {
       opusWebSocket: settings.voiceOpusWs ?? this.voiceIceDefaults.opusWebSocket,
       jitterMaxMs: settings.voiceJitterMaxMs ?? this.voiceIceDefaults.jitterMaxMs,
       downlinkFrameMs: settings.voiceDownlinkFrameMs ?? this.voiceIceDefaults.downlinkFrameMs,
-      assumeCloudflare: settings.voiceAssumeCloudflare ?? this.voiceIceDefaults.assumeCloudflare,
+      ingressMode: voiceIngressMode,
+      assumeCloudflare: ingressModeToAssumeCloudflare(voiceIngressMode),
       autoRelayRetry: settings.voiceAutoRelayRetry ?? this.voiceIceDefaults.autoRelayRetry,
     };
+  }
+
+  private effectiveVoiceIngressMode(settings: ReturnType<WebSpeakDatabase["getSettings"]>): VoiceIngressMode {
+    if (settings.voiceIngressMode) return settings.voiceIngressMode;
+    if (isVoiceIngressMode(this.voiceIceDefaults.ingressMode)) return this.voiceIceDefaults.ingressMode;
+    return this.voiceIceDefaults.assumeCloudflare ? "cloudflare-tunnel" : "auto";
   }
 
   private resolveVoiceTurnSettings(settings: ReturnType<WebSpeakDatabase["getSettings"]>): { urls: string[]; secret: string; ttlSeconds: number } {
@@ -521,10 +532,32 @@ export class AdminService {
     if (voiceDownlinkFrameMs !== null && voiceDownlinkFrameMs !== 20 && voiceDownlinkFrameMs !== 40) {
       throw new AdminInputError("INVALID_VOICE_FRAME_MS", "Compatibility frame must be 20 or 40 ms");
     }
-    const voiceAssumeCloudflare = input.voiceAssumeCloudflare === undefined ? current.voiceAssumeCloudflare : input.voiceAssumeCloudflare;
-    if (voiceAssumeCloudflare !== null && typeof voiceAssumeCloudflare !== "boolean") {
+    const hasVoiceIngressMode = input.voiceIngressMode !== undefined;
+    const hasLegacyAssumeCloudflare = input.voiceAssumeCloudflare !== undefined;
+    if (hasVoiceIngressMode && !isVoiceIngressMode(input.voiceIngressMode)) {
+      throw new AdminInputError("INVALID_VOICE_INGRESS_MODE", "Voice ingress mode must be auto, direct-dns or cloudflare-tunnel");
+    }
+    if (hasLegacyAssumeCloudflare && input.voiceAssumeCloudflare !== null && typeof input.voiceAssumeCloudflare !== "boolean") {
       throw new AdminInputError("INVALID_VOICE_ASSUME_CLOUDFLARE", "Assume-Cloudflare must be a boolean");
     }
+    const currentVoiceIngressMode = this.effectiveVoiceIngressMode(current);
+    let voiceIngressMode: VoiceIngressMode | null;
+    if (hasVoiceIngressMode && (!hasLegacyAssumeCloudflare || input.voiceIngressMode !== currentVoiceIngressMode)) {
+      // A real change to the new field wins; an echoed old response value must
+      // not hide an explicit legacy toggle from an older console client.
+      voiceIngressMode = input.voiceIngressMode!;
+    } else if (hasLegacyAssumeCloudflare) {
+      voiceIngressMode = input.voiceAssumeCloudflare === null
+        ? null
+        : legacyAssumeCloudflareToIngressMode(input.voiceAssumeCloudflare!);
+    } else if (hasVoiceIngressMode) {
+      voiceIngressMode = input.voiceIngressMode!;
+    } else {
+      voiceIngressMode = current.voiceIngressMode;
+    }
+    const voiceAssumeCloudflare = voiceIngressMode === null
+      ? null
+      : ingressModeToAssumeCloudflare(voiceIngressMode);
     const voiceAutoRelayRetry = input.voiceAutoRelayRetry === undefined ? current.voiceAutoRelayRetry : input.voiceAutoRelayRetry;
     if (voiceAutoRelayRetry !== null && typeof voiceAutoRelayRetry !== "boolean") {
       throw new AdminInputError("INVALID_VOICE_AUTO_RELAY_RETRY", "Automatic relay retry must be a boolean");
@@ -619,6 +652,7 @@ export class AdminService {
       voiceOpusWs,
       voiceJitterMaxMs,
       voiceDownlinkFrameMs,
+      voiceIngressMode,
       voiceAssumeCloudflare,
       voiceAutoRelayRetry,
       relayConfigured,

@@ -227,9 +227,11 @@ function readTrustedProxies(value: string | undefined): string[] | undefined {
   return entries.length ? entries : undefined;
 }
 
-function readScreenShareIceServers(value: string | undefined): ScreenShareIceServer[] {
+function readScreenShareIceServers(value: string | undefined): ScreenShareIceServer[] | undefined {
   const raw = value?.trim();
-  if (!raw) return normalizeScreenShareIceServers();
+  // Unset means the gateway builds the default STUN list plus per-connection
+  // TURN REST credentials from the voice TURN configuration.
+  if (!raw) return undefined;
   try {
     const parsed: unknown = JSON.parse(raw);
     return normalizeScreenShareIceServers(Array.isArray(parsed) ? parsed : undefined);

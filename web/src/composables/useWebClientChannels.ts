@@ -103,10 +103,10 @@ export function useWebClientChannels({
   });
 
   const currentChannel = computed<TreeChannel | undefined>(() => {
-    const explicitlySelected = channelTree.value.find((item) => item.id === selectedChannelId.value);
-    if (explicitlySelected) return explicitlySelected;
     const fromSelf = channelTree.value.find((item) => item.members.some((member) => member.id === clientId.value));
     if (fromSelf) return fromSelf;
+    const explicitlySelected = channelTree.value.find((item) => item.id === selectedChannelId.value);
+    if (explicitlySelected) return explicitlySelected;
     return channelTree.value.find((item) => item.name === channelName.value) ?? channelTree.value[0];
   });
   const currentChannelName = computed(() => (currentChannel.value ? channelDisplayName(currentChannel.value) : channelName.value) || t("voiceLobby"));
@@ -138,11 +138,11 @@ export function useWebClientChannels({
 
   watch(channelTree, (list) => {
     if (!selectedChannelId.value && list[0]) {
-      selectedChannelId.value = list.find((item) => item.name === channelName.value)?.id
-        ?? list.find((item) => item.members.some((member) => member.id === clientId.value))?.id
+      selectedChannelId.value = list.find((item) => item.members.some((member) => member.id === clientId.value))?.id
+        ?? list.find((item) => item.name === channelName.value)?.id
         ?? "";
     }
-  }, { deep: true });
+  });
 
   return {
     channelTree,

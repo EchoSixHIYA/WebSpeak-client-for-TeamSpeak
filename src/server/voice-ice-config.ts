@@ -14,6 +14,16 @@ import {
 } from "../shared/voice-ice.js";
 import { createTurnRestCredential, type TurnRestConfig } from "./turn-credentials.js";
 import { normalizeVoiceProfileSetting, type VoiceProfileSetting } from "../shared/voice-profile.js";
+import {
+  ingressModeToAssumeCloudflare,
+  normalizeVoiceIngressMode,
+  type VoiceIngressMode,
+} from "../shared/voice-ingress.js";
+import {
+  DEFAULT_SCREEN_SHARE_ICE_SERVERS,
+  normalizeScreenShareIceServers,
+  type ScreenShareIceServer,
+} from "../shared/screen-share.js";
 
 export interface VoiceIceConfig {
   servers: VoiceIceServer[];
@@ -22,13 +32,15 @@ export interface VoiceIceConfig {
   transportPolicy: VoiceIceTransportPolicy;
   /** werift policy; use `relay` only when the gateway itself is behind NAT. */
   gatewayTransportPolicy: VoiceIceTransportPolicy;
-  /** Per-connection audio profile: direct traffic defaults to legacy. */
+  /** Per-connection audio profile: `auto` always resolves to adaptive. */
   profile: VoiceProfileSetting;
   opusWebSocket: boolean;
   jitterMaxMs: number;
   /** Compatibility downlink batch tick. 40 ms halves messages and adds up to 20 ms. */
   downlinkFrameMs: 20 | 40;
-  /** Treat every voice ingress as Cloudflare even if reverse-proxy headers were stripped. */
+  /** Explicit browser ingress mode: auto, direct DNS or Cloudflare Tunnel. */
+  ingressMode: VoiceIngressMode;
+  /** Legacy boolean derived from `ingressMode`; kept for older callers. */
   assumeCloudflare: boolean;
   /** Allow one automatic relay-only WebRTC retry after a direct-path failure. */
   autoRelayRetry: boolean;
@@ -42,6 +54,7 @@ export interface VoiceIceSettings {
   opusWebSocket: boolean;
   jitterMaxMs: number;
   downlinkFrameMs: 20 | 40;
+  ingressMode: VoiceIngressMode;
   assumeCloudflare: boolean;
   autoRelayRetry: boolean;
 }
@@ -57,6 +70,7 @@ export const DEFAULT_VOICE_ICE_CONFIG: VoiceIceConfig = {
   opusWebSocket: true,
   jitterMaxMs: VOICE_JITTER_DEFAULT_MS,
   downlinkFrameMs: 20,
+  ingressMode: "auto",
   assumeCloudflare: false,
   autoRelayRetry: true,
 };
@@ -112,6 +126,11 @@ export function readVoiceIceConfig(env: NodeJS.ProcessEnv = process.env): VoiceI
   const turnRest = turnUrls.length && secret.length >= VOICE_TURN_MIN_SECRET_LENGTH
     ? { urls: turnUrls, secret, ttlSeconds }
     : undefined;
+  const legacyAssumeCloudflare = parseBoolean(env.WEBSPEAK_ASSUME_CLOUDFLARE, false);
+  const legacyIngressMode: VoiceIngressMode = legacyAssumeCloudflare ? "cloudflare-tunnel" : "auto";
+  const ingressMode = env.WEBSPEAK_VOICE_INGRESS_MODE?.trim()
+    ? normalizeVoiceIngressMode(env.WEBSPEAK_VOICE_INGRESS_MODE, legacyIngressMode)
+    : legacyIngressMode;
   return {
     ...DEFAULT_VOICE_ICE_CONFIG,
     servers,
@@ -124,7 +143,8 @@ export function readVoiceIceConfig(env: NodeJS.ProcessEnv = process.env): VoiceI
     opusWebSocket: parseBoolean(env.WEBSPEAK_VOICE_OPUS_WS, true),
     jitterMaxMs: parseInteger(env.WEBSPEAK_VOICE_JITTER_MAX_MS, VOICE_JITTER_DEFAULT_MS, VOICE_JITTER_MIN_MS, VOICE_JITTER_MAX_MS),
     downlinkFrameMs: env.WEBSPEAK_VOICE_FRAME_MS?.trim() === "40" ? 40 : 20,
-    assumeCloudflare: parseBoolean(env.WEBSPEAK_ASSUME_CLOUDFLARE, false),
+    ingressMode,
+    assumeCloudflare: ingressModeToAssumeCloudflare(ingressMode),
     autoRelayRetry: parseBoolean(env.WEBSPEAK_VOICE_AUTO_RELAY_RETRY, true),
   };
 }
@@ -143,6 +163,45 @@ export function resolveVoiceIceServers(
   return normalizeVoiceIceServers(servers);
 }
 
+/** Expand configured TURN REST URLs so browsers receive UDP and TCP relay options. */
+function screenShareTurnUrls(urls: readonly string[]): string[] {
+  const expanded: string[] = [];
+  for (const url of urls) {
+    const match = /^(turns?):([^?\s]+)/i.exec(url.trim());
+    if (!match) continue;
+    const scheme = match[1]!.toLowerCase();
+    const host = match[2]!;
+    const candidates = scheme === "turns"
+      ? [`turns:${host}?transport=tcp`]
+      : [`turn:${host}?transport=udp`, `turn:${host}?transport=tcp`];
+    for (const candidate of candidates) {
+      if (!expanded.includes(candidate)) expanded.push(candidate);
+    }
+  }
+  return expanded;
+}
+
+/**
+ * Screen-share peer connections keep the default public STUN servers and,
+ * unless the operator configured an explicit screen-share ICE list, append a
+ * per-connection TURN REST credential minted from the voice TURN REST settings.
+ * Direct candidates are still gathered first; TURN is only a relay fallback.
+ */
+export function resolveScreenShareIceServers(
+  config: VoiceIceConfig | undefined,
+  sessionId: string,
+  configured?: readonly ScreenShareIceServer[],
+  nowMs = Date.now(),
+): ScreenShareIceServer[] {
+  if (configured?.length) return normalizeScreenShareIceServers(configured);
+  const servers: ScreenShareIceServer[] = DEFAULT_SCREEN_SHARE_ICE_SERVERS.map((server) => ({ ...server }));
+  if (config?.turnRest) {
+    const urls = screenShareTurnUrls(config.turnRest.urls);
+    if (urls.length) servers.push(createTurnRestCredential({ ...config.turnRest, urls }, sessionId, nowMs));
+  }
+  return normalizeScreenShareIceServers(servers);
+}
+
 export function voiceConfigSettings(config: VoiceIceConfig): VoiceIceSettings {
   return {
     servers: normalizeVoiceIceServers(config.servers),
@@ -152,7 +211,8 @@ export function voiceConfigSettings(config: VoiceIceConfig): VoiceIceSettings {
     opusWebSocket: config.opusWebSocket,
     jitterMaxMs: config.jitterMaxMs,
     downlinkFrameMs: config.downlinkFrameMs,
-    assumeCloudflare: config.assumeCloudflare,
+    ingressMode: config.ingressMode,
+    assumeCloudflare: ingressModeToAssumeCloudflare(config.ingressMode),
     autoRelayRetry: config.autoRelayRetry,
   };
 }

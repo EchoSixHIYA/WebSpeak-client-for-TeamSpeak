@@ -121,6 +121,12 @@ test("channel selection falls back to the normal switch when no local password e
   assert.equal(calls[0][1], "");
 });
 
+test("a known public channel sends its switch without a password lookup", t => {
+  const { connection, calls } = mount(t);
+  connection.selectChannel({ id: "42", name: "Open room", members: [], passwordProtected: false });
+  assert.deepEqual(calls, [["42", ""]]);
+});
+
 
 test("saved-password lookup stays pending without duplicate connects and cancellation retires it", async t => {
   const { connection, connecting, connectCalls } = mount(t);

@@ -160,6 +160,27 @@
               >
             </div></article>
     <article v-show="activeSection === 'network'" class="settings-card admin-setting-card admin-settings-section" data-admin-section="network"><header class="admin-card-heading"><h3>{{ tr('adminNetworkSection') }}</h3><p>{{ tr('advancedSettingsLead') }}</p></header><div class="advanced-settings-grid">
+            <section class="settings-subsection ingress-card" style="grid-column: 1 / -1" data-admin-ingress>
+              <header class="settings-subsection-heading">
+                <div><h4>{{ tr("voiceIngress") }}</h4><p class="card-help">{{ tr("voiceIngressLead") }}</p></div>
+              </header>
+              <div class="voice-profile-options">
+                <label class="choice" :class="{ selected: serverForm.voiceIngressMode === 'auto' }">
+                  <input v-model="serverForm.voiceIngressMode" type="radio" value="auto" />
+                  <span><strong>{{ tr("voiceIngressAuto") }}</strong><small>{{ tr("voiceIngressAutoLead") }}</small></span>
+                </label>
+                <label class="choice" :class="{ selected: serverForm.voiceIngressMode === 'cloudflare-tunnel' }">
+                  <input v-model="serverForm.voiceIngressMode" type="radio" value="cloudflare-tunnel" />
+                  <span><strong>{{ tr("voiceIngressCloudflareTunnel") }}</strong><small>{{ tr("voiceIngressCloudflareTunnelLead") }}</small></span>
+                </label>
+                <label class="choice" :class="{ selected: serverForm.voiceIngressMode === 'direct-dns' }">
+                  <input v-model="serverForm.voiceIngressMode" type="radio" value="direct-dns" />
+                  <span><strong>{{ tr("voiceIngressDirectDns") }}</strong><small>{{ tr("voiceIngressDirectDnsLead") }}</small></span>
+                </label>
+              </div>
+              <small class="field-help">{{ tr("voiceIngressSummaryLabel") }} · {{ ingressSummary }}</small>
+              <small v-for="warning in ingressWarnings" :key="warning" class="field-help">{{ tr(warning) }}</small>
+            </section>
             <section class="settings-subsection webrtc-card"
               ><header class="settings-subsection-heading"
                 ><div
@@ -344,11 +365,6 @@
             <input v-model="serverForm.voiceAutoRelayRetry" type="checkbox" />
             <span><strong>{{ tr('voiceAutoRelayRetry') }}</strong><small>{{ tr('voiceAutoRelayRetryLead') }}</small></span>
           </label>
-          <label class="choice toggle-choice" :class="{ selected: serverForm.voiceAssumeCloudflare }">
-            <input v-model="serverForm.voiceAssumeCloudflare" type="checkbox" />
-            <span><strong>{{ tr('voiceAssumeCloudflare') }}</strong><small>{{ tr('voiceAssumeCloudflareLead') }}</small></span>
-          </label>
-          <small class="field-help">{{ tr('voiceApplyHint') }}</small>
         </section>
         <section class="settings-subsection turn-card">
           <header class="settings-subsection-heading"><div><h4>{{ tr('turnSettings') }}</h4><p class="card-help">{{ tr('turnLead') }}</p></div></header>
@@ -381,6 +397,7 @@ import type { useAdminServerSettings } from "../../composables/useAdminServerSet
 import type { useAdminI18n } from "../../composables/useAdminI18n.js";
 import type { AdminTranslationKey } from "../../i18n/admin.js";
 import { DEFAULT_WELCOME_TEXTS, type SiteLanguage } from "../../../../src/site-copy.js";
+import { isVoiceMediaIpHost } from "../../../../src/shared/voice-ice.js";
 
 type WelcomeLanguage = SiteLanguage;
 type WelcomeTextField = "welcomeText" | "welcomeTextEn" | "welcomeTextDe" | "welcomeTextRu" | "welcomeTextJa";
@@ -411,6 +428,37 @@ function splitInlinePort() {
 }
 
 function handleWebRtcToggle() { emit("webrtcToggle"); }
+
+const hasTurnConfigured = computed(() => serverForm.voiceTurnUrls.trim().length > 0
+  && (serverForm.hasVoiceTurnSecret || (serverForm.voiceTurnSecretAction === "replace" && serverForm.voiceTurnSecret.trim().length > 0)));
+
+const ingressSummary = computed(() => {
+  const mode = serverForm.voiceIngressMode;
+  const modeLabel = mode === "cloudflare-tunnel" ? tr("voiceIngressCloudflareTunnel")
+    : mode === "direct-dns" ? tr("voiceIngressDirectDns") : tr("voiceIngressAuto");
+  const hasPublicHost = serverForm.webRtcPublicHost.trim().length > 0;
+  const mediaLabel = hasPublicHost ? tr("voiceIngressMediaHostExplicit")
+    : mode === "cloudflare-tunnel" ? tr("voiceIngressMediaHostNone")
+      : mode === "direct-dns" ? tr("voiceIngressMediaHostInferred")
+        : tr("voiceIngressMediaHostAuto");
+  const profileLabel = serverForm.voiceProfile === "legacy"
+    ? tr("voiceProfileLegacy") : tr("voiceProfileAdaptive");
+  const turnLabel = hasTurnConfigured.value ? tr("voiceIngressTurnConfigured") : tr("voiceIngressTurnNone");
+  return [modeLabel, mediaLabel, `${tr("voiceProfile")}: ${profileLabel}`, `${tr("turnSettings")}: ${turnLabel}`].join(" · ");
+});
+
+const ingressWarnings = computed<AdminTranslationKey[]>(() => {
+  const warnings: AdminTranslationKey[] = [];
+  const mode = serverForm.voiceIngressMode;
+  const hasPublicHost = serverForm.webRtcPublicHost.trim().length > 0;
+  if (mode === "cloudflare-tunnel") {
+    if (!hasPublicHost && !hasTurnConfigured.value) warnings.push("voiceIngressHintTunnelNoMedia");
+    if (hasPublicHost && !isVoiceMediaIpHost(serverForm.webRtcPublicHost)) warnings.push("voiceIngressHintTunnelHost");
+  } else if (mode === "direct-dns" && !hasPublicHost) {
+    warnings.push("voiceIngressHintDirectNoHost");
+  }
+  return warnings;
+});
 
 const welcomeLanguageOptions: Array<{ value: WelcomeLanguage; label: string }> = [
   { value: "zh", label: "中文" },

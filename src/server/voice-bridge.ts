@@ -1,4 +1,5 @@
 import { SessionAudioTransport } from "./session-audio.js";
+import { CompatDownlinkTicketStore, CompatDownlinkTicketRateLimitError } from "./compat-downlink.js";
 import { SessionEventCoordinator, type SessionDirectoryState } from "./session-events.js";
 import { ScreenShareCoordinator } from "./screen-share-coordinator.js";
 import { handleCommand } from "./voice-commands.js";
@@ -24,7 +25,7 @@ import { parseClientCommand } from "./voice-protocol.js";
 import { isRecoverable, reconnectDelayMs, reconnectWindowOpen } from "./reconnect-policy.js";
 import { WebRtcAudioSession, type WebRtcAudioOptions, type WebRtcAudioSessionOptions, type WebRtcSessionDescription } from "./webrtc-audio.js";
 import type { AccelerationRelayOptions, ConfiguredAccelerationRelay } from "./acceleration-relay.js";
-import { normalizeScreenShareIceServers, parseScreenShareMessage, type ScreenShareIceServer } from "./screen-share.js";
+import { parseScreenShareMessage, type ScreenShareIceServer } from "./screen-share.js";
 import { OpusEncoder } from "./opus-codec.js";
 import { avatarDataUrl } from "./directory-view.js";
 import type { PluginParticipant } from "../shared/plugins.js";
@@ -35,8 +36,9 @@ import {
   type VoiceIceServer,
   type VoiceIceTransportPolicy,
 } from "../shared/voice-ice.js";
-import { resolveVoiceIceServers, type VoiceIceConfig } from "./voice-ice-config.js";
+import { resolveScreenShareIceServers, resolveVoiceIceServers, type VoiceIceConfig } from "./voice-ice-config.js";
 import { resolveVoiceProfile, type VoiceProfile } from "../shared/voice-profile.js";
+import { resolveVoiceIngressPolicy } from "../shared/voice-ingress.js";
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_MISSED_HEARTBEATS = 2;
@@ -139,7 +141,7 @@ export interface VoiceBridgeOptions {
   webRtc?: WebRtcAudioOptions | (() => WebRtcAudioOptions);
   /** TURN / ICE deployment configuration; resolved for each new connection. */
   voiceIce?: VoiceIceConfig | (() => VoiceIceConfig);
-  screenShareIceServers?: ScreenShareIceServer[] | (() => ScreenShareIceServer[]);
+  screenShareIceServers?: ScreenShareIceServer[] | (() => ScreenShareIceServer[] | undefined);
   acceleration?: ConfiguredAccelerationRelay[] | (() => ConfiguredAccelerationRelay[]);
   accelerationName?: string | (() => string | undefined);
   // Addresses whose forwarding headers may be believed. Unset means loopback
@@ -189,6 +191,7 @@ interface WebClientEntry extends SessionDirectoryState {
   events: SessionEventCoordinator | null;
   eventLog: ServerEvent[];
   audioTransport: SessionAudioTransport | null;
+  audioDownlinkVersion: 2 | 3 | 4;
   isAlive: boolean;
   lastPongAt: number;
   missedHeartbeats: number;
@@ -212,6 +215,10 @@ export class VoiceBridge {
   private readonly screenShares: ScreenShareCoordinator;
   private readonly identityLeases = new IdentityLeaseStore();
   private wss: WebSocketServer | null = null;
+  private compatWss: WebSocketServer | null = null;
+  private upgradeServer: Server | null = null;
+  private upgradeHandler: ((request: IncomingMessage, socket: import("node:stream").Duplex, head: Buffer) => void) | null = null;
+  private readonly compatDownlinkTickets = new CompatDownlinkTicketStore();
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private logger: LoggerType;
   private readonly trustedProxies: BlockList;
@@ -249,11 +256,73 @@ export class VoiceBridge {
   attach(server: Server): void {
     // Avatar data is delivered as a data URL in a memberAvatar message. Keep
     // the frame limit above the encoded avatar ceiling with room for JSON.
-    this.wss = new WebSocketServer({ server, path: "/ws/voice", maxPayload: 512 * 1024 });
+    this.wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
+    // Dedicated compatibility-mode voice downlink. It is opened only after a
+    // browser negotiating downlink v4 receives a one-time ticket over the
+    // control socket; WebRTC sessions never use it.
+    this.compatWss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });
+    const upgradeHandler = (request: IncomingMessage, socket: import("node:stream").Duplex, head: Buffer) => {
+      let pathname = "";
+      try {
+        pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+      } catch {
+        socket.destroy();
+        return;
+      }
+      if (pathname === "/ws/voice") {
+        this.wss?.handleUpgrade(request, socket, head, ws => this.wss?.emit("connection", ws, request));
+      } else if (pathname === "/ws/compat-audio") {
+        this.compatWss?.handleUpgrade(request, socket, head, ws => this.compatWss?.emit("connection", ws, request));
+      } else {
+        socket.destroy();
+      }
+    };
+    this.upgradeServer = server;
+    this.upgradeHandler = upgradeHandler;
+    server.on("upgrade", upgradeHandler);
+    this.compatWss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      const issued = this.compatDownlinkTickets.consume(url.searchParams.get("ticket") ?? "");
+      const entry = issued ? this.entries.get(issued.entryId) : undefined;
+      if (!issued || !entry) {
+        ws.close(4001, "Compat downlink ticket required");
+        return;
+      }
+      if (entry.voiceProfile !== "adaptive" || entry.audioDownlinkVersion !== 4 || !entry.audioTransport) {
+        ws.close(4003, "Compat downlink unavailable");
+        return;
+      }
+      if (entry.ws.readyState !== WebSocket.OPEN
+        || entry.session.state === "disconnecting" || entry.session.state === "idle" || entry.session.state === "failed") {
+        ws.close(4004, "Compat downlink unavailable");
+        return;
+      }
+      if (entry.webrtc?.isConnected) {
+        ws.close(4009, "WEBRTC_ACTIVE");
+        return;
+      }
+      if (!entry.audioTransport.attachCompatDownlink(ws)) {
+        ws.close(4004, "Compat downlink unavailable");
+        return;
+      }
+      const detach = () => { entry.audioTransport?.detachCompatDownlink(ws); };
+      ws.on("close", detach);
+      ws.on("error", detach);
+      // Uplink still uses the control socket; text pings only keep proxies from
+      // reaping an otherwise idle downlink socket.
+      ws.on("message", (data, isBinary) => {
+        if (isBinary || ws.readyState !== WebSocket.OPEN) return;
+        if (data.toString().length > 64) return;
+        try {
+          const message = JSON.parse(data.toString()) as { type?: unknown };
+          if (message?.type === "ping") ws.send(JSON.stringify({ type: "pong" }));
+        } catch { /* ignore non-control payloads */ }
+      });
+    });
     this.startHeartbeat();
 
     this.wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
-      const url = new URL(req.url ?? "/", `https://${req.headers.host ?? "localhost"}`);
+      const url = new URL(req.url ?? "/", "http://localhost");
       const connection = this.resolveConnection(url);
       if (!connection) {
         ws.close(4001, "Join ticket required");
@@ -269,13 +338,20 @@ export class VoiceBridge {
         ws.close(4006, "ACCELERATION_UNAVAILABLE");
         return;
       }
-      const clientIp = resolveClientIp(req, this.trustedProxies);
       const voiceIce = this.getVoiceIceConfig();
       // Cloudflare Tunnel forwards the public hostname in `Host`, but that
       // hostname points at Cloudflare's edge, not at this origin's UDP ports.
-      // Never advertise it as an ICE media address.
-      const cloudflareRequest = (voiceIce?.assumeCloudflare ?? ASSUME_CLOUDFLARE) || isCloudflareRequest(req, this.trustedProxies);
-      const webrtcPublicHost = resolveWebRtcPublicHost(req, { allowHostFallback: !cloudflareRequest });
+      // Explicit ingress configuration decides whether Cloudflare headers count
+      // and whether Host/Origin may supply the media address.
+      const configuredIngressMode = voiceIce?.ingressMode
+        ?? ((voiceIce?.assumeCloudflare ?? ASSUME_CLOUDFLARE) ? "cloudflare-tunnel" : "auto");
+      const ingressPolicy = resolveVoiceIngressPolicy(
+        configuredIngressMode,
+        isCloudflareRequest(req, this.trustedProxies),
+      );
+      const cloudflareRequest = ingressPolicy.cloudflareRequest;
+      const clientIp = resolveClientIp(req, this.trustedProxies, cloudflareRequest);
+      const webrtcPublicHost = resolveWebRtcPublicHost(req, { allowHostFallback: ingressPolicy.allowHostFallback });
       const voiceProfile = resolveVoiceProfile(voiceIce?.profile ?? "auto", cloudflareRequest);
       let identity;
       try {
@@ -358,6 +434,7 @@ export class VoiceBridge {
         events: null,
         eventLog: [],
         audioTransport: null,
+        audioDownlinkVersion: 2,
         whisperTargetIds: new Set(),
         whisperActive: false,
         isAlive: true,
@@ -461,14 +538,14 @@ export class VoiceBridge {
           voiceRelayAutoRetry: voiceIce?.autoRelayRetry !== false,
           ...(entry!.voiceProfile === "adaptive" ? {
             audioFrameVersion: 2 as const,
-            audioDownlinkVersions: [...new Set([2, 3])] as (2 | 3)[],
+            audioDownlinkVersions: [...new Set([2, 3, 4])] as (2 | 3 | 4)[],
             audioFrameMsOptions: [...new Set([20, voiceIce?.downlinkFrameMs ?? 20])] as (20 | 40)[],
             audioUplinkCodecs: voiceIce?.opusWebSocket === true
               ? ["pcm", "opus"] as ("pcm" | "opus")[]
               : ["pcm"] as ("pcm" | "opus")[],
             audioJitterMaxMs: voiceIce?.jitterMaxMs ?? 300,
           } : {}),
-          screenShareIceServers: this.getScreenShareIceServers(),
+          screenShareIceServers: this.getScreenShareIceServers(entry!.id, voiceIce),
           accelerated: Boolean(entry!.acceleration),
           ...(entry!.pluginSession ? { pluginSession: entry!.pluginSession } : {}),
           ...(entry!.rememberIdentity ? { identity: tsClient.getIdentityString() } : {}),
@@ -776,18 +853,47 @@ export class VoiceBridge {
             ? ["pcm", "opus"]
             : ["pcm"];
           if (entry!.voiceProfile !== "adaptive") {
+            entry!.audioDownlinkVersion = 2;
             sendJson({ type: "audioConfig", downlinkVersion: 2, frameMs: 20, uplinkCodecs, jitterMaxMs: 80 });
             return;
           }
+          const jitterMaxMs = voiceIce?.jitterMaxMs ?? 300;
+          if (command.payload.downlinkVersion === 4) {
+            // Raw per-packet downlink: frames are sent as they arrive from
+            // TeamSpeak and buffered in the browser AudioWorklet, so jitter
+            // absorption no longer depends on a Node batch timer.
+            entry!.audioDownlinkVersion = 4;
+            sendJson({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs, jitterMaxMs });
+            return;
+          }
           const frameMs = Math.min(command.payload.maxFrameMs, voiceIce?.downlinkFrameMs ?? 20) as 20 | 40;
+          entry!.audioDownlinkVersion = 3;
           entry!.audioTransport?.setDownlinkBatch(frameMs);
           sendJson({
             type: "audioConfig",
             downlinkVersion: 3,
             frameMs,
             uplinkCodecs,
-            jitterMaxMs: voiceIce?.jitterMaxMs ?? 300,
+            jitterMaxMs,
           });
+          return;
+        }
+        if (command.type === "compatDownlinkTicket") {
+          if (entry!.voiceProfile !== "adaptive" || entry!.audioDownlinkVersion !== 4) {
+            sendProtocolError(sendJson, "COMPAT_DOWNLINK_UNAVAILABLE", "兼容模式独立下行不可用", command.requestId);
+            return;
+          }
+          let issued;
+          try {
+            issued = this.compatDownlinkTickets.issue(entry!.id);
+          } catch (error) {
+            if (error instanceof CompatDownlinkTicketRateLimitError) {
+              sendProtocolError(sendJson, "RATE_LIMITED", "Too many compatibility downlink ticket requests", command.requestId);
+              return;
+            }
+            throw error;
+          }
+          sendJson({ type: "compatDownlinkTicket", ticket: issued.ticket, expiresAt: issued.expiresAt });
           return;
         }
         if (command.type === "createInvite") {
@@ -857,6 +963,17 @@ export class VoiceBridge {
     await this.sessionManager.shutdown("gateway-shutdown");
     const wss = this.wss;
     this.wss = null;
+    const compatWss = this.compatWss;
+    this.compatWss = null;
+    if (this.upgradeServer && this.upgradeHandler) this.upgradeServer.off("upgrade", this.upgradeHandler);
+    this.upgradeServer = null;
+    this.upgradeHandler = null;
+    this.compatDownlinkTickets.revokeAll();
+    if (compatWss) {
+      await new Promise<void>((resolve) => {
+        try { compatWss.close(() => resolve()); } catch { resolve(); }
+      });
+    }
     if (!wss) return;
     await new Promise<void>((resolve) => {
       try { wss.close(() => resolve()); } catch { resolve(); }
@@ -943,6 +1060,7 @@ export class VoiceBridge {
     const hadWebRtc = entry.webrtc !== null;
     const transport = describeUplinkTransport(hadWebRtc, ingressLastAt, webrtcIngressRtpLastAt);
     this.screenShares.removePeer(entry.id);
+    this.compatDownlinkTickets.revokeEntry(entry.id);
     if (this.entries.get(entry.id) === entry) this.entries.delete(entry.id);
     entry.events?.close();
     entry.events = null;
@@ -1104,10 +1222,10 @@ export class VoiceBridge {
     return normalizeVoiceIceServers(servers);
   }
 
-  private getScreenShareIceServers(): ScreenShareIceServer[] {
+  private getScreenShareIceServers(entryId: string, config = this.getVoiceIceConfig()): ScreenShareIceServer[] {
     const configured = this.options.screenShareIceServers;
     const servers = typeof configured === "function" ? configured() : configured;
-    return normalizeScreenShareIceServers(servers);
+    return resolveScreenShareIceServers(config, entryId, servers);
   }
 
   private getAccelerationOptions(relayId = ""): ConfiguredAccelerationRelay | undefined {
@@ -1298,7 +1416,11 @@ function isTrustedProxy(address: string, trustedProxies: BlockList): boolean {
  * anything, and whatever we return is shown as the source in the admin
  * connection log.
  */
-export function resolveClientIp(request: IncomingMessage, trustedProxies: BlockList): string {
+export function resolveClientIp(
+  request: IncomingMessage,
+  trustedProxies: BlockList,
+  allowCloudflareHeader = true,
+): string {
   const direct = normalizeClientIp(request.socket.remoteAddress);
   if (!direct || !isTrustedProxy(direct, trustedProxies)) return direct ?? "unknown";
 
@@ -1315,9 +1437,13 @@ export function resolveClientIp(request: IncomingMessage, trustedProxies: BlockL
     if (!isTrustedProxy(hop, trustedProxies)) return hop;
   }
   if (!hops.length) {
-    // A single-hop proxy may be configured to send only X-Real-IP.
-    const realIp = normalizeClientIp(firstHeader(request.headers["x-real-ip"]));
-    if (realIp && !isTrustedProxy(realIp, trustedProxies)) return realIp;
+    // A single-hop proxy may be configured to send only X-Real-IP, and
+    // cloudflared can expose the client only through CF-Connecting-IP.
+    const headers = allowCloudflareHeader ? ["x-real-ip", "cf-connecting-ip"] as const : ["x-real-ip"] as const;
+    for (const header of headers) {
+      const realIp = normalizeClientIp(firstHeader(request.headers[header]));
+      if (realIp && !isTrustedProxy(realIp, trustedProxies)) return realIp;
+    }
   }
   // Every address we can see belongs to a proxy we trust. Report the furthest
   // one instead of inventing a client address that was never forwarded.

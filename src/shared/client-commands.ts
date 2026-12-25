@@ -15,7 +15,8 @@ export interface ClientCommandPayloads {
   setMemberVolume: { clientId: number; volume: number };
   latencyProbe: { sequence: string };
   audioStatsProbe: { sequence: string };
-  audioCaps: { downlinkVersion: 3; maxFrameMs: 20 | 40; codecs: ("pcm" | "opus")[] };
+  audioCaps: { downlinkVersion: 3 | 4; maxFrameMs: 20 | 40; codecs: ("pcm" | "opus")[] };
+  compatDownlinkTicket: Record<string, never>;
   /** Application-level liveness plus the page visibility the server cannot see. */
   clientPing: { visibility?: "visible" | "hidden" | "prerender" };
 }
@@ -40,7 +41,7 @@ export function parseClientCommand(raw: string): ClientCommandResult {
   if (value.requestId !== undefined && (typeof value.requestId !== "string" || value.requestId.length > 64)) {
     return { error: { code: "INVALID_REQUEST_ID", message: "请求标识无效" } };
   }
-  const supportedTypes = new Set(["createInvite", "switchChannel", "moveClient", "sendTextMessage", "sendServerMessage", "sendPrivateMessage", "poke", "setAway", "setWhisperTargets", "setWhisperActive", "setMicrophoneMuted", "setAccompanimentActive", "setMemberVolume", "latencyProbe", "audioStatsProbe", "audioCaps", "clientPing"]);
+  const supportedTypes = new Set(["createInvite", "switchChannel", "moveClient", "sendTextMessage", "sendServerMessage", "sendPrivateMessage", "poke", "setAway", "setWhisperTargets", "setWhisperActive", "setMicrophoneMuted", "setAccompanimentActive", "setMemberVolume", "latencyProbe", "audioStatsProbe", "audioCaps", "compatDownlinkTicket", "clientPing"]);
   if (!supportedTypes.has(value.type)) {
     return { error: { code: "UNKNOWN_MESSAGE_TYPE", message: "不支持的消息类型" } };
   }
@@ -116,7 +117,7 @@ export function parseClientCommand(raw: string): ClientCommandResult {
   if (value.type === "audioCaps") {
     const payload = value.payload;
     const codecs = payload.codecs;
-    if (payload.downlinkVersion !== 3 || (payload.maxFrameMs !== 20 && payload.maxFrameMs !== 40)
+    if ((payload.downlinkVersion !== 3 && payload.downlinkVersion !== 4) || (payload.maxFrameMs !== 20 && payload.maxFrameMs !== 40)
       || !Array.isArray(codecs) || codecs.length < 1 || codecs.length > 2
       || codecs.some(codec => codec !== "pcm" && codec !== "opus")
       || new Set(codecs).size !== codecs.length) {

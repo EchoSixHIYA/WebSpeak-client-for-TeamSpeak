@@ -975,12 +975,36 @@ test("an unidentified private sender cannot become a later member with the same 
   assert.equal(chat.conversations.value[0].name, "Unknown old sender");
 });
 
-function channelView(t, channels) {
+function channelView(t, channels, selectedChannelId = ref("")) {
   const scope = effectScope();
   t.after(() => scope.stop());
-  return scope.run(() => useWebClientChannels({ channels, members: [], clientId: ref(1), selectedChannelId: ref(""),
+  return scope.run(() => useWebClientChannels({ channels, members: [], clientId: ref(1), selectedChannelId,
     channelName: ref(""), memberQuery: ref(""), whisperTargetIds: new Set(), t: key => key }));
 }
+
+test("current channel and member cards follow confirmed membership, including external moves", async t => {
+  const socket = await connect();
+  const self = { id: 1, uid: "self", nickname: "Self" };
+  const peer = { id: 2, uid: "peer", nickname: "Peer" };
+  socket.receive({ type: "connected", tsClientId: 1, members: [self, peer] });
+  const directory = (selfChannelId) => ({ type: "channelList", channels: [
+    { id: "1", parentID: "0", name: "Lobby", members: selfChannelId === "1" ? [self] : [] },
+    { id: "2", parentID: "0", name: "Room", members: selfChannelId === "2" ? [self, peer] : [peer] },
+  ] });
+  socket.receive(directory("1"));
+  const selection = ref("1");
+  const view = channelView(t, voice.channels, selection);
+  selection.value = "2";
+  assert.equal(view.currentChannel.value.id, "1");
+  assert.deepEqual(view.currentMembers.value.map(member => member.id), [1]);
+  socket.receive({ type: "channelSwitched", channelId: "2" });
+  assert.equal(view.currentChannelName.value, "Lobby", "the stage waits for confirmed directory membership");
+  socket.receive(directory("2"));
+  assert.equal(view.currentChannelName.value, "Room");
+  assert.deepEqual(view.currentMembers.value.map(member => member.id), [1, 2]);
+  socket.receive(directory("1"));
+  assert.equal(view.currentChannel.value.id, "1", "an external move overrides the earlier selection");
+});
 
 test("cyclic, orphaned and duplicate channel entries produce a finite unique tree", t => {
   const view = channelView(t, [
@@ -3521,6 +3545,142 @@ test("v3 negotiation sends audioCaps and plays one batched tunnel message", asyn
   assert.ok(packet);
   socket.onmessage({ data: packet.buffer });
   assert.equal(AudioDecoderStub.instances.length, decodersBefore + 1, "one batch creates one decoder for the remote speaker");
+});
+
+test("v4 compat audio socket opens from a ticket, ignores terminal 4009 and closes when WebRTC becomes ready", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300, webrtcAvailable: true,
+  });
+  await nextTurn();
+  const caps = socket.messages.find(message => message?.type === "audioCaps");
+  assert.equal(caps?.payload?.downlinkVersion, 4);
+  socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 1);
+  socket.receive({ type: "compatDownlinkTicket", ticket: "compat-1", expiresAt: Date.now() + 30_000 });
+  const first = TestSocket.instances.at(-1);
+  assert.equal(first.url, "wss://gateway.example/ws/compat-audio?ticket=compat-1");
+  first.onopen?.();
+  const timersBeforeTerminal = browserTimers.size;
+  first.close(4009, "WEBRTC_ACTIVE");
+  assert.equal(first.readyState, TestSocket.CLOSED);
+  assert.ok(browserTimers.size <= timersBeforeTerminal, "terminal 4009 clears heartbeats without scheduling a reconnect");
+
+  socket.receive({ type: "compatDownlinkTicket", ticket: "compat-2", expiresAt: Date.now() + 30_000 });
+  const second = TestSocket.instances.at(-1);
+  assert.equal(second.url, "wss://gateway.example/ws/compat-audio?ticket=compat-2");
+  second.onopen?.();
+  socket.receive({ type: "webrtcAnswer", payload: { sdp: { type: "answer", sdp: "compat-ready-answer" } } });
+  await nextTurn();
+  assert.equal(second.readyState, TestSocket.CLOSED, "WebRTC ready closes the compatibility socket to prevent dual audio");
+  assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 1, "closing on WebRTC ready must not schedule another ticket request");
+});
+
+test("v4 compat audio heartbeat only rebuilds after two consecutive missed pong cycles", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300, webrtcAvailable: true,
+  });
+  await nextTurn();
+  socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  socket.receive({ type: "compatDownlinkTicket", ticket: "compat-heartbeat", expiresAt: Date.now() + 30_000 });
+  const compat = TestSocket.instances.at(-1);
+  const realSetTimeout = window.setTimeout;
+  const realClearTimeout = window.clearTimeout;
+  const timers = new Map();
+  let nextTimerId = 1;
+  window.setTimeout = (callback, ms) => {
+    const id = nextTimerId++;
+    timers.set(id, { callback, ms });
+    return id;
+  };
+  window.clearTimeout = id => { timers.delete(id); };
+  const runTimer = expectedMs => {
+    const entry = [...timers.entries()].find(([, timer]) => timer.ms === expectedMs);
+    assert.ok(entry, `expected a ${expectedMs} ms timer, got [${[...timers.values()].map(timer => timer.ms).join(", ")}]`);
+    timers.delete(entry[0]);
+    entry[1].callback();
+  };
+  let heartbeatCloseCode = 0;
+  const closeCompat = compat.close.bind(compat);
+  compat.close = (code = 1000, reason = "") => {
+    if (reason === "compat heartbeat timeout") heartbeatCloseCode = code;
+    closeCompat(code, reason);
+  };
+  try {
+    compat.onopen?.();
+    runTimer(25_000);
+    assert.deepEqual(compat.messages, [{ type: "ping" }]);
+    runTimer(10_000);
+    assert.equal(compat.readyState, TestSocket.OPEN, "one missed pong cycle keeps the connection");
+
+    runTimer(25_000);
+    compat.onmessage?.({ data: JSON.stringify({ type: "pong" }) });
+    assert.equal([...timers.values()].some(timer => timer.ms === 10_000), false, "pong clears the pending timeout");
+    runTimer(25_000);
+    runTimer(10_000);
+    assert.equal(compat.readyState, TestSocket.OPEN, "pong reset the consecutive missed-cycle count");
+
+    runTimer(25_000);
+    runTimer(10_000);
+    assert.equal(compat.readyState, TestSocket.CLOSED, "the second consecutive missed cycle rebuilds the socket");
+    assert.equal(heartbeatCloseCode, 4000);
+    assert.equal(compat.messages.filter(message => message.type === "ping").length, 4);
+    voice.disconnect();
+  } finally {
+    voice.disconnect();
+    window.setTimeout = realSetTimeout;
+    window.clearTimeout = realClearTimeout;
+  }
+});
+
+test("v4 compat audio reconnect uses jittered exponential backoff capped at ten seconds", async t => {
+  t.mock.method(Math, "random", () => 1);
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300,
+  });
+  await nextTurn();
+  const realSetTimeout = window.setTimeout;
+  const realClearTimeout = window.clearTimeout;
+  const timers = new Map();
+  let nextTimerId = 1;
+  window.setTimeout = (callback, ms) => {
+    const id = nextTimerId++;
+    timers.set(id, { callback, ms });
+    return id;
+  };
+  window.clearTimeout = id => { timers.delete(id); };
+  const runTimer = expectedMs => {
+    const entry = [...timers.entries()].find(([, timer]) => timer.ms === expectedMs);
+    assert.ok(entry, `expected a ${expectedMs} ms timer, got [${[...timers.values()].map(timer => timer.ms).join(", ")}]`);
+    timers.delete(entry[0]);
+    entry[1].callback();
+  };
+  try {
+    socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+    socket.receive({ type: "compatDownlinkTicket", ticket: "compat-backoff-0", expiresAt: Date.now() + 30_000 });
+    const first = TestSocket.instances.at(-1);
+    runTimer(2_000); // expire the ticket-request fallback while the socket is open
+    first.close(1006, "network lost");
+    for (const [attempt, expectedMs] of [1200, 2400, 4800, 9600, 10000].entries()) {
+      runTimer(expectedMs);
+      await nextTurn();
+      socket.receive({ type: "compatDownlinkTicket", ticket: `compat-backoff-${attempt + 1}`, expiresAt: Date.now() + 30_000 });
+      const next = TestSocket.instances.at(-1);
+      assert.notEqual(next, first);
+      runTimer(2_000); // expire the ticket-request fallback while the socket is open
+      next.close(1006, "network lost");
+    }
+    voice.disconnect();
+  } finally {
+    voice.disconnect();
+    window.setTimeout = realSetTimeout;
+    window.clearTimeout = realClearTimeout;
+  }
 });
 
 test("a 40 ms audioConfig changes the compatibility capture frame size", async () => {

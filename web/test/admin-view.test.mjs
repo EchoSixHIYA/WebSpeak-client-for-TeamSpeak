@@ -28,6 +28,7 @@ const settings = (extra = {}) => ({
   lastTestAt: null, lastTestLatencyMs: null, lastTestError: null,
   webRtcEnabled: false, webRtcUdpStart: 40000, webRtcUdpEnd: 40099,
   voiceProfile: "auto", voiceTurnUrls: "", hasVoiceTurnSecret: false, voiceTurnTtlSeconds: 21600, voiceOpusWs: false, voiceJitterMaxMs: 300,
+  voiceIngressMode: "auto", voiceAssumeCloudflare: false,
   relayConfigured: false, relayEnabled: false, relayName: "", relayTarget: "", hasRelayToken: false,
   relayNodes: [], internalPort: 3040, updatedAt: "2026-10-01T00:00:00Z", ...extra,
 });
@@ -320,6 +321,26 @@ test("voice settings load, submit secrets once, and preserve edits made during a
   assert.equal(serverModel.serverForm.voiceTurnSecret, "");
   assert.equal(serverModel.serverForm.voiceTurnSecretAction, "keep");
   assert.equal(serverModel.serverForm.hasVoiceTurnSecret, true);
+});
+
+test("ingress mode loads and saves through the dedicated three-state field", async () => {
+  await mount();
+  const voice = { voiceProfile: "auto", voiceIngressMode: "direct-dns", voiceTurnUrls: "turn:turn.example.com:3478", hasVoiceTurnSecret: true,
+    voiceTurnTtlSeconds: 3600, voiceOpusWs: true, voiceJitterMaxMs: 200 };
+  handler = path => Promise.resolve(json(path === "/server" ? settings(voice) : defaults(path)));
+  await serverModel.loadServerSettings();
+  assert.equal(serverModel.serverForm.voiceIngressMode, "direct-dns");
+  serverModel.serverForm.voiceIngressMode = "cloudflare-tunnel";
+  handler = (path, init) => {
+    if (path !== "/server" || init.method !== "PUT") return Promise.resolve(json(defaults(path)));
+    const submitted = JSON.parse(init.body);
+    assert.equal(submitted.voiceIngressMode, "cloudflare-tunnel");
+    assert.equal(Object.hasOwn(submitted, "voiceAssumeCloudflare"), false);
+    return Promise.resolve(json({ ok: true, settings: settings({ ...voice, voiceIngressMode: "cloudflare-tunnel", voiceAssumeCloudflare: true }) }));
+  };
+  await serverModel.saveServerSettings();
+  assert.equal(serverModel.serverForm.voiceIngressMode, "cloudflare-tunnel");
+  assert.equal(state.errorMessage, "");
 });
 
 test("settings saves preserve relay edits, removals and additions made while awaiting the server", async () => {
@@ -852,6 +873,13 @@ test("settings and operations render explicit localized sections with valid deep
   const { default: Settings } = await vite.ssrLoadModule("/src/components/admin/AdminServerSettings.vue");
   const { default: Operations } = await vite.ssrLoadModule("/src/components/admin/AdminOperations.vue");
   const { adminOrganizationCopy } = await vite.ssrLoadModule("/src/i18n/admin-organization.ts");
+  const adminTranslations = await vite.ssrLoadModule("/src/i18n/admin.ts");
+  const baseKeys = Object.keys(adminTranslations.copy.zh).sort();
+  assert.equal(baseKeys.includes("voiceAssumeCloudflare"), false, "unused legacy ingress copy keys are removed");
+  assert.equal(baseKeys.includes("voiceAssumeCloudflareLead"), false);
+  for (const [language, dictionary] of [["en", adminTranslations.copy.en], ["de", adminTranslations.germanCopy], ["ru", adminTranslations.russianCopy], ["ja", adminTranslations.japaneseCopy]]) {
+    assert.deepEqual(Object.keys(dictionary).sort(), baseKeys, `${language} admin copy keys must match zh`);
+  }
   await mount("/admin/server?section=site");
   assert.equal(state.initialSection, "site");
   for (const language of ["zh", "en", "de", "ru", "ja"]) {
@@ -864,12 +892,27 @@ test("settings and operations render explicit localized sections with valid deep
     assert.ok(settingsHtml.includes('data-admin-section="voice"'));
     assert.ok(settingsHtml.includes(state.i18n.tr("voiceSettings")));
     assert.ok(settingsHtml.includes(state.i18n.tr("turnSettings")));
+    assert.ok(settingsHtml.includes("data-admin-ingress"));
+    assert.ok(settingsHtml.includes('value="auto"'));
+    assert.ok(settingsHtml.includes('value="direct-dns"'));
+    assert.ok(settingsHtml.includes('value="cloudflare-tunnel"'));
     assert.ok(!settingsHtml.includes("undefined"));
     const operationsHtml = await renderToString(createSSRApp(Operations, { model: state.adminOperations, i18n: state.i18n, initialSection: "maintenance" }));
     assert.ok(operationsHtml.includes(translations.adminBrowserSessionsLead));
     assert.ok(operationsHtml.includes('data-admin-section="maintenance"'));
     assert.ok(!operationsHtml.includes("undefined"));
   }
+  state.language = "zh";
+  state.serverSettings.serverForm.voiceIngressMode = "cloudflare-tunnel";
+  state.serverSettings.serverForm.webRtcPublicHost = "192.0.2.10";
+  const tunnelIpHtml = await renderToString(createSSRApp(Settings, { model: state.serverSettings, i18n: state.i18n, initialSection: "network", welcomeLanguage: "zh" }));
+  assert.ok(tunnelIpHtml.includes(state.i18n.tr("voiceIngressMediaHostExplicit")));
+  assert.equal(tunnelIpHtml.includes(state.i18n.tr("voiceIngressHintTunnelHost")), false, "an explicit IP literal does not trigger the proxied-hostname warning");
+  state.serverSettings.serverForm.webRtcPublicHost = "voice.example.com";
+  const tunnelHostHtml = await renderToString(createSSRApp(Settings, { model: state.serverSettings, i18n: state.i18n, initialSection: "network", welcomeLanguage: "zh" }));
+  assert.ok(tunnelHostHtml.includes(state.i18n.tr("voiceIngressHintTunnelHost")), "a DNS hostname still warns to confirm it is not a proxied Cloudflare name");
+  state.serverSettings.serverForm.webRtcPublicHost = "";
+  state.serverSettings.serverForm.voiceIngressMode = "auto";
 });
 
 test("check-only deployments retain release checks and notes without install controls", async () => {

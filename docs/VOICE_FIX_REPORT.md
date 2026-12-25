@@ -2,14 +2,14 @@
 
 ## 范围
 
-本文件说明网页/信令通过 Cloudflare Tunnel、WebRTC 媒体尽量直连 UDP 的兼容性
-改动。默认行为是 `WEBSPEAK_VOICE_PROFILE=auto`：
+> 历史实现记录：本文中的 `auto` 默认分流描述已被后续改动取代。当前
+> `WEBSPEAK_VOICE_PROFILE=auto` 统一使用 `adaptive`，接入方式改由
+> `WEBSPEAK_VOICE_INGRESS_MODE` / 管理台“接入方式”控制（`auto`、
+> `direct-dns`、`cloudflare-tunnel`）；最新说明见
+> [`CLOUDFLARE_TUNNEL_VOICE.md`](CLOUDFLARE_TUNNEL_VOICE.md)。
 
-- 非 Cloudflare 请求保持 `legacy`：80ms 固定窗口、超限 `clear()`、裸
-  1920-byte PCM、旧 WebRTC mixer。
-- 只有来自受信任代理且带 Cloudflare 标记的请求才自动进入 `adaptive`。
-- 显式 `legacy` 或 `adaptive` 覆盖自动判定。
-- TURN 是可选后备，不默认强制 `relay`。
+本文件说明网页/信令通过 Cloudflare Tunnel、WebRTC 媒体尽量直连 UDP 的兼容性
+改动。
 
 本文件是内部实现说明，不代表整体验收、发布或实际部署证明。
 
@@ -18,7 +18,8 @@
 ### WebRTC、ICE 与回退
 
 - `src/server/voice-ice-config.ts`：支持静态 ICE、TURN REST、浏览器/网关
-  transport policy、语音 profile、Opus WebSocket（默认 auto）和 jitter 上限。
+  transport policy、语音 profile（默认 `auto`，统一解析为 `adaptive`）、
+  Opus WebSocket 和 jitter 上限。
 - `src/server/turn-credentials.ts`：按 coturn `use-auth-secret` 生成短期凭证。
 - `src/server/voice-bridge.ts`：仅当直接相邻代理位于
   `WEBSPEAK_TRUSTED_PROXIES` 中时，才根据 `cf-ray`、`cf-connecting-ip` 或
@@ -46,7 +47,8 @@
 ### 兼容模式音频
 
 - `legacy` 保留旧播放窗口、解码器重建、裸 PCM、4 帧 mixer 队列和每包
-  marker；只有显式 `legacy` 或非 Cloudflare 请求使用。
+  marker；只有显式选择 `legacy` 才启用，`WEBSPEAK_VOICE_PROFILE=auto` 与
+  `adaptive` 一致。
 - `adaptive` 使用 v3 批量下行：服务端按 20/40ms tick 把多个说话人的包合并
   为一条二进制消息（`0xF3` 头 + `audioStartMs` + per-speaker seq），消息数
   从“每包一条”降到“每 tick 一条”。旧前端不发 `audioCaps` 时服务端保持
@@ -67,9 +69,11 @@
 
 ### 管理台与持久化
 
-- 管理台“服务器 → 语音”提供 profile、Opus、jitter 上限、TURN REST 配置，
-  以及“兼容模式调优”：20/40ms 兼容模式帧长、自动 TURN 重试、强制 Cloudflare
-  入口识别。
+- 管理台“服务器 → 网络”提供三种接入方式（`auto`、`direct-dns`、
+  `cloudflare-tunnel`）；“服务器 → 语音”提供 profile、Opus、jitter 上限、
+  TURN REST 配置，以及自适应 20/40ms v3 批量帧长和自动 TURN 重试。旧
+  `voiceAssumeCloudflare` 表单字段不再种入；服务端仍兼容旧布尔入参和环境变量
+  并映射到新的接入方式。
 - 非空控制台值覆盖环境变量；未修改字段保持数据库 `NULL`，继续继承环境变量。
 - 清空 TURN URL 或移除密钥会显式停用环境变量中的 TURN REST。
 - TURN 密钥使用网关主密钥加密存储，API 只返回是否已配置。
@@ -98,11 +102,13 @@ WEBSPEAK_TURN_REST_TTL_SECONDS=21600
 - 语音覆盖配置写入现有 metadata 表，数据库保持 schema 13；未设置的值继承
   环境变量，TURN 密钥继续加密保存。
 - 0.3.3 会忽略并保留这些元数据，可以在自动更新健康检查失败后直接恢复旧代码。
-- 恢复非 Cloudflare 旧音频行为：选择 `legacy`，或确保没有控制台覆盖后设置
-  `WEBSPEAK_VOICE_PROFILE=legacy`。
-- 关闭兼容模式 Opus：取消控制台选项或设置 `WEBSPEAK_VOICE_OPUS_WS=0`。
-- 回退 v3 批量下行：回退前端构建，让浏览器不再发送 `audioCaps`；新服务端
-  会自动走 v2。`WEBSPEAK_VOICE_FRAME_MS=20` 只影响批量 tick，不会回退协议。
+- 恢复旧音频行为：显式选择 `legacy`，或确保没有控制台覆盖后设置
+  `WEBSPEAK_VOICE_PROFILE=legacy`；`auto` 不再按入口回退旧时序。
+- 关闭自适应模式 Opus：取消控制台选项或设置 `WEBSPEAK_VOICE_OPUS_WS=0`。
+- 回退批量下行：v3 批量下行随 `adaptive` 生效，回退前端构建让浏览器不再发送
+  `audioCaps` 时新服务端会自动走 v2；v4 独立兼容音频连接在能力协商后启用，
+  回退到 0.3.3 前端时新服务端同样回退到控制连接上的 v2/v3 路径。
+  `WEBSPEAK_VOICE_FRAME_MS=20` 只影响批量 tick，不会回退协议。
 - 关闭 TURN：清空 TURN URL/移除密钥，或删除对应环境变量。
 
 ## 验证边界

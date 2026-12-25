@@ -2,9 +2,11 @@ export type VoiceProfile = "legacy" | "adaptive";
 export type VoiceProfileSetting = VoiceProfile | "auto";
 
 /**
- * `auto` is the deployment default: direct HTTP/WebSocket traffic keeps the
- * historical audio path, while Cloudflare-proxied connections opt into the
- * adaptive path automatically. Explicit `legacy`/`adaptive` wins everywhere.
+ * `auto` is the compatibility-mode default: the AudioWorklet player and raw
+ * downlink are used regardless of whether the connection arrived directly or
+ * through Cloudflare Tunnel. Explicit `legacy` remains an operator rollback.
+ * This only affects the WebSocket compatibility transport; WebRTC sessions do
+ * not consult the voice profile.
  */
 export function normalizeVoiceProfileSetting(value: unknown): VoiceProfileSetting {
   if (typeof value !== "string") return "auto";
@@ -12,9 +14,9 @@ export function normalizeVoiceProfileSetting(value: unknown): VoiceProfileSettin
   return normalized === "legacy" || normalized === "adaptive" ? normalized : "auto";
 }
 
-export function resolveVoiceProfile(setting: VoiceProfileSetting, cloudflareRequest: boolean): VoiceProfile {
+export function resolveVoiceProfile(setting: VoiceProfileSetting, _cloudflareRequest: boolean): VoiceProfile {
   if (setting === "legacy" || setting === "adaptive") return setting;
-  return cloudflareRequest ? "adaptive" : "legacy";
+  return "adaptive";
 }
 
 export function isVoiceProfile(value: unknown): value is VoiceProfile {

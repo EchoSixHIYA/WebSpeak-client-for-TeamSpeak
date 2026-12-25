@@ -26,8 +26,9 @@ const MAX_ICE_CREDENTIAL_LENGTH = 512;
 
 /**
  * Keep ICE configuration server-owned and bounded before exposing it to a
- * browser. TURN is accepted only as an explicitly configured external server;
- * the WebSpeak gateway is never inserted into this list.
+ * browser. TURN entries (including gateway-minted TURN REST credentials) are
+ * accepted with optional username/credential; the WebSpeak gateway itself is
+ * never inserted into this list.
  */
 export function normalizeScreenShareIceServers(value?: readonly unknown[]): ScreenShareIceServer[] {
   const source: readonly unknown[] = value ?? DEFAULT_SCREEN_SHARE_ICE_SERVERS;
