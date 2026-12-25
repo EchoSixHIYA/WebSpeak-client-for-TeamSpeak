@@ -7,11 +7,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer as createViteServer } from "vite";
 import { compileSkinCss } from "../../src/shared/skin-css.ts";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const webRoot = fileURLToPath(new URL("../", import.meta.url));
+// Other browser suites start Vite concurrently with different plugins. Their
+// dependency optimizer must not replace the modules this page is importing.
+const createServer = options => createViteServer({
+  cacheDir: path.join(webRoot, "node_modules/.vite-host-chrome"),
+  ...options,
+});
 const CHROME = [process.env.WEBSPEAK_TEST_CHROME, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]
   .find((candidate) => candidate && existsSync(candidate));
 
@@ -117,7 +123,7 @@ async function waitForPluginReport(t, url, width, reported) {
   return new Promise((resolve, reject) => {
     const child = spawn(CHROME, ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
       "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars",
-      "--remote-debugging-pipe", `--user-data-dir=${profile}`, `--window-size=${width},800`, url],
+      "--disable-renderer-backgrounding", "--enable-logging=stderr", "--remote-debugging-pipe", `--user-data-dir=${profile}`, `--window-size=${width},800`, url],
     { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
     let stderr = "", outcome;
     child.stderr.on("error", () => {});
@@ -145,7 +151,7 @@ async function waitForPluginReport(t, url, width, reported) {
         child.stdio[3].write(JSON.stringify({id,method,params,...(sessionId ? {sessionId} : {})}) + "\0");
       });
     }
-    const timer = setTimeout(() => { child.kill(); reject(new Error(`Plugin fixture timed out: ${stderr}`)); }, 30000);
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`Plugin fixture timed out (${new URL(url).pathname}, ${width}px, reported=${Boolean(outcome)}): ${stderr}`)); }, 30000);
     child.on("error", error => { clearTimeout(timer); reject(error); });
     child.on("exit", () => {
       clearTimeout(timer);
