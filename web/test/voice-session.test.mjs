@@ -4771,3 +4771,54 @@ test("a missing microphone is classified as a device error, not a permission fai
   assert.equal(voice.microphoneUnavailable.value, true);
   assert.equal(voice.state.microphoneErrorCode, "MIC_NOTFOUNDERROR");
 });
+
+test("microphone loss preserves the audio context used by remote speakers", async () => {
+  const stream = microphoneStream();
+  navigator.mediaDevices.getUserMedia = async () => stream;
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1, voiceProfile: "adaptive" });
+  await settle();
+  const context = AudioContextStub.instances.at(-1);
+  assert.equal(voice.microphoneReady.value, true);
+  stream.track.readyState = "ended";
+  stream.track.dispatchEvent(new Event("ended"));
+  await settle();
+  assert.equal(voice.microphoneUnavailable.value, true);
+  assert.equal(context.state, "running");
+  voice.disconnect();
+  assert.equal(context.state, "closed");
+});
+
+test("a late connect probe from a departed room cannot block the next microphone", async () => {
+  const probe = deferred();
+  let calls = 0;
+  navigator.mediaDevices.getUserMedia = async () => ++calls === 1 ? probe.promise : microphoneStream();
+  voice.primeMicrophonePermission();
+  await connect();
+  voice.disconnect();
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 2 });
+  await settle();
+  probe.reject(new DOMException("Permission dismissed", "NotAllowedError"));
+  await settle();
+  assert.equal(voice.microphonePermissionFailure.value, null);
+  assert.equal(voice.microphoneReady.value, true);
+});
+
+test("site permission granted during connection cancels the dismissed prompt guard", async () => {
+  const status = installPermissionStatus("prompt");
+  let calls = 0;
+  navigator.mediaDevices.getUserMedia = async () => {
+    if (++calls === 1) throw new DOMException("Permission dismissed", "NotAllowedError");
+    return microphoneStream();
+  };
+  voice.primeMicrophonePermission();
+  await settle();
+  const socket = await connect();
+  status.state = "granted";
+  status.dispatchEvent(new Event("change"));
+  socket.receive({ type: "connected", tsClientId: 1 });
+  await settle();
+  assert.equal(calls, 2);
+  assert.equal(voice.microphoneReady.value, true);
+});

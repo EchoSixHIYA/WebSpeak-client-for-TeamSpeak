@@ -1400,9 +1400,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         microphoneTrack.addEventListener("ended", () => {
           recordTrack("ended");
           if (micStream !== nextStream || !state.connected) return;
-          stopMicrophone();
+          // The same AudioContext drives the downlink worklet and accompaniment.
+          // Losing the input must not interrupt remote playback or a replacement input.
+          stopMicrophone(false);
+          const endedGeneration = microphoneGeneration;
           void queryMicrophonePermission().then(permission => {
-            if (micStream || !state.connected) return;
+            if (endedGeneration !== microphoneGeneration || micStream || !state.connected) return;
             microphonePermissionState.value = permission;
             if (permission === "denied" || permission === "prompt") {
               audioPermission.value = "denied";
@@ -1477,8 +1480,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   function refreshPermissionStateAfterFailure(): void {
+    const generation = microphoneGeneration;
     void queryMicrophonePermission().then(queried => {
-      if (queried === "unknown") return;
+      if (generation !== microphoneGeneration || queried === "unknown" || !microphonePermissionFailure.value) return;
       microphonePermissionState.value = queried;
       if (queried === "denied" && microphonePermissionFailure.value === "dismissed") {
         microphonePermissionFailure.value = "blocked";
@@ -1666,6 +1670,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     promise = (async () => {
       try {
         await probe;
+        if (permissionPrimePromise !== promise) return;
         audioPermission.value = "granted";
         microphonePermissionState.value = "granted";
         microphonePermissionFailure.value = null;
@@ -1673,7 +1678,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         suppressedPermissionError = null;
         sessionTrace.record("microphone.permission", { state: "primed-granted" });
       } catch (error) {
-        if (error instanceof CancelledMediaOperation) return;
+        if (permissionPrimePromise !== promise || error instanceof CancelledMediaOperation) return;
         const failure = classifyMicrophonePermissionFailure(error, microphonePermissionState.value);
         if (!failure) return;
         audioPermission.value = "denied";
@@ -2239,6 +2244,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (!preserveConnection) {
       // Leaving the room ends the previous session's permission conclusion;
       // connect()/reconnect keep it so a just-shown prompt result survives.
+      permissionPrimePromise = null;
       microphonePermissionFailure.value = null;
       suppressAutoPrompt = false;
       suppressedPermissionError = null;
@@ -3049,6 +3055,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     microphonePermissionState.value = permission;
     if (permission === "denied" && microphonePermissionFailure.value === "dismissed") {
       microphonePermissionFailure.value = "blocked";
+    }
+    // Permission can change while a join ticket or the handshake is pending.
+    // Let normal session startup acquire the mic in that case.
+    if (permission === "granted" && microphonePermissionFailure.value !== "policy") {
+      suppressAutoPrompt = false;
+      suppressedPermissionError = null;
     }
     if (permission === "granted" && state.connected && !microphoneReady.value
       && microphonePermissionFailure.value && microphonePermissionFailure.value !== "policy"
