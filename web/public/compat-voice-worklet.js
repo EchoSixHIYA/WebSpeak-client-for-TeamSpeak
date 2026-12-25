@@ -126,12 +126,8 @@ class CompatVoicePlayerProcessor extends AudioWorkletProcessor {
   }
 
   clearSpeaker(clientId) {
-    const speaker = this.speakers.get(clientId);
+    this.speakers.delete(clientId);
     this.pendingVolumes.delete(clientId);
-    if (!speaker) return;
-    speaker.chunks.length = 0;
-    speaker.buffered = 0;
-    speaker.started = false;
   }
 
   consume(speaker, leftOut, rightOut, gain, written) {
@@ -168,8 +164,10 @@ class CompatVoicePlayerProcessor extends AudioWorkletProcessor {
     const startSamples = Math.max(1, Math.floor(sampleRate * this.startBufferedSeconds));
     for (const [clientId, speaker] of this.speakers) {
       if (now - speaker.lastSeen > SPEAKER_IDLE_SECONDS) {
+        // Keep the selected gain for the next talk spurt. The decoder remains
+        // on the host, so it won't send another volume message on resumption.
+        if (speaker.gain !== 1) this.pendingVolumes.set(clientId, speaker.gain);
         this.speakers.delete(clientId);
-        this.pendingVolumes.delete(clientId);
         continue;
       }
       if (speaker.buffered <= 0) {

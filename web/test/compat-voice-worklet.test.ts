@@ -147,6 +147,29 @@ test("worklet applies a pending speaker volume and discards it when cleared", ()
   assert.ok(Math.abs(w.runQuantum().left[0] - Math.tanh(0.4)) < 1e-6, "clear before the speaker exists drops the pending gain");
 });
 
+test("worklet preserves mute and reduced gain when a speaker resumes after idle eviction", () => {
+  for (const gain of [0, 0.25]) {
+    const w = loadWorklet();
+    w.send({ type: "volume", clientId: 1, gain });
+    w.pcm(1, 0.5);
+    w.pcm(1, 0.5);
+    assert.ok(Math.abs(w.runQuantum().left[0] - Math.tanh(0.5 * gain)) < 1e-6);
+
+    w.context.currentTime = (w.context.currentTime as number) + 6;
+    assert.ok(w.runQuantum().left.every(sample => sample === 0));
+    w.pcm(1, 0.5);
+    w.pcm(1, 0.5);
+    assert.ok(Math.abs(w.runQuantum().left[0] - Math.tanh(0.5 * gain)) < 1e-6);
+
+    w.context.currentTime = (w.context.currentTime as number) + 6;
+    w.runQuantum();
+    w.send({ type: "clear", clientId: 1 });
+    w.pcm(1, 0.5);
+    w.pcm(1, 0.5);
+    assert.ok(Math.abs(w.runQuantum().left[0] - Math.tanh(0.5)) < 1e-6, "explicit clear forgets the idle speaker gain");
+  }
+});
+
 test("worklet telemetry reports droppedFrames after queue overflow", () => {
   const w = loadWorklet();
   for (let index = 0; index < 20; index += 1) w.pcm(10, 0.2);
