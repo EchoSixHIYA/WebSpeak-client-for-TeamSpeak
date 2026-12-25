@@ -14,6 +14,18 @@ export interface QuickServer {
   serverIcon?: string;
 }
 
+export function quickServerId(address: string): string {
+  return address.trim().toLowerCase();
+}
+
+/** Canonical host:port key shared by target comparison and per-server rail layout. */
+export function quickServerTargetKey(address: string): string {
+  const target = splitTeamSpeakTarget(address);
+  const host = target.address.trim().toLowerCase();
+  const port = target.port.trim();
+  return host ? `${host}:${port}` : "";
+}
+
 export function isSafeQuickServerIcon(value: unknown): value is string {
   return typeof value === "string" && value.length <= 180_000
     && /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
@@ -37,14 +49,14 @@ export function mergeQuickServers(
 ): QuickServer[] {
   const recentByAddress = new Map<string, RecentServer>();
   for (const recent of [...recentServers].sort((left, right) => right.lastConnectedAt - left.lastConnectedAt)) {
-    const key = comparableServerKey(recent.address);
+    const key = quickServerTargetKey(recent.address);
     if (key && !recentByAddress.has(key)) recentByAddress.set(key, recent);
   }
 
   const result: QuickServer[] = [];
   const seen = new Set<string>();
   for (const favorite of [...favorites].sort((left, right) => left.label.localeCompare(right.label))) {
-    const key = comparableServerKey(favorite.address);
+    const key = quickServerTargetKey(favorite.address);
     if (!key || seen.has(key)) continue;
     seen.add(key);
     const recent = recentByAddress.get(key);
@@ -53,7 +65,7 @@ export function mergeQuickServers(
       : isSafeQuickServerIcon(favorite.serverIcon) ? favorite.serverIcon : "";
     const savedLabel = favorite.label.trim();
     result.push({
-      id: serverKey(favorite.address),
+      id: quickServerId(favorite.address),
       address: favorite.address.trim(),
       label: serverName && (!savedLabel || isQuickServerAddressLabel(savedLabel, favorite.address))
         ? serverName
@@ -69,11 +81,11 @@ export function mergeQuickServers(
   }
 
   for (const recent of [...recentServers].sort((left, right) => right.lastConnectedAt - left.lastConnectedAt)) {
-    const key = comparableServerKey(recent.address);
+    const key = quickServerTargetKey(recent.address);
     if (!key || seen.has(key)) continue;
     seen.add(key);
     result.push({
-      id: serverKey(recent.address),
+      id: quickServerId(recent.address),
       address: recent.address.trim(),
       label: recent.serverName?.trim() || recent.address.trim(),
       isFavorite: false,
@@ -89,18 +101,7 @@ export function mergeQuickServers(
   return result;
 }
 
-function serverKey(address: string): string {
-  return address.trim().toLowerCase();
-}
-
-function comparableServerKey(address: string): string {
-  const target = splitTeamSpeakTarget(address);
-  const host = target.address.trim().toLowerCase();
-  const port = target.port.trim();
-  return host ? `${host}:${port}` : "";
-}
-
 export function quickServerTargetsEqual(left: string, right: string): boolean {
-  const leftKey = comparableServerKey(left);
-  return Boolean(leftKey) && leftKey === comparableServerKey(right);
+  const leftKey = quickServerTargetKey(left);
+  return Boolean(leftKey) && leftKey === quickServerTargetKey(right);
 }

@@ -219,7 +219,7 @@ try {
     }
     launcher.click();await until(()=>selector('.ws-plugin-drawer')&&selector('.ws-plugin-drawer ul[data-ws-state="pinned"]'),"grouped library");
     const drawer=selector('.ws-plugin-drawer');
-    expect(drawer.querySelectorAll('ul[data-ws-state="pinned"] button').length===19&&drawer.querySelectorAll('ul[data-ws-state="other"] button').length===2,"pinned and other groups are not separate");
+    expect(drawer.querySelectorAll('ul[data-ws-state="pinned"] .ws-plugin-drawer-app').length===19&&drawer.querySelectorAll('ul[data-ws-state="other"] .ws-plugin-drawer-app').length===2,"pinned and other groups are not separate");
     const icon=drawer.querySelector('img');await until(()=>icon?.complete&&icon.naturalWidth===48,"bundled PNG in library");
     const search=drawer.querySelector('input');search.value='Other app';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();expect(drawer.querySelectorAll('.ws-plugin-drawer-app').length===2,"grouped library search is incorrect");
     search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();
