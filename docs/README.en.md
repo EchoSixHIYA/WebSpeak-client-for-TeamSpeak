@@ -72,6 +72,9 @@ Voice uses the standard TeamSpeak client protocol and needs no Query credentials
 
 ## Deployment & first-time setup
 
+> [!IMPORTANT]
+> **TeamSpeak Anti-Flood** — When several users join or reconnect at once, their shared gateway IP can trigger flood protection. On a TeamSpeak server reserved for trusted users, ask the administrator to **disable client flood protection**. On public servers, keep protection enabled and raise the IP block threshold if needed.
+
 The Compose configuration uses `network_mode: host` and targets Linux Docker hosts. Use the release package for a Windows server.
 
 | Method | Best for | Environment |
@@ -325,6 +328,7 @@ In `/admin/plugins`, expand the plugin’s advanced settings and choose the opti
 
 | Symptom | What to check |
 | --- | --- |
+| Too many requests (`FLOOD_PROTECTION`) | Stop reconnecting until the temporary restriction expires. If this recurs when several users join at once, ask the TeamSpeak administrator to check the client Anti-Flood threshold for blocking an IP. The ServerQuery allowlist does not affect this limit. |
 | WebRTC falls back after being enabled | Check the voice-status error code, HTTPS, the complete UDP firewall range and the public media address. A TCP Tunnel does not carry this UDP media path. |
 | A target is blocked as a local address | Open mode restricts loopback/private targets. Use the administrator-configured fixed-server mode for a co-located TS server; visitor-defined targets need a reachable address. |
 | Screen sharing times out or stays black | Screen sharing has a separate WebRTC connection. Inspect its negotiation, ICE and codec statistics; connected voice WebRTC does not prove screen-media reachability. |

@@ -66,6 +66,9 @@ Open an invite, choose a nickname and allow microphone access. WebSpeak connects
 
 WebSpeak uses an existing TeamSpeak server. Ordinary voice connections require no Query credentials.
 
+> [!IMPORTANT]
+> **TeamSpeak Anti-Flood** — When several users join or reconnect at once, their shared gateway IP can trigger flood protection. On a TeamSpeak server reserved for trusted users, ask the administrator to **disable client flood protection**. On public servers, keep protection enabled and raise the IP block threshold if needed.
+
 | Platform | Installation | Updates |
 | --- | --- | --- |
 | Linux · amd64 / arm64 | [Docker Compose](./docker-compose.yml) with host networking | Pull and recreate the container with its data volume |

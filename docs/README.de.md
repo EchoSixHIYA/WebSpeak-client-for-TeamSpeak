@@ -72,6 +72,9 @@ Sprachverbindungen verwenden das TeamSpeak-Clientprotokoll und benötigen keine 
 
 ## Bereitstellung & erste Konfiguration
 
+> [!IMPORTANT]
+> **TeamSpeak-Flood-Schutz (Anti-Flood)** — Wenn sich mehrere Nutzer gleichzeitig über dieselbe Gateway-IP verbinden oder erneut anmelden, kann der Flood-Schutz greifen. Auf TeamSpeak-Servern, die nur vertrauenswürdigen Nutzern offenstehen, sollte die Administration den **Flood-Schutz für Clients deaktivieren**. Auf öffentlichen Servern den Schutz aktiviert lassen und bei Bedarf den Schwellenwert für IP-Sperren anheben.
+
 Die Compose-Konfiguration verwendet `network_mode: host` für Linux-Docker-Hosts. Für einen Windows-Server das Release-Paket verwenden.
 
 | Methode | Geeignet für | Umgebung |
@@ -321,6 +324,7 @@ Unter `/admin/plugins` die erweiterten Einstellungen des Plugins öffnen und die
 
 | Symptom | Prüfen |
 | --- | --- |
+| Zu viele Anfragen (`FLOOD_PROTECTION`) | Erst nach Ablauf der vorübergehenden Sperre erneut verbinden. Tritt der Fehler beim gleichzeitigen Beitritt mehrerer Nutzer wiederholt auf, sollte die TeamSpeak-Administration den Schwellenwert für IP-Sperren im Flood-Schutz für Clients prüfen. Die ServerQuery-Ausnahmeliste hat darauf keinen Einfluss. |
 | WebRTC fällt trotz Aktivierung zurück | Fehlercode im Sprachstatus, HTTPS, vollständigen UDP-Portbereich und öffentliche Medienadresse prüfen. Ein TCP-Tunnel transportiert diese UDP-Medien nicht. |
 | Ziel wird als lokale Adresse blockiert | Der offene Modus beschränkt Loopback-/Privatadressen. Für einen TS-Server auf demselben Host den administrativ konfigurierten festen Servermodus verwenden. |
 | Bildschirmfreigabe läuft ab oder bleibt schwarz | Sie verwendet eine eigene WebRTC-Verbindung. Aushandlung, ICE und Codec-Statistik prüfen; verbundenes Sprach-WebRTC bestätigt nicht die Bildschirmverbindung. |
