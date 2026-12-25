@@ -407,3 +407,22 @@ test("batch drops accumulate across enqueue congestion, flush congestion and soc
   assert.equal(f.audio.downlinkBatchMessages, 0);
   assert.equal(f.audio.downlinkBatchEntries, 0);
 });
+
+test("renegotiating v3 detaches the v4 socket and restores control socket audio", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  t.after(() => f.transport.close());
+  let closed = false;
+  const compat = {
+    readyState: 1 as const, bufferedAmount: 0,
+    send() { assert.fail("no more dedicated packets after a downgrade"); },
+    close() { closed = true; },
+  };
+  assert.equal(f.transport.attachCompatDownlink(compat), true);
+  f.transport.setDownlinkBatch(20);
+  assert.equal(closed, true);
+  f.transport.receiveTeamSpeak(f.remote());
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.packets.length, 1);
+});

@@ -2443,14 +2443,17 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         audioJitterMaxMs = msg.jitterMaxMs;
         audioUplinkCodecs = msg.uplinkCodecs;
         compatAudioDownlinkVersion = msg.downlinkVersion;
-        if (msg.downlinkVersion === 4 && !compatAudioSocket) {
-          requestCompatAudioTicket();
-        }
+        if (msg.downlinkVersion !== 4) closeCompatAudioSocket();
+        else if (!compatAudioSocket) requestCompatAudioTicket();
         break;
       }
       case "compatDownlinkTicket": {
-        compatAudioTicketPending = false;
-        if (compatAudioDownlinkVersion === 4) openCompatAudioSocket(msg.ticket);
+        // A response may arrive after a timeout, downgrade or WebRTC takeover.
+        if (!compatAudioTicketPending) break;
+        clearCompatAudioTicket();
+        if (compatAudioDownlinkVersion === 4 && !webRtcCarriesAudio() && !compatAudioSocket) {
+          openCompatAudioSocket(msg.ticket);
+        }
         break;
       }
       case "audioStats": {
@@ -2643,14 +2646,18 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     schedule();
   }
 
-  function closeCompatAudioSocket(): void {
+  function clearCompatAudioTicket(): void {
     if (compatAudioTicketTimer !== null) {
       window.clearTimeout(compatAudioTicketTimer);
       compatAudioTicketTimer = null;
     }
+    compatAudioTicketPending = false;
+  }
+
+  function closeCompatAudioSocket(): void {
+    clearCompatAudioTicket();
     clearCompatAudioHeartbeat();
     compatAudioReconnectDelayMs = COMPAT_AUDIO_MIN_RECONNECT_MS;
-    compatAudioTicketPending = false;
     const socket = compatAudioSocket;
     compatAudioSocket = null;
     if (socket) {
@@ -2660,7 +2667,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
 
   function requestCompatAudioTicket(): void {
     const socket = ws.value;
-    if (compatAudioTicketPending || !state.connected || voiceProfile !== "adaptive"
+    if (compatAudioTicketPending || compatAudioSocket || webRtcCarriesAudio() || !state.connected || voiceProfile !== "adaptive"
       || compatAudioDownlinkVersion !== 4 || !socket || socket.readyState !== WebSocket.OPEN) return;
     compatAudioTicketPending = true;
     sendCmd("compatDownlinkTicket", {});
@@ -2700,11 +2707,6 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     } catch {
       return;
     }
-    const previous = compatAudioSocket;
-    compatAudioSocket = null;
-    if (previous) {
-      try { previous.close(1000, "compat downlink replaced"); } catch { /* already closed */ }
-    }
     let socket: WebSocket;
     try {
       socket = new WebSocket(endpoint.toString());
@@ -2714,7 +2716,6 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     }
     socket.binaryType = "arraybuffer";
     compatAudioSocket = socket;
-    compatAudioTicketPending = false;
     socket.onopen = () => {
       if (compatAudioSocket !== socket) return;
       compatAudioReconnectDelayMs = COMPAT_AUDIO_MIN_RECONNECT_MS;

@@ -111,6 +111,7 @@ export class SessionAudioTransport {
    */
   setDownlinkBatch(frameMs: 20 | 40): void {
     if (this.closed) return;
+    this.closeCompatDownlink(4003, "Downlink version changed");
     this.downlinkBufferedBytes = BATCH_BUFFERED_BYTES;
     if (this.downlinkBatcher) {
       this.downlinkBatcher.setFrameMs(frameMs);

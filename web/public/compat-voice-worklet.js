@@ -178,7 +178,9 @@ class CompatVoicePlayerProcessor extends AudioWorkletProcessor {
         continue;
       }
       if (!speaker.started) {
-        if (speaker.buffered < startSamples) continue;
+        // A final packet may be shorter than the start buffer. Drain it after
+        // one quiet interval instead of replaying it with the next talk spurt.
+        if (speaker.buffered < startSamples && now - speaker.lastSeen < this.startBufferedSeconds) continue;
         speaker.started = true;
       }
       this.consume(speaker, leftOut, rightOut, speaker.gain, 0);

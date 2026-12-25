@@ -542,16 +542,16 @@ export class AdminService {
     }
     const currentVoiceIngressMode = this.effectiveVoiceIngressMode(current);
     let voiceIngressMode: VoiceIngressMode | null;
-    if (hasVoiceIngressMode && (!hasLegacyAssumeCloudflare || input.voiceIngressMode !== currentVoiceIngressMode)) {
-      // A real change to the new field wins; an echoed old response value must
-      // not hide an explicit legacy toggle from an older console client.
+    // A full GET/PUT round trip echoes false for both direct-dns and auto.
+    // Only interpret a changed legacy flag when the new mode was left alone.
+    const legacyChanged = hasLegacyAssumeCloudflare
+      && input.voiceAssumeCloudflare !== ingressModeToAssumeCloudflare(currentVoiceIngressMode);
+    if (hasVoiceIngressMode && (input.voiceIngressMode !== currentVoiceIngressMode || !legacyChanged)) {
       voiceIngressMode = input.voiceIngressMode!;
     } else if (hasLegacyAssumeCloudflare) {
       voiceIngressMode = input.voiceAssumeCloudflare === null
         ? null
         : legacyAssumeCloudflareToIngressMode(input.voiceAssumeCloudflare!);
-    } else if (hasVoiceIngressMode) {
-      voiceIngressMode = input.voiceIngressMode!;
     } else {
       voiceIngressMode = current.voiceIngressMode;
     }

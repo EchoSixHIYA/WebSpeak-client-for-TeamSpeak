@@ -3567,6 +3567,8 @@ test("v4 compat audio socket opens from a ticket, ignores terminal 4009 and clos
   assert.equal(first.readyState, TestSocket.CLOSED);
   assert.ok(browserTimers.size <= timersBeforeTerminal, "terminal 4009 clears heartbeats without scheduling a reconnect");
 
+  assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 1);
+  socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
   socket.receive({ type: "compatDownlinkTicket", ticket: "compat-2", expiresAt: Date.now() + 30_000 });
   const second = TestSocket.instances.at(-1);
   assert.equal(second.url, "wss://gateway.example/ws/compat-audio?ticket=compat-2");
@@ -3574,7 +3576,7 @@ test("v4 compat audio socket opens from a ticket, ignores terminal 4009 and clos
   socket.receive({ type: "webrtcAnswer", payload: { sdp: { type: "answer", sdp: "compat-ready-answer" } } });
   await nextTurn();
   assert.equal(second.readyState, TestSocket.CLOSED, "WebRTC ready closes the compatibility socket to prevent dual audio");
-  assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 1, "closing on WebRTC ready must not schedule another ticket request");
+  assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 2, "closing on WebRTC ready must not schedule another ticket request");
 });
 
 test("v4 compat audio heartbeat only rebuilds after two consecutive missed pong cycles", async () => {
@@ -3664,7 +3666,7 @@ test("v4 compat audio reconnect uses jittered exponential backoff capped at ten 
     socket.receive({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
     socket.receive({ type: "compatDownlinkTicket", ticket: "compat-backoff-0", expiresAt: Date.now() + 30_000 });
     const first = TestSocket.instances.at(-1);
-    runTimer(2_000); // expire the ticket-request fallback while the socket is open
+    assert.equal([...timers.values()].some(timer => timer.ms === 2_000), false, "answered tickets release their timeout");
     first.close(1006, "network lost");
     for (const [attempt, expectedMs] of [1200, 2400, 4800, 9600, 10000].entries()) {
       runTimer(expectedMs);
@@ -3672,7 +3674,7 @@ test("v4 compat audio reconnect uses jittered exponential backoff capped at ten 
       socket.receive({ type: "compatDownlinkTicket", ticket: `compat-backoff-${attempt + 1}`, expiresAt: Date.now() + 30_000 });
       const next = TestSocket.instances.at(-1);
       assert.notEqual(next, first);
-      runTimer(2_000); // expire the ticket-request fallback while the socket is open
+      assert.equal([...timers.values()].some(timer => timer.ms === 2_000), false, "answered tickets release their timeout");
       next.close(1006, "network lost");
     }
     voice.disconnect();
@@ -4821,4 +4823,43 @@ test("site permission granted during connection cancels the dismissed prompt gua
   await settle();
   assert.equal(calls, 2);
   assert.equal(voice.microphoneReady.value, true);
+});
+
+test("WebRTC taking over rejects a late dedicated audio ticket and config", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive", webrtcAvailable: true,
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300,
+  });
+  await nextTurn();
+  const config = { type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 };
+  socket.receive(config);
+  socket.receive({ type: "webrtcAnswer", payload: { sdp: { type: "answer", sdp: "compat-ready-answer" } } });
+  await nextTurn();
+  const count = TestSocket.instances.length;
+  socket.receive({ type: "compatDownlinkTicket", ticket: "late", expiresAt: Date.now() + 30_000 });
+  assert.equal(TestSocket.instances.length, count, "late ticket must not reopen the compatibility socket");
+  socket.receive(config);
+  assert.equal(socket.messages.filter(m => m.type === "compatDownlinkTicket").length, 1);
+});
+
+test("a v4 ticket response cancels the timeout, rejects duplicates and respects a v3 downgrade", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+    audioDownlinkVersions: [2, 3, 4], audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300,
+  });
+  await nextTurn();
+  const count = browserTimers.size;
+  const config = { type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 };
+  socket.receive(config);
+  socket.receive({ type: "compatDownlinkTicket", ticket: "valid", expiresAt: Date.now() + 30_000 });
+  const compat = TestSocket.instances.at(-1);
+  assert.notEqual(compat, socket);
+  assert.equal(browserTimers.size, count, "ticket timeout must stop when the response arrives");
+  socket.receive({ type: "compatDownlinkTicket", ticket: "duplicate", expiresAt: Date.now() + 30_000 });
+  assert.equal(TestSocket.instances.at(-1), compat);
+  socket.receive({ ...config, downlinkVersion: 3 });
+  assert.equal(compat.readyState, TestSocket.CLOSED);
+  assert.equal(browserTimers.size, count);
 });

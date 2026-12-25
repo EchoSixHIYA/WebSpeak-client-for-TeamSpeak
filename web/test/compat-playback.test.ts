@@ -15,6 +15,7 @@ class FakePort {
 }
 
 class FakeWorkletNode {
+  onprocessorerror: (() => void) | null = null;
   static instances: FakeWorkletNode[] = [];
   port = new FakePort();
   connected = false;
@@ -282,6 +283,7 @@ test("compat worklet times out WASM initialization and frees a decoder that reso
   await flush();
   assert.equal(decodeErrors, 1, "the init timeout takes the speaker down through recovery");
   assert.equal(FakeWorkletNode.instances[0]?.disconnected ?? false, false, "one failure keeps the worklet engine alive");
+  assert.equal(freed, 1, "timeout releases the decoder without waiting for readiness");
   resolveReady();
   await flush();
   await flush();
@@ -316,4 +318,45 @@ test("dispose tears down a live worklet node and ignores a late module load", as
   resolveModule();
   await flush();
   assert.equal(FakeWorkletNode.instances.length, 1, "no node is created after dispose wins the loading race");
+});
+
+test("an AudioWorklet processor error releases its silent node and falls back once", async t => {
+  installGlobals(t);
+  let errors = 0;
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(),
+    getVolume: () => 1,
+    onDecodeError() { errors++; },
+    onDrop() {},
+  });
+  playback.play(1, 4, opusFrame);
+  await flush();
+  const node = FakeWorkletNode.instances[0]!;
+  node.onprocessorerror?.();
+  assert.equal(errors, 1);
+  assert.equal(node.disconnected, true);
+  assert.equal(node.onprocessorerror, null);
+  playback.dispose();
+});
+
+test("a WASM decoder that initializes but repeatedly rejects packets eventually falls back", async t => {
+  installGlobals(t, { audioDecoder: false });
+  let releases = 0;
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(),
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+    createWasmDecoder: async () => ({
+      decodeFrame: async () => { throw new Error("decode failed"); },
+      free() { releases++; },
+    }),
+  });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    playback.play(11, 4, opusFrame);
+    await flush();
+  }
+  assert.equal(releases, 3);
+  assert.equal(FakeWorkletNode.instances[0]?.disconnected, true);
+  playback.dispose();
 });

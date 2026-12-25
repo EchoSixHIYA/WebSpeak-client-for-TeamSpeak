@@ -279,6 +279,8 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   const directIngress = await api.saveSettings({ ...(await api.settings()), voiceIngressMode: "direct-dns" });
   assert.equal(directIngress.settings.voiceIngressMode, "direct-dns");
   assert.equal(directIngress.settings.voiceAssumeCloudflare, false);
+  const echoed = await api.saveSettings({ ...(await api.settings()), siteName: "Direct server" });
+  assert.equal(echoed.settings.voiceIngressMode, "direct-dns", "echoing the derived legacy flag preserves direct mode");
   assert.equal(service.getVoiceIceConfig().ingressMode, "direct-dns");
   assert.equal(service.getVoiceIceConfig().assumeCloudflare, false);
   await assert.rejects(

@@ -179,3 +179,12 @@ test("worklet telemetry reports droppedFrames after queue overflow", () => {
   assert.equal(telemetry.droppedFrames, 5);
   assert.equal(Object.hasOwn(telemetry, "droppedSamples"), false);
 });
+
+test("a short talk spurt plays after a bounded wait instead of leaking into the next utterance", () => {
+  const w = loadWorklet();
+  w.pcm(10, 0.5);
+  const samples = w.runSamples(4800);
+  assert.equal(samples.filter(value => value > 0).length, 960);
+  w.pcm(10, 0.25);
+  assert.ok(w.runSamples(128).every(value => value === 0));
+});

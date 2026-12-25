@@ -19,7 +19,8 @@ export interface WasmOpusDecoderLike {
     error?: unknown;
     errors?: unknown[];
   }>;
-  free?(): void;
+  free?(): void | Promise<void>;
+  terminate?(): void;
 }
 
 interface CompatPlaybackOptions {
@@ -101,9 +102,15 @@ async function defaultCreateWasmDecoder(channels: 1 | 2): Promise<WasmOpusDecode
   };
   const Decoder = module.OpusDecoderWebWorker ?? module.OpusDecoder;
   if (!Decoder) throw new Error("opus-decoder exports no decoder");
-  const decoder = new Decoder({ sampleRate: 48_000, channels });
-  await decoder.ready;
-  return decoder;
+  return new Decoder({ sampleRate: 48_000, channels });
+}
+
+function releaseWasmDecoder(decoder: WasmOpusDecoderLike): void {
+  // A worker stuck in startup cannot acknowledge an asynchronous free command.
+  try {
+    if (decoder.terminate) decoder.terminate();
+    else void Promise.resolve(decoder.free?.()).catch(() => undefined);
+  } catch { /* already released */ }
 }
 
 export function createCompatPlayback(options: CompatPlaybackOptions): CompatPlayback {
@@ -284,6 +291,8 @@ class WorkletEngine {
           numberOfOutputs: 1,
           outputChannelCount: [2],
         });
+        // After processorerror the node produces silence for the rest of its lifetime.
+        node.onprocessorerror = () => this.fail();
         node.port.onmessage = event => this.handleTelemetry(event.data);
         node.connect(context.destination);
         node.port.postMessage({
@@ -482,12 +491,12 @@ class WorkletEngine {
     try { speaker.decoder?.close(); } catch { /* already closed */ }
     speaker.decoder = null;
     const factory = this.options.createWasmDecoder ?? defaultCreateWasmDecoder;
-    const load = (async () => {
-      const wasm = await factory(speaker.channels);
+    // Keep ownership of the decoder even when its ready promise never settles.
+    const created = Promise.resolve().then(() => factory(speaker.channels));
+    const load = created.then(async wasm => {
       await wasm.ready;
       return wasm;
-    })();
-    let handled = false;
+    });
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const wasm = await Promise.race([
@@ -497,22 +506,15 @@ class WorkletEngine {
         }),
       ]);
       if (this.disposed || !speakerStillOwned(this.speakers, speaker)) {
-        handled = true;
-        try { wasm.free?.(); } catch { /* already freed */ }
+        releaseWasmDecoder(wasm);
         return;
       }
-      handled = true;
       speaker.wasm = wasm;
       speaker.switchingToWasm = false;
-      const clientId = clientIdFor(this.speakers, speaker);
-      if (clientId >= 0) this.wasmFailures.delete(clientId);
       if (speaker.wasmQueue.length) this.pumpWasm(clientIdFor(this.speakers, speaker), speaker);
     } catch {
-      void load.then(wasm => {
-        if (handled) return;
-        handled = true;
-        try { wasm.free?.(); } catch { /* already freed */ }
-      }).catch(() => undefined);
+      void created.then(releaseWasmDecoder, () => undefined);
+      if (this.disposed || !speakerStillOwned(this.speakers, speaker)) return;
       speaker.switchingToWasm = false;
       this.options.onDecodeError();
       this.recoverWasmFailure(speaker);
@@ -574,6 +576,8 @@ class WorkletEngine {
             { type: "pcm", clientId, left, right, frames },
             right ? [left.buffer, right.buffer] : [left.buffer],
           );
+          // Initialization alone does not prove that this decoder can play packets.
+          this.wasmFailures.delete(clientId);
           speaker.decodedFrames += 1;
         }
       } catch {
@@ -609,7 +613,7 @@ class WorkletEngine {
     if (!speaker) return;
     this.speakers.delete(clientId);
     try { speaker.decoder?.close(); } catch { /* already closed */ }
-    try { speaker.wasm?.free?.(); } catch { /* already freed */ }
+    if (speaker.wasm) releaseWasmDecoder(speaker.wasm);
     speaker.wasmQueue.length = 0;
   }
 
@@ -644,6 +648,7 @@ class WorkletEngine {
     this.pendingVolumes.clear();
     this.wasmFailures.clear();
     if (this.node) {
+      this.node.onprocessorerror = null;
       try { this.node.port.onmessage = null; } catch { /* node already gone */ }
       try { this.node.disconnect(); } catch { /* node already disconnected */ }
       this.node = null;
