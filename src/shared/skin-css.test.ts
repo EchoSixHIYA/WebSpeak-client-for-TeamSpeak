@@ -146,6 +146,8 @@ test("trusted, permission, recovery and essential audio controls stay available 
     "voice.audio-dock.output",
     "voice.connection-status",
     "voice.audio-status",
+    "voice.microphone-recovery",
+    "voice.microphone-recovery.retry",
     "voice.connection-status.reconnect",
     "home.security-note",
     "home.footer",

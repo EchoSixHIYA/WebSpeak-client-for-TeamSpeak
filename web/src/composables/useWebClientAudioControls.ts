@@ -4,6 +4,10 @@ import type { NoiseSuppressionMode } from "../voice/noise-suppression.js";
 interface UseWebClientAudioControlsOptions {
   settingsOpen: Ref<boolean>;
   microphoneMuted: Readonly<Ref<boolean>>;
+  /** True when the room is joined but no live microphone is available (usually a permission failure). */
+  microphoneUnavailable?: Readonly<Ref<boolean>>;
+  microphonePermissionRetryPending?: Readonly<Ref<boolean>>;
+  retryMicrophonePermission?: () => Promise<boolean>;
   noiseSuppressionMode: Readonly<Ref<NoiseSuppressionMode>>;
   inputVolume: Readonly<Ref<number>>;
   voxThreshold: Readonly<Ref<number>>;
@@ -37,6 +41,9 @@ interface UseWebClientAudioControlsOptions {
 export function useWebClientAudioControls({
   settingsOpen,
   microphoneMuted,
+  microphoneUnavailable = ref(false),
+  microphonePermissionRetryPending = ref(false),
+  retryMicrophonePermission = async () => false,
   noiseSuppressionMode,
   inputVolume,
   voxThreshold,
@@ -163,6 +170,13 @@ export function useWebClientAudioControls({
   }
 
   function toggleMicrophone(): void {
+    if (microphoneUnavailable.value) {
+      // A mute toggle cannot help when no live microphone exists: retry the
+      // permission acquisition from this click instead (results are toasted by
+      // WebClient through the shared retry handler).
+      if (!microphonePermissionRetryPending.value) void retryMicrophonePermission();
+      return;
+    }
     setMicrophoneMuted(!microphoneMuted.value);
     showToast(t(microphoneMuted.value ? "microphoneMuted" : "microphoneActive"));
   }

@@ -149,3 +149,32 @@ test("scope disposal releases an active whisper and its capture", t => {
   assert.deepEqual(sent, [true, false]);
   assert.equal(captures.size, 0);
 });
+
+test("toggleMicrophone retries permission instead of muting when the microphone is unavailable", t => {
+  let retries = 0;
+  const unavailable = ref(true), pending = ref(false), muted = ref(false), toasts = [], mutes = [];
+  const { controls } = mount(t, {
+    microphoneMuted: muted,
+    setMicrophoneMuted: value => { mutes.push(value); muted.value = value; },
+    microphoneUnavailable: unavailable,
+    microphonePermissionRetryPending: pending,
+    retryMicrophonePermission: async () => { retries++; return false; },
+    showToast: message => toasts.push(message),
+  });
+  controls.toggleMicrophone();
+  assert.equal(retries, 1);
+  assert.deepEqual(mutes, []);
+  assert.deepEqual(toasts, []);
+
+  pending.value = true;
+  controls.toggleMicrophone();
+  assert.equal(retries, 1, "a pending retry is not restarted");
+
+  unavailable.value = false;
+  controls.toggleMicrophone();
+  assert.deepEqual(mutes, [true]);
+  assert.deepEqual(toasts, ["microphoneMuted"]);
+  controls.toggleMicrophone();
+  assert.deepEqual(mutes, [true, false]);
+  assert.deepEqual(toasts, ["microphoneMuted", "microphoneActive"]);
+});
