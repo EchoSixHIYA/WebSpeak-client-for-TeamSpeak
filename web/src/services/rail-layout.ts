@@ -54,17 +54,14 @@ export function sanitizeRailLayout(value: unknown): RailLayout {
   const serverOrder = sanitizeServerOrder(value.serverOrder) ?? [];
   const pluginLayouts: Record<string, PluginRailLayout> = {};
   if (isRecord(value.pluginLayouts)) {
-    const entries = Object.entries(value.pluginLayouts);
-    if (entries.length <= MAX_RAIL_TARGETS) {
-      for (const [rawTarget, rawLayout] of entries) {
-        const target = normalizeRailTargetKey(rawTarget);
-        if (!target || pluginLayouts[target]) continue;
-        const layout = sanitizePluginLayout(rawLayout);
-        if (layout && (layout.order.length || Object.keys(layout.pins).length)) pluginLayouts[target] = layout;
-      }
+    for (const [rawTarget, rawLayout] of Object.entries(value.pluginLayouts)) {
+      const target = normalizeRailTargetKey(rawTarget);
+      if (!target || pluginLayouts[target]) continue;
+      const layout = sanitizePluginLayout(rawLayout);
+      if (layout && (layout.order.length || Object.keys(layout.pins).length)) pluginLayouts[target] = layout;
     }
   }
-  return { schemaVersion: RAIL_LAYOUT_SCHEMA_VERSION, serverOrder, pluginLayouts };
+  return { schemaVersion: RAIL_LAYOUT_SCHEMA_VERSION, serverOrder, pluginLayouts: limitPluginLayouts(pluginLayouts) };
 }
 
 export function parseRailLayout(raw: string | null): RailLayout {
@@ -230,6 +227,18 @@ function clampPluginLayout(
   return { order: [...clampedOrder], pins: clampedPins };
 }
 
+function limitPluginLayouts(pluginLayouts: Record<string, PluginRailLayout>): Record<string, PluginRailLayout> {
+  return Object.fromEntries(Object.entries(pluginLayouts).slice(-MAX_RAIL_TARGETS));
+}
+
+/** Keep the most recently customized targets and discard empty overrides. */
+function withPluginLayout(layout: RailLayout, key: string, next: PluginRailLayout): RailLayout {
+  const pluginLayouts = { ...layout.pluginLayouts };
+  delete pluginLayouts[key];
+  if (next.order.length || Object.keys(next.pins).length) pluginLayouts[key] = next;
+  return { ...layout, pluginLayouts: limitPluginLayouts(pluginLayouts) };
+}
+
 export function setPluginRailPinned(
   layout: RailLayout,
   target: string,
@@ -241,13 +250,7 @@ export function setPluginRailPinned(
   const current = layout.pluginLayouts[key] ?? { order: [], pins: {} };
   const baseOrder = current.order.filter((id) => id !== appId);
   const order = pinned ? [...baseOrder.slice(0, MAX_RAIL_PLUGINS - 1), appId] : baseOrder;
-  return {
-    ...layout,
-    pluginLayouts: {
-      ...layout.pluginLayouts,
-      [key]: clampPluginLayout(order, { ...current.pins, [appId]: pinned }, appId),
-    },
-  };
+  return withPluginLayout(layout, key, clampPluginLayout(order, { ...current.pins, [appId]: pinned }, appId));
 }
 
 /** Reorder visible apps first while retaining unavailable app IDs for when they return. */
@@ -262,13 +265,7 @@ export function setPluginRailOrder(
   const current = layout.pluginLayouts[key];
   const currentOrder = current?.order ?? [];
   const order = [...visible, ...currentOrder.filter((id) => !visible.includes(id))].slice(0, MAX_RAIL_PLUGINS);
-  return {
-    ...layout,
-    pluginLayouts: {
-      ...layout.pluginLayouts,
-      [key]: clampPluginLayout(order, { ...(current?.pins ?? {}) }),
-    },
-  };
+  return withPluginLayout(layout, key, clampPluginLayout(order, { ...(current?.pins ?? {}) }));
 }
 
 function sanitizeServerOrder(value: unknown): string[] | null {

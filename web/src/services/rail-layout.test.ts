@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   MAX_RAIL_PLUGINS,
+  MAX_RAIL_TARGETS,
   RAIL_LAYOUT_STORAGE_KEY,
   clearRailLayout,
   createEmptyRailLayout,
@@ -181,16 +182,43 @@ test("plugin reorder retains unavailable apps at the end and isolates targets", 
   assert.deepEqual(pluginRailLayout(layout, "invalid\u0000target"), undefined);
 });
 
-test("sanitizing a written layout rejects unknown fields and target maps over the cap", () => {
-  const tooManyTargets = Object.fromEntries(Array.from({ length: 65 }, (_, index) => [`server-${index}.example:9987`, { order: ["alpha"], pins: {} }]));
+test("sanitizing a written layout discards unknown fields and keeps recent valid targets at the cap", () => {
+  const tooManyTargets = Object.fromEntries(Array.from({ length: MAX_RAIL_TARGETS + 1 }, (_, index) => [`server-${index}.example:9987`, { order: ["alpha"], pins: {} }]));
   const sanitized = sanitizeRailLayout({
     schemaVersion: 1,
     serverOrder: ["voice.example:9987"],
     pluginLayouts: tooManyTargets,
     malicious: { order: ["alpha"] },
   });
-  assert.deepEqual(sanitized.pluginLayouts, {});
+  assert.equal(Object.keys(sanitized.pluginLayouts).length, MAX_RAIL_TARGETS);
+  assert.equal(pluginRailLayout(sanitized, "server-0.example:9987"), undefined);
+  assert.deepEqual(pluginRailLayout(sanitized, `server-${MAX_RAIL_TARGETS}.example:9987`), { order: ["alpha"], pins: {} });
   assert.deepEqual(Object.keys(sanitized).sort(), ["pluginLayouts", "schemaVersion", "serverOrder"]);
+});
+
+test("pinning and reordering a new target retain the most recently edited layouts across storage reload", () => {
+  for (const addTarget of [
+    (layout: ReturnType<typeof createEmptyRailLayout>, target: string) => setPluginRailPinned(layout, target, "beta", true),
+    (layout: ReturnType<typeof createEmptyRailLayout>, target: string) => setPluginRailOrder(layout, target, ["beta"]),
+  ]) {
+    let layout = createEmptyRailLayout();
+    for (let index = 0; index < MAX_RAIL_TARGETS; index++) {
+      layout = setPluginRailPinned(layout, `server-${index}.example:9987`, "alpha", true);
+    }
+    layout = setPluginRailPinned(layout, "server-0.example:9987", "gamma", true);
+    layout = addTarget(layout, "new.example:9987");
+    assert.equal(Object.keys(layout.pluginLayouts).length, MAX_RAIL_TARGETS);
+    assert.equal(pluginRailLayout(layout, "server-1.example:9987"), undefined);
+    assert.deepEqual(pluginRailLayout(layout, "server-0.example:9987")?.order, ["alpha", "gamma"]);
+    assert.deepEqual(pluginRailLayout(layout, "new.example:9987")?.order, ["beta"]);
+
+    const storage = memoryStorage();
+    assert.equal(writeRailLayout(layout, storage), true);
+    assert.deepEqual(readRailLayout(storage), layout);
+
+    const withoutEmptyTarget = setPluginRailOrder(layout, "empty.example:9987", []);
+    assert.deepEqual(withoutEmptyTarget, layout);
+  }
 });
 
 test("plugin pin and reorder stay within MAX_RAIL_PLUGINS so writes are not discarded", () => {
