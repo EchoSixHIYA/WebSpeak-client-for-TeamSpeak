@@ -1819,12 +1819,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     const sequence = voiceConnection.generation;
     const socket = ws.value;
     const isCurrent = () => generation === inputDeviceGeneration && sequence === voiceConnection.generation;
-    const shouldRestartWebRtc = Boolean(webrtc.peer) && Boolean(ws.value);
     try {
       // Keep the current peer alive until the replacement microphone is ready.
       if (micStream) await startMicrophone();
       if (!isCurrent()) return;
-      if (shouldRestartWebRtc && socket) await startWebRtcTransport(sequence, socket);
+      // The transport can change while getUserMedia is pending. Rebind the peer
+      // that was using the retired capture, even if it started during the switch.
+      if (webrtc.peer && socket) await startWebRtcTransport(sequence, socket);
       if (!isCurrent()) return;
       await refreshAudioDevices();
       if (!isCurrent()) return;
@@ -2768,9 +2769,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       if (compatAudioSocket !== socket) return;
       compatAudioSocket = null;
       clearCompatAudioHeartbeat();
-      // A WEBRTC_ACTIVE close may arrive after we already switched back to
-      // WebSocket. In that case this downlink still needs to be restored.
-      if (event.code === 4009 && webRtcEnabled.value && !webRtcFailed) return;
+      // A delayed WEBRTC_ACTIVE close can belong to an earlier peer. Keep
+      // the fallback alive until the current peer actually carries audio.
+      if (event.code === 4009 && webRtcCarriesAudio()) return;
       if (event.code === 4003 || event.code === 4004) return;
       if (state.connected && voiceProfile === "adaptive" && compatAudioDownlinkVersion === 4) {
         scheduleCompatAudioReconnect();
