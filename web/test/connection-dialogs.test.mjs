@@ -17,7 +17,7 @@ function mount(t, { connected: initiallyConnected = false, channelDialog = false
   const scope = effectScope(), errors = ref(""), connected = ref(initiallyConnected), connecting = ref(false), calls = [], requests = [], connectCalls = [], disconnectCalls = [], toasts = [];
   const dialog = reactive({ open: channelDialog, channelId: channelDialog ? "2" : "", password: channelDialog ? "draft" : "", error: "", submitting: false });
   const serverPasswordDialog = reactive({ open: false, password: "", errorCode: "" });
-  const inviteToken = ref("");
+  const inviteToken = ref(""), chatTab = ref("channel");
   const serverHost = ref("fixture.invalid"), serverPort = ref("9987");
   const selectedChannelId = ref("1"), channelName = ref("Lobby"), channels = ref([{ id: "1", name: "Lobby", members: [{ id: 1 }] }]);
   const connection = scope.run(() => useWebClientConnection({
@@ -26,7 +26,7 @@ function mount(t, { connected: initiallyConnected = false, channelDialog = false
     serverPassword: ref(""), rememberIdentity: ref(false), identityMaterial: ref(""), accelerationRelayId: ref(""),
     inviteToken, selectedChannelId, channels, clientId: ref(1),
     channelPasswordDialog: dialog, serverPasswordDialog,
-    chatTab: ref("channel"), switchChannel: (...args) => {
+    chatTab, switchChannel: (...args) => {
       calls.push(args);
       return new Promise((resolve, reject) => requests.push({ resolve, reject }));
     },
@@ -34,7 +34,7 @@ function mount(t, { connected: initiallyConnected = false, channelDialog = false
     clearError: () => { errors.value = ""; }, localizedMessage: message => message, t: key => key,
   }));
   t.after(() => scope.stop());
-  return { dialog, serverPasswordDialog, connection, errors, calls, requests, connectCalls, disconnectCalls, toasts, connecting, connected, serverHost, serverPort, inviteToken, selectedChannelId, channelName, channels };
+  return { chatTab, dialog, serverPasswordDialog, connection, errors, calls, requests, connectCalls, disconnectCalls, toasts, connecting, connected, serverHost, serverPort, inviteToken, selectedChannelId, channelName, channels };
 }
 
 test("pasting a nickname clears the prefilled port and preserves a custom override", t => {
@@ -131,6 +131,27 @@ test("a known public channel sends its switch without a password lookup", t => {
   const { connection, calls } = mount(t, { connected: true });
   connection.selectChannel({ id: "42", name: "Open room", members: [], passwordProtected: false });
   assert.deepEqual(calls, [["42", ""]]);
+});
+
+test("a failed channel change keeps the active chat and a pending switch respects subsequent navigation", async t => {
+  const { connection, requests, chatTab, selectedChannelId } = mount(t, { connected: true });
+  const room = { id: "2", name: "Gaming", members: [], passwordProtected: false };
+  chatTab.value = "private";
+  connection.selectChannel(room);
+  requests[0].reject(Object.assign(new Error("This channel is full"), { code: "CHANNEL_FULL" }));
+  await nextTurn();
+  assert.equal(chatTab.value, "private");
+  connection.selectChannel(room);
+  assert.equal(chatTab.value, "private");
+  chatTab.value = "events";
+  requests[1].resolve();
+  await nextTurn();
+  assert.equal(selectedChannelId.value, "2");
+  assert.equal(chatTab.value, "events");
+  connection.selectChannel({ ...room, id: "3" });
+  requests[2].resolve();
+  await nextTurn();
+  assert.equal(chatTab.value, "channel");
 });
 
 test("a tap holds one switch until the gateway confirms it, and a denied switch is visibly retryable", async t => {

@@ -6,6 +6,7 @@ interface CommandOptions {
 }
 
 interface PendingCommand {
+  switchTarget?: string;
   isCurrent(): boolean;
   finish(error?: unknown): void;
 }
@@ -43,6 +44,7 @@ export function createVoiceCommands(options: CommandOptions) {
       };
       const timer = setTimeout(() => finish(new Error("操作超时，请稍后重试")), timeoutMs);
       pending.set(requestId, {
+        switchTarget: type === "switchChannel" && "channelId" in payload ? payload.channelId : undefined,
         isCurrent: () => options.socket() === socket && options.generation() === generation,
         finish,
       });
@@ -53,9 +55,18 @@ export function createVoiceCommands(options: CommandOptions) {
 
   return {
     send, sendAndWait,
-    settle(requestId: string, error?: Error): void {
+    settle(requestId: string, error?: Error, switchedChannelId?: string): boolean {
       const command = pending.get(requestId);
-      if (command) command.finish(command.isCurrent() ? error : new Error("语音连接已关闭"));
+      if (!command) return false;
+      if (!command.isCurrent()) {
+        command.finish(new Error("语音连接已关闭"));
+        return false;
+      }
+      // A channel switch needs a channelSwitched reply for its exact target.
+      // Generic commandCompleted replies cannot confirm membership or a password.
+      if (!error && command.switchTarget !== switchedChannelId) return false;
+      command.finish(error);
+      return true;
     },
     clear(error: Error): void {
       for (const command of pending.values()) command.finish(error);

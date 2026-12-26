@@ -1985,6 +1985,24 @@ test("confirmed and rejected commands release deadlines and preserve server erro
   assert.equal(timers.active.size, 0);
 });
 
+test("a stale or mismatched channel confirmation cannot commit a switch or clear another error", async () => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1, members: [] });
+  let settled = false;
+  const switching = voice.switchChannel("2").then(() => { settled = true; });
+  const { requestId } = socket.messages.at(-1);
+  socket.receive({ type: "error", error: { code: "CHANNEL_FULL", message: "Full" } });
+  socket.receive({ type: "channelSwitched", requestId: "stale", channelId: "3" });
+  socket.receive({ type: "channelSwitched", requestId, channelId: "3" });
+  socket.receive({ type: "commandCompleted", requestId });
+  await nextTurn();
+  const previous = { settled, error: voice.state.errorCode, channel: voice.state.channelSwitchedChannelId };
+  socket.receive({ type: "channelSwitched", requestId, channelId: "2" });
+  await switching;
+  assert.deepEqual(previous, { settled: false, error: "CHANNEL_FULL", channel: "" });
+  assert.equal(voice.state.channelSwitchedChannelId, "2");
+});
+
 test("channel switches wait for their matching gateway acknowledgement and return correlated failures", async t => {
   const socket = await connect();
   await assert.rejects(voice.switchChannel("2"), { code: "SESSION_NOT_READY" });

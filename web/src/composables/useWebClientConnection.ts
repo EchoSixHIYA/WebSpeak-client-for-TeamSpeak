@@ -215,6 +215,7 @@ export function useWebClientConnection({
   async function requestChannelSwitch(channelId: string, password: string | Promise<string>, name?: string): Promise<void> {
     const target = currentServerTarget();
     const attempt = ++channelSelectionAttempt;
+    const previousTab = chatTab.value;
     switchingChannelId.value = channelId;
     const isCurrent = () => attempt === channelSelectionAttempt && target === currentServerTarget() && isConnected.value;
     let usedPassword = "";
@@ -224,6 +225,8 @@ export function useWebClientConnection({
       await switchChannel(channelId, usedPassword);
       if (!isCurrent()) return;
       selectedChannelId.value = channelId;
+      // Keep the current conversation on rejection or if the user navigated while waiting.
+      if (chatTab.value === previousTab) chatTab.value = "channel";
       const confirmedName = channels.value.find(item => item.id === channelId)?.name ?? name;
       if (confirmedName !== undefined) channelName.value = confirmedName;
       if (usedPassword) void saveStoredChannelPassword(target, channelId, usedPassword);
@@ -262,7 +265,6 @@ export function useWebClientConnection({
     if (!isConnected.value) { showToast(t("channelSwitchNotReady"), "error"); return; }
     const ownChannel = channels.value.find((item) => item.members.some((member) => member.id === clientId.value));
     if (ownChannel?.id === channel.id) return;
-    chatTab.value = "channel";
     // Only protected channels and legacy directories with an unknown lock
     // state need to wait for a saved password lookup.
     const password = channel.passwordProtected === false ? "" : storedChannelPassword(currentServerTarget(), channel.id);

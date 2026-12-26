@@ -2454,12 +2454,11 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         screenShare.refreshStreams();
         startGatewayHeartbeat();
         break;
-      case "channelSwitched":
-        state.channelSwitchedChannelId = typeof msg.channelId === "string" || typeof msg.channelId === "number" ? String(msg.channelId) : "";
-        state.error = "";
-        state.errorCode = "";
-        commands.settle(msg.requestId ?? "");
+      case "channelSwitched": {
+        const channelId = String(msg.channelId);
+        if (commands.settle(msg.requestId ?? "", undefined, channelId)) state.channelSwitchedChannelId = channelId;
         break;
+      }
       case "audioConfig": {
         audioFrameMs = msg.frameMs === 40 ? 40 : 20;
         audioFrameSamples = audioFrameMs * 48;
