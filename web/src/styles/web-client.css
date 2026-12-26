@@ -566,6 +566,40 @@
   background: #c89143;
 }
 
+/* Home notices float above the welcome page so connection failures and
+   configuration warnings never push the join card or hero content down.
+   The zero-height anchor sits directly below the wrapped join header, so
+   the layer follows the header height and never overlaps its controls. */
+.join-notices-anchor {
+  position: relative;
+  z-index: 5;
+  height: 0;
+}
+
+.join-notices {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, calc(100% - 32px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.join-notices > .notice {
+  margin: 0;
+  pointer-events: auto;
+  box-shadow: 0 10px 28px rgba(35, 68, 63, .16);
+}
+
+@media (max-width: 740px) {
+  .join-notices {
+    width: calc(100% - 24px);
+  }
+}
+
 :deep(.join-form) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -4592,6 +4626,57 @@
   .workspace-notifications {
     right: 12px;
     width: min(360px, calc(100% - 24px));
+  }
+}
+
+/* Reconnect / audio / favorite-switch status banners float over the workspace
+   top edge so showing them never pushes the scroll area down. */
+.workspace {
+  position: relative;
+  --workspace-banner-offset: 81px;
+}
+
+.workspace-banners {
+  position: absolute;
+  z-index: 24;
+  top: var(--workspace-banner-offset);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(950px, calc(100% - 64px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.workspace-banners > .reconnect-banner,
+.workspace-banners > .favorite-switch-banner {
+  width: auto;
+  margin: 0;
+  pointer-events: auto;
+  box-shadow: 0 10px 28px rgba(20, 40, 35, .14);
+}
+
+.app-shell .favorite-switch-mobile-banner {
+  position: fixed;
+  z-index: 44;
+  top: calc(70px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  width: min(440px, calc(100% - 20px));
+  margin: 0;
+  transform: translateX(-50%);
+  box-shadow: 0 10px 28px rgba(20, 40, 35, .16);
+}
+
+@media (max-width: 740px) {
+  .workspace {
+    --workspace-banner-offset: 8px;
+  }
+  .app-shell.mobile-view-voice .workspace {
+    --workspace-banner-offset: 52px;
+  }
+  .workspace-banners {
+    width: calc(100% - 30px);
   }
 }
 

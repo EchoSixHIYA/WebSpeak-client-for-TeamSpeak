@@ -235,6 +235,23 @@ try {
       expect(Math.abs(a.left-b.left)<=2 && (innerWidth<=740?b.bottom<=a.top+2:a.bottom<=b.top+2),"responsive independent welcome columns are missing");
     }
     expect(Math.abs(header.width-innerWidth)<=2,"homepage header must span the full width");
+    const noticesLayer=selector('.join-notices');
+    expect(noticesLayer&&Math.abs(noticesLayer.getBoundingClientRect().top-header.bottom-8)<=2,"floating home notices are not anchored below the join header");
+    const noticeProbe=document.createElement('div');
+    for(const attr of noticesLayer.attributes) if(attr.name.startsWith('data-v-')) noticeProbe.setAttribute(attr.name,attr.value);
+    noticeProbe.className='notice warning-notice';
+    noticeProbe.innerHTML='<span class="notice-symbol">i</span><span>Layout probe</span>';
+    noticesLayer.append(noticeProbe);
+    await sleep(30);
+    const probeRect=noticeProbe.getBoundingClientRect();
+    expect(probeRect.height>0&&probeRect.top>=header.bottom,"floating home notice overlaps the join header");
+    const noticeLangTrigger=selector('.join-header .language-trigger');
+    if(noticeLangTrigger&&visible(noticeLangTrigger)){
+      const nr=noticeLangTrigger.getBoundingClientRect();
+      const hit=document.elementFromPoint(nr.left+nr.width/2,nr.top+nr.height/2);
+      expect(hit&&(hit===noticeLangTrigger||noticeLangTrigger.contains(hit)),"floating home notice intercepts header controls");
+    }
+    noticeProbe.remove();
     if(innerWidth>=981){
       const bili=selector(".join-header .bilibili-button");
       expect(visible(bili)&&visible(bili.querySelector(".bilibili-glyph svg rect"))&&bili.getAttribute("aria-label"),"Bilibili icon or accessible link missing");
