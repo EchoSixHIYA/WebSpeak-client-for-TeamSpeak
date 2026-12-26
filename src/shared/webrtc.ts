@@ -10,7 +10,7 @@ export interface WebRtcSessionDescription extends SessionDescription {
 }
 
 export type WebRtcClientMessage =
-  | { type: "webrtcOffer"; payload: {
+  | { type: "webrtcOffer"; requestId?: string; payload: {
     sdp: SessionDescription & { type: "offer" };
     muted?: boolean;
     accompanimentActive?: boolean;
@@ -35,11 +35,16 @@ export function parseWebRtcClientMessage(raw: string): WebRtcClientMessage | nul
   // Older clients send no payload. Ignore extra fields as the old parser did.
   if (value.type === "webrtcStop") return { type: "webrtcStop" };
   if (value.type !== "webrtcOffer" || !isRecord(value.payload) || !isSessionDescription(value.payload.sdp, "offer")) return null;
+  if (value.requestId !== undefined && (typeof value.requestId !== "string" || value.requestId.length > 64)) return null;
   if (value.payload.muted !== undefined && typeof value.payload.muted !== "boolean") return null;
   if (value.payload.accompanimentActive !== undefined && typeof value.payload.accompanimentActive !== "boolean") return null;
-  return { type: "webrtcOffer", payload: {
-    sdp: { type: "offer", sdp: value.payload.sdp.sdp },
-    muted: value.payload.muted === true,
-    accompanimentActive: value.payload.accompanimentActive === true,
-  } };
+  return {
+    type: "webrtcOffer",
+    ...(value.requestId === undefined ? {} : { requestId: value.requestId }),
+    payload: {
+      sdp: { type: "offer", sdp: value.payload.sdp.sdp },
+      muted: value.payload.muted === true,
+      accompanimentActive: value.payload.accompanimentActive === true,
+    },
+  };
 }

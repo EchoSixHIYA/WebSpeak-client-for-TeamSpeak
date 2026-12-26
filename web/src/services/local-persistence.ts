@@ -139,8 +139,11 @@ export function removeStoredChannelPassword(target: string, channelId: string): 
   return removeBrowserCredential(channelCredentialId(serverKey, channelId));
 }
 
+export type VoiceTransportPreference = "auto" | "webrtc" | "websocket";
+
 export interface LocalPreferences {
   schemaVersion: 1;
+  voiceTransport?: VoiceTransportPreference;
   locale?: "auto" | "zh-CN" | "en";
   theme?: "system" | "light" | "dark";
   skinId?: string;

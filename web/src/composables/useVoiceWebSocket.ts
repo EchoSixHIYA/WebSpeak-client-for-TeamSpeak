@@ -67,7 +67,7 @@ import type { ClientCommandPayloads, ClientCommandType } from "../../../src/shar
 export type { ScreenShareStreamDescription as ScreenShareStream, ScreenShareViewerDescription as ScreenShareViewer, ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
 export type { ChannelMember, ChannelInfo, ChatMessage, ServerEvent, VoiceAudioBridgeStats } from "../../../src/shared/voice-models.js";
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
-import { loadLocalPreferences, saveLocalPreferences } from "../services/local-persistence.js";
+import { loadLocalPreferences, saveLocalPreferences, type VoiceTransportPreference } from "../services/local-persistence.js";
 
 export interface VoiceState {
   connected: boolean;
@@ -558,7 +558,14 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     maxBufferAheadMs: () => audioJitterMaxMs,
   });
   let webRtcStunServer = "";
-  let webRtcAvailable = false;
+  const voiceTransport = reactive({
+    preference: "auto" as VoiceTransportPreference,
+    webRtcAvailable: false,
+    setPreference: setVoiceTransportPreference,
+  });
+  const webRtcEnabled = computed(() => voiceTransport.webRtcAvailable && voiceTransport.preference !== "websocket");
+  let transportPreferenceTouched = false;
+  let preferredRetryUsed = false;
   let webRtcFailed = false;
   let voiceIceServers: VoiceIceServer[] = [];
   let voiceIceTransportPolicy: VoiceIceTransportPolicy = "all";
@@ -566,6 +573,21 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   let voiceAutoRelayRetry = true;
   let webRtcRetryCount = 0;
   let webRtcRetryTimer: number | null = null;
+  function cancelWebRtcRetry(): void {
+    if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+    webRtcRetryTimer = null;
+  }
+
+  function resumeCompatibilityAudio(): void {
+    backgroundCallAvailable.value = false;
+    backgroundCallActive.value = false;
+    backgroundInputFailed = false;
+    sendingAccompaniment = false;
+    if (!webRtcFailed) remotePlayback.clearAll();
+    resumeCompatibilityCapture();
+    if (compatAudioDownlinkVersion === 4 && !compatAudioSocket) requestCompatAudioTicket();
+  }
+
   const webrtc = createWebRtcTransport({
     stunServer: () => webRtcStunServer,
     iceServers: () => voiceIceServers,
@@ -611,8 +633,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       backgroundCallAvailable.value = true;
       state.webrtcReconnecting = false;
       webRtcRetryCount = 0;
-      if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
-      webRtcRetryTimer = null;
+      preferredRetryUsed = false;
+      cancelWebRtcRetry();
       stopCaptureGraph();
       // WebRTC owns playback once ready, including when it wins during the
       // initial negotiation window. Drop any compatibility socket/audio opened
@@ -633,27 +655,23 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     },
     async onFailure(reason, isCurrent) {
       if (!isCurrent()) return;
-      backgroundCallAvailable.value = false;
-      backgroundCallActive.value = false;
-      backgroundInputFailed = false;
-      const switchingFromWebRtc = !webRtcFailed;
       const code = safeClientErrorCode(reason) || "WEBRTC_UNAVAILABLE";
+      const canRetry = code !== "WEBRTC_DISABLED" && code !== "WEBRTC_NO_RELAY";
       sessionTrace.record("webrtc.failed", { code });
-      if (switchingFromWebRtc) remotePlayback.clearAll();
-      resumeCompatibilityCapture();
-      if (compatAudioDownlinkVersion === 4 && !compatAudioSocket) requestCompatAudioTicket();
+      resumeCompatibilityAudio();
       // Direct UDP through a tunnel often fails without an ICE failure event
       // that names the cause. If a TURN server is configured, make one
       // automatic relay-only attempt while compatibility audio keeps playing.
-      if (!webRtcFailed && webRtcRetryCount < 1 && voiceAutoRelayRetry
+      if (canRetry && !webRtcFailed && webRtcRetryCount < 1 && voiceAutoRelayRetry
         && voiceIceTransportPolicy !== "relay" && hasVoiceTurnServer(voiceIceServers)) {
         webRtcRetryCount++;
         voiceIceTransportPolicy = "relay";
         state.webrtcReconnecting = true;
         setAudioNotice("WEBRTC_RETRYING", "实时语音直连失败，正在通过 TURN 中继重试；兼容音频会继续播放");
         sessionTrace.record("webrtc.relay-retry", { code });
-        if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
+        cancelWebRtcRetry();
         webRtcRetryTimer = window.setTimeout(() => {
+          if (!isCurrent()) return;
           webRtcRetryTimer = null;
           const socket = ws.value;
           if (!state.connected || !socket || socket.readyState !== WebSocket.OPEN) return;
@@ -675,10 +693,19 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       }
       webRtcFailed = true;
       state.webrtcReconnecting = false;
-      if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
-      webRtcRetryTimer = null;
+      cancelWebRtcRetry();
       clearAudioNotice("WEBRTC_RETRYING");
       setAudioNotice("WEBRTC_FAILED", webRtcFailureMessage(code));
+      // Prefer WebRTC gives a transient network failure one more chance after
+      // normal ICE/relay fallback. Keep both directions of WebSocket audio live.
+      if (canRetry && voiceTransport.preference === "webrtc" && !preferredRetryUsed) {
+        preferredRetryUsed = true;
+        webRtcRetryTimer = window.setTimeout(() => {
+          if (!isCurrent() || voiceTransport.preference !== "webrtc") return;
+          webRtcRetryTimer = null;
+          void reconnectWebRtc();
+        }, 10_000);
+      }
     },
     playback: {
       context: () => null,
@@ -1012,6 +1039,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   const audioPreferencesReady = loadLocalPreferences().then((preferences) => {
+    if (!transportPreferenceTouched && (preferences.voiceTransport === "webrtc" || preferences.voiceTransport === "websocket")) {
+      voiceTransport.preference = preferences.voiceTransport;
+    }
     if (!inputDeviceTouched) {
       if (!selectedInputDeviceId.value) selectedInputDeviceId.value = preferences.preferredInputDeviceId ?? preferences.inputDeviceId ?? "";
       committedInputDeviceId = selectedInputDeviceId.value;
@@ -1516,7 +1546,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (!isMicrophoneRetryCurrent(sequence)) return false;
     const socket = ws.value;
     const useWebRtc = shouldRecoverMicrophoneWithWebRtc({
-      webRtcAvailable,
+      webRtcAvailable: webRtcEnabled.value,
       webRtcFailed,
       peerConnectionSupported: typeof RTCPeerConnection !== "undefined",
       socketOpen: socket !== null && socket.readyState === WebSocket.OPEN,
@@ -1725,6 +1755,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   async function startWebRtcTransport(sequence: number, socket: WebSocket): Promise<void> {
+    if (!webRtcEnabled.value) return;
     await webrtc.start({
       isCurrent: () => sequence === voiceConnection.generation && ws.value === socket
         && socket.readyState === WebSocket.OPEN && state.connected,
@@ -2282,8 +2313,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     microphoneTest.dispose();
     audioDiagnostics.reset();
     commands.clear(new Error("语音连接已关闭"));
-    if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
-    webRtcRetryTimer = null;
+    cancelWebRtcRetry();
+    preferredRetryUsed = false;
     webRtcRetryCount = 0;
     voiceAutoRelayRetry = true;
     voiceIceTransportPolicyBase = "all";
@@ -2303,7 +2334,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     closeCompatAudioSocket();
     compatAudioDownlinkVersion = 0;
     remotePlayback.dispose();
-    webRtcAvailable = false;
+    voiceTransport.webRtcAvailable = false;
     webRtcFailed = false;
     state.webrtcReconnecting = false;
     voiceIceServers = [];
@@ -2355,7 +2386,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         state.errorCode = "";
         state.channelSwitchedChannelId = "";
         state.tsClientId = Number(msg.tsClientId) || 0;
-        webRtcAvailable = msg.webrtcAvailable === true;
+        voiceTransport.webRtcAvailable = msg.webrtcAvailable === true && typeof RTCPeerConnection !== "undefined";
         state.webrtcReconnecting = false;
         clearAudioNotice("WEBRTC_FAILED");
         pluginSession.value = msg.pluginSession ?? "";
@@ -2366,7 +2397,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         sendCmd("setMicrophoneMuted", { muted: microphoneMuted.value });
         screenShare.setIceServers(msg.screenShareIceServers);
         webRtcStunServer = msg.webRtcStunServer ?? "";
-        backgroundCallAvailable.value = msg.webrtcAvailable === true && typeof RTCPeerConnection !== "undefined";
+        backgroundCallAvailable.value = webRtcEnabled.value;
         sessionTrace.record("call.background", { automatic: true, available: backgroundCallAvailable.value });
         syncCallMediaSession();
         voiceIceServers = msg.voiceIceServers ?? [];
@@ -2374,8 +2405,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         voiceIceTransportPolicyBase = voiceIceTransportPolicy;
         voiceAutoRelayRetry = msg.voiceRelayAutoRetry !== false;
         webRtcRetryCount = 0;
-        if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
-        webRtcRetryTimer = null;
+        cancelWebRtcRetry();
+        preferredRetryUsed = false;
         clearAudioNotice("WEBRTC_RETRYING");
         voiceProfile = msg.voiceProfile ?? "legacy";
         const adaptiveProfile = voiceProfile === "adaptive";
@@ -2415,14 +2446,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
           identityMaterial.value = msg.identity;
           if (lastConnection) lastConnection.identity = msg.identity;
         }
-        if (wasReconnecting) {
-          const start = msg.webrtcAvailable === true && typeof RTCPeerConnection !== "undefined"
-            ? (ws.value ? startWebRtcTransport(voiceConnection.generation, ws.value) : Promise.resolve())
-            : ensureMicrophone();
-          // A failed microphone must not look like a failed connection: record it
-          // as an audio diagnostic so the room stays visible with a clear reason.
-          start.catch((error: unknown) => { setMicrophoneError(error); });
-        } else if (msg.webrtcAvailable === true && typeof RTCPeerConnection !== "undefined" && ws.value) {
+        if (webRtcEnabled.value && ws.value) {
           void startWebRtcTransport(voiceConnection.generation, ws.value).catch((error: unknown) => { setMicrophoneError(error); });
         } else {
           void ensureMicrophone().catch((error: unknown) => { setMicrophoneError(error); });
@@ -2521,10 +2545,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         applyWhisperState(msg.targetIds, msg.active);
         break;
       case "webrtcAnswer":
-        void webrtc.applyAnswer(msg.payload?.sdp);
+        void webrtc.applyAnswer(msg.payload?.sdp, msg.requestId);
         break;
       case "webrtcError":
-        if (ws.value) void webrtc.fail(safeClientErrorCode(msg.code) || "WEBRTC_NEGOTIATION_FAILED");
+        if (ws.value) void webrtc.fail(safeClientErrorCode(msg.code) || "WEBRTC_NEGOTIATION_FAILED", msg.requestId);
         break;
       case "audioError": {
         // The gateway could not encode our microphone audio (for example its Opus
@@ -2745,10 +2769,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       if (compatAudioSocket !== socket) return;
       compatAudioSocket = null;
       clearCompatAudioHeartbeat();
-      // 4009 means WebRTC media is active on the server, and 4003/4004 mean
-      // the profile/session no longer offers this downlink; the next WebRTC
-      // failure path requests a fresh ticket if compatibility resumes.
-      if (event.code === 4009 || event.code === 4003 || event.code === 4004) return;
+      // A WEBRTC_ACTIVE close may arrive after we already switched back to
+      // WebSocket. In that case this downlink still needs to be restored.
+      if (event.code === 4009 && webRtcEnabled.value && !webRtcFailed) return;
+      if (event.code === 4003 || event.code === 4004) return;
       if (state.connected && voiceProfile === "adaptive" && compatAudioDownlinkVersion === 4) {
         scheduleCompatAudioReconnect();
       }
@@ -2868,10 +2892,35 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     connect(lastConnection.target, lastConnection.channel, lastConnection.nickname, lastConnection.serverPassword, lastConnection.rememberIdentity ? identityMaterial.value || lastConnection.identity : "", lastConnection.rememberIdentity, lastConnection.invited ? inviteToken : "", lastConnection.accelerated, lastConnection.accelerationRelayId);
   }
 
+  function setVoiceTransportPreference(preference: VoiceTransportPreference): void {
+    if (preference !== "auto" && preference !== "webrtc" && preference !== "websocket") return;
+    if (voiceTransport.preference === preference) return;
+    transportPreferenceTouched = true;
+    const previous = voiceTransport.preference;
+    voiceTransport.preference = preference;
+    void saveLocalPreferences({ schemaVersion: 1, voiceTransport: preference });
+    preferredRetryUsed = false;
+    sessionTrace.record("audio.transport.preference", { preference });
+    if (!state.connected || !voiceTransport.webRtcAvailable) return;
+    if (preference === "websocket") {
+      cancelWebRtcRetry();
+      webrtc.stop(true);
+      state.webrtcReconnecting = false;
+      clearAudioNotice("WEBRTC_FAILED");
+      clearAudioNotice("WEBRTC_RETRYING");
+      resumeCompatibilityAudio();
+      webRtcFailed = false;
+      return;
+    }
+    if (preference === "auto" && webRtcFailed) cancelWebRtcRetry();
+    if (previous === "websocket" || (preference === "webrtc" && webRtcFailed)) void reconnectWebRtc();
+  }
+
   async function reconnectWebRtc(): Promise<void> {
     const socket = ws.value;
+    if (voiceTransport.preference === "websocket") return;
     if (state.webrtcReconnecting || !state.connected || !socket || socket.readyState !== WebSocket.OPEN) return;
-    if (!webRtcAvailable || typeof RTCPeerConnection === "undefined") {
+    if (!voiceTransport.webRtcAvailable || typeof RTCPeerConnection === "undefined") {
       webRtcFailed = true;
       resumeCompatibilityCapture();
       setAudioNotice("WEBRTC_FAILED", webRtcFailureMessage("WEBRTC_UNAVAILABLE"));
@@ -2883,8 +2932,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     // of inheriting the previous automatic relay attempt.
     voiceIceTransportPolicy = voiceIceTransportPolicyBase;
     webRtcRetryCount = 0;
-    if (webRtcRetryTimer !== null) window.clearTimeout(webRtcRetryTimer);
-    webRtcRetryTimer = null;
+    cancelWebRtcRetry();
     clearMicrophoneError();
     if (webRtcFailed) resumeCompatibilityCapture();
     try {
@@ -2896,13 +2944,19 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     }
   }
 
+  function syncMicrophoneGain(): void {
+    const gain = microphoneMuted.value ? 0 : inputVolume.value;
+    // A track disabled by the native WebRTC route can outlive its peer.
+    micStream?.getAudioTracks().forEach(track => { track.enabled = gain > 0; });
+    webrtc.input?.setVolume(gain);
+  }
+
   function setMicrophoneMuted(muted: boolean): void {
     microphoneMuted.value = muted;
     voxAttack = 0;
     voxRelease = 0;
     accumLen = 0;
-    if (webrtc.peer) micStream?.getAudioTracks().forEach((track) => { track.enabled = !muted; });
-    webrtc.input?.setVolume(muted ? 0 : inputVolume.value);
+    syncMicrophoneGain();
     sendCmd("setMicrophoneMuted", { muted });
     if (muted && state.tsClientId) clearSpeaking(state.tsClientId);
     void saveAudioPreferences();
@@ -2977,7 +3031,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   function setInputVolume(volume: number): void {
     inputVolume.value = Math.max(0, Math.min(1, volume));
     microphoneCapture?.setVolume(inputVolume.value);
-    webrtc.input?.setVolume(microphoneMuted.value ? 0 : inputVolume.value);
+    syncMicrophoneGain();
     void saveAudioPreferences();
   }
 
@@ -3078,6 +3132,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
 
   return {
     pluginSession,
+    voiceTransport,
     ...screenShare.api,
     ws,
     state,

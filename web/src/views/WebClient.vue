@@ -1320,6 +1320,7 @@ import { combineTeamSpeakTarget, isValidTeamSpeakPort, splitTeamSpeakTarget } fr
 const platformProfile = shallowRef<PlatformProfile>(resolvePlatform(readPlatformSignals()));
 const {
   state: voiceState,
+  voiceTransport,
   serverInfo: voiceServerInfo,
   sessionEpoch,
   memberConversationKey,
@@ -1427,7 +1428,10 @@ const {
   measureVoiceAudioStatus,
   sessionTrace,
 } = useVoiceWebSocket({ platform: () => platformProfile.value });
-const performance = useWebClientPerformance(computed(() => voiceState.connected), measureVoiceAudioStatus, sessionTrace);
+const performance = {
+  ...useWebClientPerformance(computed(() => voiceState.connected), measureVoiceAudioStatus, sessionTrace),
+  transport: voiceTransport,
+};
 const { panelOpen: performancePanelOpen } = performance;
 const pluginLibraryAvailable = computed(() => voiceState.connected && Boolean(pluginSession.value));
 
@@ -2919,6 +2923,7 @@ async function clearBrowserData(): Promise<void> {
   resetIdentityOperations();
   publicSkin.cancel();
   voiceWorkspace.reset();
+  voiceTransport.setPreference("auto");
   await clearStoredLocalData();
   workspaceSizing.clear();
   railCustomization.clear();

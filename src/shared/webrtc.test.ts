@@ -6,6 +6,8 @@ import { parseServerMessage } from "./server-messages.js";
 test("voice offer flags survive JSON transport and legacy omissions retain their defaults", () => {
   const message: WebRtcClientMessage = { type: "webrtcOffer", payload: { sdp: { type: "offer", sdp: "v=0\r\n" }, muted: true, accompanimentActive: true } };
   assert.deepEqual(parseWebRtcClientMessage(JSON.stringify(message)), message);
+  const tagged = { ...message, requestId: "rtc-1" };
+  assert.deepEqual(parseWebRtcClientMessage(JSON.stringify(tagged)), tagged);
   assert.deepEqual(parseWebRtcClientMessage(JSON.stringify({ type: "webrtcOffer", payload: { sdp: message.payload.sdp } })), {
     ...message, payload: { ...message.payload, muted: false, accompanimentActive: false },
   });
@@ -16,6 +18,8 @@ test("voice offer flags survive JSON transport and legacy omissions retain their
 test("malformed voice controls remain unrecognized instead of bypassing ordinary error handling", () => {
   const sdp = { type: "offer", sdp: "v=0" };
   for (const value of [null, [], { type: "other" }, { type: "webrtcOffer" },
+    { type: "webrtcOffer", requestId: 1, payload: { sdp } },
+    { type: "webrtcOffer", requestId: "x".repeat(65), payload: { sdp } },
     { type: "webrtcOffer", payload: { sdp: { ...sdp, type: "answer" } } },
     { type: "webrtcOffer", payload: { sdp, muted: 1 } },
     { type: "webrtcOffer", payload: { sdp, accompanimentActive: "true" } },

@@ -31,9 +31,10 @@ export type ServerMessage =
   | Message<"disconnected", { recoverable?: boolean }>
   | Message<"reconnecting", { attempt?: number; delayMs?: number }>
   | Message<"reconnected">
-  | Message<"connectionFailed" | "reconnectFailed" | "webrtcError" | "audioError", Failure>
+  | Message<"connectionFailed" | "reconnectFailed" | "audioError", Failure>
   | Message<"whisperTargets", { targetIds: number[]; active: boolean }>
-  | Message<"webrtcAnswer", { payload: { sdp: SessionDescription } }>
+  | Message<"webrtcAnswer", Request & { payload: { sdp: SessionDescription } }>
+  | Message<"webrtcError", Request & Failure>
   | Message<"voiceActivity", { clientIds: number[] }>
   | Message<"commandCompleted" | "screenShareCompleted", { requestId: string }>
   | Message<"error", Request & { error?: { code?: string; message?: string; recoverable?: boolean }; message?: string }>

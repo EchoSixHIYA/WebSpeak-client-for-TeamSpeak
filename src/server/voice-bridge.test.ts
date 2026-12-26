@@ -56,7 +56,7 @@ function fixture(webRtc = { enabled: true } as import("./webrtc-audio.js").WebRt
   type Entry = typeof entry;
   const bridge = instance as unknown as {
     entries: Map<string, Entry>;
-    handleWebRtcOffer(entry: Entry, offer: WebRtcSessionDescription, send: (message: ServerMessage) => void): Promise<void>;
+    handleWebRtcOffer(entry: Entry, offer: WebRtcSessionDescription, send: (message: ServerMessage) => void, requestId?: string): Promise<void>;
     stopWebRtc(entry: Entry): Promise<void>;
   };
   bridge.entries.set(entry.id, entry);
@@ -67,9 +67,20 @@ function fixture(webRtc = { enabled: true } as import("./webrtc-audio.js").WebRt
     peer: () => entry.webrtc, whisperTargets: () => null, sendJson: message => messages.push(message),
     pacing: false,
   }, { encode: frame => frame, dispose() {} });
-  const offer = (sdp: string) => bridge.handleWebRtcOffer(entry, { type: "offer", sdp }, message => messages.push(message));
+  const offer = (sdp: string, requestId?: string) => bridge.handleWebRtcOffer(entry, { type: "offer", sdp }, message => messages.push(message), requestId);
   return { bridge, entry, peers, messages, offer, forwarded: () => forwarded, configure: (callback: typeof configurePeer) => { configurePeer = callback; } };
 }
+
+test("voice negotiation echoes the offer request ID on success and failure", async () => {
+  const f = fixture();
+  await f.offer("first", "rtc-1");
+  f.configure(() => { throw new Error("codec unavailable"); });
+  await f.offer("second", "rtc-2");
+  assert.deepEqual(f.messages, [
+    { type: "webrtcAnswer", requestId: "rtc-1", payload: { sdp: { type: "answer", sdp: "first" } } },
+    { type: "webrtcError", requestId: "rtc-2", code: "WEBRTC_NEGOTIATION_FAILED" },
+  ]);
+});
 
 test("an offer waiting on the SDK cannot create a peer after its session is removed", async () => {
   const f = fixture();
