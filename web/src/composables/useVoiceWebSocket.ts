@@ -2434,6 +2434,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         state.channelSwitchedChannelId = typeof msg.channelId === "string" || typeof msg.channelId === "number" ? String(msg.channelId) : "";
         state.error = "";
         state.errorCode = "";
+        commands.settle(msg.requestId ?? "");
         break;
       case "audioConfig": {
         audioFrameMs = msg.frameMs === 40 ? 40 : 20;
@@ -2771,11 +2772,14 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     return commands.sendAndWait(type, payload, timeoutMs);
   }
 
-  function switchChannel(channelId: string, password = ""): void {
+  function switchChannel(channelId: string, password = ""): Promise<void> {
+    if (!state.connected || ws.value?.readyState !== WebSocket.OPEN) {
+      return Promise.reject(Object.assign(new Error(protocolErrorMessage("SESSION_NOT_READY", "")), { code: "SESSION_NOT_READY" }));
+    }
     state.error = "";
     state.errorCode = "";
     state.channelSwitchedChannelId = "";
-    sendCmd("switchChannel", { channelId, ...(password ? { password } : {}) });
+    return sendCommandAndWait("switchChannel", { channelId, ...(password ? { password } : {}) });
   }
 
   function moveClient(clientId: number, channelId: string, password = ""): Promise<void> {

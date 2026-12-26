@@ -44,7 +44,7 @@
       :styles="activeSkin.runtimePluginStyles ?? {}"
       :assets="activeSkin.assets"
       :page="showVoiceShell ? 'voice' : 'home'"
-      :mount-revision="accessMode"
+      :mount-revision="`${accessMode}:${isMobileViewport}`"
       :context="skinPluginContext"
       :actions="skinPluginActions"
       :server-add-label="t('addFavoriteServer')"
@@ -407,6 +407,7 @@
       </aside>
 
       <nav
+        v-if="!isMobileViewport || mobileSection === 'channels'"
         class="favorite-server-strip"
         data-ws-part="voice.favorite-servers.strip"
         :aria-label="t('quickServers')"
@@ -482,15 +483,14 @@
         data-ws-part="voice.workspace"
       >
         <header
+          v-if="!isMobileViewport"
           class="workspace-header"
-          :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' ? 'true' : undefined"
           :class="{ 'stage-header-multiple': standardStageEnabled && stageTabs.length > 1 }"
           data-ws-part="voice.header"
         >
           <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.before"></div>
           <VoiceStageTabs
             v-if="standardStageEnabled"
-            :data-ws-mobile-inactive="isMobileViewport && stageTabs.length === 1 ? 'true' : undefined"
             v-bind="stageTabProps"
             @select="selectStage"
             @close="closeStagePlugin"
@@ -559,16 +559,6 @@
               :title="t('adminConsoleNewTab')"
               :aria-label="t('adminConsoleNewTab')"
             ><Icon name="settings" :size="18" /></a>
-            <button
-              v-if="isMobileViewport"
-              class="header-action"
-              :title="t('audioSettings')"
-              :aria-label="t('audioSettings')"
-              @click="settingsOpen = true"
-              ><Icon
-                name="settings"
-                :size="18"
-            /></button>
             <SkinSwitcher
               v-model="activeSkinId"
               class="workspace-skin-switcher"
@@ -596,6 +586,14 @@
           </div>
           <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.after"></div>
         </header>
+
+        <VoiceStageTabs
+          v-if="isMobileViewport && mobileSection === 'voice' && standardStageEnabled && stageTabs.length > 1"
+          class="mobile-stage-tabs"
+          v-bind="stageTabProps"
+          @select="selectStage"
+          @close="closeStagePlugin"
+        />
 
         <div
           v-if="!isMobileViewport && (favoriteSwitchPending || favoriteSwitchFailed)"
@@ -891,6 +889,7 @@
         :model="memberControls"
         :filtered-member-channels="filteredMemberChannels"
         :current-channel-id="currentChannel?.id"
+        :switching-channel-id="switchingChannelId"
         :mobile-visible="mobileSection === 'channels'"
         :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'channels' ? 'true' : undefined"
         :is-mobile-viewport="isMobileViewport"
@@ -925,11 +924,12 @@
       <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.channel-panel.after"></div>
 
       <section
-        v-if="isMobileViewport && mobileSection === 'more'"
+        v-if="isMobileViewport"
         class="mobile-more-panel"
+        :data-ws-mobile-inactive="mobileSection !== 'more' ? 'true' : undefined"
         data-ws-part="voice.mobile-more"
       >
-        <span class="section-kicker">{{ t("mobileMore") }}</span>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.before"></div>
         <h2>{{ t("mobileMore") }}</h2>
         <button
           type="button"
@@ -952,6 +952,53 @@
           />
           {{ t("audioSettings") }}</button
         >
+        <button
+          type="button"
+          class="mobile-library-entry"
+          data-ws-part="voice.mobile-plugin-library"
+          :disabled="!pluginLibraryAvailable"
+          @click="openMobilePluginLibrary"
+        >
+          <Icon name="grid" :size="18" />
+          <span>{{ hostChromeCopy[language].library }}</span>
+          <small v-if="!pluginLibraryAvailable">{{ hostChromeCopy[language].libraryUnavailable }}</small>
+          <small v-else-if="!thirdPartyAllowed">{{ hostChromeCopy[language].libraryAuthorizationRequired }}</small>
+          <Icon v-else name="chevron-right" :size="16" />
+        </button>
+        <SkinSwitcher
+          v-model="activeSkinId"
+          class="mobile-skin-switcher"
+          :menu-label="t('skinSelector')"
+          :options="skinOptions"
+          :plugin-library-available="pluginLibraryAvailable"
+          @change="onSkinChange"
+        />
+        <div class="language-menu-row"
+          ><Icon name="translate" :size="18" /><span>{{ t("languageMenu") }}</span>
+          <LanguageSwitcher skin-icon v-model="language" :menu-label="t('languageMenu')" @change="persistLanguage" />
+        </div>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.before"></div>
+        <VoicePerformancePanel
+          class="mobile-performance"
+          :model="performance"
+          :screen-share-web-rtc-stats="screenShareWebRtcStats"
+          :t="t"
+        />
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.after"></div>
+        <button v-if="!mobileMode" type="button" :disabled="!voiceState.connected" @click="doShare">
+          <Icon name="share" :size="18" />{{ t('copyInvite') }}
+        </button>
+        <button
+          v-if="accessMode === 'open'"
+          type="button"
+          :class="{ active: isFavorite }"
+          data-ws-part="voice.favorite-servers.current-toggle"
+          :data-ws-state="isFavorite ? 'saved' : 'unsaved'"
+          :aria-pressed="isFavorite"
+          @click="toggleFavorite"
+        >
+          <Icon name="star" :size="18" />{{ t(isFavorite ? 'removeFavorite' : 'saveFavorite') }}
+        </button>
         <a
           v-if="!mobileMode"
           class="mobile-more-link"
@@ -961,23 +1008,6 @@
           rel="noopener noreferrer"
           :aria-label="t('adminConsoleNewTab')"
         ><Icon name="settings" :size="18" /><span>{{ t("adminConsole") }}</span></a>
-        <SkinSwitcher
-          v-model="activeSkinId"
-          class="mobile-skin-switcher"
-          :menu-label="t('skinSelector')"
-          :options="skinOptions"
-          :plugin-library-available="voiceState.connected && Boolean(pluginSession)"
-          @change="onSkinChange"
-        />
-        <div class="language-menu-row"
-          ><Icon
-            name="translate"
-            :size="18" /><span>{{ t("languageMenu") }}</span
-          ><LanguageSwitcher skin-icon
-            v-model="language"
-            :menu-label="t('languageMenu')"
-            @change="persistLanguage"
-        /></div>
         <button
           type="button"
           class="danger"
@@ -988,6 +1018,7 @@
           />
           {{ t("exit") }}</button
         >
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.after"></div>
       </section>
 
       <nav
@@ -1042,7 +1073,28 @@
       <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.workspace.overlay"></div>
     </div>
 
-    <PluginPanel ref="pluginPanelRef" :stage-target="stagePluginTarget" @stage="onPluginStage" :session-token="pluginSession" :gateway-url="pluginVoiceSocket?.url ?? ''" :connected="voiceState.connected" :language="language" :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget" :rail-target="resolvedPluginRailTarget" :grouped-rail="builtinWorkspace" :presentation="skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')" :plugin-rail-layout="railPluginLayout" :is-mobile-viewport="isMobileViewport" :on-host-invoke="invokePluginHostCapability" @apps-change="onPluginRailAppsChange" @set-pinned="setPluginRailPinned" @reorder-pinned="reorderRailPlugins" @open-manage="railManageOpen = true" />
+    <PluginPanel
+      ref="pluginPanelRef"
+      :stage-target="stagePluginTarget"
+      :session-token="pluginSession"
+      :gateway-url="pluginVoiceSocket?.url ?? ''"
+      :connected="voiceState.connected"
+      :language="language"
+      :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget"
+      :rail-target="mobileWorkspaceNavigation ? null : resolvedPluginRailTarget"
+      :grouped-rail="builtinWorkspace"
+      :presentation="mobileWorkspaceNavigation ? 'dialog' : skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')"
+      :hide-toolbar="mobileWorkspaceNavigation"
+      :plugin-rail-layout="railPluginLayout"
+      :is-mobile-viewport="isMobileViewport"
+      :on-host-invoke="invokePluginHostCapability"
+      @stage="onPluginStage"
+      @library-open="onPluginLibraryOpen"
+      @apps-change="onPluginRailAppsChange"
+      @set-pinned="setPluginRailPinned"
+      @reorder-pinned="reorderRailPlugins"
+      @open-manage="railManageOpen = true"
+    />
     <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-mounted="Boolean(skinPluginToolbar)" :skin-surface-active="skinPluginSurfaceActive || skinRuntimePluginSurfaceActive" :mobile-menu-section="isMobileViewport && showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive ? mobileSection : undefined" />
     <IdentityImportDialog
       v-if="identityImportOpen"
@@ -1162,9 +1214,10 @@
       v-if="toast"
       class="toast"
       data-ws-part="app.toast"
-      role="status"
+      :data-ws-state="toastError ? 'error' : undefined"
+      :role="toastError ? 'alert' : 'status'"
       ><Icon
-        name="check"
+        :name="toastError ? 'info' : 'check'"
         :size="16"
       />
       {{ toast }}</div
@@ -1230,6 +1283,8 @@ import { useWebClientConnection } from "../composables/useWebClientConnection.js
 import { useWebClientMembers } from "../composables/useWebClientMembers.js";
 import PluginPanel from "../components/PluginPanel.vue";
 import { pluginTranslations } from "../i18n/plugins.js";
+import { hostChromeCopy } from "../i18n/host-chrome.js";
+import { openInstanceAuthorization, thirdPartyAllowed } from "../services/instance-authorization.js";
 import HostChrome from "../components/HostChrome.vue";
 import InstanceAuthorization from '../components/InstanceAuthorization.vue';
 import WorkspaceInviteDialog from "../components/web-client/WorkspaceInviteDialog.vue";
@@ -1374,6 +1429,7 @@ const {
 } = useVoiceWebSocket({ platform: () => platformProfile.value });
 const performance = useWebClientPerformance(computed(() => voiceState.connected), measureVoiceAudioStatus, sessionTrace);
 const { panelOpen: performancePanelOpen } = performance;
+const pluginLibraryAvailable = computed(() => voiceState.connected && Boolean(pluginSession.value));
 
 const query = new URLSearchParams(location.search);
 const initialChannel = query.get("channel") ?? "";
@@ -1402,6 +1458,7 @@ const qqModalOpen = ref(false);
 const qqJoinUrl = "http://qm.qq.com/cgi-bin/qm/qr?_wv=1027&k=yhumUMDD9PmyYFWdXWUb_x7hM5trFQY8&authKey=Pw3HBGT7GwMinTQnuFGfnpf0aRSzXOJKcAiujVP1%2BXMpjheAKrncTRivicBJxpjV&noverify=0&group_code=869500475";
 const githubRepositoryUrl = "https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak";
 const toast = ref("");
+const toastError = ref(false);
 const localPersistenceAvailable = isLocalPersistenceAvailable();
 const identityReady = ref(!localPersistenceAvailable);
 const mobileSection = ref<"channels" | "chat" | "voice" | "more">("channels");
@@ -1447,6 +1504,10 @@ const resolvedPluginRailTarget = computed(() => resolvePluginRailTarget(
 ));
 const skinPluginSurfaceActive = ref(false);
 const skinRuntimePluginSurfaceActive = ref(false);
+const mobileWorkspaceNavigation = computed(() => isMobileViewport.value && !skinPluginSurfaceActive.value && !skinRuntimePluginSurfaceActive.value);
+watch([mobileWorkspaceNavigation, mobileSection], ([mobile, section]) => {
+  if (mobile && section !== 'more') performancePanelOpen.value = false;
+});
 watch(activeSkin, () => {
   skinPluginSurfaceActive.value = false;
   skinRuntimePluginSurfaceActive.value = false;
@@ -1775,6 +1836,7 @@ const {
   submitServerPassword,
   cancelServerPassword,
   selectChannel,
+  switchingChannelId,
   submitChannelPassword,
   cancelChannelPassword,
   selectChannelById,
@@ -1784,8 +1846,6 @@ const {
   isConnecting: computed(() => voiceState.connecting),
   isConnected: computed(() => voiceState.connected),
   errorCode: computed(() => voiceState.errorCode),
-  errorMessage: computed(() => localizedMessage(voiceState.error)),
-  channelSwitchedChannelId: computed(() => voiceState.channelSwitchedChannelId),
   nickname,
   channelName: channel,
   serverHost,
@@ -1814,6 +1874,7 @@ const {
     void saveLocalPreferences({ schemaVersion: 1, lastNickname: value });
   },
   showToast,
+  localizedMessage,
   t,
 });
 
@@ -2001,7 +2062,23 @@ function openAddServerFromManager(): void {
 
 function openPluginLibraryFromManager(): void {
   railManageOpen.value = false;
-  void nextTick(() => pluginPanelRef.value?.openLibrary());
+  void nextTick(() => {
+    if (mobileWorkspaceNavigation.value) openMobilePluginLibrary();
+    else pluginPanelRef.value?.openLibrary();
+  });
+}
+
+function openMobilePluginLibrary(): void {
+  if (!pluginLibraryAvailable.value) return;
+  if (!thirdPartyAllowed.value) {
+    openInstanceAuthorization();
+    return;
+  }
+  pluginPanelRef.value?.openLibrary();
+}
+
+function onPluginLibraryOpen(): void {
+  if (mobileWorkspaceNavigation.value && stagePluginTarget.value) selectMobileSection('voice');
 }
 
 function openServerRailMenu(event: MouseEvent, server: QuickServer): void {
@@ -2531,6 +2608,7 @@ const skinPluginWidgets = {
     model: memberControls,
     filteredMemberChannels: filteredMemberChannels.value,
     currentChannelId: currentChannel.value?.id,
+    switchingChannelId: switchingChannelId.value,
     mobileVisible: true,
     isMobileViewport: isMobileViewport.value,
     volumes,
@@ -2560,6 +2638,8 @@ const skinPluginWidgets = {
   "voice.channel-tree": (options?: SkinPluginWidgetOptions) => h(VoiceChannelTree, {
     channels: channelTree.value,
     currentChannelId: currentChannel.value?.id,
+    switchingChannelId: switchingChannelId.value,
+    isMobileViewport: isMobileViewport.value,
     query: channelTreeSearchQuery.value,
     layout: options?.layout === "server-sidebar" ? "server-sidebar" : "default",
     avatarStyle,
@@ -2858,7 +2938,8 @@ function dismissPoke(id: string): void {
   if (index >= 0) pokeNotifications.splice(index, 1);
 }
 
-function showToast(message: string) {
+function showToast(message: string, kind?: "error") {
+  toastError.value = kind === "error";
   toast.value = message;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.value = ""; }, 2800);

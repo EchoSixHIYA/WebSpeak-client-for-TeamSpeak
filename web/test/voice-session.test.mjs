@@ -1832,6 +1832,30 @@ test("confirmed and rejected commands release deadlines and preserve server erro
   assert.equal(timers.active.size, 0);
 });
 
+test("channel switches wait for their matching gateway acknowledgement and return correlated failures", async t => {
+  const socket = await connect();
+  await assert.rejects(voice.switchChannel("2"), { code: "SESSION_NOT_READY" });
+  socket.receive({ type: "connected", tsClientId: 1, members: [] });
+  const timers = controlRequestTimers(t);
+  let settled = false;
+  const switching = voice.switchChannel("2", "secret").then(() => { settled = true; });
+  const request = socket.messages.at(-1);
+  assert.equal(request.type, "switchChannel");
+  assert.deepEqual(request.payload, { channelId: "2", password: "secret" });
+  assert.ok(request.requestId);
+  socket.receive({ type: "channelSwitched", requestId: "other-request", channelId: "2" });
+  await nextTurn();
+  assert.equal(settled, false);
+  assert.equal(timers.active.size, 1);
+  socket.receive({ type: "channelSwitched", requestId: request.requestId, channelId: "2" });
+  await switching;
+  assert.equal(timers.active.size, 0);
+  const denied = assert.rejects(voice.switchChannel("3"), { code: "CHANNEL_PASSWORD_REQUIRED" });
+  socket.receive({ type: "error", requestId: socket.messages.at(-1).requestId, error: { code: "CHANNEL_PASSWORD_REQUIRED", message: "Password required" } });
+  await denied;
+  assert.equal(timers.active.size, 0);
+});
+
 test("command timeout and disconnect settle once without touching replacement commands", async t => {
   const old = await connect();
   const oldMessage = old.onmessage;

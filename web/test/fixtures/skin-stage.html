@@ -66,6 +66,93 @@ const rect = (el) => { const r=el.getBoundingClientRect();return [r.left,r.top,r
 const sameRect=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=1);
 const selected=(prefix, id)=>selector("#"+prefix+"-tab-"+id)?.getAttribute("aria-selected")==="true";
 
+async function runMobileChannelFixture(f) {
+  const self = { id: 1, nickname: "Lin", isSelf: true };
+  const people = [self, ...Array.from({length: 8}, (_, index) => ({id: index + 2, nickname: `Member ${index + 1}`}))];
+  const requests = [];
+  f.nickname.value = "Lin";
+  f.members.push(...people);
+  f.channels.push({id: "1", parentID: "0", name: "Lobby", passwordProtected: false, members: people},
+    ...Array.from({length: 25}, (_, index) => ({id: String(index + 2), parentID: "0", name: `Channel ${index + 2}`, passwordProtected: false, members: []})));
+  f.voiceState.tsClientId = 1;
+  f.pluginVoiceSocket.value = {
+    url: location.origin, readyState: WebSocket.OPEN, bufferedAmount: 0,
+    send(raw) {
+      if (typeof raw !== "string") return;
+      const message = JSON.parse(raw);
+      if (message.type === "switchChannel" || message.type === "moveClient") requests.push(message);
+    }, close() {},
+  };
+  f.voiceState.connected = true;
+  f.mobileSection.value = "channels";
+  const tree = await until(() => { const element = selector('.member-tree'); return visible(element) && element.scrollHeight > element.clientHeight ? element : null; }, "long mobile channel list");
+  const center = element => {
+    const box = element.getBoundingClientRect();
+    return {x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2)};
+  };
+  const swipePoint = selectorText => {
+    const bounds = tree.getBoundingClientRect();
+    const targets = [...tree.querySelectorAll(selectorText)].filter(element => {
+      const box = element.getBoundingClientRect();
+      return box.top >= bounds.top + 145 && box.bottom <= bounds.bottom - 5;
+    });
+    const element = targets.at(-1);
+    if (!element) return null;
+    const point = center(element);
+    return {...point, distance: Math.min(180, point.y - bounds.top - 15)};
+  };
+  const fixture = {
+    done: false,
+    snapshot() {
+      return {
+        scrollTop: tree.scrollTop,
+        requests: requests.map(item => ({ type: item.type, channelId: item.payload.channelId, requestId: item.requestId })),
+        pending: selector('.member-channel-heading[aria-busy="true"]')?.closest('[data-member-channel-id]')?.dataset.memberChannelId ?? "",
+        current: selector('.member-channel-group.current')?.dataset.memberChannelId ?? "",
+        customCurrent: selector('.ws-voice-channel-node[aria-current="location"] > .ws-voice-channel-line .ws-voice-channel-name')?.textContent.trim() ?? "",
+        customPending: Boolean(selector('.ws-voice-channel-row[aria-busy="true"]')),
+        toast: selector('.toast')?.textContent.trim() ?? "",
+        toastError: selector('.toast')?.getAttribute('role') === 'alert',
+      };
+    },
+    memberSwipePoint() { return swipePoint('.member-row .member-copy'); },
+    headingSwipePoint() { tree.scrollTop = 480; return swipePoint('.member-channel-heading'); },
+    channelPoint(id) {
+      const heading = tree.querySelector(`[data-member-channel-id="${id}"] .member-channel-heading`);
+      heading.scrollIntoView({block: "center", behavior: "instant"});
+      return center(heading);
+    },
+    confirm() {
+      const request = requests.at(-1);
+      const id = request.payload.channelId;
+      window.__voiceChannelFixtureReceive({ type: "channelSwitched", requestId: request.requestId, channelId: id });
+      for (const channel of f.channels) channel.members = channel.members.filter(member => member.id !== self.id);
+      f.channels.find(channel => channel.id === id).members.push(self);
+    },
+    reject() {
+      window.__voiceChannelFixtureReceive({ type: "error", requestId: requests.at(-1).requestId, error: { code: "CHANNEL_FULL", message: "Channel full" } });
+    },
+    async customChannelPoint(id) {
+      await f.onSkinChange("community.stage-surface");
+      const expander = await until(() => selector('.ws-voice-channel-expander'), "channel tree expander");
+      const branch = expander.closest('.ws-voice-channel-node').querySelector('.ws-voice-channel-branch');
+      expect(rect(expander)[2] >= 44 && rect(expander)[3] >= 44, "channel expander touch target is too small");
+      expander.click();
+      await nextTick();
+      f.channels[0].members = [...f.channels[0].members];
+      await nextTick();
+      expect(expander.getAttribute("aria-expanded") === "false" && branch.inert && !visible(branch), "a directory update reopened a collapsed channel");
+      const row = await until(() => [...document.querySelectorAll('.ws-voice-channel-row')].find(element => element.querySelector('.ws-voice-channel-name')?.textContent.trim() === `Channel ${id}`), "custom skin channel tree");
+      row.scrollIntoView({block: "center", behavior: "instant"});
+      await nextTick();
+      return center(row);
+    },
+  };
+  window.__mobileChannelFixture = fixture;
+  await until(() => fixture.done, "trusted channel touch gestures");
+  await publish({ok: true, requests: requests.length});
+}
+
 try {
   // Check isolated preference storage once in the tablet fixture.
   if (innerWidth === 900) {
@@ -90,7 +177,9 @@ try {
   const router=createRouter({history:createMemoryHistory(),routes:[{path:"/",component:WebClient}]});
   const app=createApp(WebClient);app.use(createPinia());app.use(router);await router.push("/");app.mount("#app");
   const f=await until(()=>window.__voiceStageFixture?.skinReady.value&&window.__voiceStageFixture,"built-in skin");
-  if (query.get("layout")==="1") {
+  if (query.get("channelTouch")==="1") {
+    await runMobileChannelFixture(f);
+  } else if (query.get("layout")==="1") {
     const content=await until(()=>{const el=selector('.join-content');return visible(el)?el:null;}, "join page");
     const copy=selector('.join-copy'),card=selector('.join-card');
     const identity=await until(()=>selector('.identity-options'),'join form ready');
@@ -159,6 +248,16 @@ try {
   f.members[0].avatar=iconDataUrl;
   await until(()=>{const img=memberAvatar.querySelector(".ws-member-avatar-image");return img?.complete&&img.naturalWidth===48&&visible(img);},"replacement member avatar");
   expect(shareCard&&shareCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"share card must match member-card height");
+  const openMobileLibrary=async()=>{
+    selector('.mobile-nav > button[data-ws-mobile-more]').click();
+    const entry=await until(()=>{const button=selector('.mobile-library-entry');return visible(button)&&!button.disabled?button:null;},'available application library in More');
+    entry.click();
+    return await until(()=>{const library=selector('.ws-plugin-library');return visible(library)?library:null;},'mobile application library');
+  };
+  const launchFirstMobileApp=async library=>{
+    const entry=await until(()=>{const button=library.querySelector('.ws-plugin-entry-actions button:last-child');return visible(button)&&!button.disabled?button:null;},'enabled mobile plugin entry');
+    entry.click();
+  };
   if (innerWidth <= 740) {
     const recoveryVisible=()=>{
       const layer=hostOwnedLayers().find(item=>item.name==='recovery');
@@ -167,18 +266,31 @@ try {
     const nav=()=>[...document.querySelectorAll('.mobile-nav > button')];
     const go=async (index,name)=>{nav()[index].click();await until(()=>selector('.app-shell').classList.contains('mobile-view-'+name),name+' mobile page');await nextTick();};
     const oneDock=()=>[...document.querySelectorAll('.mobile-member-controls,.mobile-voice-controls')].filter(visible).length;
-    expect(!visible(selector('.workspace-header .stage-header')), 'single voice tab wastes a mobile toolbar row');
-    expect(oneDock()===1&&!visible(selector('.workspace-actions .disconnect-button')),'voice has duplicate audio or exit controls');
+    const mountNames=['voice.header.before','voice.header.after','voice.diagnostics.before','voice.diagnostics.after'];
+    const mountSlots=mountNames.map(name=>selector(`[data-ws-skin-mount="${name}"]`));
+    expect(mountSlots.every(slot=>slot?.closest('.mobile-more-panel')),'mobile skin mount slots were lost with the header');
+    expect(!visible(selector('.mobile-more-panel')),'More occupies space while voice is active');
+    expect(!selector('.workspace-header')&&!selector('.mobile-stage-tabs'), 'single voice tab wastes a mobile toolbar row');
+    expect(!selector('.favorite-server-strip')&&!selector('[data-ws-part="host.plugins.launcher"]'),'voice has a server strip or plugin launcher');
+    expect(oneDock()===1,'voice has duplicate audio or exit controls');
     await go(0,'channels');
     const leave=selector('.mobile-member-leave'), icon=leave.querySelector('svg'), buttonRect=rect(leave), iconRect=rect(icon);
     expect(visible(selector('.member-panel'))&&!visible(selector('.workspace'))&&oneDock()===1,'channels page has overlapping workspace or duplicate dock');
+    expect(visible(selector('.favorite-server-strip')),'channel server strip missing');
     expect(buttonRect[2]>=44&&buttonRect[3]>=44&&Math.abs(buttonRect[0]+buttonRect[2]/2-iconRect[0]-iconRect[2]/2)<=2&&Math.abs(buttonRect[1]+buttonRect[3]/2-iconRect[1]-iconRect[3]/2)<=2,'channel exit icon is not centered in its touch target');
     await go(1,'chat');
     expect(visible(selector('.chat-panel'))&&!visible(selector('.voice-section'))&&!visible(selector('.workspace-header'))&&oneDock()===0,'chat contains hidden-stage chrome or duplicate audio controls');
+    expect(!selector('.favorite-server-strip'),'chat contains the server strip');
     const composer=selector('.message-composer').getBoundingClientRect(), navTop=selector('.mobile-nav').getBoundingClientRect().top;
     expect(composer.height>0&&composer.bottom<=navTop+1,'message composer overlaps mobile navigation');
     await go(3,'more');
     expect(visible(selector('.mobile-more-panel'))&&!visible(selector('.workspace'))&&!visible(selector('.member-panel'))&&oneDock()===0,'More overlaps other pages');
+    expect(mountNames.every((name,index)=>selector(`[data-ws-skin-mount="${name}"]`)===mountSlots[index]),'mobile navigation recreated a skin mount slot');
+    expect(!selector('.favorite-server-strip')&&visible(selector('.mobile-library-entry')),'More contains the server strip or lacks the library');
+    const token=f.pluginSession.value;
+    f.pluginSession.value='';await nextTick();
+    expect(selector('.mobile-library-entry').disabled&&selector('.mobile-library-entry small')?.textContent.trim(),'unavailable library lacks a disabled state');
+    f.pluginSession.value=token;await nextTick();
     await until(()=>!recoveryVisible(),'floating recovery suppressed by accessible More menu');
     const trigger=selector('.mobile-more-panel .skin-trigger');trigger.click();
     await until(()=>visible(selector('.mobile-more-panel .skin-library')),'application library in More > Skin');
@@ -191,7 +303,18 @@ try {
     await go(2,'voice');
     expect(oneDock()===1&&visible(selector('.stage-panel-voice')),'voice did not recover after navigating the other mobile pages');
   }
-  if (railReview) {
+  if (railReview && innerWidth<=740) {
+    const library=await openMobileLibrary();
+    await until(()=>library.querySelectorAll('.ws-plugin-entry').length===21,'mobile library apps');
+    expect(library.querySelectorAll('.ws-plugin-library-group').length===2,'mobile library groups missing');
+    const search=library.querySelector('input');search.value='Other app';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();
+    expect(library.querySelectorAll('.ws-plugin-entry').length===2,'mobile library search is incorrect');
+    search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));await nextTick();
+    await launchFirstMobileApp(library);
+    await until(()=>frameNode()&&visible(panel()),'mobile plugin launch from library');
+    expect(opens===1&&visible(selector('.mobile-stage-tabs')),'mobile app did not activate the stage');
+    await publish({ok:true,count:21,opens,drawerGroups:2});
+  } else if (railReview) {
     const items=await until(()=>{const list=[...document.querySelectorAll('[data-ws-part="voice.plugin-rail.app"]')];return list.length===19?list:null},"19 pinned apps");
     const rail=selector('.favorite-server-rail'), list=selector('.ws-plugin-rail'), add=selector('.favorite-server-add');
     const launcher=await until(()=>selector('[data-ws-part="host.plugins.launcher"]'),"library launcher");
@@ -234,8 +357,13 @@ try {
     }
     await publish({ok:true,rail:rect(rail),list:rect(list),add:rect(add),count:items.length,opens,drawerGroups:2});
   } else {
-  const shortcut=await until(()=>selector('[data-ws-part="voice.plugin-rail.app"]')||selector('[data-ws-part="voice.plugin-launcher.shortcut"]'),"plugin shortcut");
-  shortcut.click();
+  if (innerWidth<=740) {
+    const library=await openMobileLibrary();
+    await launchFirstMobileApp(library);
+  } else {
+    const shortcut=await until(()=>selector('[data-ws-part="voice.plugin-rail.app"]')||selector('[data-ws-part="voice.plugin-launcher.shortcut"]'),"plugin shortcut");
+    shortcut.click();
+  }
   const frame=await until(()=>frameNode(),"plugin iframe");const browsingContext=frame.contentWindow;await sleep(200);
   const checkSame=()=>expect(frameNode()===frame&&frame.contentWindow===browsingContext&&opens===1,"skin or tab switch reloaded the plugin");
   const checkStage=async(prefix)=>{
@@ -475,6 +603,10 @@ try {
     expect(side.contains(dock) && dock.contains(audio) && selector('.desktop-audio-dock')===audio, 'audio dock remounted on stage switch');
   } else if (innerWidth <= 740) {
     expect(!selector('.stage-dock-sidebar') && visible(selector('.mobile-voice-controls')), 'mobile audio controls were displaced');
+    const library=await openMobileLibrary();
+    expect(selected('stage','plugin')&&visible(library),'reopening the library did not return to the voice page');
+    await launchFirstMobileApp(library);
+    await checkStage('stage');
   } else {
     expect(selector('.voice-section').contains(selector('.stage-dock')), 'tablet audio dock was displaced');
   }

@@ -15,6 +15,8 @@
       :layout="layout"
       :current-channel-id="currentChannelId"
       :selected-channel-id="selectedChannelId"
+      :is-mobile-viewport="isMobileViewport"
+      :switching-channel-id="switchingChannelId"
       :expanded-ids="effectiveExpandedIds"
       :avatar-style="avatarStyle"
       :avatar-initial="avatarInitial"
@@ -54,6 +56,8 @@ import VoiceChannelTreeItem from "./VoiceChannelTreeItem.vue";
 const props = defineProps<{
   channels: readonly TreeChannel[];
   currentChannelId?: string;
+  isMobileViewport?: boolean;
+  switchingChannelId?: string;
   query?: string;
   layout?: "default" | "server-sidebar";
   avatarStyle: (name: string, isSelf?: boolean, avatar?: string) => CSSProperties;
@@ -72,14 +76,14 @@ const layout = computed(() => props.layout ?? "default");
 const query = computed(() => props.query ?? "");
 const visibleTree = computed(() => filterVoiceChannelTree(tree.value, query.value));
 const selectedChannelId = ref(props.currentChannelId ?? "");
-const expandedIds = ref(new Set<string>());
+const collapsedIds = ref(new Set<string>());
 const effectiveExpandedIds = computed(() => {
-  const result = new Set(expandedIds.value);
-  if (!query.value.trim()) return result;
+  const result = new Set<string>();
+  const filtering = Boolean(query.value.trim());
   const pending = [...visibleTree.value];
   while (pending.length) {
     const node = pending.pop()!;
-    if (node.children.length) result.add(node.channel.id);
+    if (!collapsedIds.value.has(node.channel.id) || (filtering && node.children.length)) result.add(node.channel.id);
     pending.push(...node.children);
   }
   return result;
@@ -89,29 +93,25 @@ watch(() => props.currentChannelId, (channelId) => {
   if (channelId) selectedChannelId.value = channelId;
 }, { immediate: true });
 
-watch(tree, (nodes) => {
-  const availableIds = new Set<string>();
-  const expanded = new Set(expandedIds.value);
-  const pending = [...nodes];
-  while (pending.length) {
-    const node = pending.pop()!;
-    availableIds.add(node.channel.id);
-    if (node.children.length || (layout.value === "default" && node.channel.members.length)) expanded.add(node.channel.id);
-    pending.push(...node.children);
-  }
-  for (const id of expanded) if (!availableIds.has(id)) expanded.delete(id);
-  expandedIds.value = expanded;
-}, { immediate: true });
+watch(() => props.switchingChannelId, (channelId, previousId) => {
+  if (channelId) selectedChannelId.value = channelId;
+  else if (previousId && props.currentChannelId) selectedChannelId.value = props.currentChannelId;
+});
+
+// Directory updates replace channel objects, but should preserve the user's folds.
+watch(() => props.channels, channels => {
+  if (!collapsedIds.value.size) return;
+  const available = new Set(channels.map(channel => channel.id));
+  for (const id of collapsedIds.value) if (!available.has(id)) collapsedIds.value.delete(id);
+});
 
 function toggleExpanded(channelId: string): void {
-  const next = new Set(expandedIds.value);
-  if (next.has(channelId)) next.delete(channelId);
-  else next.add(channelId);
-  expandedIds.value = next;
+  if (collapsedIds.value.has(channelId)) collapsedIds.value.delete(channelId);
+  else collapsedIds.value.add(channelId);
 }
 
 function joinChannel(channel: TreeChannel): void {
-  if (channel.id === props.currentChannelId) return;
+  if (props.switchingChannelId || channel.id === props.currentChannelId) return;
   selectedChannelId.value = channel.id;
   emit("join", channel);
 }

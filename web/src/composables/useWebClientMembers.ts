@@ -150,7 +150,9 @@ export function useWebClientMembers({
   function onMemberPointerDown(member: ChannelMember, event: PointerEvent): void {
     if (member.isSelf || event.button !== 0) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("input,button,select,textarea,[contenteditable=\"true\"],.member-volume")) {
+    // Touch gestures belong to the browser's scrolling surface. Member moves
+    // on a phone are available from the member actions menu.
+    if (event.pointerType === "touch" || target?.closest("input,button,select,textarea,[contenteditable=\"true\"],.member-volume")) {
       memberPointerDrag.suppressNativeDragPointerId = event.pointerId;
       return;
     }

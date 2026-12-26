@@ -83,7 +83,11 @@ test("open skins mount stage tabs and content, preserving a plugin between autho
     plugins:[{
       name:"skin-stage-fixture",enforce:"pre",
       transform(code,id) {
-        if (!id.replaceAll("\\","/").endsWith("/src/views/WebClient.vue")) return;
+        const normalized = id.replaceAll("\\","/");
+        if (normalized.endsWith("/src/composables/useVoiceWebSocket.ts")) {
+          return code.replace("  function handleMessage(raw: unknown): void {", "  if (new URLSearchParams(location.search).get('channelTouch') === '1') (window as any).__voiceChannelFixtureReceive = handleMessage;\n  function handleMessage(raw: unknown): void {");
+        }
+        if (!normalized.endsWith("/src/views/WebClient.vue")) return;
         return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,activeStage,screenShareStreams,screenShareViewingStreamId};");
       },
       configureServer(server) {
@@ -104,7 +108,7 @@ test("open skins mount stage tabs and content, preserving a plugin between autho
   });
   t.after(()=>server.close());await server.listen();
   const appOrigin=encodeURIComponent(`http://127.0.0.1:${apps.address().port}`);
-  for(const [id,width,params] of [["home-wide",1440,"&layout=1"],["home-dark",1920,"&layout=1&dark=1"],["home-tablet",1024,"&layout=1"],["home-mobile",480,"&layout=1&dark=1"],["console-light",1280,"&expanded=1"],["console-dark-mobile",480,"&expanded=1&dark=1"],["1280",1280,"&pointerDrag=1"],["1024-dark",1024,"&dark=1&pointerDrag=1"],["900",900,""],["480",480,""],["rail-light",1280,"&rail=1"],["rail-dark",1280,"&rail=1&dark=1"],["rail-mobile",480,"&rail=1&dark=1"]]){
+  for(const [id,width,params] of [["home-wide",1440,"&layout=1"],["home-dark",1920,"&layout=1&dark=1"],["home-tablet",1024,"&layout=1"],["home-mobile",480,"&layout=1&dark=1"],["console-light",1280,"&expanded=1"],["console-dark-mobile",480,"&expanded=1&dark=1"],["1280",1280,"&pointerDrag=1"],["1024-dark",1024,"&dark=1&pointerDrag=1"],["900",900,""],["480",480,""],["mobile-channels",390,"&channelTouch=1"],["rail-light",1280,"&rail=1"],["rail-dark",1280,"&rail=1&dark=1"],["rail-mobile",480,"&rail=1&dark=1"]]){
     const reported=new Promise(resolve=>reports.set(id,resolve));
     const payload=await waitForPluginReport(t,`http://127.0.0.1:${server.httpServer.address().port}/test/fixtures/${params.includes("expanded=1")?"official-expanded":"skin-stage"}.html?appOrigin=${appOrigin}&report=${id}${params}`,width,reported);
     reports.delete(id);assert.equal(payload.error,undefined,`${width}px: ${payload.error}`);assert.equal(payload.ok,true);
@@ -159,8 +163,10 @@ async function waitForPluginReport(t, url, width, reported) {
       pending.clear();
       outcome ? resolve(outcome) : reject(new Error(`Plugin fixture exited before reporting: ${stderr}`));
     });
-    if (new URL(url).searchParams.get("pointerDrag") === "1") {
-      driveWorkspacePointer(command, url).catch(error => {
+    const params = new URL(url).searchParams;
+    const drive = params.get("channelTouch") === "1" ? driveMobileChannels : params.get("pointerDrag") === "1" ? driveWorkspacePointer : undefined;
+    if (drive) {
+      drive(command, url).catch(error => {
         if (outcome || child.killed || child.exitCode !== null) return;
         reject(error);
         child.kill();
@@ -215,6 +221,73 @@ async function driveWorkspacePointer(command, url) {
   await drag("widen", step => [22, 40, 56].map(distance => [step.x - distance, step.y]));
   // Drag right past the chat minimum so the dock hides behind the header # toggle.
   await drag("collapse", step => [.3, .6, .85, 1].map(fraction => [step.x + step.distance * fraction, step.y]));
+}
+
+async function driveMobileChannels(command, url) {
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const waitFor = async (read, label) => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const value = await read();
+      if (value) return value;
+      await pause(40);
+    }
+    throw new Error(`Timed out: ${label}`);
+  };
+  const page = await waitFor(async () => {
+    const { targetInfos } = await command("Target.getTargets");
+    return targetInfos.find(target => target.type === "page" && target.url === url);
+  }, "mobile fixture target");
+  const { sessionId } = await command("Target.attachToTarget", {targetId: page.targetId, flatten: true});
+  const evaluate = async expression => {
+    const response = await command("Runtime.evaluate", {expression, returnByValue: true, awaitPromise: true}, sessionId);
+    if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description ?? "Mobile fixture evaluation failed");
+    return response.result.value;
+  };
+  await command("Emulation.setDeviceMetricsOverride", {width: 390, height: 740, deviceScaleFactor: 1, mobile: true}, sessionId);
+  await command("Emulation.setTouchEmulationEnabled", {enabled: true, maxTouchPoints: 1}, sessionId);
+  const snapshot = () => evaluate("window.__mobileChannelFixture?.snapshot()");
+  await waitFor(snapshot, "mobile channel fixture ready");
+  const touch = (type, point) => command("Input.dispatchTouchEvent", {type, touchPoints: point ? [{x: point.x, y: point.y, id: 1}] : []}, sessionId);
+  async function swipe(point) {
+    await touch("touchStart", point);
+    for (let step = 1; step <= 8; step++) {
+      await touch("touchMove", {x: point.x, y: point.y - point.distance * step / 8});
+      await pause(20);
+    }
+    await touch("touchEnd");
+  }
+  async function tap(point) {
+    await touch("touchStart", point);
+    await pause(45);
+    await touch("touchEnd");
+  }
+  for (const method of ["memberSwipePoint", "headingSwipePoint"]) {
+    const point = await waitFor(() => evaluate(`window.__mobileChannelFixture.${method}()`), method);
+    const before = (await snapshot()).scrollTop;
+    await swipe(point);
+    await waitFor(async () => (await snapshot()).scrollTop > before + 30, `native scrolling over ${method}`);
+    await pause(300);
+    assert.equal((await snapshot()).requests.length, 0, `scrolling over ${method} sent a channel or member command`);
+  }
+  const room = await evaluate("window.__mobileChannelFixture.channelPoint('5')");
+  await tap(room);
+  await waitFor(async () => (await snapshot()).pending === "5", "one tap starts a pending channel switch");
+  await tap(room);
+  assert.equal((await snapshot()).requests.length, 1, "a second tap sent a competing switch");
+  await evaluate("window.__mobileChannelFixture.confirm()");
+  await waitFor(async () => {const state = await snapshot(); return state.current === "5" && !state.pending;}, "confirmed channel membership");
+  const denied = await evaluate("window.__mobileChannelFixture.channelPoint('7')");
+  await tap(denied);
+  await waitFor(async () => (await snapshot()).pending === "7", "next channel switch");
+  await evaluate("window.__mobileChannelFixture.reject()");
+  await waitFor(async () => {const state = await snapshot(); return !state.pending && state.current === "5" && state.toastError && state.toast.includes("This channel is full");}, "visible error and retained current channel");
+  const customRoom = await evaluate("window.__mobileChannelFixture.customChannelPoint('6')");
+  await tap(customRoom);
+  await waitFor(async () => (await snapshot()).requests.at(-1)?.channelId === "6", "one tap joins the custom skin channel tree");
+  assert.equal((await snapshot()).requests.length, 3, "custom skin should send exactly one switch");
+  await evaluate("window.__mobileChannelFixture.confirm()");
+  await waitFor(async () => {const state = await snapshot(); return state.customCurrent === "Channel 6" && !state.customPending;}, "confirmed custom skin channel");
+  await evaluate("window.__mobileChannelFixture.done = true");
 }
 
 /**

@@ -13,25 +13,28 @@ before(async () => {
   ({ useWebClientConnection } = await vite.ssrLoadModule("/src/composables/useWebClientConnection.ts"));
 });
 after(async () => { await vite?.close(); });
-function mount(t) {
-  const scope = effectScope(), errors = ref(""), message = ref(""), switched = ref(""), connected = ref(false), connecting = ref(false), calls = [], connectCalls = [], disconnectCalls = [], toasts = [];
-  const dialog = reactive({ open: true, channelId: "2", password: "draft", error: "", submitting: false });
+function mount(t, { connected: initiallyConnected = false, channelDialog = false } = {}) {
+  const scope = effectScope(), errors = ref(""), connected = ref(initiallyConnected), connecting = ref(false), calls = [], requests = [], connectCalls = [], disconnectCalls = [], toasts = [];
+  const dialog = reactive({ open: channelDialog, channelId: channelDialog ? "2" : "", password: channelDialog ? "draft" : "", error: "", submitting: false });
   const serverPasswordDialog = reactive({ open: false, password: "", errorCode: "" });
   const inviteToken = ref("");
   const serverHost = ref("fixture.invalid"), serverPort = ref("9987");
+  const selectedChannelId = ref("1"), channelName = ref("Lobby"), channels = ref([{ id: "1", name: "Lobby", members: [{ id: 1 }] }]);
   const connection = scope.run(() => useWebClientConnection({
     initialized: ref(true), accessMode: ref("fixed"), isConnecting: connecting, isConnected: connected, errorCode: errors,
-    errorMessage: message, channelSwitchedChannelId: switched,
-    nickname: ref("Preview"), channelName: ref("Room"), serverHost, serverPort,
+    nickname: ref("Preview"), channelName, serverHost, serverPort,
     serverPassword: ref(""), rememberIdentity: ref(false), identityMaterial: ref(""), accelerationRelayId: ref(""),
-    inviteToken, selectedChannelId: ref("2"), channels: ref([]), clientId: ref(1),
+    inviteToken, selectedChannelId, channels, clientId: ref(1),
     channelPasswordDialog: dialog, serverPasswordDialog,
-    chatTab: ref("channel"), switchChannel: (...args) => calls.push(args),
+    chatTab: ref("channel"), switchChannel: (...args) => {
+      calls.push(args);
+      return new Promise((resolve, reject) => requests.push({ resolve, reject }));
+    },
     connect: (...args) => connectCalls.push(args), disconnect() { disconnectCalls.push(true); connecting.value = false; }, saveNickname() {}, showToast: message => toasts.push(message),
-    clearError: () => { errors.value = ""; message.value = ""; }, t: key => key,
+    clearError: () => { errors.value = ""; }, localizedMessage: message => message, t: key => key,
   }));
   t.after(() => scope.stop());
-  return { dialog, serverPasswordDialog, connection, errors, message, switched, calls, connectCalls, disconnectCalls, toasts, connecting, connected, serverHost, serverPort, inviteToken };
+  return { dialog, serverPasswordDialog, connection, errors, calls, requests, connectCalls, disconnectCalls, toasts, connecting, connected, serverHost, serverPort, inviteToken, selectedChannelId, channelName, channels };
 }
 
 test("pasting a nickname clears the prefilled port and preserves a custom override", t => {
@@ -58,17 +61,19 @@ test("a domain keeps automatic discovery through join and a pasted port override
 });
 
 test("a waiting channel password request cannot be submitted twice", t => {
-  const { connection, calls, dialog } = mount(t);
+  const { connection, calls, dialog } = mount(t, { connected: true, channelDialog: true });
   connection.submitChannelPassword(); connection.submitChannelPassword();
   assert.equal(dialog.submitting, true);
+  assert.equal(connection.switchingChannelId.value, "2");
   assert.deepEqual(calls, [["2", "draft"]]);
 });
 
 test("an ordinary channel error preserves the password and allows retry", async t => {
-  const { connection, dialog, errors, message, calls } = mount(t);
+  const { connection, dialog, errors, requests, calls } = mount(t, { connected: true, channelDialog: true });
   connection.submitChannelPassword();
-  message.value = "Channel operation timed out"; errors.value = "COMMAND_TIMEOUT";
-  await nextTick();
+  errors.value = "COMMAND_TIMEOUT";
+  requests[0].reject(Object.assign(new Error("Channel operation timed out"), { code: "COMMAND_TIMEOUT" }));
+  await nextTurn();
   assert.equal(dialog.open, true);
   assert.equal(dialog.submitting, false);
   assert.equal(dialog.password, "draft");
@@ -80,10 +85,11 @@ test("an ordinary channel error preserves the password and allows retry", async 
 });
 
 test("a successful channel switch closes and clears the password dialog", async t => {
-  const { connection, dialog, switched } = mount(t);
-  connection.submitChannelPassword(); switched.value = "2";
-  await nextTick();
+  const { connection, dialog, requests, selectedChannelId } = mount(t, { connected: true, channelDialog: true });
+  connection.submitChannelPassword(); requests[0].resolve();
+  await nextTurn();
   assert.deepEqual({ ...dialog }, { open: false, channelId: "", password: "", error: "", submitting: false });
+  assert.equal(selectedChannelId.value, "2");
 });
 
 test("a server-password retry proceeds when browser storage is unavailable", async t => {
@@ -113,7 +119,7 @@ test("a pending server connection can be cancelled without showing the leave-roo
 });
 
 test("channel selection falls back to the normal switch when no local password exists", async t => {
-  const { connection, calls } = mount(t);
+  const { connection, calls } = mount(t, { connected: true });
   connection.selectChannel({ id: "42", name: "Locked room", members: [] });
   await nextTurn();
   assert.equal(calls.length, 1);
@@ -122,9 +128,70 @@ test("channel selection falls back to the normal switch when no local password e
 });
 
 test("a known public channel sends its switch without a password lookup", t => {
-  const { connection, calls } = mount(t);
+  const { connection, calls } = mount(t, { connected: true });
   connection.selectChannel({ id: "42", name: "Open room", members: [], passwordProtected: false });
   assert.deepEqual(calls, [["42", ""]]);
+});
+
+test("a tap holds one switch until the gateway confirms it, and a denied switch is visibly retryable", async t => {
+  const { connection, calls, requests, selectedChannelId, channelName, toasts } = mount(t, { connected: true });
+  const room = { id: "2", name: "Gaming", members: [], passwordProtected: false };
+  const other = { id: "3", name: "Music", members: [], passwordProtected: false };
+  connection.selectChannel(room);
+  connection.selectChannel(room);
+  connection.selectChannel(other);
+  assert.deepEqual(calls, [["2", ""]]);
+  assert.equal(connection.switchingChannelId.value, "2");
+  assert.equal(selectedChannelId.value, "1");
+  assert.equal(channelName.value, "Lobby");
+  requests[0].reject(Object.assign(new Error("This channel is full"), { code: "CHANNEL_FULL" }));
+  await nextTurn();
+  assert.deepEqual(toasts, ["This channel is full"]);
+  assert.equal(connection.switchingChannelId.value, "");
+  assert.equal(selectedChannelId.value, "1");
+  connection.selectChannel(other);
+  requests[1].resolve();
+  await nextTurn();
+  assert.equal(selectedChannelId.value, "3");
+  assert.equal(channelName.value, "Music");
+  assert.equal(connection.switchingChannelId.value, "");
+});
+
+test("only the matching channel request opens its password dialog; a replaced session ignores late failures", async t => {
+  const { connection, requests, connected, dialog } = mount(t, { connected: true });
+  connection.selectChannel({ id: "2", name: "Old room", members: [], passwordProtected: false });
+  connected.value = false;
+  connected.value = true;
+  connection.selectChannel({ id: "3", name: "New room", members: [], passwordProtected: false });
+  requests[0].reject(Object.assign(new Error("Password required"), { code: "CHANNEL_PASSWORD_REQUIRED" }));
+  await nextTurn();
+  assert.equal(dialog.open, false);
+  assert.equal(connection.switchingChannelId.value, "3");
+  requests[1].reject(Object.assign(new Error("Password required"), { code: "CHANNEL_PASSWORD_REQUIRED" }));
+  await nextTurn();
+  assert.equal(dialog.open, true);
+  assert.equal(dialog.channelId, "3");
+  assert.equal(dialog.error, "");
+  assert.equal(connection.switchingChannelId.value, "");
+});
+
+test("a blocked saved-channel-password lookup falls through to an ordinary switch", async t => {
+  const { connection, calls } = mount(t, { connected: true });
+  const original = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  let opening;
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: { open: () => opening = {} } });
+  t.after(() => {
+    opening?.onerror?.();
+    if (original) Object.defineProperty(globalThis, "indexedDB", original);
+    else Reflect.deleteProperty(globalThis, "indexedDB");
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  connection.selectChannel({ id: "2", name: "Unknown lock state", members: [] });
+  assert.equal(connection.switchingChannelId.value, "2");
+  assert.equal(calls.length, 0);
+  t.mock.timers.tick(1_200);
+  await nextTurn();
+  assert.deepEqual(calls, [["2", ""]]);
 });
 
 

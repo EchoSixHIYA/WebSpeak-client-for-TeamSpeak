@@ -49,7 +49,7 @@
               : 'idle'
         "
         :data-member-channel-id="channelItem.id"
-        :style="{ marginLeft: `${channelItem.depth * 10}px` }"
+        :style="{ marginLeft: `${(isMobileViewport ? Math.min(channelItem.depth, 5) : channelItem.depth) * 10}px` }"
         @dragover="onChannelDragOver(channelItem, $event)"
         @dragleave="onChannelDragLeave(channelItem, $event)"
         @drop="onChannelDrop(channelItem, $event)"
@@ -58,12 +58,16 @@
         @pointercancel="onMemberPointerCancel($event)"
       >
         <button
+          type="button"
           class="member-channel-heading"
           data-ws-part="voice.channel-group.heading"
           :data-spacer="getChannelSpacer(channelItem) ? 'true' : undefined"
-          :data-ws-state="channelItem.id === currentChannelId ? 'current' : 'idle'"
+          :data-ws-state="channelItem.id === switchingChannelId ? 'switching' : channelItem.id === currentChannelId ? 'current' : 'idle'"
+          :aria-current="channelItem.id === currentChannelId ? 'location' : undefined"
+          :aria-busy="channelItem.id === switchingChannelId || undefined"
+          :aria-disabled="Boolean(switchingChannelId) || channelItem.id === '__current__' || undefined"
           :title="t('switchChannel')"
-          @click="emit('selectChannel', channelItem)"
+          @click="!switchingChannelId && channelItem.id !== '__current__' && emit('selectChannel', channelItem)"
         >
           <Icon
             v-if="!getChannelSpacer(channelItem)"
@@ -72,7 +76,8 @@
           />
           <ChannelSpacer v-if="getChannelSpacer(channelItem)" :spacer="getChannelSpacer(channelItem)!" />
           <span v-else>{{ channelItem.name }}</span>
-          <small v-if="!getChannelSpacer(channelItem)">{{ channelItem.members.length }}</small>
+          <small v-if="channelItem.id === switchingChannelId" role="status">{{ t('channelSwitchPending') }}</small>
+          <small v-else-if="!getChannelSpacer(channelItem)">{{ channelItem.members.length }}</small>
         </button>
         <div
           v-if="channelItem.members.length"
@@ -91,10 +96,10 @@
                   ? 'speaking'
                   : 'connected'
             "
-            :draggable="!member.isSelf"
-            @dragstart="onMemberDragStart(member, $event)"
+            :draggable="!isMobileViewport && !member.isSelf"
+            @dragstart="isMobileViewport ? $event.preventDefault() : onMemberDragStart(member, $event)"
             @dragend="onMemberDragEnd"
-            @pointerdown="onMemberPointerDown(member, $event)"
+            @pointerdown="!isMobileViewport && onMemberPointerDown(member, $event)"
             @pointermove="onMemberPointerMove($event)"
             @pointerup="onMemberPointerUp($event)"
             @pointercancel="onMemberPointerCancel($event)"
@@ -221,6 +226,7 @@ const props = defineProps<{
   model: MemberPanelModel;
   filteredMemberChannels: readonly TreeChannel[];
   currentChannelId?: string;
+  switchingChannelId?: string;
   mobileVisible: boolean;
   isMobileViewport: boolean;
   volumes: Record<number, number>;

@@ -2520,6 +2520,10 @@
   animation: toast-in .25s ease-out;
 }
 
+.toast[data-ws-state="error"] {
+  background: color-mix(in srgb, var(--danger, #c95a54) 35%, #263e39);
+}
+
 :deep(.channel-password-modal) {
   position: relative;
   width: min(420px, 100%);
@@ -3165,6 +3169,17 @@
 
 :deep(.member-channel-group.current .member-channel-heading small) {
   color: #4d9a92;
+}
+
+:deep(.member-channel-heading[data-ws-state="switching"]) {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-1));
+}
+
+:deep(.member-channel-heading[data-ws-state="switching"] small) {
+  flex: none;
+  color: var(--accent);
+  white-space: nowrap;
 }
 
 :deep(.member-channel-group .member-list) {
@@ -6925,7 +6940,6 @@
 
 :deep(.member-row[draggable="true"]) {
   cursor: grab;
-  touch-action: none;
 }
 
 :deep(.member-row[draggable="true"]:active) {
@@ -8469,17 +8483,8 @@
 
 @media (max-width: 740px) {
   .favorite-server-strip {
-    padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+    padding: 6px 10px;
     gap: 5px;
-  }
-
-  .app-shell[data-favorite-rail="true"] .workspace-header {
-    min-height: 60px;
-    padding-top: 0;
-  }
-
-  .app-shell[data-favorite-rail="true"] :deep(.member-panel.mobile-section-visible) {
-    padding-top: 18px;
   }
 
   .favorite-server-strip-button {
