@@ -802,16 +802,21 @@ export class VoiceBridge {
         const rawMessage = typeof data === "string" ? data : data.toString("utf-8");
         const webRtcMessage = parseWebRtcClientMessage(rawMessage);
         if (webRtcMessage?.type === "webrtcOffer") {
+          const { requestId } = webRtcMessage;
+          const rejectOffer = (code: string, message: string) => {
+            if (requestId === undefined) sendProtocolError(sendJson, code, message);
+            else sendJson({ type: "webrtcError", requestId, code });
+          };
           if (this.getWebRtcOptions()?.enabled !== true) {
-            sendProtocolError(sendJson, "WEBRTC_DISABLED", "WebRTC 音频传输未启用");
+            rejectOffer("WEBRTC_DISABLED", "WebRTC 音频传输未启用");
             return;
           }
           if (!tsReady || session.state !== "connected") {
-            sendProtocolError(sendJson, "SESSION_NOT_READY", "TeamSpeak 会话尚未就绪");
+            rejectOffer("SESSION_NOT_READY", "TeamSpeak 会话尚未就绪");
             return;
           }
           const { sdp, muted, accompanimentActive } = webRtcMessage.payload;
-          void this.handleWebRtcOffer(entry!, { ...sdp, muted, accompanimentActive }, sendJson);
+          void this.handleWebRtcOffer(entry!, { ...sdp, muted, accompanimentActive }, sendJson, requestId);
           return;
         }
         if (webRtcMessage?.type === "webrtcStop") {
@@ -1258,6 +1263,7 @@ export class VoiceBridge {
     entry: WebClientEntry,
     offer: WebRtcSessionDescription,
     sendJson: (message: ServerMessage) => void,
+    requestId?: string,
   ): Promise<void> {
     const closing = this.stopWebRtc(entry);
     const generation = entry.webrtcGeneration;
@@ -1266,8 +1272,12 @@ export class VoiceBridge {
       && entry.ws.readyState === WebSocket.OPEN;
     await closing;
     if (!isCurrent()) return;
+    const request = requestId === undefined ? {} : { requestId };
     const config = this.getWebRtcOptions();
-    if (!config?.enabled) return;
+    if (!config?.enabled) {
+      sendJson({ type: "webrtcError", ...request, code: "WEBRTC_DISABLED" });
+      return;
+    }
     const muted = offer.muted === true;
     try {
       // The offer carries the browser's initial mute state. WebRTC can silence
@@ -1320,7 +1330,7 @@ export class VoiceBridge {
         try { await peer.close(); } catch { /* a replaced peer may already be closed */ }
         return;
       }
-      sendJson({ type: "webrtcAnswer", payload: { sdp: answer } });
+      sendJson({ type: "webrtcAnswer", ...request, payload: { sdp: answer } });
       this.logger.info({ entryId: entry.id }, "WebRTC audio negotiation completed");
     } catch (error: unknown) {
       if (entry.webrtc === peer) entry.webrtc = null;
@@ -1329,7 +1339,7 @@ export class VoiceBridge {
         try { await entry.tsClient.setAccompanimentActive(false); } catch { /* best effort */ }
         if (!isCurrent()) return;
         this.logger.warn({ entryId: entry.id, err: error instanceof Error ? error.message : String(error) }, "WebRTC audio negotiation failed");
-        sendJson({ type: "webrtcError", code: "WEBRTC_NEGOTIATION_FAILED" });
+        sendJson({ type: "webrtcError", ...request, code: "WEBRTC_NEGOTIATION_FAILED" });
       }
     }
   }

@@ -39,6 +39,7 @@ interface TransportOptions {
 
 interface Attempt {
   connection: Connection;
+  requestId: string;
   peer: RTCPeerConnection | null;
   input: WebRtcInput | null;
   meter: MicrophoneMeter | null;
@@ -58,6 +59,11 @@ export function createWebRtcTransport(options: TransportOptions) {
   let generation = 0;
   const playback = createWebRtcPlayback(options.playback);
   const isCurrent = (record: Attempt): boolean => current === record && !record.closed && record.connection.isCurrent();
+  // Older gateways do not echo request IDs. A tagged reply can only belong
+  // to the offer that sent it, even when the control socket stays open.
+  function responseAttempt(requestId?: string): Attempt | null {
+    return requestId === undefined || requestId === current?.requestId ? current : null;
+  }
   const clean = (operation: () => void): void => { try { operation(); } catch { /* release remaining resources */ } };
 
   function releaseInput(record = current): void {
@@ -73,12 +79,13 @@ export function createWebRtcTransport(options: TransportOptions) {
     if (meter) clean(() => meter.dispose());
   }
 
-  function stop(): void {
+  function stop(notifyGateway = false): void {
     generation++;
     const previous = current;
     current = null;
     if (previous) {
       previous.closed = true;
+      if (notifyGateway && previous.connection.isCurrent()) clean(() => previous.connection.send({ type: "webrtcStop" }));
       previous.active = false;
       if (previous.answerTimer !== null) window.clearTimeout(previous.answerTimer);
       previous.answerTimer = null;
@@ -102,9 +109,7 @@ export function createWebRtcTransport(options: TransportOptions) {
 
   async function failAttempt(record: Attempt, reason: string): Promise<void> {
     if (!isCurrent(record)) return;
-    // Signaling is best-effort once the transport fails. It cannot prevent local teardown when the socket send throws.
-    clean(() => record.connection.send({ type: "webrtcStop" }));
-    stop();
+    stop(true);
     const failureGeneration = generation;
     const isFailureCurrent = (): boolean => generation === failureGeneration && record.connection.isCurrent();
     if (isFailureCurrent()) await options.onFailure(reason, isFailureCurrent);
@@ -154,7 +159,7 @@ export function createWebRtcTransport(options: TransportOptions) {
 
   async function start(connection: Connection): Promise<void> {
     stop();
-    const record: Attempt = { connection, peer: null, input: null, meter: null,
+    const record: Attempt = { connection, requestId: `rtc-${generation}`, peer: null, input: null, meter: null,
       active: false, closed: false, relay: false, answerTimer: null, connectionTimer: null, cancelIce: null, inputRoute: null };
     current = record;
     let microphone: Microphone | null;
@@ -224,7 +229,7 @@ export function createWebRtcTransport(options: TransportOptions) {
       if (!isCurrent(record)) return;
       const description = peer.localDescription;
       if (!description || description.type !== "offer") throw new Error("WebRTC offer was not created");
-      connection.send({ type: "webrtcOffer", payload: {
+      connection.send({ type: "webrtcOffer", requestId: record.requestId, payload: {
         sdp: { type: "offer", sdp: addOpusFmtpParameters(description.sdp, ["stereo=1"]) },
         muted: options.muted(), accompanimentActive: options.accompanimentActive(),
       } });
@@ -238,8 +243,8 @@ export function createWebRtcTransport(options: TransportOptions) {
     }
   }
 
-  async function applyAnswer(description: unknown): Promise<void> {
-    const record = current;
+  async function applyAnswer(description: unknown, requestId?: string): Promise<void> {
+    const record = responseAttempt(requestId);
     const peer = record?.peer;
     if (!record || !peer || !isCurrent(record) || !isSessionDescription(description, "answer")) return;
     try {
@@ -264,7 +269,10 @@ export function createWebRtcTransport(options: TransportOptions) {
     start, stop, applyAnswer,
     get generation(): number { return generation; },
     releaseInput(): void { releaseInput(); },
-    async fail(reason: string): Promise<void> { if (current) await failAttempt(current, reason); },
+    async fail(reason: string, requestId?: string): Promise<void> {
+      const record = responseAttempt(requestId);
+      if (record) await failAttempt(record, reason);
+    },
     get peer(): RTCPeerConnection | null { return current?.peer ?? null; },
     get input(): WebRtcInput | null { return current?.input ?? null; },
     get active(): boolean { return current?.active ?? false; },

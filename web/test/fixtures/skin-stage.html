@@ -20,6 +20,7 @@ import { createRouter, createMemoryHistory } from "vue-router";
 import WebClient from "/src/views/WebClient.vue";
 import { APP_VERSION } from "/src/services/app-version.ts";
 import { hostOwnedLayers } from "/src/services/host-owned-layer.ts";
+import { loadLocalPreferences } from "/src/services/local-persistence.ts";
 import "/src/styles/design-tokens.css";
 import "/src/styles/builtin-polish.css";
 import "/src/styles/official-ui.css";
@@ -57,6 +58,34 @@ async function publish(value) {
   const report=query.get("report");
   if(report) await realFetch("/__plugin_shortcut_result?id="+encodeURIComponent(report),{method:"POST",body:result.textContent});
 }
+async function checkVoiceModes() {
+  const inMore = Boolean(selector(".mobile-more-panel .performance-trigger"));
+  if (inMore) {
+    selector(".mobile-nav > button[data-ws-mobile-more]").click();
+    await until(() => visible(selector(".mobile-more-panel")), "voice controls in More");
+  }
+  const trigger = selector(inMore ? ".mobile-more-panel .performance-trigger" : ".workspace-header .performance-trigger");
+  expect(visible(trigger), "missing voice status entry");
+  trigger.click();
+  const select = await until(() => selector('[data-ws-part="voice.performance.transport-mode"]'), "voice mode selector");
+  expect(visible(select) && rect(select)[3] >= 44, "voice mode selector must be tappable");
+  expect(select.value === "auto" && [...select.options].map(option => option.value).join() === "auto,webrtc,websocket", "unexpected voice modes");
+  const panel = select.closest(".performance-panel");
+  expect(panel.scrollWidth <= panel.clientWidth + 1, "voice status panel overflows horizontally");
+  for (const mode of ["websocket", "webrtc", "auto"]) {
+    select.value = mode;
+    select.dispatchEvent(new Event("change", {bubbles: true}));
+    await nextTick();
+    expect((await loadLocalPreferences()).voiceTransport === mode, "voice mode not saved: " + mode);
+  }
+  trigger.click();
+  await until(() => !selector(".performance-panel"), "voice status closed");
+  if (inMore) {
+    document.querySelectorAll(".mobile-nav > button")[2].click();
+    await until(() => visible(selector(".stage-panel-voice")), "return to voice");
+  }
+}
+
 const selector = (s) => document.querySelector(s);
 const frameNode = () => selector(".ws-plugin-browser iframe");
 const visible = (e) => e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0;
@@ -148,6 +177,7 @@ try {
   const memberAvatar=memberCard.querySelector('.voice-avatar'),shareCard=selector('.stage-panel-voice .stage-share');
   expect(memberCard.getBoundingClientRect().height>=(innerWidth<=740?172:188)-1,"member card did not grow");
   expect(memberAvatar.getBoundingClientRect().width>=(innerWidth<=740?60:64)-1,"member avatar did not grow");
+  await checkVoiceModes();
   // A memberAvatar update may arrive asynchronously after the initial roster.
   await nextTick();
   expect(memberAvatar.textContent.trim()==="L","missing avatar must initially show the nickname initial");
