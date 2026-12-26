@@ -12,6 +12,7 @@ import {
   HOST_PART_IDS,
 } from "./skin-layout.js";
 import { HOST_TRUSTED_PART_IDS } from "./skin-visual-parts.js";
+import { SKIN_RUNTIME_PLUGIN_MOUNT_SLOTS } from "./skin-runtime-plugins.js";
 import { OPTIONAL_VISUAL_PARTS } from "./skin-css.js";
 
 async function vueSources(directory: URL): Promise<string[]> {
@@ -19,8 +20,8 @@ async function vueSources(directory: URL): Promise<string[]> {
   return Promise.all(files.map((file) => readFile(new URL(file.replaceAll("\\", "/"), directory), "utf8")));
 }
 
-test("the stable layout registry covers public skin hooks and excludes the admin console", async () => {
-  const [webClient, demo, sharedComponents, skinSwitcher, languageSwitcher, hostChrome, pluginPanel, authorization, recoveryNotice, admin, adminComponents] = await Promise.all([
+test("the stable layout registry and documentation cover public skin hooks and exclude the admin console", async () => {
+  const [webClient, demo, sharedComponents, skinSwitcher, languageSwitcher, hostChrome, pluginPanel, authorization, recoveryNotice, admin, adminComponents, documentation] = await Promise.all([
     readFile(new URL("../../web/src/views/WebClient.vue", import.meta.url), "utf8"),
     readFile(new URL("../../web/src/views/DemoView.vue", import.meta.url), "utf8"),
     vueSources(new URL("../../web/src/components/web-client/", import.meta.url)),
@@ -32,6 +33,7 @@ test("the stable layout registry covers public skin hooks and excludes the admin
     readFile(new URL("../../web/src/components/SkinLoadRecoveryNotice.vue", import.meta.url), "utf8"),
     readFile(new URL("../../web/src/views/AdminView.vue", import.meta.url), "utf8"),
     vueSources(new URL("../../web/src/components/admin/", import.meta.url)),
+    readFile(new URL("../../docs/SKIN_DEVELOPMENT.md", import.meta.url), "utf8"),
   ]);
   const publicSource = [webClient, demo, ...sharedComponents, skinSwitcher, languageSwitcher, hostChrome, pluginPanel, authorization, recoveryNotice].join("\n");
   const publicParts = new Set([...publicSource.matchAll(/data-ws-part="([^"]+)"/g)].map((match) => match[1]));
@@ -49,6 +51,12 @@ test("the stable layout registry covers public skin hooks and excludes the admin
   const registered = new Set(SKIN_LAYOUT_COMPONENTS.map((component) => component.selectorPart));
   for (const part of publicParts) assert.ok(registered.has(part), "Unregistered public layout hook: " + part);
   for (const part of HOST_PART_IDS) assert.ok(registered.has(part), "Unregistered host chrome hook: " + part);
+  for (const part of registered) {
+    assert.ok(documentation.includes("`" + part + "`") || documentation.includes('data-ws-part="' + part + '"'), "Undocumented public layout hook: " + part);
+  }
+  for (const slot of SKIN_RUNTIME_PLUGIN_MOUNT_SLOTS) {
+    assert.ok(documentation.includes("`" + slot + "`"), "Undocumented plugin mount slot: " + slot);
+  }
   // The layout registry and the CSS hiding whitelist must never drift apart.
   assert.deepEqual([...DECORATIVE_PART_IDS].sort(), [...OPTIONAL_VISUAL_PARTS].sort());
   for (const part of HOST_TRUSTED_PART_IDS) {
@@ -197,6 +205,7 @@ test("registered components carry accessibility, responsive, purpose, and data-s
   assert.equal(SKIN_LAYOUT_COMPONENTS.find((component) => component.id === "home.security-note")?.category, "trusted-chrome");
   assert.equal(SKIN_LAYOUT_COMPONENTS.find((component) => component.id === "home.identity-import.security")?.dataSensitivity, "identity");
   assert.equal(SKIN_LAYOUT_COMPONENTS.find((component) => component.id === "demo.voice-card")?.minTouchTarget, 44);
+  assert.equal(getSkinLayoutComponent("voice.mobile-plugin-library", "voice")?.purpose, "host-action");
 });
 
 test("trusted host components cannot be changed through a nested generic control", () => {

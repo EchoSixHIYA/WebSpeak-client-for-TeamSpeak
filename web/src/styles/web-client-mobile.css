@@ -24,6 +24,7 @@
     max-height: 100%;
   }
   .app-shell {
+    padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: 0;
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
@@ -42,7 +43,7 @@
     order: 3;
     z-index: 10;
     flex: 0 0 auto;
-    min-height: 64px;
+    min-height: 58px;
     padding: 4px 8px calc(4px + var(--mobile-safe-bottom));
   }
   .mobile-more-panel {
@@ -56,16 +57,88 @@
   .app-shell.mobile-view-more .mobile-more-panel {
     width: 100%;
     margin: 0;
-    padding: 16px 14px 20px;
+    padding: 12px 14px 16px;
     border: 0;
     border-radius: 0;
     background: var(--surface-0);
     box-shadow: none;
     overflow-y: auto;
   }
-  .mobile-more-panel > .section-kicker { display: none; }
-  .mobile-more-panel button { flex-shrink: 0; }
-  .mobile-more-panel .mobile-more-link { flex-shrink: 0; min-height: 46px; }
+  .mobile-more-panel h2 { font-size: 22px; margin: 0 0 4px; }
+  .mobile-more-panel > button,
+  .mobile-more-panel .mobile-more-link { flex-shrink: 0; min-height: 48px; }
+  .mobile-more-panel > button:disabled { cursor: default; color: var(--text-muted); }
+  .mobile-more-panel > button:disabled:hover { border-color: var(--border); }
+  .mobile-more-panel > button.active { color: var(--accent); }
+  .mobile-library-entry > span { flex: 1 1 auto; min-width: 0; }
+  .mobile-library-entry > small {
+    max-width: 54%;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.35;
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+  .mobile-library-entry :deep(.ui-icon) { flex: none; }
+  .mobile-more-panel .mobile-skin-switcher,
+  .mobile-more-panel .language-menu-row { flex: none; }
+  .mobile-more-panel :deep(.mobile-skin-switcher .skin-trigger) {
+    width: 100%;
+    min-height: 48px;
+    gap: 10px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    color: var(--text-primary);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    box-shadow: none;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .mobile-more-panel :deep(.mobile-skin-switcher .skin-trigger > span) { flex: 1; text-align: start; }
+  .mobile-more-panel :deep(.mobile-skin-switcher .skin-dropdown) { position: static; margin-top: 6px; }
+  .mobile-more-panel .language-menu-row {
+    min-height: 48px;
+    padding: 0 12px;
+    color: var(--text-primary);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 14px;
+  }
+  .mobile-more-panel .mobile-performance { flex: none; width: 100%; }
+  .mobile-performance :deep(.performance-trigger) {
+    width: 100%;
+    height: auto;
+    min-height: 48px;
+    gap: 10px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    color: var(--text-primary);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 14px;
+  }
+  .mobile-performance :deep(.performance-trigger-label) { display: block; flex: 1; text-align: start; }
+  .mobile-performance :deep(.performance-trigger small),
+  .mobile-performance :deep(.performance-trigger > .ui-icon:last-child) { display: block; }
+  .mobile-performance :deep(.performance-panel) {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    max-height: none;
+    overflow: visible;
+    margin-top: 8px;
+    box-shadow: none;
+  }
+  .mobile-performance :deep(.performance-tabs button),
+  .mobile-performance :deep(.performance-refresh),
+  .mobile-performance :deep(.performance-events-toolbar select),
+  .mobile-performance :deep(.performance-event-copy) { min-width: 44px; min-height: 44px; }
+  .mobile-performance :deep(.performance-tabs button) { padding-inline: 4px; overflow-wrap: anywhere; }
+  .mobile-performance :deep(.performance-panel header > div:first-child) { min-width: 0; overflow-wrap: anywhere; }
   .mobile-nav button { min-height: 48px; }
   .mobile-member-controls, .mobile-voice-controls {
     display: flex;
@@ -99,18 +172,16 @@
   }
   :deep(.mobile-member-leave .ui-icon), :deep(.mobile-voice-leave .ui-icon) { display: block; margin: 0; }
   .mobile-voice-controls { margin-top: 10px; }
-  .app-shell .workspace-header {
+  .app-shell .mobile-stage-tabs {
     flex: 0 0 auto;
-    min-height: 0;
-    height: auto;
+    min-height: 44px;
+    min-width: 0;
     padding: 0 8px;
-    flex-wrap: wrap;
-    gap: 0;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-1);
   }
-  .app-shell .workspace-header .breadcrumbs { display: none; }
-  .app-shell .workspace-actions { flex: 1 1 100%; min-width: 0; min-height: 44px; justify-content: space-between; gap: 4px; }
-  .app-shell .workspace-header :deep(.stage-header) { order: 2; flex: 1 1 100%; min-width: 0; min-height: 40px; }
-  .app-shell .workspace-header :deep(.stage-tabs) { max-width: 100%; }
+  .app-shell .mobile-stage-tabs :deep(.stage-tabs) { max-width: 100%; }
   .app-shell.mobile-view-voice[data-ws-stage-layout="true"] .workspace-scroll { overflow: hidden; scrollbar-gutter: auto; }
   .app-shell.mobile-view-voice[data-ws-stage-layout="true"] .workspace-content {
     display: flex;
@@ -131,12 +202,27 @@
   .app-shell.mobile-view-voice .voice-section[data-ws-stage] :deep(.stage-panel-voice) { padding: 12px; }
   .app-shell.mobile-view-voice .voice-section[data-ws-stage] .mobile-voice-controls { margin: 8px 12px; }
   :deep(.app-shell .member-panel.mobile-section-visible) {
-    padding-top: calc(18px + env(safe-area-inset-top, 0px));
+    flex: 1 1 0;
+    min-height: 0;
+    padding-top: 12px;
   }
-  .app-shell.mobile-view-chat .workspace-content { padding-bottom: 0; min-height: 0; }
+  :deep(.app-shell .member-panel.mobile-section-visible .member-tree) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y pinch-zoom;
+  }
+  :deep(.member-panel .member-channel-heading),
+  :deep(.member-panel .member-row) { touch-action: pan-y pinch-zoom; }
+  :deep(.member-panel .member-channel-heading > span:not([data-ws-part="voice.channel-spacer"])) { font-size: 14px; }
+  .app-shell.mobile-view-chat .workspace-content { padding: 0 12px; min-height: 0; }
   .app-shell.mobile-view-chat :deep(.chat-panel) { min-width: 0; }
   .app-shell.mobile-view-chat :deep(.message-composer input) { font-size: 16px; }
-  :deep(.app-shell.mobile-view-chat .chat-heading) { flex-wrap: wrap; gap: 6px; }
+  :deep(.app-shell.mobile-view-chat .chat-heading) { flex-wrap: wrap; gap: 6px; padding-top: 8px; }
   :deep(.app-shell.mobile-view-chat .message-composer) { margin-bottom: 8px; }
   :deep(.chat-status) { flex-shrink: 0; margin: 0 0 8px; }
   :deep(.message-body), :deep(.message-meta) { min-width: 0; }
@@ -171,8 +257,6 @@
   :deep(input:not([type="range"]):not([type="checkbox"]):not([type="radio"])),
   :deep(textarea), :deep(select) { font-size: 16px; }
   :deep(button), :deep(a) { touch-action: manipulation; }
-  .workspace-actions .header-action,
-  .disconnect-button,
   :deep(.member-action-button),
   :deep(.member-menu-close),
   :deep(.send-button),

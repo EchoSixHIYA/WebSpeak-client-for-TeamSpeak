@@ -1,4 +1,4 @@
-import { computed, nextTick, watch, type Ref } from "vue";
+import { computed, nextTick, onScopeDispose, ref, watch, type Ref } from "vue";
 import type { WebClientChatTab } from "./useWebClientChat.js";
 import type { TreeChannel } from "./useWebClientChannels.js";
 import { combineTeamSpeakTarget, isValidTeamSpeakPort, suggestedTeamSpeakPort } from "../services/teamspeak-target.js";
@@ -31,8 +31,6 @@ interface UseWebClientConnectionOptions {
   isConnecting: Readonly<Ref<boolean>>;
   isConnected: Readonly<Ref<boolean>>;
   errorCode: Readonly<Ref<string>>;
-  errorMessage: Readonly<Ref<string>>;
-  channelSwitchedChannelId: Readonly<Ref<string>>;
   nickname: Ref<string>;
   channelName: Ref<string>;
   serverHost: Ref<string>;
@@ -50,10 +48,11 @@ interface UseWebClientConnectionOptions {
   chatTab: Ref<WebClientChatTab>;
   connect: (target: string, channel: string, nickname: string, password: string, identity: string, remember: boolean, invite: string, useRelay: boolean, relayId: string) => void;
   disconnect: () => void;
-  switchChannel: (channelId: string, password?: string) => void;
+  switchChannel: (channelId: string, password?: string) => Promise<void>;
   clearError: () => void;
   saveNickname: (nickname: string) => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, kind?: "error") => void;
+  localizedMessage: (message: string) => string;
   t: (key: string) => string;
   beforeConnect?: () => void;
 }
@@ -64,8 +63,6 @@ export function useWebClientConnection({
   isConnecting,
   isConnected,
   errorCode,
-  errorMessage,
-  channelSwitchedChannelId,
   nickname,
   channelName,
   serverHost,
@@ -87,6 +84,7 @@ export function useWebClientConnection({
   clearError,
   saveNickname,
   showToast,
+  localizedMessage,
   t,
   beforeConnect,
 }: UseWebClientConnectionOptions) {
@@ -104,7 +102,7 @@ export function useWebClientConnection({
   let resolvingServerPassword = false;
   let attemptedServerCredential: { target: string; password: string } | null = null;
   let channelSelectionAttempt = 0;
-  let attemptedChannelCredential: { target: string; channelId: string; password: string } | null = null;
+  const switchingChannelId = ref("");
 
   function currentServerTarget(): string {
     return combineTeamSpeakTarget(serverHost.value, serverPort.value);
@@ -116,8 +114,7 @@ export function useWebClientConnection({
     resolvingServerPassword = false;
     serverPasswordLookupAttempt += 1;
     attemptedServerCredential = null;
-    attemptedChannelCredential = null;
-    channelSelectionAttempt += 1;
+    retireChannelSwitch();
   }, { flush: "sync" });
 
   function doConnect(): void {
@@ -131,6 +128,7 @@ export function useWebClientConnection({
       serverPort.value = serverPort.value.trim();
     }
     selectedChannelId.value = "";
+    retireChannelSwitch();
     const target = currentServerTarget();
     const attempt = ++serverPasswordLookupAttempt;
     resolvingServerPassword = true;
@@ -164,8 +162,7 @@ export function useWebClientConnection({
     serverPasswordLookupAttempt += 1;
     resolvingServerPassword = false;
     attemptedServerCredential = null;
-    channelSelectionAttempt += 1;
-    attemptedChannelCredential = null;
+    retireChannelSwitch();
     disconnect();
     selectedChannelId.value = "";
     if (notify) showToast(t("leftToast"));
@@ -187,45 +184,106 @@ export function useWebClientConnection({
     clearError();
   }
 
-  function selectChannel(channel: TreeChannel): void {
-    selectedChannelId.value = channel.id;
-    channelName.value = channel.name;
-    chatTab.value = "channel";
-    const target = currentServerTarget();
-    const attempt = ++channelSelectionAttempt;
-    attemptedChannelCredential = null;
-    const switchWithPassword = (password: string) => {
-      if (attempt !== channelSelectionAttempt || selectedChannelId.value !== channel.id || target !== currentServerTarget()) return;
-      attemptedChannelCredential = password ? { target, channelId: channel.id, password } : null;
-      switchChannel(channel.id, password);
-    };
-    // Only protected channels and legacy directories with an unknown lock
-    // state need to wait for a saved password lookup.
-    if (channel.passwordProtected === false) switchWithPassword("");
-    else void loadStoredChannelPassword(target, channel.id).then(switchWithPassword);
-  }
-
-  function submitChannelPassword(): void {
-    if (!channelPasswordDialog.open || channelPasswordDialog.submitting || !channelPasswordDialog.channelId || !channelPasswordDialog.password) return;
-    channelPasswordDialog.error = "";
-    channelPasswordDialog.submitting = true;
-    const target = currentServerTarget();
-    const channelId = channelPasswordDialog.channelId;
-    attemptedChannelCredential = { target, channelId, password: channelPasswordDialog.password };
-    channelSelectionAttempt += 1;
-    switchChannel(channelId, channelPasswordDialog.password);
-  }
-
-  function cancelChannelPassword(): void {
-    channelSelectionAttempt += 1;
-    attemptedChannelCredential = null;
-    const ownChannel = channels.value.find((item) => item.members.some((member) => member.id === clientId.value));
-    if (ownChannel) selectedChannelId.value = ownChannel.id;
+  function closeChannelPasswordDialog(): void {
     channelPasswordDialog.open = false;
     channelPasswordDialog.channelId = "";
     channelPasswordDialog.password = "";
     channelPasswordDialog.error = "";
     channelPasswordDialog.submitting = false;
+  }
+
+  function retireChannelSwitch(): void {
+    channelSelectionAttempt += 1;
+    switchingChannelId.value = "";
+    closeChannelPasswordDialog();
+  }
+
+  async function storedChannelPassword(target: string, channelId: string): Promise<string> {
+    // A slow or blocked IndexedDB transaction must not stall a channel tap.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const password = await Promise.race([
+        loadStoredChannelPassword(target, channelId),
+        new Promise<string>(resolve => { timer = setTimeout(() => resolve(""), 1_200); }),
+      ]);
+      return password.length <= 512 ? password : "";
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  async function requestChannelSwitch(channelId: string, password: string | Promise<string>, name?: string): Promise<void> {
+    const target = currentServerTarget();
+    const attempt = ++channelSelectionAttempt;
+    switchingChannelId.value = channelId;
+    const isCurrent = () => attempt === channelSelectionAttempt && target === currentServerTarget() && isConnected.value;
+    let usedPassword = "";
+    try {
+      usedPassword = typeof password === "string" ? password : await password;
+      if (!isCurrent()) return;
+      await switchChannel(channelId, usedPassword);
+      if (!isCurrent()) return;
+      selectedChannelId.value = channelId;
+      const confirmedName = channels.value.find(item => item.id === channelId)?.name ?? name;
+      if (confirmedName !== undefined) channelName.value = confirmedName;
+      if (usedPassword) void saveStoredChannelPassword(target, channelId, usedPassword);
+      if (channelPasswordDialog.open && channelPasswordDialog.channelId === channelId) closeChannelPasswordDialog();
+    } catch (error: unknown) {
+      if (!isCurrent()) return;
+      const code = error instanceof Error && "code" in error ? String(error.code ?? "") : "";
+      if (code === "CHANNEL_PASSWORD_REQUIRED" || code === "INVALID_CHANNEL_PASSWORD") {
+        if (usedPassword) void removeStoredChannelPassword(target, channelId);
+        channelPasswordDialog.open = true;
+        channelPasswordDialog.channelId = channelId;
+        channelPasswordDialog.password = "";
+        channelPasswordDialog.error = usedPassword || code === "INVALID_CHANNEL_PASSWORD" ? t("channelPasswordRetry") : "";
+        channelPasswordDialog.submitting = false;
+        void nextTick(() => {
+          if (isCurrent() && channelPasswordDialog.open && typeof document !== "undefined") document.getElementById("channel-password-input")?.focus();
+        });
+      } else {
+        const raw = error instanceof Error ? error.message : "";
+        const message = raw === "操作超时，请稍后重试" ? t("channelSwitchTimeout")
+          : code === "SESSION_NOT_READY" || raw === "语音连接尚未就绪" || raw === "语音连接已关闭" ? t("channelSwitchNotReady")
+            : raw ? localizedMessage(raw) : t("channelSwitchFailed");
+        if (channelPasswordDialog.open && channelPasswordDialog.channelId === channelId) {
+          channelPasswordDialog.error = message;
+          channelPasswordDialog.submitting = false;
+        } else showToast(message, "error");
+      }
+      if (code && errorCode.value === code) clearError();
+    } finally {
+      if (attempt === channelSelectionAttempt) switchingChannelId.value = "";
+    }
+  }
+
+  function selectChannel(channel: TreeChannel): void {
+    if (channel.id === "__current__" || switchingChannelId.value || channelPasswordDialog.open) return;
+    if (!isConnected.value) { showToast(t("channelSwitchNotReady"), "error"); return; }
+    const ownChannel = channels.value.find((item) => item.members.some((member) => member.id === clientId.value));
+    if (ownChannel?.id === channel.id) return;
+    chatTab.value = "channel";
+    // Only protected channels and legacy directories with an unknown lock
+    // state need to wait for a saved password lookup.
+    const password = channel.passwordProtected === false ? "" : storedChannelPassword(currentServerTarget(), channel.id);
+    void requestChannelSwitch(channel.id, password, channel.name);
+  }
+
+  function submitChannelPassword(): void {
+    if (!channelPasswordDialog.open || channelPasswordDialog.submitting || switchingChannelId.value || !channelPasswordDialog.channelId || !channelPasswordDialog.password) return;
+    if (!isConnected.value) { channelPasswordDialog.error = t("channelSwitchNotReady"); return; }
+    if (channelPasswordDialog.password.length > 512) { channelPasswordDialog.error = t("channelPasswordRetry"); return; }
+    channelPasswordDialog.error = "";
+    channelPasswordDialog.submitting = true;
+    const channel = channels.value.find(item => item.id === channelPasswordDialog.channelId);
+    void requestChannelSwitch(channelPasswordDialog.channelId, channelPasswordDialog.password, channel?.name);
+  }
+
+  function cancelChannelPassword(): void {
+    if (channelPasswordDialog.submitting) return;
+    const ownChannel = channels.value.find((item) => item.members.some((member) => member.id === clientId.value));
+    if (ownChannel) selectedChannelId.value = ownChannel.id;
+    retireChannelSwitch();
     clearError();
   }
 
@@ -234,31 +292,6 @@ export function useWebClientConnection({
     if (channel) selectChannel(channel);
   }
 
-  watch(errorCode, (code) => {
-    if (code === "CHANNEL_PASSWORD_REQUIRED" || code === "INVALID_CHANNEL_PASSWORD") {
-      const channelId = selectedChannelId.value;
-      if (!channelId) return;
-      const target = currentServerTarget();
-      if (attemptedChannelCredential?.channelId === channelId && attemptedChannelCredential.target === target) {
-        void removeStoredChannelPassword(target, channelId);
-        attemptedChannelCredential = null;
-      }
-      channelPasswordDialog.open = true;
-      channelPasswordDialog.channelId = channelId;
-      channelPasswordDialog.password = "";
-      channelPasswordDialog.error = t("channelPasswordRetry");
-      channelPasswordDialog.submitting = false;
-      clearError();
-      void nextTick(() => document.getElementById("channel-password-input")?.focus());
-      return;
-    }
-    if (code && channelPasswordDialog.open && channelPasswordDialog.submitting) {
-      channelPasswordDialog.error = errorMessage.value;
-      channelPasswordDialog.submitting = false;
-      attemptedChannelCredential = null;
-      clearError();
-    }
-  });
   watch(errorCode, (code) => {
     if (code !== "SERVER_PASSWORD_REQUIRED" && code !== "INVALID_SERVER_PASSWORD") return;
     if (inviteToken.value) {
@@ -281,21 +314,8 @@ export function useWebClientConnection({
     attemptedServerCredential = null;
     if (credential.password) void saveStoredServerPassword(credential.target, credential.password);
   });
-  watch(channelSwitchedChannelId, (channelId) => {
-    if (!channelId) return;
-    const credential = attemptedChannelCredential;
-    if (credential?.channelId === channelId && credential.target === currentServerTarget()) {
-      attemptedChannelCredential = null;
-      void saveStoredChannelPassword(credential.target, channelId, credential.password);
-    }
-    if (channelPasswordDialog.open && channelId === channelPasswordDialog.channelId) {
-      channelPasswordDialog.open = false;
-      channelPasswordDialog.channelId = "";
-      channelPasswordDialog.password = "";
-      channelPasswordDialog.error = "";
-      channelPasswordDialog.submitting = false;
-    }
-  });
+  watch(isConnected, connected => { if (!connected) retireChannelSwitch(); }, { flush: "sync" });
+  onScopeDispose(retireChannelSwitch);
 
   return {
     canJoin,
@@ -305,6 +325,7 @@ export function useWebClientConnection({
     submitServerPassword,
     cancelServerPassword,
     selectChannel,
+    switchingChannelId,
     submitChannelPassword,
     cancelChannelPassword,
     selectChannelById,

@@ -24,12 +24,15 @@
         type="button"
         class="ws-voice-channel-row"
         data-ws-part="voice.channel-tree.row"
+        :data-ws-state="switching ? 'switching' : current ? 'current' : 'idle'"
         :data-spacer="spacer ? 'true' : undefined"
         :data-drag-over="memberDragDrop && dragOverChannelId === node.channel.id ? 'true' : undefined"
-        :title="`双击或按 Enter 加入 ${displayName} / Double-click or press Enter to join${node.channel.passwordProtected ? ' · 需要频道密码 / Channel password required' : ''}`"
+        :title="joinTitle"
+        :aria-busy="switching || undefined"
+        :aria-disabled="Boolean(switchingChannelId) || undefined"
         :data-password-protected="node.channel.passwordProtected ? 'true' : undefined"
-        @click="emit('select', node.channel.id)"
-        @dblclick.stop.prevent="join"
+        @click="selectOrJoin"
+        @dblclick.stop.prevent="joinOnDoubleClick"
         @keydown.enter.prevent.stop="join"
         @dragover="handleChannelDragOver($event)"
         @dragleave="handleChannelDragLeave($event)"
@@ -45,7 +48,8 @@
         />
         <ChannelSpacer v-if="spacer" :spacer="spacer" />
         <span v-else class="ws-voice-channel-name" data-ws-part="voice.channel-tree.name">{{ node.channel.name }}</span>
-        <span v-if="!spacer && selected && !current" class="ws-voice-channel-join-hint" data-ws-part="voice.channel-tree.join-hint">双击加入</span>
+        <span v-if="switching" class="ws-voice-channel-switch-status" role="status">{{ t('channelSwitchPending') }}</span>
+        <span v-else-if="!isMobileViewport && !spacer && selected && !current" class="ws-voice-channel-join-hint" data-ws-part="voice.channel-tree.join-hint">双击加入</span>
         <span v-if="!spacer" class="ws-voice-channel-count" data-ws-part="voice.channel-tree.count">
           {{ memberCount }}<template v-if="node.channel.maxClientsLimited && typeof node.channel.maxClients === 'number'">/{{ node.channel.maxClients }}</template>
         </span>
@@ -63,7 +67,7 @@
           :aria-level="depth + 2"
           :aria-label="`${member.nickname}${member.isSelf ? `, ${t('you')}` : ''}${member.inputMuted ? `, ${t('inputMuted')}` : ''}`"
           :data-self="member.isSelf ? 'true' : 'false'"
-          :draggable="memberDragDrop && !member.isSelf"
+          :draggable="memberDragDrop && !isMobileViewport && !member.isSelf"
           :data-dragging="memberDragDrop && draggedMemberId === member.id ? 'true' : undefined"
           @dragstart="handleMemberDragStart(member, $event)"
           @dragend="emit('memberDragEnd')"
@@ -106,6 +110,7 @@
         v-if="hasChildren"
         class="ws-voice-channel-branch"
         data-ws-part="voice.channel-tree.branch"
+        :inert="!expanded"
         :data-expanded="expanded ? 'true' : 'false'"
       >
         <ul class="ws-voice-channel-branch-content" role="group">
@@ -117,6 +122,8 @@
             :layout="layout"
             :current-channel-id="currentChannelId"
             :selected-channel-id="selectedChannelId"
+            :is-mobile-viewport="isMobileViewport"
+            :switching-channel-id="switchingChannelId"
             :expanded-ids="expandedIds"
             :avatar-style="avatarStyle"
             :avatar-initial="avatarInitial"
@@ -144,6 +151,7 @@
       v-else-if="hasContents"
       class="ws-voice-channel-branch"
       data-ws-part="voice.channel-tree.branch"
+      :inert="!expanded"
       :data-expanded="expanded ? 'true' : 'false'"
     >
       <ul class="ws-voice-channel-branch-content" role="group">
@@ -157,7 +165,7 @@
           :aria-label="`${member.nickname}${member.isSelf ? `, ${t('you')}` : ''}${member.inputMuted ? `, ${t('inputMuted')}` : ''}${member.away ? ', away' : ''}`"
           :data-speaking="isSpeaking(member) ? 'true' : 'false'"
           :data-away="member.away ? 'true' : 'false'"
-          :draggable="memberDragDrop && !member.isSelf"
+          :draggable="memberDragDrop && !isMobileViewport && !member.isSelf"
           :data-dragging="memberDragDrop && draggedMemberId === member.id ? 'true' : undefined"
           @dragstart="handleMemberDragStart(member, $event)"
           @dragend="emit('memberDragEnd')"
@@ -205,6 +213,8 @@
           :layout="layout"
           :current-channel-id="currentChannelId"
           :selected-channel-id="selectedChannelId"
+          :is-mobile-viewport="isMobileViewport"
+          :switching-channel-id="switchingChannelId"
           :expanded-ids="expandedIds"
           :avatar-style="avatarStyle"
           :avatar-initial="avatarInitial"
@@ -248,6 +258,8 @@ const props = defineProps<{
   layout: "default" | "server-sidebar";
   currentChannelId?: string;
   selectedChannelId: string;
+  isMobileViewport?: boolean;
+  switchingChannelId?: string;
   expandedIds: ReadonlySet<string>;
   avatarStyle: (name: string, isSelf?: boolean, avatar?: string) => CSSProperties;
   avatarInitial: (name: string) => string;
@@ -280,10 +292,26 @@ const hasContents = computed(() => hasChildren.value || props.node.channel.membe
 const isExpandable = computed(() => props.layout === "server-sidebar" ? hasChildren.value : hasContents.value);
 const current = computed(() => props.node.channel.id === props.currentChannelId);
 const selected = computed(() => props.node.channel.id === props.selectedChannelId);
+const switching = computed(() => props.node.channel.id === props.switchingChannelId);
 const memberCount = computed(() => String(props.node.channel.members.length).padStart(2, "0"));
+const joinTitle = computed(() => props.isMobileViewport
+  ? `${props.t('switchChannel')} · ${displayName.value}${props.node.channel.passwordProtected ? ` · ${props.t('channelPasswordPrompt')}` : ''}`
+  : `双击或按 Enter 加入 ${displayName.value} / Double-click or press Enter to join${props.node.channel.passwordProtected ? ' · 需要频道密码 / Channel password required' : ''}`);
+let lastClickWasTouch = false;
+
+function selectOrJoin(event: MouseEvent): void {
+  lastClickWasTouch = (event as PointerEvent).pointerType === "touch";
+  if (props.switchingChannelId) return;
+  emit("select", props.node.channel.id);
+  if (props.isMobileViewport || lastClickWasTouch) join();
+}
+
+function joinOnDoubleClick(): void {
+  if (!props.isMobileViewport && !lastClickWasTouch) join();
+}
 
 function join(): void {
-  if (props.node.channel.id !== props.currentChannelId) emit("join", props.node.channel);
+  if (!props.switchingChannelId && props.node.channel.id !== props.currentChannelId) emit("join", props.node.channel);
 }
 
 function handleMemberContextMenu(member: ChannelMember, event: MouseEvent): void {
@@ -294,7 +322,11 @@ function handleMemberContextMenu(member: ChannelMember, event: MouseEvent): void
 }
 
 function handleMemberDragStart(member: ChannelMember, event: DragEvent): void {
-  if (props.memberDragDrop) emit("memberDragStart", { member, event });
+  if (!props.memberDragDrop || props.isMobileViewport) {
+    event.preventDefault();
+    return;
+  }
+  emit("memberDragStart", { member, event });
 }
 
 function handleChannelDragOver(event: DragEvent): void {
@@ -311,6 +343,21 @@ function handleChannelDrop(event: DragEvent): void {
 </script>
 
 <style scoped>
+:where(.ws-voice-channel-branch[data-expanded="false"]) { display: none; }
+.ws-voice-channel-switch-status {
+  flex: 0 0 auto;
+  color: var(--accent, currentColor);
+  font-size: 11px;
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  .ws-voice-channel-line { display: flex; min-width: 0; }
+  .ws-voice-channel-expander { min-width: 44px; min-height: 44px; }
+  .ws-voice-channel-row { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+  .ws-voice-channel-row,
+  .ws-voice-channel-expander,
+  .ws-voice-channel-member { touch-action: pan-y pinch-zoom; }
+}
 .ws-voice-channel-member-screen-share {
   display: inline-grid;
   box-sizing: border-box;

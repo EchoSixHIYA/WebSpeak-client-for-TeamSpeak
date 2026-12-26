@@ -1,5 +1,5 @@
 <template>
-  <Teleport :to="toolbarTarget ?? 'body'">
+  <Teleport v-if="!hideToolbar" :to="toolbarTarget ?? 'body'">
     <div v-if="thirdPartyAllowed && connected && sessionToken" ref="toolbar" class="ws-plugin-toolbar" :class="{ 'ws-plugin-toolbar-fallback': !toolbarTarget }" :data-ws-float="toolbarTarget ? undefined : fallbackPosition" data-ws-part="voice.plugin-launcher" :data-presentation="presentation" :data-theme="theme" @keydown.esc="dismissDrawer">
       <button v-if="!isHostPartHidden('host.plugins.launcher') && !inlineLibraryEntry" ref="launcher" class="header-action ws-plugin-toolbar-trigger" data-ws-part="host.plugins.launcher" type="button" :title="tr('title')" :aria-label="tr('title')" :aria-expanded="presentation === 'dialog' ? visible : drawerOpen" :aria-controls="drawerOpen ? drawerId : undefined" @click="toggle">
         <svg viewBox="0 0 24 24" data-ws-icon-slot="host.plugins.launcher" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
@@ -145,10 +145,12 @@ const props = defineProps<{
   stageTarget?: HTMLElement | null;
   pluginRailLayout?: PluginRailLayout;
   isMobileViewport?: boolean;
+  hideToolbar?: boolean;
   onHostInvoke?: (capability: PluginHostCapability, args: Record<string, string | number | boolean>) => Promise<unknown> | unknown;
 }>();
 const emit = defineEmits<{
   stage: [state: { open: boolean; title: string; visible: boolean }];
+  libraryOpen: [];
   appsChange: [apps: RailPluginOption[]];
   setPinned: [id: string, pinned: boolean];
   reorderPinned: [ids: string[]];
@@ -347,7 +349,7 @@ function publishThemeTokens() {
 }
 function client() { return createPluginAppClient(props.gatewayUrl, props.sessionToken); }
 async function refresh() {
-  if (!thirdPartyAllowed.value) return;
+  if (!thirdPartyAllowed.value || !props.connected || !props.sessionToken) return;
   const owner = ++epoch; pending?.abort(); const controller = new AbortController(); pending = controller; busy.value = true; error.value = '';
   try { const entries = await client().list(controller.signal); if (owner === epoch) available.value = entries; }
   catch (e) { if (owner === epoch && !controller.signal.aborted) error.value = `${tr('error')}: ${e instanceof Error ? e.message : ''}`; }
@@ -372,6 +374,7 @@ function openDrawer() {
 }
 function openLibraryDialog() {
   drawerOpen.value = false;
+  emit('libraryOpen');
   detectTheme();
   dialogLibrary.value = true;
   visible.value = true;
@@ -525,7 +528,7 @@ watch([docked, current, visible, stageTitle, error], () => {
     visible: docked.value && visible.value,
   });
 });
-watch([() => props.toolbarTarget, () => props.presentation], () => { drawerOpen.value = false; });
+watch([() => props.toolbarTarget, () => props.presentation, () => props.hideToolbar], () => { drawerOpen.value = false; });
 async function message(event: MessageEvent) {
   if (!thirdPartyAllowed.value || !props.connected || !current.value || event.source !== frame.value?.contentWindow || event.origin !== new URL(current.value.url).origin || !pluginRecord(event.data)) return;
   if (event.data.type === 'webspeak-app-closed' && event.data.id === current.value.id) { stop(); error.value = tr('context'); return; }

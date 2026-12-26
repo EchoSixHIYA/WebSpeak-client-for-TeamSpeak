@@ -470,8 +470,13 @@ test("the classic independent welcome body is restored without overriding the ne
 test("mobile shell page selection cannot be overridden by stage display rules", async () => {
   const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/styles/web-client-mobile.css", import.meta.url), "utf8");
-  assert.match(source, /class="workspace-header"\s+:data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice'/);
-  assert.match(source, /:data-ws-mobile-inactive="isMobileViewport && stageTabs.length === 1/);
+  assert.match(source, /<header\s+v-if="!isMobileViewport"\s+class="workspace-header"/);
+  assert.match(source, /v-if="isMobileViewport && mobileSection === 'voice' && standardStageEnabled && stageTabs.length > 1"\s+class="mobile-stage-tabs"/);
+  assert.match(source, /v-if="!isMobileViewport \|\| mobileSection === 'channels'"\s+class="favorite-server-strip"/);
+  assert.match(source, /class="mobile-library-entry"\s+data-ws-part="voice.mobile-plugin-library"\s+:disabled="!pluginLibraryAvailable"/);
+  assert.match(source, /class="mobile-more-panel"\s+:data-ws-mobile-inactive="mobileSection !== 'more'/);
+  assert.match(source, /:mount-revision="`\$\{accessMode\}:\$\{isMobileViewport\}`"/);
+  assert.match(source, /:hide-toolbar="mobileWorkspaceNavigation"/);
   assert.match(source, /:data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' \? 'true' : undefined"\s+data-ws-part="voice.activity"/);
   assert.match(source, /v-if="!isMobileViewport \|\| mobileSection === 'voice'" class="mobile-voice-controls"/);
   assert.match(source, /v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls"/);

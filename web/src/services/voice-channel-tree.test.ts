@@ -53,11 +53,12 @@ test("channel search keeps matching nested channels and only their ancestors", (
   assert.deepEqual(filterVoiceChannelTree(tree, " "), tree);
 });
 
-test("member volume controls do not begin native drag while member rows remain draggable", () => {
+test("member controls and touch scrolling do not begin a drag while mouse dragging remains available", () => {
   class TestElement {
+    captures = 0;
     constructor(private readonly control: boolean) {}
     closest(): TestElement | null { return this.control ? this : null; }
-    setPointerCapture(): void {}
+    setPointerCapture(): void { this.captures++; }
     releasePointerCapture(): void {}
   }
 
@@ -99,9 +100,24 @@ test("member volume controls do not begin native drag while member rows remain d
 
     controller.onMemberPointerUp({ pointerId: 1 } as PointerEvent);
     controller.onMemberPointerDown(member, {
-      target: row, currentTarget: row, button: 0, pointerId: 2, clientX: 10, clientY: 10,
+      target: row, currentTarget: row, button: 0, pointerType: "touch", pointerId: 3, clientX: 10, clientY: 10,
+      preventDefault: () => { pointerPrevented = true; },
+    } as unknown as PointerEvent);
+    controller.onMemberPointerMove({ pointerId: 3, clientX: 10, clientY: 100, preventDefault: () => { pointerPrevented = true; } } as PointerEvent);
+    assert.equal(pointerPrevented, false, "touch is left to the native scroll gesture");
+    assert.equal(row.captures, 0);
+    assert.equal(controller.memberPointerDrag.member, null);
+    assert.equal(controller.draggedMember.value, null);
+    dragPrevented = false;
+    controller.onMemberDragStart(member, { preventDefault: () => { dragPrevented = true; }, dataTransfer: null } as unknown as DragEvent);
+    assert.equal(dragPrevented, true, "touch does not start a native member move on a wide touchscreen either");
+    controller.onMemberPointerCancel({ pointerId: 3 } as PointerEvent);
+
+    controller.onMemberPointerDown(member, {
+      target: row, currentTarget: row, button: 0, pointerType: "mouse", pointerId: 2, clientX: 10, clientY: 10,
       preventDefault: () => {},
     } as unknown as PointerEvent);
+    assert.equal(row.captures, 1);
     dragPrevented = false;
     controller.onMemberDragStart(member, {
       preventDefault: () => { dragPrevented = true; },

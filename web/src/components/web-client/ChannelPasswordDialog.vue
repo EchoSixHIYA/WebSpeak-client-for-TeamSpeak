@@ -2,7 +2,7 @@
   <div
     class="modal-backdrop channel-password-backdrop"
     data-ws-part="auth.password.backdrop"
-    @click.self="emit('cancel')"
+    @click.self="!busy && emit('cancel')"
   >
     <section
       class="channel-password-modal"
@@ -20,6 +20,7 @@
         class="qq-modal-close"
         :aria-label="t('close')"
         :title="t('close')"
+        :disabled="busy"
         @click="emit('cancel')"
         ><Icon
           name="close"
@@ -54,6 +55,7 @@
             id="channel-password-input"
             v-model="password"
             type="password"
+            maxlength="512"
             autocomplete="current-password"
             :placeholder="t('channelPasswordPlaceholder')"
             :disabled="busy"
