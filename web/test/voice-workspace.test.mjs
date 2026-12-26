@@ -484,3 +484,68 @@ test("mobile shell page selection cannot be overridden by stage display rules", 
   assert.match(css, /\.mobile-member-controls \.mobile-member-leave,\s+\.mobile-voice-controls \.mobile-voice-leave \{\s+display: grid;\s+place-items: center;/);
   assert.match(source, /:mobile-menu-section="isMobileViewport && showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive \? mobileSection : undefined"/);
 });
+
+test("connection failures and status notices float without pushing page content down", async () => {
+  const postcss = (await import("postcss")).default;
+  const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
+  const joinForm = await readFile(new URL("../src/components/web-client/JoinForm.vue", import.meta.url), "utf8");
+  const css = postcss.parse(await readFile(new URL("../src/styles/web-client.css", import.meta.url), "utf8"));
+  const official = postcss.parse(await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8"));
+  const declaration = (root, selector, prop, media = null) => {
+    let found;
+    root.walkRules(rule => {
+      if (rule.selector.replace(/\s+/g, " ").trim() !== selector) return;
+      const parent = rule.parent;
+      const isMedia = parent?.type === "atrule" && parent.name === "media";
+      if (media === null ? isMedia : (!isMedia || parent.params !== media)) return;
+      rule.walkDecls(prop, decl => { found = decl.value; });
+    });
+    return found;
+  };
+
+  // Home: all five home.notice blocks render in the floating .join-notices layer instead
+  // of inside the join card or JoinForm, so they cannot resize the card.
+  const anchorStart = source.indexOf('class="join-notices-anchor"');
+  const noticesStart = source.indexOf('class="join-notices"');
+  const noticesEnd = source.indexOf("<main", noticesStart);
+  assert.ok(anchorStart > 0 && anchorStart < noticesStart, "missing .join-notices anchor");
+  assert.ok(noticesStart > 0 && noticesEnd > noticesStart, "missing .join-notices layer");
+  const joinNotices = source.slice(noticesStart, noticesEnd);
+  assert.equal((joinNotices.match(/data-ws-part="home\.notice"/g) || []).length, 5, "all home notices must live in the floating layer");
+  assert.equal((source.match(/data-ws-part="home\.notice"/g) || []).length, 5, "no home notice may stay inside the join card");
+  assert.doesNotMatch(joinForm, /home\.notice|openTargetPrefillBlocked/);
+  const joinCard = source.slice(source.indexOf('class="join-card"'), source.indexOf("<JoinForm", source.indexOf('class="join-card"')));
+  assert.doesNotMatch(joinCard, /home\.notice|class="notice/);
+
+  // Workspace: reconnect, audio and desktop favorite-switch banners share one out-of-flow layer.
+  const layerStart = source.indexOf('class="workspace-banners"');
+  const layerEnd = source.indexOf('class="workspace-notifications"', layerStart);
+  assert.ok(layerStart > 0 && layerEnd > layerStart, "missing .workspace-banners layer");
+  const workspaceBanners = source.slice(layerStart, layerEnd);
+  for (const part of ['voice.favorite-servers.switch-status', 'voice.connection-status', 'voice.audio-status']) {
+    assert.ok(workspaceBanners.includes(`data-ws-part="${part}"`), `missing ${part} inside .workspace-banners`);
+  }
+  assert.match(workspaceBanners, /data-action="reconnect-webrtc"/);
+  assert.match(workspaceBanners, /@click="reconnectWebRtc"/);
+  assert.match(workspaceBanners, /:disabled="voiceState\.webrtcReconnecting"/);
+  // The mobile favorite-switch banner stays outside .workspace so the channels tab keeps showing it.
+  const mobileBanner = source.indexOf("favorite-switch-mobile-banner");
+  assert.ok(mobileBanner > 0 && mobileBanner < source.indexOf('class="workspace"'));
+  assert.ok((source.match(/data-ws-part="voice\.favorite-servers\.switch-status"/g) || []).length === 2, "desktop and mobile switch banners keep their part hook");
+
+  // CSS: both layers are positioned out of flow and never take space in the page flow.
+  assert.equal(declaration(css, ".join-notices-anchor", "position"), "relative");
+  assert.equal(declaration(css, ".join-notices-anchor", "height"), "0");
+  assert.equal(declaration(css, ".join-notices-anchor", "z-index"), "5");
+  assert.equal(declaration(css, ".join-notices", "position"), "absolute");
+  assert.equal(declaration(css, ".join-notices", "top"), "8px");
+  assert.equal(declaration(css, ".join-notices", "pointer-events"), "none");
+  assert.equal(declaration(css, ".join-notices > .notice", "margin"), "0");
+  assert.equal(declaration(css, ".join-header", "z-index"), "10");
+  assert.equal(declaration(css, ".workspace", "position"), "relative");
+  assert.equal(declaration(css, ".workspace-banners", "position"), "absolute");
+  assert.equal(declaration(css, ".workspace-banners", "pointer-events"), "none");
+  assert.equal(declaration(css, ".workspace-banners > .reconnect-banner, .workspace-banners > .favorite-switch-banner", "margin"), "0");
+  assert.equal(declaration(css, ".app-shell .favorite-switch-mobile-banner", "position"), "fixed");
+  assert.equal(declaration(official, 'html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace', "--workspace-banner-offset", "(min-width: 741px)"), "64px");
+});

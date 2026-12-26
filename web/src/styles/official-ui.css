@@ -403,6 +403,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspa
   background: var(--ws-color-canvas);
 }
 
+@media (min-width: 741px) {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace {
+    --workspace-banner-offset: 64px;
+  }
+}
+
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-header {
   min-height: 56px;
   height: 56px;
