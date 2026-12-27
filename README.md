@@ -42,11 +42,11 @@ Open an invite, choose a nickname and allow microphone access. WebSpeak connects
 
 </details>
 
-## [What’s new in 0.3.6](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.6)
+## [What’s new in 0.3.7](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.7)
 
-- **During a call**, drag the panel dividers, collapse chat for a larger screen share, or switch between the room and an app using tabs.
-- **In audio settings**, automatic microphone gain is on by default. You can still adjust the input level or [turn automatic gain off](./docs/MICROPHONE_AGC.md).
-- **In the plugin and skin stores**, downloads retry the same revision through the GitHub Contents API if GitHub Raw is interrupted. Plugin package names now support version numbers.
+- **Screen sharing** targets 1080p at 60 FPS by default. The player shows the active route and frame rate. Automatic quality adjustment can reduce encoding load without asking you to pick the window again.
+- **Viewer relay is on by default.** Direct viewers can use their upload bandwidth to serve up to two others in the same channel. Turn it off with the people button in the player. The browser remembers your choice.
+- **Voice calls** support transport selection during a call, better microphone recovery and smoother channel switching on mobile.
 
 <a id="documentation"></a>
 
