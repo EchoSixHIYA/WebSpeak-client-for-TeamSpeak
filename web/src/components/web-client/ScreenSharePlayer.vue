@@ -84,11 +84,14 @@
           type="button"
           class="screen-share-assist"
           data-ws-part="voice.screen-player.assist"
-          :aria-label="t('screenShareAssist')"
-          :title="t('screenShareAssist')"
+          :aria-label="assistLabel"
+          :title="assistLabel"
           :aria-pressed="delivery.screenShareAssisting.value"
-          @click="toggleAssist"
-        ><Icon name="users" :size="18" /></button>
+          @click="delivery.setScreenShareAssist(!delivery.screenShareAssisting.value)"
+        >
+          <Icon name="users" :size="18" />
+          <span v-if="relayCount" class="screen-share-assist-count" aria-hidden="true">{{ relayCount }}</span>
+        </button>
         <label
           data-ws-part="voice.screen-player.volume"
           :title="t('screenShareVolume')"
@@ -122,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import Icon from "../Icon.vue";
 import MemberAvatarContent from "./MemberAvatarContent.vue";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
@@ -131,10 +135,15 @@ const props = withDefaults(defineProps<{
   screenShareRemoteStream: MediaStream | null; screenShareRemoteVolume: number; screenShareError: string;
   leaveScreenShare: () => void; avatarInitial: (name: string) => string; t: (key: string) => string;
 }>(), { active: true });
-function toggleAssist(): void {
-  const enabled = props.model.delivery.screenShareAssisting.value;
-  if (enabled || window.confirm(props.t("screenShareAssist"))) props.model.delivery.setScreenShareAssist(!enabled);
-}
+const relayCount = computed(() => {
+  const status = props.model.delivery;
+  if (!status?.screenShareAssisting.value) return 0;
+  return status.screenShareWebRtcStats.peers.filter(peer => peer.role === "helper" && peer.connectionState === "connected").length;
+});
+const assistLabel = computed(() => {
+  const label = props.t(props.model.delivery?.screenShareAssisting.value ? "screenShareAssistOn" : "screenShareAssist");
+  return relayCount.value ? label + " · " + relayCount.value + "/2" : label;
+});
 // v-show keeps the stream playing. Only a visible player can own fullscreen.
 function setPlayerElement(element: unknown) {
   props.model.setPlayerElement(props.active ? element : null);

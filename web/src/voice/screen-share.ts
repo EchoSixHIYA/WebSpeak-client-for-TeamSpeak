@@ -76,6 +76,10 @@ export function createScreenShareController(transport: ScreenShareTransport) {
   const screenShareRoute = ref<"direct" | "helper" | "gateway" | "teamspeak" | "">("");
   const screenShareCanAssist = ref(false);
   const screenShareAssisting = ref(false);
+  const assistPreferenceKey = "webspeak:screen-share-assist";
+  let preferAssist = true;
+  try { preferAssist = localStorage.getItem(assistPreferenceKey) !== "false"; }
+  catch { /* Storage is optional. Keep explicit choices in memory for this session. */ }
   const downstream = new Set<string>();
   let upstream = "";
   let pendingView: { id: string; requestId: string } | undefined;
@@ -217,6 +221,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         verifiedVideo.add(peer);
         clearScreenSharePeerTimer(key);
         screenShareCanAssist.value = screenShareRoute.value === "direct";
+        if (screenShareCanAssist.value && preferAssist) announceScreenShareAssist(true);
       }
       const packetsLost = screenShareStatsNumber(remoteStats ?? mediaStats, "packetsLost");
       const packetsTransferred = screenShareStatsNumber(mediaStats, role !== "viewer" ? "packetsSent" : "packetsReceived");
@@ -362,7 +367,15 @@ export function createScreenShareController(transport: ScreenShareTransport) {
   }
 
   function setScreenShareAssist(enabled: boolean): void {
-    if (!screenShareViewingStreamId.value || (enabled && !screenShareCanAssist.value)) return;
+    if (!screenShareCanAssist.value) return;
+    preferAssist = enabled;
+    try { localStorage.setItem(assistPreferenceKey, String(enabled)); }
+    catch { /* The in-memory setting still applies to subsequent shares. */ }
+    announceScreenShareAssist(enabled);
+  }
+
+  function announceScreenShareAssist(enabled: boolean): void {
+    if (!screenShareViewingStreamId.value || screenShareAssisting.value === enabled) return;
     screenShareAssisting.value = enabled;
     if (!enabled) {
       downstream.clear();

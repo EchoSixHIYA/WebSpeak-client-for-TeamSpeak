@@ -68,12 +68,16 @@ socket.onopen = async () => {
       });
     };
     await watch(first, "direct");
-    await wait("volunteer ready", () => first.screenShareCanAssist.value);
-    first.setScreenShareAssist(true);
+    await wait("automatic relay ready", () => first.screenShareAssisting.value);
     await watch(second, "direct");
+    await wait("second relay ready", () => second.screenShareAssisting.value);
+    second.setScreenShareAssist(false);
     await watch(third, "helper");
+    if (third.screenShareAssisting.value) throw Error("Relayed viewers cannot form another hop");
     first.leaveScreenShare();
     await watch(third, "direct", false);
+    await wait("reconnected relay ready", () => third.screenShareAssisting.value);
+    third.setScreenShareAssist(false);
     await watch(fourth, "gateway");
     await watch(fifth, "gateway");
     await wait("single gateway upload", () => host.screenShareWebRtcStats.peers.filter(p => p.peerId.startsWith("sfu-")).length === 1);

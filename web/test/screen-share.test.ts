@@ -436,3 +436,40 @@ test("late joins and route failures cannot replace a newer viewing session", asy
   assert.equal(controller.api.screenShareViewingStreamId.value, remote.streamId);
   assert.equal(Peer.instances.length, 1);
 });
+
+test("direct viewers announce relay once after video arrives and remember opting out", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const storage = new Map<string, string>();
+  replaceGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
+  let frames = 0;
+  Peer.stats = async () => new Map([["v", { type: "inbound-rtp", kind: "video", framesDecoded: frames }]]);
+  const tick = async () => { t.mock.timers.tick(1000); await nextTurn(); };
+  const openViewer = async () => {
+    controller.stopTransport(false);
+    controller = createScreenShareController({ isOpen: () => true, send: message => sent.push(message) });
+    controller.handleMessage({ type: "screenShareJoined", stream: remote, upstreamPeerId: remote.ownerPeerId });
+    await nextTurn();
+    Peer.instances.at(-1)!.connectionState = "connected";
+    await tick();
+  };
+  const announcements = () => sent.filter(m => m.type === "screenShareAssist");
+  await openViewer();
+  assert.deepEqual(announcements(), []);
+  frames++;
+  await tick();
+  await tick();
+  assert.deepEqual(announcements(), [{ type: "screenShareAssist", streamId: remote.streamId, enabled: true }]);
+  controller.api.setScreenShareAssist(false);
+  assert.deepEqual(announcements().at(-1), { type: "screenShareAssist", streamId: remote.streamId, enabled: false });
+  await openViewer();
+  assert.equal(controller.api.screenShareCanAssist.value, true);
+  assert.equal(controller.api.screenShareAssisting.value, false);
+  assert.equal(announcements().length, 2);
+  controller.api.setScreenShareAssist(true);
+  await openViewer();
+  assert.equal(controller.api.screenShareAssisting.value, true);
+  assert.equal(announcements().length, 4);
+});
