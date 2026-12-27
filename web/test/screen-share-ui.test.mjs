@@ -84,7 +84,7 @@ function mount(t, initialStream = null, memberAvatar = () => "") {
     t.after(() => { if (original) Object.defineProperty(globalThis, key, original); else delete globalThis[key]; });
   }
   const viewing = shallowRef(true), stream = shallowRef(initialStream), volume = shallowRef(.4), streams = [];
-  const app = renderer.createApp({ setup() { ui = useWebClientScreenShare({ streams, viewing, viewingStreamId: shallowRef("s"), remoteStream: stream, remoteVolume: volume, error: shallowRef(""), errorCode: shallowRef(""), startScreenShare: async (...args) => starts.push(args), joinScreenShare() {}, leaveScreenShare() {}, nickname: shallowRef("Self"), avatarStyle: () => ({}), memberAvatar, t: key => key }); return () => null; } });
+  const app = renderer.createApp({ setup() { ui = useWebClientScreenShare({ streams, delivery: { screenShareGateway: shallowRef(true) }, viewing, viewingStreamId: shallowRef("s"), remoteStream: stream, remoteVolume: volume, error: shallowRef(""), errorCode: shallowRef(""), startScreenShare: async (...args) => starts.push(args), joinScreenShare() {}, leaveScreenShare() {}, nickname: shallowRef("Self"), avatarStyle: () => ({}), memberAvatar, t: key => key }); return () => null; } });
   app.mount({});
   return { ui, app, doc, viewing, stream, volume, streams, starts, storage, listeners, exits: () => exits, video: () => markRaw(new Video()), player: () => markRaw(new Element()) };
 }
@@ -362,7 +362,7 @@ test("a skin can explicitly opt the member-card widget out of screen-share UI", 
 test("share settings submit the selected resolution and frame rate", async t => {
   const f = mount(t);
   try { f.ui.settingsOpen.value = true; f.ui.resolutionPreset.value = "720p"; f.ui.frameRate.value = 30; await f.ui.startWithSettings();
-    assert.deepEqual(f.starts, [[true, { maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 }]]);
+    assert.deepEqual(f.starts, [[true, { maxWidth: 1280, maxHeight: 720, maxFrameRate: 30, preference: "motion", codec: "auto", autoDowngrade: true, audioBitrate: 128000 }]]);
     assert.equal(f.ui.settingsOpen.value, false); assert.equal(f.storage.get("webspeak:screen-share-framerate"), "30");
   } finally { f.app.unmount(); }
 });
@@ -409,4 +409,46 @@ test("the built-in voice grid has one dedicated share action and keeps the membe
   const live = await render();
   assert.doesNotMatch(live, /class="stage-share"/);
   assert.match(live, /voice.member.stop-share/);
+});
+
+test("the share form defaults to 1080p60, honors disabled sound and grants gateway permission once", async t => {
+  const f = mount(t);
+  try {
+    await f.ui.startWithSettings();
+    assert.deepEqual(f.starts[0], [true, { maxWidth: 1920, maxHeight: 1080, maxFrameRate: 60, codec: "auto",
+      preference: "motion", autoDowngrade: true, audioBitrate: 128000 }]);
+    f.ui.resolutionPreset.value = "2160p";
+    f.ui.codec.value = "av1";
+    f.ui.audioKbps.value = 0;
+    f.ui.allowGateway.value = true;
+    f.ui.autoDowngrade.value = false;
+    f.ui.preference.value = "detail";
+    await f.ui.startWithSettings();
+    assert.deepEqual(f.starts[1], [false, { maxWidth: 3840, maxHeight: 2160, maxFrameRate: 60, codec: "av1",
+      preference: "detail", autoDowngrade: false, allowGateway: true }]);
+    await f.ui.startWithSettings();
+    assert.equal(f.starts[2][1].allowGateway, undefined);
+    assert.equal(f.storage.get("webspeak:screen-share-audio"), "0");
+    assert.equal(f.storage.get("webspeak:screen-share-codec"), "av1");
+  } finally { f.app.unmount(); }
+});
+
+test("the localized settings component renders quality controls and hides a disabled SFU", async t => {
+  const { default: Dialog } = await vite.ssrLoadModule("/src/components/web-client/ScreenShareSettingsDialog.vue");
+  const { webClientTranslations } = await vite.ssrLoadModule("/src/i18n/web-client.ts");
+  const f = mount(t);
+  try {
+    for (const language of ["zh", "en", "de", "ja", "ru"]) {
+      const messages = webClientTranslations[language];
+      for (const enabled of [true, false]) {
+        f.ui.delivery.screenShareGateway.value = enabled;
+        const html = await renderToString(createSSRApp(Dialog, { model: f.ui, t: key => messages[key] ?? key }));
+        assert.equal((html.match(/<select/g) ?? []).length, 6);
+        assert.equal(html.includes(messages.screenShareGateway), enabled);
+        assert.ok(html.includes(messages.screenShareAdaptive));
+        assert.ok(html.includes("4K") && html.includes("60 FPS") && html.includes("128 kbps"));
+        assert.doesNotMatch(html, />screenShare[A-Z]/);
+      }
+    }
+  } finally { f.app.unmount(); }
 });

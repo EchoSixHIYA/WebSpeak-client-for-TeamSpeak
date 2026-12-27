@@ -74,6 +74,35 @@
             ></select
           ></label
         >
+        <label>
+          <span>{{ t("screenShareCodec") }}</span>
+          <select v-model="codec">
+            <option v-for="value in codecOptions" :key="value" :value="value">
+              {{ value === 'auto' ? t('screenShareCodecAuto') : value === 'h264' ? 'H.264' : value.toUpperCase() }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>{{ t("screenSharePreference") }}</span>
+          <select v-model="preference">
+            <option value="motion">{{ t("screenShareMotion") }}</option>
+            <option value="detail">{{ t("screenShareDetail") }}</option>
+          </select>
+        </label>
+        <label>
+          <span>{{ t("screenShareAudio") }}</span>
+          <select v-model.number="audioKbps">
+            <option v-for="rate in audioOptions" :key="rate" :value="rate">
+              {{ rate ? rate + ' kbps' : t("screenShareAudioOff") }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <div class="screen-share-policies">
+        <label><input type="checkbox" v-model="autoDowngrade" />{{ t("screenShareAdaptive") }}</label>
+        <label v-if="delivery.screenShareGateway.value">
+          <input type="checkbox" v-model="allowGateway" />{{ t("screenShareGateway") }}
+        </label>
       </div>
       <p
         class="screen-share-settings-note"
@@ -108,7 +137,8 @@ import { ref } from "vue";
 import Icon from "../Icon.vue";
 import { useDialogFocus } from "../../composables/useDialogFocus.js";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
-const props = defineProps<{ model: Pick<ReturnType<typeof useWebClientScreenShare>, "resolutionOptions" | "frameRateOptions" | "bitrateOptions" | "resolutionPreset" | "frameRate" | "bitratePreset" | "startWithSettings">; t: (key: string) => string }>();
+const props = defineProps<{ model: ReturnType<typeof useWebClientScreenShare>; t: (key: string) => string }>();
+const { codec, codecOptions, preference, audioKbps, audioOptions, autoDowngrade, allowGateway, delivery } = props.model;
 const { resolutionOptions: screenShareResolutionOptions, frameRateOptions: screenShareFrameRateOptions, bitrateOptions: screenShareBitrateOptions, resolutionPreset: screenShareResolutionPreset, frameRate: screenShareFrameRate, bitratePreset: screenShareBitratePreset, startWithSettings: startScreenShareWithSettings } = props.model;
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLElement | null>(null);

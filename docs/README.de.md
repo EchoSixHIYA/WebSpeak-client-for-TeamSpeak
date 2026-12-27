@@ -201,17 +201,20 @@ Oben unter **Administration → Server → Netzwerk** wird der **Ingress-Modus**
 
 ### ICE-Kandidaten für Bildschirmfreigabe
 
-Die Medien der Bildschirmfreigabe versuchen weiterhin eine direkte Browser-zu-Browser-Verbindung; WebSpeak leitet nur die Signalisierung weiter. Standardmäßig werden die öffentlichen TeamSpeak-STUN-Dienste zur Ermittlung öffentlicher Kandidaten verwendet. STUN überträgt keine Medien. Ein autorisierter externer TURN-Dienst kann über `WEBSPEAK_SCREEN_SHARE_ICE_SERVERS` als JSON-Array konfiguriert werden, zum Beispiel:
+Browser versuchen zuerst eine direkte WebRTC-Verbindung. Standardmäßig werden die öffentlichen TeamSpeak-STUN-Dienste zur Ermittlung öffentlicher Kandidaten verwendet. STUN überträgt keine Medien. Ein autorisierter externer TURN-Dienst kann über `WEBSPEAK_SCREEN_SHARE_ICE_SERVERS` als JSON-Array konfiguriert werden, zum Beispiel:
 
 ```json
 [{"urls":"stun:turn.teamspeak.com:3478"},{"urls":"turns:turn.example.com:5349","username":"<username>","credential":"<credential>"}]
 ```
 
-Mit TURN kann die Medienübertragung diesen externen Dienst verwenden, aber niemals das WebSpeak-Gateway. Ohne TURN werden nur direkte ICE-Pfade und STUN verwendet.
+TURN kann Medien über einen externen Dienst leiten. Die SFU des Gateways wird separat aktiviert.
 
-### Plattformübergreifendes P2P-Bildschirmteilen
+### Plattformübergreifende Bildschirmfreigabe
 
-Browsernutzer und native TeamSpeak-6-Clients können Bildschirmfreigaben gegenseitig erkennen, starten und ansehen. Zwischen Browsern sowie zwischen Browser und nativem Client werden die Bildschirmmedien möglichst über eine direkte WebRTC/ICE-Peer-to-Peer-Verbindung übertragen; WebSpeak übernimmt Sitzungsberechtigung, Freigabestatus und SDP-/ICE-Signalisierung, transportiert aber keine Bildschirmmedien. Die Oberfläche zeigt Live-Status und Zuschauerzahl und bietet Lautstärke-, Vollbild- und Beenden-Steuerung. Für die Aufnahme stehen bis zu 1080p und 60 FPS sowie WebRTC-Statistiken zur Verfügung.
+Browser und native TeamSpeak-6-Clients können gegenseitig ihren Bildschirm teilen. Neue Profile verwenden 1080p mit bis zu 60 FPS, flüssige Bewegung und adaptive Bitrate. Verfügbar sind Originalgröße, 720p, 1080p, 1440p und 4K sowie automatische Codecwahl, H.264, VP8 und AV1. Native Empfänger bevorzugen VP8. Ton im Browser auswählen (Standardlimit 128 kbit/s). Player und Leistungsanzeige zeigen die tatsächliche Übertragung. Bei zwei aufeinanderfolgenden Überlastungen von je etwa zwei Sekunden reduziert die Automatik einmal pro Freigabe von 60 auf 30 FPS oder bei niedrigerer Bildrate die Auflösung.
+
+- **Zuschauer-Relay** ist optional. Direkt verbundene Zuschauer können über das Personensymbol im Player ihre Upload-Bandbreite für bis zu zwei weitere Zuschauer im selben Kanal freigeben. Nach zwei Direktverbindungen können weitere Zuschauer das Relay nutzen. Beim Verlassen wird eine weitere verfügbare Verbindung versucht.
+- **Gateway-SFU** erfordert WebRTC, `WEBSPEAK_SCREEN_SFU=1`, einen Neustart und die Zustimmung des Senders pro Freigabe. UDP-Portbereich und öffentliche Adresse oder TURN prüfen. Bei Verbindungsproblemen kann das Gateway Bild und Ton empfangen und einen VP8/Opus-Stream an bis zu acht Zuschauer weiterleiten. Ausgehende Bandbreite einplanen. Pro Prozess sind 24 SFU-Endpunkte inklusive Sendern möglich.
 
 ### Relay-Modus
 

@@ -205,17 +205,22 @@ See [`CLOUDFLARE_TUNNEL_VOICE.md`](CLOUDFLARE_TUNNEL_VOICE.md) for the direct-UD
 
 ### Screen-share ICE candidates
 
-Screen-share media still prefers a direct browser-to-browser path; WebSpeak only relays negotiation signaling. By default it uses TeamSpeak's public STUN services to discover server-reflexive candidates; STUN does not carry media. If the deployment has an authorized external TURN service, set `WEBSPEAK_SCREEN_SHARE_ICE_SERVERS` before starting WebSpeak with a JSON array, for example:
+Browsers first try a direct WebRTC connection. By default it uses TeamSpeak's public STUN services to discover server-reflexive candidates; STUN does not carry media. If the deployment has an authorized external TURN service, set `WEBSPEAK_SCREEN_SHARE_ICE_SERVERS` before starting WebSpeak with a JSON array, for example:
 
 ```json
 [{"urls":"stun:turn.teamspeak.com:3478"},{"urls":"turns:turn.example.com:5349","username":"<username>","credential":"<credential>"}]
 ```
 
-With TURN configured, media may use that external TURN service but never the WebSpeak gateway; without it, only direct ICE paths and STUN are used.
+Configured TURN servers can relay media. The optional gateway SFU is configured separately.
 
-### Cross-platform P2P screen sharing
+### Cross-platform screen sharing
 
-Browser users and native TeamSpeak 6 clients can discover, start, and watch each other's screen shares. Screen media between browsers, and between a browser and a native client, is sent over a WebRTC/ICE peer-to-peer path whenever possible; WebSpeak handles session authorization, share state, and SDP/ICE signaling, but does not carry the screen media. The UI includes live status, viewer count, player volume, fullscreen, and exit controls. Share settings support up to 1080p and 60 FPS, with live WebRTC statistics for diagnosis.
+Browsers and native TeamSpeak 6 clients can share with each other. New profiles request 1080p at 60 FPS with motion priority and adaptive video bitrate. Select source size, 720p, 1080p, 1440p or 4K and choose automatic codec selection, H.264, VP8 or AV1. Native receivers prefer VP8. Shared audio defaults to a 128 kbps limit. Include audio in the browser picker. Check actual delivery in the player and performance panel.
+
+Two consecutive overloaded encoding windows of about two seconds each trigger at most one automatic reduction per share. The encoder drops from 60 to 30 FPS or reduces resolution at lower frame rates. The selected window and saved defaults stay unchanged.
+
+- **Viewer relay** is off by default. A direct viewer can use the people button in the player to donate upload bandwidth for up to two viewers in the same channel for this share. After two direct connections, additional viewers can use volunteers. If a volunteer leaves, the client tries remaining paths.
+- **Gateway fallback** requires WebRTC and `WEBSPEAK_SCREEN_SFU=1` followed by a gateway restart. Ensure the WebRTC UDP range and public address or TURN path work. The publisher must also allow gateway relay for that share. When peer paths fail, the gateway can access the media and forwards one VP8 / Opus publication to up to eight subscribers. Budget for outbound traffic and a process limit of 24 SFU endpoints including publishers.
 
 ### Relay mode
 

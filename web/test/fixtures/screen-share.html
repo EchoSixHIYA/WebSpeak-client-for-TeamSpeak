@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Screen routing test</title>
+<script type="module">
+import { createScreenShareController } from "/src/voice/screen-share.ts";
+
+const socket = new WebSocket("ws://" + location.host + "/signal");
+const status = [];
+const clients = Array.from({ length: 6 }, (_, i) => {
+  const controller = createScreenShareController({
+    isOpen: () => socket.readyState === 1,
+    send: command => socket.send(JSON.stringify({ id: String(i), command })),
+  });
+  controller.setIceServers([], true);
+  return controller;
+});
+const report = result => socket.send(JSON.stringify({ result }));
+socket.onmessage = event => {
+  const { to, message } = JSON.parse(event.data);
+  if (!message) return report({ error: "Bad message" });
+  if (message.type === "screenShareError") status.push(message.code);
+  clients[to].handleMessage(message);
+};
+const wait = async (label, predicate) => {
+  for (let i = 0; i < 200; i++) {
+    if (predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  const details = clients.map(({ api }) => [api.screenShareRoute.value, api.screenShareError.value,api.screenShareRemoteStream.value?.getTracks().map(t=>t.kind),
+    api.screenShareWebRtcStats.peers.map(p => [p.role, p.connectionState, p.codec, p.frameRate])]);
+  throw Error(JSON.stringify({ label, status, details }));
+};
+socket.onopen = async () => {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 270;
+    const ctx = canvas.getContext("2d");
+    setInterval(() => {
+      ctx.fillStyle = "hsl(" + Math.floor(performance.now() / 10) % 360 + ",80%,50%)";
+      ctx.fillRect(0, 0, 480, 270);
+    }, 33);
+    const source = canvas.captureStream(30);
+    const audio = new AudioContext();
+    const sound = audio.createMediaStreamDestination();
+    const tone = audio.createOscillator();
+    tone.connect(sound);
+    tone.start();
+    await audio.resume();
+    source.addTrack(sound.stream.getAudioTracks()[0]);
+    navigator.mediaDevices.getDisplayMedia = async () => source;
+    const [host, first, second, third, fourth, fifth] = clients.map(c => c.api);
+    await host.startScreenShare(true, { allowGateway: true });
+    await wait("publisher", () => host.screenShareActive.value);
+    const watch = async (viewer, path, join = true) => {
+      if (join) viewer.joinScreenShare(host.screenShareActiveStreamId.value);
+      await wait(path, () => viewer.screenShareRoute.value === path && viewer.screenShareRemoteStream.value?.getTracks().length === 2);
+      const video = document.createElement("video");
+      video.muted = true;
+      video.srcObject = viewer.screenShareRemoteStream.value;
+      void video.play();
+      const analyser = audio.createAnalyser();
+      audio.createMediaStreamSource(video.srcObject).connect(analyser);
+      const samples = new Uint8Array(analyser.frequencyBinCount);
+      await wait("decode " + path, () => {
+        analyser.getByteFrequencyData(samples);
+        return video.videoWidth > 0 && video.currentTime > 0.15 && samples.some(s => s > 20);
+      });
+    };
+    await watch(first, "direct");
+    await wait("volunteer ready", () => first.screenShareCanAssist.value);
+    first.setScreenShareAssist(true);
+    await watch(second, "direct");
+    await watch(third, "helper");
+    first.leaveScreenShare();
+    await watch(third, "direct", false);
+    await watch(fourth, "gateway");
+    await watch(fifth, "gateway");
+    await wait("single gateway upload", () => host.screenShareWebRtcStats.peers.filter(p => p.peerId.startsWith("sfu-")).length === 1);
+    host.stopScreenShare();
+    await wait("cleanup", () => clients.every(c => !c.api.screenShareViewing.value));
+    report({ ok: true });
+  } catch (error) { report({ error: String(error), status }); }
+};
+</script>

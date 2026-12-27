@@ -28,7 +28,7 @@
             name="monitor"
             :size="28" /></span
         ><strong>{{ t("screenShareConnecting") }}</strong
-        ><span>{{ screenShareError ? screenShareErrorText : t("directP2POnly") }}</span></div
+        ><span>{{ screenShareError ? screenShareErrorText : routeLabel }}</span></div
       >
       <button
         type="button"
@@ -73,12 +73,22 @@
       <span
         class="screen-share-player-source"
         data-ws-part="voice.screen-player.source"
-        >{{ screenSharePlayerOwnerName }}</span
+        :title="routeLabel">{{ screenSharePlayerOwnerName }} · {{ routeLabel }}</span
       >
       <div
         class="screen-share-player-controls"
         data-ws-part="voice.screen-player.controls"
       >
+        <button
+          v-if="delivery?.screenShareCanAssist.value"
+          type="button"
+          class="screen-share-assist"
+          data-ws-part="voice.screen-player.assist"
+          :aria-label="t('screenShareAssist')"
+          :title="t('screenShareAssist')"
+          :aria-pressed="delivery.screenShareAssisting.value"
+          @click="toggleAssist"
+        ><Icon name="users" :size="18" /></button>
         <label
           data-ws-part="voice.screen-player.volume"
           :title="t('screenShareVolume')"
@@ -117,14 +127,18 @@ import MemberAvatarContent from "./MemberAvatarContent.vue";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
 const props = withDefaults(defineProps<{
   active?: boolean;
-  model: Pick<ReturnType<typeof useWebClientScreenShare>, "fullscreen" | "viewers" | "viewerCount" | "ownerName" | "errorText" | "setPlayerElement" | "setVideoElement" | "viewerStyle" | "setVolume" | "toggleFullscreen">;
+  model: Pick<ReturnType<typeof useWebClientScreenShare>, "fullscreen" | "viewers" | "viewerCount" | "ownerName" | "errorText" | "setPlayerElement" | "setVideoElement" | "viewerStyle" | "setVolume" | "toggleFullscreen" | "routeLabel" | "delivery">;
   screenShareRemoteStream: MediaStream | null; screenShareRemoteVolume: number; screenShareError: string;
   leaveScreenShare: () => void; avatarInitial: (name: string) => string; t: (key: string) => string;
 }>(), { active: true });
+function toggleAssist(): void {
+  const enabled = props.model.delivery.screenShareAssisting.value;
+  if (enabled || window.confirm(props.t("screenShareAssist"))) props.model.delivery.setScreenShareAssist(!enabled);
+}
 // v-show keeps the stream playing. Only a visible player can own fullscreen.
 function setPlayerElement(element: unknown) {
   props.model.setPlayerElement(props.active ? element : null);
 }
-const { fullscreen: screenShareFullscreen, viewers: screenSharePlayerViewers, viewerCount: screenSharePlayerViewerCount, ownerName: screenSharePlayerOwnerName, errorText: screenShareErrorText, setVideoElement: setScreenVideoElement, viewerStyle: screenShareViewerStyle, setVolume: onScreenShareVolume, toggleFullscreen: toggleScreenShareFullscreen } = props.model;
+const { delivery, routeLabel, fullscreen: screenShareFullscreen, viewers: screenSharePlayerViewers, viewerCount: screenSharePlayerViewerCount, ownerName: screenSharePlayerOwnerName, errorText: screenShareErrorText, setVideoElement: setScreenVideoElement, viewerStyle: screenShareViewerStyle, setVolume: onScreenShareVolume, toggleFullscreen: toggleScreenShareFullscreen } = props.model;
 </script>
 <style src="../../styles/screen-share-fullscreen.css"></style>

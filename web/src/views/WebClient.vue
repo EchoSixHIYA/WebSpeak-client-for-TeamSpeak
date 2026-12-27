@@ -723,6 +723,11 @@
             data-ws-part="voice.content"
           >
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.activity.before"></div>
+            <p v-if="screenShareActive && (screenShareReduced || screenShareMissingAudio)" role="status"
+              class="screen-share-status" data-ws-part="voice.screen-share-status">
+              <span v-if="screenShareReduced">{{ t("screenShareReduced") }}</span>
+              <span v-if="screenShareMissingAudio">{{ t("screenShareMissingAudio") }}</span>
+            </p>
             <section
               :class="['voice-section', { 'mobile-section-hidden': mobileSection !== 'voice' }]"
               :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' ? 'true' : undefined"
@@ -1128,7 +1133,7 @@
       v-if="screenShareSettingsOpen"
       :model="screenShareControls"
       :t="t"
-      @close="screenShareSettingsOpen = false"
+      @close="screenShareSettingsOpen = false; screenShareControls.allowGateway.value = false"
     />
 
     <MemberActionsMenu
@@ -1431,6 +1436,8 @@ const {
   screenShareErrorCode,
   screenShareRemoteVolume,
   screenShareWebRtcStats,
+  screenShareGateway, screenShareRoute, screenShareCanAssist, screenShareAssisting, setScreenShareAssist,
+  screenShareReduced, screenShareMissingAudio,
   startAccompaniment,
   stopAccompaniment,
   startScreenShare,
@@ -1773,6 +1780,7 @@ function persistLanguage() {
 
 const screenShareControls = useWebClientScreenShare({
   streams: screenShareStreams,
+  delivery: { screenShareGateway, screenShareRoute, screenShareCanAssist, screenShareAssisting, setScreenShareAssist, screenShareWebRtcStats },
   viewing: screenShareViewing,
   viewingStreamId: screenShareViewingStreamId,
   remoteStream: screenShareRemoteStream,
@@ -2383,7 +2391,7 @@ const skinPluginActions = {
     setWhisperActive(args.active);
   },
   "voice.startScreenShare": () => {
-    if (voiceState.connected && !screenShareActive.value && !screenShareStarting.value) void startScreenShare();
+    if (voiceState.connected && !screenShareActive.value && !screenShareStarting.value) void screenShareControls.startWithSettings();
   },
   "voice.stopScreenShare": () => { if (screenShareActive.value) stopScreenShare(); },
   "voice.joinScreenShare": (args: Record<string, string | number | boolean>) => {
@@ -2517,7 +2525,7 @@ const skinPluginWidgets = {
     disabled: !voiceState.connected || screenShareActive.value || screenShareStarting.value,
     "aria-label": t("startScreenShare"),
     onClick: () => {
-      if (voiceState.connected && !screenShareActive.value && !screenShareStarting.value) void startScreenShare();
+      if (voiceState.connected && !screenShareActive.value && !screenShareStarting.value) void screenShareControls.startWithSettings();
     },
   }, [h(Icon, { name: "share", size: 16 }), h("span", null, t("startScreenShare"))]),
   "home.connection-form": () => h(JoinForm, {

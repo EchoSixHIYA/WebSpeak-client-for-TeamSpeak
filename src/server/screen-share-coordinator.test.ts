@@ -6,7 +6,7 @@ import { parseServerMessage, type ServerMessage } from "../shared/server-message
 import type { ScreenShareClientMessage } from "../shared/screen-share.js";
 import type { Logger } from "../logger.js";
 
-function fixture() {
+function fixture(factory?: ConstructorParameters<typeof ScreenShareCoordinator>[3]) {
   const entries = new Map<string, ScreenShareParticipant>();
   const messages: Array<{ to: string; message: ServerMessage }> = [];
   const commands: Array<{ from: string; command: string }> = [];
@@ -23,7 +23,7 @@ function fixture() {
     logs.push({ context: typeof contextOrMessage === "string" ? {} : contextOrMessage, message: message ?? contextOrMessage.toString() });
   }) as Logger["info"];
   const warn = (() => {}) as Logger["warn"];
-  const coordinator = new ScreenShareCoordinator(entries, send, { debug, info, warn });
+  const coordinator = new ScreenShareCoordinator(entries, send, { debug, info, warn }, factory);
   function participant(id: string, clientId: number, channel = 1n, host = "first.example") {
     const entry: ScreenShareParticipant = {
       id, nickname: id, screenPeerId: `peer-${id}`, target: { host, port: 9987 }, members: new Map([[clientId, {}]]),
@@ -466,4 +466,92 @@ test("a viewer whose entry disappeared no longer inflates the announced count", 
   assert.ok(after?.type === "screenShareViewerCount");
   assert.equal(after.viewers?.length, 2, "only viewers that still exist are listed");
   assert.equal(after.viewerCount, 2, "the announced count must match the listed viewers");
+});
+
+test("only a direct volunteer can forward and only to two assigned viewers in the same room", () => {
+  const f = fixture();
+  const owner = f.participant("host", 1);
+  const streamId = f.start(owner);
+  const join = (id: number, routed = true) => {
+    const viewer = f.participant("viewer" + id, id);
+    f.handle(viewer, { type: "screenShareJoin", streamId, routed });
+    return viewer;
+  };
+  const parent = (viewer: ScreenShareParticipant) => {
+    const msg = [...f.messages].reverse().find(m => m.to === viewer.id && m.message.type === "screenShareJoined")?.message;
+    assert.ok(msg?.type === "screenShareJoined");
+    assert.equal(msg.stream.ownerPeerId, owner.screenPeerId);
+    return msg.upstreamPeerId;
+  };
+  const helper = join(2);
+  f.handle(helper, { type: "screenShareAssist", streamId, enabled: true });
+  assert.equal(parent(join(3)), owner.screenPeerId);
+  const child = join(4);
+  assert.equal(parent(child), helper.screenPeerId);
+  assert.equal(parent(join(5)), helper.screenPeerId);
+  f.handle(child, { type: "screenShareAssist", streamId, enabled: true });
+  assert.equal(parent(join(6)), owner.screenPeerId, "no second-hop or third child");
+  assert.equal(parent(join(7, false)), undefined);
+  const offer = { type: "screenShareSignal", streamId, targetPeerId: helper.screenPeerId, signal: { kind: "offer", sdp: "test" } } as const;
+  f.handle(child, offer);
+  assert.equal(f.messages.at(-1)?.to, helper.id);
+  f.handle(child, { ...offer, targetPeerId: owner.screenPeerId });
+  assert.equal(f.messages.at(-1)?.message.type, "screenShareError");
+  f.handle(helper, { type: "screenShareAssist", streamId, enabled: false });
+  assert.equal(parent(child), owner.screenPeerId);
+  f.handle(child, offer);
+  assert.equal(f.messages.at(-1)?.message.type, "screenShareError");
+  assert.equal(f.list(owner)[0].viewerCount, 6);
+});
+
+test("failure can use a volunteer, stale failures are ignored and routes cannot loop", () => {
+  const f = fixture();
+  const owner = f.participant("host", 1);
+  const viewer = f.participant("viewer", 2);
+  const helper = f.participant("helper", 3);
+  const streamId = f.start(owner);
+  for (const v of [viewer, helper]) f.handle(v, { type: "screenShareJoin", streamId, routed: true });
+  f.handle(helper, { type: "screenShareAssist", streamId, enabled: true });
+  const failed = { type: "screenShareRouteFailed", streamId, targetPeerId: owner.screenPeerId } as const;
+  f.handle(viewer, failed);
+  const reply = f.messages.at(-1)?.message;
+  assert.ok(reply?.type === "screenShareJoined" && reply.rerouted);
+  assert.equal(reply.upstreamPeerId, helper.screenPeerId);
+  f.messages.length = 0;
+  f.handle(viewer, failed);
+  assert.equal(f.messages.length, 0);
+  f.coordinator.onClientMove(helper, 3, 2n);
+  assert.equal(f.list(owner)[0].viewerCount, 0);
+  assert.ok(f.messages.some(({ to, message }) => to === viewer.id && message.type === "screenShareError" && message.code === "SCREEN_SHARE_ROUTE_FAILED"));
+});
+
+test("gateway requires publisher consent, rejects unrelated viewers and retires with the final subscriber", () => {
+  for (const allowGateway of [false, true]) {
+    const signals: string[] = [];
+    let opened = 0;
+    let closed = 0;
+    const f = fixture(() => {
+      opened++;
+      return { signal(id) { signals.push(id); }, remove() {}, close() { closed++; } };
+    });
+    const owner = f.participant("host", 1);
+    const viewer = f.participant("one", 2);
+    const direct = f.participant("two", 3);
+    f.handle(owner, { type: "screenShareStart", allowGateway, codec: "av1" });
+    const [stream] = f.list(owner);
+    assert.equal(stream.codec, "av1");
+    const streamId = stream.streamId;
+    for (const entry of [viewer, direct]) f.handle(entry, { type: "screenShareJoin", routed: true, streamId });
+    f.handle(viewer, { type: "screenShareRouteFailed", streamId, targetPeerId: owner.screenPeerId });
+    assert.equal(opened, Number(allowGateway));
+    if (!allowGateway) continue;
+    const reply = f.messages.at(-1)?.message;
+    assert.ok(reply?.type === "screenShareJoined" && reply.upstreamPeerId?.startsWith("sfu-"));
+    const targetPeerId = reply.upstreamPeerId!;
+    for (const entry of [viewer, direct, owner]) f.handle(entry, { type: "screenShareSignal", streamId, targetPeerId, signal: { kind: "offer", sdp: "test" } });
+    assert.deepEqual(signals, [viewer.id, owner.id]);
+    f.coordinator.removePeer(viewer.id);
+    assert.equal(closed, 1);
+    assert.equal(f.list(owner)[0].viewerCount, 1);
+  }
 });

@@ -216,16 +216,17 @@
         >
         <div
           v-for="peer in screenShareWebRtcStats.peers"
-          :key="peer.peerId"
+          :key="peer.role + peer.peerId"
           class="webrtc-stats-peer"
         >
           <div class="webrtc-stats-peer-heading"
             ><strong>{{
-              peer.direction === "outbound" ? t("screenShareSending") : t("screenShareReceiving")
+              peer.role === "helper" ? t("screenShareViaHelper") : peer.direction === "outbound" ? t("screenShareSending") : t("screenShareReceiving")
             }}</strong
             ><small>{{ peer.connectionState }} · {{ peer.candidateType ?? "—" }}</small></div
           >
           <div class="webrtc-stats-values"
+            ><span v-if="peer.width && peer.height">{{ peer.width }} × {{ peer.height }}</span
             ><span>{{ peer.frameRate == null ? "—" : `${peer.frameRate.toFixed(1)} FPS` }}</span
             ><span>{{
               peer.bitrateKbps == null ? "—" : `${Math.round(peer.bitrateKbps)} kbps`

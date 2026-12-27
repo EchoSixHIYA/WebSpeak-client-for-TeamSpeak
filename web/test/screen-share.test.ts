@@ -304,3 +304,135 @@ for (const action of ["stop", "leave", "viewerLeft", "remoteStopped", "switch", 
     assert.equal(controller.api.screenShareViewingStreamId.value, action === "switch" ? "next" : receiver.closed ? "" : other.streamId);
   });
 }
+
+test("capture requests native 1080p60 and clean audio, and reports missing audio without using the mic", async () => {
+  const capture = stream();
+  Object.assign(capture.track, { contentHint: "" });
+  let requested: DisplayMediaStreamOptions | undefined;
+  Object.assign(navigator.mediaDevices, { getDisplayMedia: async (options: DisplayMediaStreamOptions) => {
+    requested = options;
+    return capture;
+  } });
+  await controller.api.startScreenShare();
+  assert.deepEqual(requested?.video, { width: { max: 1920 }, height: { max: 1080 }, frameRate: { ideal: 60, max: 60 } });
+  assert.deepEqual(requested?.audio, { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  assert.equal(Reflect.get(capture.track, "contentHint"), "motion");
+  assert.equal(sent.at(-1)?.audio, false);
+  assert.equal(controller.api.screenShareMissingAudio.value, true);
+});
+
+test("hardware preference probing is bounded to RTC capabilities and safely falls back", async () => {
+  const { preferredCodec } = await import("../src/voice/screen-share-quality.js");
+  const codecs = [{ mimeType: "video/H264" }, { mimeType: "video/VP8" }];
+  replaceGlobal("RTCRtpSender", { getCapabilities: () => ({ codecs }) });
+  const probed: string[] = [];
+  replaceGlobal("VideoEncoder", { isConfigSupported: async (config: VideoEncoderConfig) => {
+    assert.equal(config.hardwareAcceleration, "prefer-hardware");
+    probed.push(config.codec);
+    if (config.codec !== "vp8") throw Error("unavailable");
+    return { supported: true };
+  } });
+  assert.equal(await preferredCodec({}, {}), "vp8");
+  assert.equal(probed.length, 2);
+  assert.equal(await preferredCodec({ codec: "av1" }, {}), "av1");
+  assert.equal(probed.length, 2);
+  Object.assign(VideoEncoder, { isConfigSupported: async () => ({ supported: false }) });
+  assert.equal(await preferredCodec({}, {}), "h264");
+});
+
+test("explicit caps, audio limits and detail preference survive optional parameter rejection", async () => {
+  const { configureSender, captureOptions } = await import("../src/voice/screen-share-quality.js");
+  const applied: RTCRtpSendParameters[] = [];
+  const sender = (track: Track) => ({
+    track,
+    getParameters: () => ({ encodings: [{}] }),
+    async setParameters(params: RTCRtpSendParameters) {
+      applied.push(params);
+      if (params.degradationPreference) throw Error("unsupported");
+    },
+  }) as unknown as RTCRtpSender;
+  assert.equal(captureOptions(false, {}).audio, false);
+  assert.equal(await configureSender(sender(new Track()), { maxBitrate: 3_000_000, preference: "detail", maxHeight: 720 }), true);
+  assert.equal(applied[0].degradationPreference, "maintain-resolution");
+  assert.equal(applied[1].encodings[0].scaleResolutionDownBy, 1.5);
+  assert.equal(applied[1].encodings[0].maxBitrate, 3_000_000);
+  await configureSender(sender(Object.assign(new Track(), { kind: "audio" })), {});
+  assert.equal(applied[2].encodings[0].maxBitrate, 128_000);
+});
+
+test("encoder health ignores static content, resets, slow networks and isolated slow samples", async () => {
+  const { EncoderHealth, lowerProfile } = await import("../src/voice/screen-share-quality.js");
+  const monitor = new EncoderHealth();
+  let time = 0;
+  let captured = 0;
+  const tick = (frames: number, limitation = "none", outbound = "sender") => monitor.observe({
+    time: time += 2000, captured: captured += frames, encoded: time / 100, source: "track", outbound, limitation,
+  }, 60);
+  assert.equal(tick(120), false);
+  assert.equal(tick(120), false);
+  assert.equal(tick(4), false);
+  assert.equal(tick(120, "bandwidth"), false);
+  assert.equal(tick(120, "cpu"), false);
+  assert.equal(tick(120, "cpu", "new"), false);
+  assert.equal(tick(120, "cpu", "new"), false);
+  assert.equal(tick(120, "cpu", "new"), true);
+  for (const [w, h, fps, nextHeight, nextFps] of [[1920,1080,60,1080,30], [2560,1440,60,1440,30], [1920,1080,30,720,30], [3840,2160,30,1440,30]]) {
+    const next = lowerProfile({ maxWidth: w, maxHeight: h, maxFrameRate: fps }, {});
+    assert.equal(next?.maxHeight, nextHeight);
+    assert.equal(next?.maxFrameRate, nextFps);
+  }
+  assert.equal(lowerProfile({ maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 }, {}), null);
+});
+
+test("two consecutive windows lower the entire session just once including late viewers", async t => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  Peer.stats = async () => new Map([
+    ["src", { id: "src", type: "media-source", kind: "video", frames: now * .06 }],
+    ["out", { id: "out", type: "outbound-rtp", kind: "video", mediaSourceId: "src", framesEncoded: now * .01, qualityLimitationReason: "cpu" }],
+  ]);
+  const connect = async (fromPeerId: string) => {
+    controller.handleMessage({ type: "screenShareSignal", streamId: "local", fromPeerId, signal: { kind: "offer", sdp: "offer" } });
+    await nextTurn();
+    const peer = Peer.instances.at(-1)!;
+    peer.connectionState = "connected";
+    return peer;
+  };
+  const tick = async () => { now += 2000; t.mock.timers.tick(2000); await nextTurn(); };
+  await controller.api.startScreenShare();
+  confirmStart("local");
+  const peer = await connect("viewer");
+  assert.equal(peer.parameters?.encodings[0].maxBitrate, undefined);
+  assert.equal(peer.parameters?.encodings[0].maxFramerate, 60);
+  assert.equal(peer.parameters?.degradationPreference, "maintain-framerate");
+  await tick(); await tick();
+  assert.equal(controller.api.screenShareReduced.value, false);
+  await tick();
+  assert.equal(controller.api.screenShareReduced.value, true);
+  const late = await connect("late");
+  await tick(); await tick(); await tick();
+  for (const p of [peer, late]) {
+    assert.equal(p.parameters?.encodings[0].maxFramerate, 30);
+    assert.equal(p.parameters?.encodings[0].scaleResolutionDownBy, undefined);
+  }
+  controller.api.stopScreenShare();
+  await controller.api.startScreenShare();
+  assert.equal(controller.api.screenShareReduced.value, false);
+});
+
+test("late joins and route failures cannot replace a newer viewing session", async () => {
+  controller.api.joinScreenShare("old");
+  const oldRequest = sent.at(-1)?.requestId;
+  controller.api.joinScreenShare(remote.streamId);
+  const requestId = sent.at(-1)?.requestId;
+  assert.deepEqual(sent.map(m => m.type), ["screenShareJoin", "screenShareLeave", "screenShareJoin"]);
+  controller.handleMessage({ type: "screenShareJoined", requestId: oldRequest, stream: { ...remote, streamId: "old" } });
+  assert.equal(Peer.instances.length, 0);
+  controller.handleMessage({ type: "screenShareJoined", requestId, stream: remote, upstreamPeerId: remote.ownerPeerId });
+  await nextTurn();
+  controller.handleMessage({ type: "screenShareError", requestId: "screen-route-old", code: "SCREEN_SHARE_ROUTE_FAILED" });
+  controller.handleMessage({ type: "screenShareJoined", rerouted: true, stream: { ...remote, streamId: "old" }, upstreamPeerId: "other" });
+  assert.equal(controller.api.screenShareViewingStreamId.value, remote.streamId);
+  assert.equal(Peer.instances.length, 1);
+});

@@ -1,3 +1,5 @@
+import { captureOptions, configureSender, EncoderHealth, lowerProfile, preferCodecs, preferredCodec, type ScreenShareOutputSettings } from "./screen-share-quality.js";
+export type { ScreenShareOutputSettings } from "./screen-share-quality.js";
 import { computed, reactive, ref } from "vue";
 import { parseScreenShareStream, parseScreenShareViewers, type ServerMessage } from "../../../src/shared/server-messages.js";
 import { normalizeScreenShareIceServers, type ScreenShareIceServer, type ScreenShareClientMessage, type ScreenShareStreamDescription as ScreenShareStream, type ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
@@ -11,12 +13,6 @@ function traceScreenShare(event: string, details: Record<string, string | number
   console.info("[WebSpeak screen-share]", { event, ...details });
 }
 
-export interface ScreenShareOutputSettings {
-  maxWidth?: number;
-  maxHeight?: number;
-  maxFrameRate?: number;
-  maxBitrate?: number;
-}
 
 export interface ScreenShareCaptureStats {
   width: number | null;
@@ -26,7 +22,7 @@ export interface ScreenShareCaptureStats {
 
 export interface ScreenSharePeerStats {
   peerId: string;
-  role: "owner" | "viewer";
+  role: "owner" | "viewer" | "helper";
   direction: "outbound" | "inbound";
   connectionState: string;
   iceConnectionState: string;
@@ -44,6 +40,7 @@ export interface ScreenSharePeerStats {
   roundTripTimeMs: number | null;
   availableOutgoingBitrateKbps: number | null;
   qualityLimitationReason: string | null;
+  captureFps?: number | null;
 }
 
 export interface ScreenShareWebRtcStats {
@@ -71,20 +68,31 @@ export function createScreenShareController(transport: ScreenShareTransport) {
   const screenShareErrorCode = ref("");
   const screenShareRemoteVolume = ref(1);
   let screenShareLocalStream: MediaStream | null = null;
-  // These are encoder/output limits. The display track itself must keep the
-  // source resolution so selecting a high-resolution desktop or game window
-  // never changes that source before capture.
+  const health = new Map<PeerKey, EncoderHealth>();
+  const verifiedVideo = new WeakSet<RTCPeerConnection>();
+  const screenShareGateway = ref(false);
+  const screenShareReduced = ref(false);
+  const screenShareMissingAudio = ref(false);
+  const screenShareRoute = ref<"direct" | "helper" | "gateway" | "teamspeak" | "">("");
+  const screenShareCanAssist = ref(false);
+  const screenShareAssisting = ref(false);
+  const downstream = new Set<string>();
+  let upstream = "";
+  let pendingView: { id: string; requestId: string } | undefined;
+  let routed = false;
+  let reducing = false;
+  let screenShareCodec: "h264" | "av1" | "vp8" = "h264";
   let screenShareOutputSettings: ScreenShareOutputSettings | null = null;
   // The same remote client can watch us while we watch them. Keep the wire
   // peer ID unchanged and isolate all local negotiation state by direction.
-  type PeerRole = "owner" | "viewer";
+  type PeerRole = ScreenSharePeerStats["role"];
   type PeerKey = `${PeerRole}:${string}`;
   const peerKey = (role: PeerRole, id: string): PeerKey => `${role}:${id}`;
   const peerIdOf = (key: PeerKey) => key.slice(key.indexOf(":") + 1);
-  const roleOf = (key: PeerKey): PeerRole => key.startsWith("owner:") ? "owner" : "viewer";
+  const roleOf = (key: PeerKey): PeerRole => key.startsWith("owner:") ? "owner" : key.startsWith("helper:") ? "helper" : "viewer";
   const screenSharePeers = new Map<PeerKey, RTCPeerConnection>();
   const screenShareWebRtcStats = reactive<ScreenShareWebRtcStats>({ updatedAt: null, capture: null, peers: [] });
-  const screenShareStatsPrevious = new Map<PeerKey, { sampledAt: number; bytes: number | null; frames: number | null }>();
+  const screenShareStatsPrevious = new Map<PeerKey, { sampledAt: number; bytes: number | null; frames: number | null; captured: number | null }>();
   let screenShareStatsTimer: ReturnType<typeof setInterval> | null = null;
   let screenShareStatsCollecting = false;
   let screenShareStatsGeneration = 0;
@@ -139,7 +147,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     };
   }
 
-  async function collectScreenSharePeerStats(key: PeerKey, peer: RTCPeerConnection, role: "owner" | "viewer"): Promise<ScreenSharePeerStats | null> {
+  async function collectScreenSharePeerStats(key: PeerKey, peer: RTCPeerConnection, role: PeerRole): Promise<ScreenSharePeerStats | null> {
     try {
       const report = await peer.getStats();
       if (!isCurrentPeer(key, peer)) return null;
@@ -147,6 +155,8 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       let mediaStats: ScreenShareStatsRecord | undefined;
       let remoteInboundStats: ScreenShareStatsRecord | undefined;
       let trackStats: ScreenShareStatsRecord | undefined;
+      let sourceStats: ScreenShareStatsRecord | undefined;
+      let selectedPair: string | null = null;
       let candidatePairStats: ScreenShareStatsRecord | undefined;
       report.forEach((raw) => {
         const stats = screenShareStatsRecord(raw);
@@ -154,23 +164,27 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         if (id) records.set(id, stats);
         const type = screenShareStatsString(stats, "type");
         const kind = screenShareVideoStatsKind(stats);
-        if (type === "outbound-rtp" && kind === "video" && role === "owner") mediaStats = stats;
+        if (type === "outbound-rtp" && kind === "video" && role !== "viewer") mediaStats = stats;
         if (type === "inbound-rtp" && kind === "video" && role === "viewer") mediaStats = stats;
-        if (type === "remote-inbound-rtp" && kind === "video" && role === "owner") remoteInboundStats = stats;
+        if (type === "remote-inbound-rtp" && kind === "video" && role !== "viewer") remoteInboundStats = stats;
         if (type === "track" && kind === "video") trackStats = stats;
+        if (type === "media-source" && kind === "video") sourceStats = stats;
+        if (type === "transport" && stats.selectedCandidatePairId) selectedPair = screenShareStatsString(stats, "selectedCandidatePairId");
         if (type === "candidate-pair" && (stats.selected === true || stats.nominated === true || screenShareStatsString(stats, "state") === "succeeded")) candidatePairStats = stats;
       });
 
+      candidatePairStats = records.get(selectedPair ?? "") ?? candidatePairStats;
+      sourceStats = records.get(screenShareStatsString(mediaStats, "mediaSourceId") ?? "") ?? sourceStats;
       const codecId = screenShareStatsString(mediaStats, "codecId");
       const codecStats = codecId ? records.get(codecId) : undefined;
       const localCandidateId = screenShareStatsString(candidatePairStats, "localCandidateId");
       const localCandidate = localCandidateId ? records.get(localCandidateId) : undefined;
       const remoteCandidateId = screenShareStatsString(candidatePairStats, "remoteCandidateId");
       const remoteCandidate = remoteCandidateId ? records.get(remoteCandidateId) : undefined;
-      const remoteStats = role === "owner" ? remoteInboundStats : undefined;
-      const frames = screenShareStatsNumber(mediaStats, role === "owner" ? "framesEncoded" : "framesDecoded")
-        ?? screenShareStatsNumber(mediaStats, role === "owner" ? "framesSent" : "framesReceived");
-      const bytes = screenShareStatsNumber(mediaStats, role === "owner" ? "bytesSent" : "bytesReceived");
+      const remoteStats = role !== "viewer" ? remoteInboundStats : undefined;
+      const frames = screenShareStatsNumber(mediaStats, role !== "viewer" ? "framesEncoded" : "framesDecoded")
+        ?? screenShareStatsNumber(mediaStats, role !== "viewer" ? "framesSent" : "framesReceived");
+      const bytes = screenShareStatsNumber(mediaStats, role !== "viewer" ? "bytesSent" : "bytesReceived");
       const now = performance.now();
       const previous = screenShareStatsPrevious.get(key);
       const elapsedMs = previous ? now - previous.sampledAt : 0;
@@ -180,10 +194,32 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       const derivedBitrateKbps = previous && elapsedMs >= 250 && bytes !== null && previous.bytes !== null
         ? Math.max(0, ((bytes - previous.bytes) * 8) / elapsedMs)
         : null;
-      screenShareStatsPrevious.set(key, { sampledAt: now, bytes, frames });
+      const captured = screenShareStatsNumber(sourceStats, "frames");
+      const captureFps = previous && elapsedMs >= 250 && captured !== null && previous.captured !== null && captured >= previous.captured
+        ? ((captured - previous.captured) * 1_000) / elapsedMs : screenShareStatsNumber(sourceStats, "framesPerSecond");
+      screenShareStatsPrevious.set(key, { sampledAt: now, bytes, frames, captured });
 
+      if (role === "owner" && screenShareOutputSettings?.autoDowngrade !== false && !screenShareReduced.value && !reducing) {
+        const capture = screenShareLocalStream?.getVideoTracks()[0]?.getSettings();
+        if (capture && peer.connectionState === "connected" && mediaStats) {
+          const monitor = health.get(key) ?? new EncoderHealth();
+          health.set(key, monitor);
+          const fps = Math.min(screenShareOutputSettings?.maxFrameRate ?? 60, capture.frameRate || Infinity);
+          if (monitor.observe({
+            time: now, source: screenShareStatsString(sourceStats, "id"), outbound: screenShareStatsString(mediaStats, "id"),
+            captured, encoded: screenShareStatsNumber(mediaStats, "framesEncoded"),
+            limitation: screenShareStatsString(mediaStats, "qualityLimitationReason"),
+          }, fps)) void reduceOutput(capture);
+        } else health.delete(key);
+      }
+      if (role === "viewer" && routed && peer.connectionState === "connected" && !verifiedVideo.has(peer)
+        && ((frames ?? 0) > 0 || (screenShareStatsNumber(mediaStats, "frameWidth") ?? 0) > 0)) {
+        verifiedVideo.add(peer);
+        clearScreenSharePeerTimer(key);
+        screenShareCanAssist.value = screenShareRoute.value === "direct";
+      }
       const packetsLost = screenShareStatsNumber(remoteStats ?? mediaStats, "packetsLost");
-      const packetsTransferred = screenShareStatsNumber(mediaStats, role === "owner" ? "packetsSent" : "packetsReceived");
+      const packetsTransferred = screenShareStatsNumber(mediaStats, role !== "viewer" ? "packetsSent" : "packetsReceived");
       const packetsTotal = packetsTransferred === null || packetsLost === null ? null : packetsTransferred + packetsLost;
       const lossPercent = packetsTotal && packetsTotal > 0 && packetsLost !== null ? (packetsLost / packetsTotal) * 100 : null;
       const currentRoundTripTime = screenShareStatsNumber(remoteStats, "roundTripTime") ?? screenShareStatsNumber(candidatePairStats, "currentRoundTripTime");
@@ -193,11 +229,12 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       return {
         peerId: peerIdOf(key),
         role,
-        direction: role === "owner" ? "outbound" : "inbound",
+        direction: role !== "viewer" ? "outbound" : "inbound",
         connectionState: peer.connectionState,
         iceConnectionState: peer.iceConnectionState,
         codec: screenShareStatsString(codecStats, "mimeType"),
-        candidateType: screenShareStatsString(localCandidate, "candidateType") ?? screenShareStatsString(remoteCandidate, "candidateType"),
+        candidateType: remoteCandidate?.candidateType === "relay" ? "relay"
+          : screenShareStatsString(localCandidate, "candidateType") ?? screenShareStatsString(remoteCandidate, "candidateType"),
         width: screenShareStatsNumber(mediaStats, "frameWidth") ?? screenShareStatsNumber(trackStats, "frameWidth"),
         height: screenShareStatsNumber(mediaStats, "frameHeight") ?? screenShareStatsNumber(trackStats, "frameHeight"),
         frameRate: directFrameRate !== null && directFrameRate > 0 ? directFrameRate : derivedFrameRate,
@@ -212,6 +249,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
           ? null
           : (screenShareStatsNumber(candidatePairStats, "availableOutgoingBitrate") as number) / 1_000,
         qualityLimitationReason: screenShareStatsString(mediaStats, "qualityLimitationReason"),
+        captureFps,
       };
     } catch {
       return null;
@@ -228,7 +266,10 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         return collectScreenSharePeerStats(key, peer, role);
       }));
       if (generation !== screenShareStatsGeneration) return;
-      screenShareWebRtcStats.capture = screenShareStatsCapture();
+      const capture = screenShareStatsCapture();
+      const measured = peers.find(peer => peer?.role === "owner" && peer.captureFps != null)?.captureFps;
+      if (capture && measured != null) capture.frameRate = measured;
+      screenShareWebRtcStats.capture = capture;
       screenShareWebRtcStats.peers = peers.filter((stats): stats is ScreenSharePeerStats => stats !== null);
       screenShareWebRtcStats.updatedAt = Date.now();
     } finally {
@@ -277,6 +318,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     clearScreenSharePeerTimer(key);
     const peer = screenSharePeers.get(key);
     screenSharePeers.delete(key);
+    health.delete(key);
     screenShareStatsPrevious.delete(key);
     screenSharePendingIce.delete(key);
     screenShareLoggedIcePeers.delete(key);
@@ -285,6 +327,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     if (peer) {
       peer.onicecandidate = null;
       peer.ontrack = null;
+      peer.oniceconnectionstatechange = null;
       peer.onconnectionstatechange = null;
     }
     try { peer?.close(); } catch { /* closing an already closed peer is harmless */ }
@@ -318,9 +361,42 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenShareError.value = message;
   }
 
+  function setScreenShareAssist(enabled: boolean): void {
+    if (!screenShareViewingStreamId.value || (enabled && !screenShareCanAssist.value)) return;
+    screenShareAssisting.value = enabled;
+    if (!enabled) {
+      downstream.clear();
+      closeShareDirection("helper");
+    }
+    sendScreenShareMessage({ type: "screenShareAssist", streamId: screenShareViewingStreamId.value, enabled });
+  }
+
+  function resetRoute(): void {
+    upstream = "";
+    routed = false;
+    screenShareRoute.value = "";
+    screenShareCanAssist.value = false;
+    screenShareAssisting.value = false;
+    downstream.clear();
+    closeShareDirection("helper");
+  }
+
   function failScreenSharePeer(key: PeerKey, message?: string): void {
     const peerId = peerIdOf(key);
     const viewingId = roleOf(key) === "viewer" ? screenShareViewingStreamId.value : "";
+    if (viewingId && routed && upstream === peerId) {
+      closeShareDirection("viewer");
+      resetRoute();
+      screenShareRemoteStream.value = null;
+      sendScreenShareMessage({ type: "screenShareRouteFailed", streamId: viewingId, targetPeerId: peerId });
+      return;
+    }
+    if (roleOf(key) === "helper" || (roleOf(key) === "owner" && !peerId.startsWith("ts-viewer-"))) {
+      const streamId = roleOf(key) === "helper" ? screenShareViewingStreamId.value : screenShareActiveStreamId.value;
+      closeScreenSharePeer(key);
+      sendScreenShareMessage({ type: "screenShareSignal", streamId, targetPeerId: peerId, signal: { kind: "close" } });
+      return;
+    }
     if (viewingId) sendScreenShareMessage({ type: "screenShareLeave", streamId: viewingId });
     traceScreenShare("peer-failed", {
       peerId,
@@ -329,13 +405,14 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     });
     closeScreenSharePeer(key);
     if (viewingId) {
+      resetRoute();
       screenShareViewingStreamId.value = "";
       screenShareRemoteStream.value = null;
     }
     setScreenShareP2PError(message);
   }
 
-  function createScreenSharePeer(streamId: string, peerId: string, role: "owner" | "viewer"): RTCPeerConnection {
+  function createScreenSharePeer(streamId: string, peerId: string, role: PeerRole): RTCPeerConnection {
     const key = peerKey(role, peerId);
     const existing = screenSharePeers.get(key);
     if (existing) return existing;
@@ -352,16 +429,17 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenSharePeers.set(key, peer);
     startScreenShareStatsPolling();
     traceScreenShare("peer-created", { streamId, peerId, role });
-    if (role === "owner") {
+    if (role !== "viewer") {
       // Match TeamSpeak's screen-share offer shape: video is MID 0,
       // audio follows it, and a publisher only sends media.
-      const localTracks = [...(screenShareLocalStream?.getTracks() ?? [])];
+      const outgoing = role === "helper" ? screenShareRemoteStream.value : screenShareLocalStream;
+      const localTracks = [...(outgoing?.getTracks() ?? [])];
       localTracks.sort((left, right) => left.kind === right.kind ? 0 : left.kind === "video" ? -1 : 1);
       for (const track of localTracks) {
-        const sender = peer.addTrack(track, screenShareLocalStream!);
+        const sender = peer.addTrack(track, outgoing!);
         const transceiver = peer.getTransceivers().find((candidate) => candidate.sender === sender);
         if (transceiver) transceiver.direction = "sendonly";
-        if (track.kind === "video") void configureScreenShareVideoSender(sender, track);
+        void configureSender(sender, role === "owner" ? screenShareOutputSettings ?? {} : {});
       }
       // The native receiver does not answer video-only offers. Window/monitor
       // capture (or audio disabled by the user) often returns no audio track.
@@ -379,7 +457,8 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     // H.264 constrained-baseline profile advertised by browsers. Prefer the
     // universally supported VP8 profile for browser-to-native peers, while
     // keeping the higher-quality codec order for browser-to-browser sharing.
-    preferScreenShareCodecs(peer, role === "owner" && peerId.startsWith("ts-viewer-"));
+    const requestedCodec = role === "owner" ? screenShareCodec : screenShareStreams.find(s => s.streamId === streamId)?.codec;
+    preferCodecs(peer, role !== "viewer", peerId.startsWith("ts-viewer-") || peerId.startsWith("sfu-") ? "vp8" : requestedCodec ?? "h264");
     peer.onicecandidate = (event) => {
       if (!isCurrentPeer(key, peer) || !event.candidate) return;
       const candidate = event.candidate;
@@ -402,11 +481,17 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     peer.ontrack = (event) => {
       if (!isCurrentPeer(key, peer) || role !== "viewer") return;
       traceScreenShare("remote-track-received", { streamId, peerId, role, kind: event.track.kind, readyState: event.track.readyState });
-      clearScreenSharePeerTimer(key);
-      const remote = event.streams[0] ?? screenSharePeerStreams.get(key) ?? new MediaStream();
-      if (!event.streams[0]) remote.addTrack(event.track);
+      const remote = screenSharePeerStreams.get(key) ?? event.streams[0] ?? new MediaStream();
+      if (!remote.getTracks().includes(event.track)) remote.addTrack(event.track);
       screenSharePeerStreams.set(key, remote);
       screenShareRemoteStream.value = remote;
+      if (event.track.kind !== "video") return;
+      // ontrack can run during SDP before ICE or the first media packet.
+      // Coupling volunteer eligibility to decoded frames avoids a dead upstream.
+      if (!routed && peer.connectionState === "connected") clearScreenSharePeerTimer(key);
+      event.track.addEventListener("ended", () => {
+        if (isCurrentPeer(key, peer)) failScreenSharePeer(key);
+      }, { once: true });
     };
     peer.onconnectionstatechange = () => {
       if (!isCurrentPeer(key, peer)) return;
@@ -416,7 +501,10 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       // both trips the type checker and can hide the actual failed/closed
       // transitions we need to handle here.
       if (peer.connectionState === "connected") {
-        clearScreenSharePeerTimer(key);
+        if (role !== "viewer" || !routed || verifiedVideo.has(peer)) clearScreenSharePeerTimer(key);
+        else armScreenSharePeerTimer(key);
+      } else if (peer.connectionState === "disconnected") {
+        armScreenSharePeerTimer(key);
       } else if (peer.connectionState === "failed") {
         failScreenSharePeer(key);
       }
@@ -429,76 +517,26 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     return peer;
   }
 
-  async function configureScreenShareVideoSender(sender: RTCRtpSender, track: MediaStreamTrack): Promise<void> {
-    if (!sender.setParameters || track.kind !== "video") return;
-    try {
-      const settings = track.getSettings();
-      const requested = screenShareOutputSettings;
-      const sourceWidth = typeof settings.width === "number" && settings.width > 0 ? settings.width : null;
-      const sourceHeight = typeof settings.height === "number" && settings.height > 0 ? settings.height : null;
-      const targetWidth = requested?.maxWidth ?? sourceWidth;
-      const targetHeight = requested?.maxHeight ?? sourceHeight;
-      const scaleResolutionDownBy = sourceWidth && sourceHeight && targetWidth && targetHeight
-        ? Math.max(1, sourceWidth / targetWidth, sourceHeight / targetHeight)
-        : 1;
-      const sourceFrameRate = typeof settings.frameRate === "number" && settings.frameRate > 0 ? settings.frameRate : null;
-      const targetFrameRate = requested?.maxFrameRate
-        ? Math.max(1, Math.min(requested.maxFrameRate, sourceFrameRate ?? requested.maxFrameRate))
-        : sourceFrameRate;
-      const parameters = sender.getParameters();
-      const encodings = parameters.encodings?.length ? parameters.encodings : [{}];
-      const firstEncoding = { ...encodings[0] };
-      if (scaleResolutionDownBy > 1.01) firstEncoding.scaleResolutionDownBy = scaleResolutionDownBy;
-      if (targetFrameRate) firstEncoding.maxFramerate = targetFrameRate;
-      // Give the encoder a generous bitrate budget for screen content so the
-      // congestion controller does not squeeze it down to a blurry trickle on
-      // relayed (TURN) links. By default the budget scales with the target
-      // output height (1080p -> 8 Mbps, 720p -> 5 Mbps, 480p -> 3 Mbps,
-      // 360p -> 1.5 Mbps); a user-provided maxBitrate always wins so viewers
-      // can trade quality against network headroom manually.
-      const outputHeight = targetHeight ?? sourceHeight;
-      const userBitrate = typeof requested?.maxBitrate === "number" && requested.maxBitrate > 0 ? requested.maxBitrate : null;
-      const maxBitrate = userBitrate ?? (
-        outputHeight && outputHeight > 0
-          ? outputHeight >= 1080
-            ? 8_000_000
-            : outputHeight >= 720
-              ? 5_000_000
-              : outputHeight >= 480
-                ? 3_000_000
-                : 1_500_000
-          : 8_000_000
-      );
-      firstEncoding.maxBitrate = maxBitrate;
-      parameters.encodings = [firstEncoding, ...encodings.slice(1)];
-      // Prefer keeping resolution/detail crisp under pressure and let the
-      // encoder drop frame rate instead; screen share quality is judged by
-      // readability of the shared content.
-      parameters.degradationPreference = "maintain-resolution";
-      await sender.setParameters(parameters);
-    } catch {
-      // Older browsers may reject one of the optional sender parameters. The
-      // track remains usable and the diagnostics panel still exposes the real
-      // negotiated frame rate and dimensions.
+  function refreshSenders(peer: RTCPeerConnection, role: PeerRole): void {
+    for (const { sender } of peer.getTransceivers()) {
+      if (sender.track) void configureSender(sender, role === "helper" ? {} : screenShareOutputSettings ?? {});
     }
   }
 
-  function preferScreenShareCodecs(peer: RTCPeerConnection, preferNativeCompatibility = false): void {
-    const transceiver = peer.getTransceivers().find((candidate) => candidate.sender.track?.kind === "video" || candidate.receiver.track?.kind === "video");
-    const capabilities = typeof RTCRtpSender !== "undefined" ? RTCRtpSender.getCapabilities?.("video") : null;
-    if (!transceiver?.setCodecPreferences || !capabilities?.codecs?.length) return;
-    // Prefer H.264/AV1 for browser peers. TeamSpeak's native receiver logs
-    // show that its decoder rejects the browser H.264 profile, so put VP8
-    // first when the viewer is a native TeamSpeak client.
-    const codecOrder = preferNativeCompatibility
-      ? ["video/vp8", "video/h264", "video/av1"]
-      : ["video/h264", "video/av1", "video/vp8"];
-    const preferred = codecOrder.flatMap((mimeType) =>
-      capabilities.codecs.filter((codec) => codec.mimeType.toLowerCase() === mimeType),
-    );
-    if (!preferred.length) return;
-    const remaining = capabilities.codecs.filter((codec) => !preferred.includes(codec));
-    try { transceiver.setCodecPreferences([...preferred, ...remaining]); } catch { /* older browsers may reject codec preference changes */ }
+  async function reduceOutput(source: MediaTrackSettings): Promise<void> {
+    const session = screenShareStartGeneration;
+    const lower = lowerProfile(screenShareOutputSettings ?? {}, source);
+    if (!lower || reducing || screenShareReduced.value) return;
+    reducing = true;
+    const applied = await Promise.all([...screenSharePeers].flatMap(([key, peer]) =>
+      roleOf(key) !== "owner" ? [] : peer.getTransceivers().filter(t => t.sender.track?.kind === "video").map(async t =>
+        await configureSender(t.sender, lower) && isCurrentPeer(key, peer))));
+    if (screenShareStartGeneration !== session || !screenShareLocalStream) return;
+    reducing = false;
+    if (!applied.some(Boolean)) return;
+    screenShareOutputSettings = lower;
+    screenShareReduced.value = true;
+    health.clear();
   }
 
   async function flushScreenShareCandidates(key: PeerKey, peer: RTCPeerConnection): Promise<void> {
@@ -510,14 +548,19 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     }
   }
 
-  async function startScreenShareViewer(stream: ScreenShareStream): Promise<void> {
+  async function startScreenShareViewer(stream: ScreenShareStream, parent?: string): Promise<void> {
     closeShareDirection("viewer");
-    const key = peerKey("viewer", stream.ownerPeerId);
+    resetRoute();
+    routed = !!parent && stream.source === "browser";
+    upstream = parent || stream.ownerPeerId;
+    screenShareRoute.value = stream.source === "teamspeak" ? "teamspeak" : upstream === stream.ownerPeerId ? "direct"
+      : upstream.startsWith("sfu-") ? "gateway" : "helper";
+    const key = peerKey("viewer", upstream);
     screenShareRemoteStream.value = null;
     screenShareViewingStreamId.value = stream.streamId;
     screenShareErrorCode.value = "";
     screenShareError.value = "";
-    const peer = createScreenSharePeer(stream.streamId, stream.ownerPeerId, "viewer");
+    const peer = createScreenSharePeer(stream.streamId, upstream, "viewer");
     if (stream.source === "teamspeak") {
       armScreenSharePeerTimer(key);
       return;
@@ -531,7 +574,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       sendScreenShareMessage({
         type: "screenShareSignal",
         streamId: stream.streamId,
-        targetPeerId: stream.ownerPeerId,
+        targetPeerId: upstream,
         signal: { kind: "offer", sdp: peer.localDescription?.sdp ?? offer.sdp ?? "" },
       });
     } catch {
@@ -539,10 +582,10 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     }
   }
 
-  async function startNativeScreenShareViewer(streamId: string, peerId: string): Promise<void> {
+  async function startPublisherOffer(streamId: string, peerId: string): Promise<void> {
     const stream = screenShareStreams.find((candidate) => candidate.streamId === streamId);
     if (!stream || stream.source !== "browser" || screenShareActiveStreamId.value !== streamId || stream.ownerPeerId !== screenShareLocalPeerId()) {
-      traceScreenShare("native-viewer-request-ignored", {
+      traceScreenShare("publisher-offer-request-ignored", {
         streamId,
         peerId,
         streamFound: Boolean(stream),
@@ -552,7 +595,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       });
       return;
     }
-    traceScreenShare("native-viewer-request-accepted", { streamId, peerId });
+    traceScreenShare("publisher-offer-request-accepted", { streamId, peerId });
     const key = peerKey("owner", peerId);
     closeScreenSharePeer(key);
     const peer = createScreenSharePeer(streamId, peerId, "owner");
@@ -563,7 +606,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       if (!isCurrentPeer(key, peer)) return;
       armScreenSharePeerTimer(key);
       const sdp = peer.localDescription?.sdp ?? offer.sdp ?? "";
-      traceScreenShare("native-viewer-offer-ready", {
+      traceScreenShare("publisher-offer-ready", {
         streamId, peerId,
         hasAudioSection: /^m=audio\s/m.test(sdp),
         hasVideoSection: /^m=video\s/m.test(sdp),
@@ -577,8 +620,8 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         signal: { kind: "offer", sdp },
       });
     } catch (error: unknown) {
-      traceScreenShare("native-viewer-offer-failed", { streamId, peerId, errorName: error instanceof Error ? error.name : "unknown" });
-      if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "无法为 TeamSpeak 观看端创建屏幕共享直连");
+      traceScreenShare("publisher-offer-failed", { streamId, peerId, errorName: error instanceof Error ? error.name : "unknown" });
+      if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "无法创建屏幕共享连接");
     }
   }
 
@@ -589,15 +632,13 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       traceScreenShare("signal-ignored-stream-not-found", { streamId, peerId: fromPeerId, signalKind: signal.kind });
       return;
     }
-    const receiving = screenShareViewingStreamId.value === streamId && stream.ownerPeerId === fromPeerId;
-    if (!receiving && screenShareActiveStreamId.value !== streamId) return;
-    const key = peerKey(receiving ? "viewer" : "owner", fromPeerId);
+    const receiving = screenShareViewingStreamId.value === streamId && upstream === fromPeerId;
+    const forwarding = screenShareViewingStreamId.value === streamId && screenShareAssisting.value && downstream.has(fromPeerId);
+    if (!receiving && !forwarding && screenShareActiveStreamId.value !== streamId) return;
+    const key = peerKey(receiving ? "viewer" : forwarding ? "helper" : "owner", fromPeerId);
     if (signal.kind === "close") {
-      closeScreenSharePeer(key);
-      if (screenShareViewingStreamId.value === streamId) {
-        screenShareViewingStreamId.value = "";
-        screenShareRemoteStream.value = null;
-      }
+      if (receiving) failScreenSharePeer(key);
+      else closeScreenSharePeer(key);
       return;
     }
     if (signal.kind === "iceCandidate") {
@@ -609,7 +650,8 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         ...(signal.sdpMLineIndex !== undefined ? { sdpMLineIndex: signal.sdpMLineIndex } : {}),
       };
       if (!peer?.remoteDescription) {
-        screenSharePendingIce.set(key, [...(screenSharePendingIce.get(key) ?? []), candidate]);
+        const queue = screenSharePendingIce.get(key) ?? [];
+        if (queue.length < 128) screenSharePendingIce.set(key, [...queue, candidate]);
         return;
       }
       try { await peer.addIceCandidate(candidate); } catch { /* stale ICE is not fatal */ }
@@ -636,16 +678,18 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       return;
     }
 
-    if (stream.source === "browser" && screenShareActiveStreamId.value === streamId && stream.ownerPeerId === screenShareLocalPeerId() && fromPeerId.startsWith("ts-viewer-") && signal.kind === "answer") {
+    if (stream.source === "browser" && screenShareActiveStreamId.value === streamId
+      && (fromPeerId.startsWith("ts-viewer-") || fromPeerId.startsWith("sfu-")) && signal.kind === "answer") {
       const peer = screenSharePeers.get(key);
       if (!peer || !signal.sdp) return;
       try {
         await peer.setRemoteDescription({ type: "answer", sdp: signal.sdp });
         if (!isCurrentPeer(key, peer)) return;
+        refreshSenders(peer, "owner");
         await flushScreenShareCandidates(key, peer);
         if (!isCurrentPeer(key, peer)) return;
       } catch {
-        if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "TeamSpeak 观看端无法完成屏幕共享直连协商");
+        if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "观看端无法完成屏幕共享协商");
       }
       return;
     }
@@ -664,9 +708,9 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       return;
     }
 
-    if (screenShareActiveStreamId.value === streamId && stream.ownerPeerId === screenShareLocalPeerId()) {
-      const peer = screenSharePeers.get(key) ?? createScreenSharePeer(streamId, fromPeerId, "owner");
+    if (forwarding || (screenShareActiveStreamId.value === streamId && stream.ownerPeerId === screenShareLocalPeerId())) {
       if (signal.kind !== "offer" || !signal.sdp) return;
+      const peer = screenSharePeers.get(key) ?? createScreenSharePeer(streamId, fromPeerId, forwarding ? "helper" : "owner");
       armScreenSharePeerTimer(key);
       try {
         await peer.setRemoteDescription({ type: "offer", sdp: signal.sdp });
@@ -677,6 +721,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         if (!isCurrentPeer(key, peer)) return;
         await peer.setLocalDescription(answer);
         if (!isCurrentPeer(key, peer)) return;
+        refreshSenders(peer, roleOf(key));
         sendScreenShareMessage({ type: "screenShareSignal", streamId, targetPeerId: fromPeerId, signal: { kind: "answer", sdp: answer.sdp ?? "" } });
       } catch {
         if (isCurrentPeer(key, peer)) failScreenSharePeer(key, "共享端无法完成观看者的直连协商");
@@ -703,38 +748,37 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     const startGeneration = ++screenShareStartGeneration;
     screenShareStarting.value = true;
     screenShareStartCancelled = false;
-    screenShareOutputSettings = settings ?? null;
+    const requested = settings ?? { maxWidth: 1920, maxHeight: 1080, maxFrameRate: 60 };
+    screenShareOutputSettings = requested;
+    reducing = false;
+    screenShareReduced.value = false;
+    screenShareMissingAudio.value = false;
     let acquiredStream: MediaStream | null = null;
     try {
-      const stream = acquiredStream = await navigator.mediaDevices.getDisplayMedia({
-        // Capture the selected surface at its native browser-provided size.
-        // Output resolution/FPS are applied later on each RTCRtpSender so the
-        // user's desktop or application window is never resized or sampled at
-        // the output limit.
-        video: true,
-        audio,
-        // These are preferences: when the selected surface is a window, ask
-        // for that window's audio; when it is a monitor, allow system audio.
-        // The browser/OS may still return no audio or ignore the preference.
-        systemAudio: "include",
-        windowAudio: "window",
-        selfBrowserSurface: "exclude",
-      } as unknown as DisplayMediaStreamOptions);
+      const stream = acquiredStream = await navigator.mediaDevices.getDisplayMedia(captureOptions(audio, requested));
       if (startGeneration !== screenShareStartGeneration || !screenShareStarting.value || screenShareStartCancelled) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
       const videoTrack = stream.getVideoTracks()[0];
       if (!videoTrack) throw new Error("NO_VIDEO_TRACK");
-      const displaySurface = videoTrack.getSettings().displaySurface;
-      if ("contentHint" in videoTrack) videoTrack.contentHint = displaySurface === "browser" ? "detail" : "motion";
+      const audioTrack = stream.getAudioTracks()[0];
+      try {
+        if ("contentHint" in videoTrack) videoTrack.contentHint = requested.preference ?? "motion";
+        if (audioTrack && "contentHint" in audioTrack) audioTrack.contentHint = "music";
+      } catch { /* A hint is optional even when the property exists. */ }
       screenShareLocalStream = stream;
       screenShareRequestSequence = (screenShareRequestSequence + 1) % 1_000_000;
       screenSharePendingStartId = `screen-start-${screenShareRequestSequence}`;
       for (const track of stream.getTracks()) track.addEventListener("ended", () => {
         if (screenShareLocalStream === stream) stopScreenShare();
       }, { once: true });
-      sendScreenShareMessage({ type: "screenShareStart", requestId: screenSharePendingStartId, audio: stream.getAudioTracks().length > 0, name: "我的屏幕" });
+      const codec = await preferredCodec(requested, videoTrack.getSettings());
+      if (screenShareLocalStream !== stream || startGeneration !== screenShareStartGeneration) return;
+      screenShareCodec = codec;
+      screenShareMissingAudio.value = audio && !audioTrack;
+      sendScreenShareMessage({ type: "screenShareStart", requestId: screenSharePendingStartId, audio: !!audioTrack,
+        codec, allowGateway: requested.allowGateway === true, name: "我的屏幕" });
     } catch (error: unknown) {
       acquiredStream?.getTracks().forEach(track => track.stop());
       if (startGeneration !== screenShareStartGeneration) return;
@@ -766,14 +810,19 @@ export function createScreenShareController(transport: ScreenShareTransport) {
   function joinScreenShare(streamId: string): void {
     screenShareErrorCode.value = "";
     screenShareError.value = "";
-    if (screenShareViewingStreamId.value && screenShareViewingStreamId.value !== streamId) leaveScreenShare();
+    if (screenShareViewingStreamId.value === streamId || pendingView?.id === streamId) return;
+    if (screenShareViewingStreamId.value || pendingView) leaveScreenShare();
     screenShareRequestSequence = (screenShareRequestSequence + 1) % 1_000_000;
-    sendScreenShareMessage({ type: "screenShareJoin", streamId, requestId: `screen-join-${screenShareRequestSequence}` });
+    pendingView = { id: streamId, requestId: "screen-join-" + screenShareRequestSequence };
+    sendScreenShareMessage({ type: "screenShareJoin", routed: true, streamId, requestId: pendingView.requestId });
   }
 
-  function leaveScreenShare(): void {
-    if (screenShareViewingStreamId.value) sendScreenShareMessage({ type: "screenShareLeave", streamId: screenShareViewingStreamId.value });
+  function leaveScreenShare(notify = true): void {
+    const streamId = screenShareViewingStreamId.value || pendingView?.id;
+    if (notify && streamId) sendScreenShareMessage({ type: "screenShareLeave", streamId });
+    pendingView = undefined;
     closeShareDirection("viewer");
+    resetRoute();
     screenShareViewingStreamId.value = "";
     screenShareRemoteStream.value = null;
   }
@@ -782,6 +831,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenShareStartGeneration += 1;
     if (sendStop && screenShareActive.value && screenShareActiveStreamId.value) sendScreenShareMessage({ type: "screenShareStop", streamId: screenShareActiveStreamId.value });
     if (screenShareStarting.value) screenShareStartCancelled = true;
+    pendingView = undefined;
     closeAllScreenSharePeers();
     screenShareLocalStream?.getTracks().forEach((track) => track.stop());
     screenShareLocalStream = null;
@@ -791,6 +841,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
     screenShareStartCancelled = false;
     screenShareActive.value = false;
     screenShareActiveStreamId.value = "";
+    resetRoute();
     screenShareViewingStreamId.value = "";
     screenShareRemoteStream.value = null;
     screenShareStreams.length = 0;
@@ -839,6 +890,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         break;
       }
       case "screenShareStopped": {
+        if (pendingView?.id === msg.streamId) pendingView = undefined;
         const streamId = String(msg.streamId || "");
         const index = screenShareStreams.findIndex((candidate) => candidate.streamId === streamId);
         if (index >= 0) screenShareStreams.splice(index, 1);
@@ -855,21 +907,32 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         }
         if (screenShareViewingStreamId.value === streamId) {
           closeShareDirection("viewer");
+          resetRoute();
           screenShareViewingStreamId.value = "";
           screenShareRemoteStream.value = null;
         }
         break;
       }
       case "screenShareJoined": {
+        if (msg.requestId?.startsWith("screen-join-") && pendingView?.requestId !== msg.requestId) break;
+        if (msg.rerouted && screenShareViewingStreamId.value !== msg.stream.streamId) break;
+        pendingView = undefined;
         const stream = upsertScreenShareStream(msg.stream);
         if (!stream) break;
-        void startScreenShareViewer(stream);
+        void startScreenShareViewer(stream, msg.upstreamPeerId);
         break;
       }
+      case "screenShareViewerJoined":
+        if (msg.gateway && msg.viewerPeerId.startsWith("sfu-") && screenShareOutputSettings?.allowGateway) {
+          void startPublisherOffer(msg.streamId, msg.viewerPeerId);
+        } else if (msg.streamId === screenShareViewingStreamId.value && screenShareAssisting.value) {
+          downstream.add(msg.viewerPeerId);
+        }
+        break;
       case "screenShareNativeViewerJoined":
         if (typeof msg.streamId === "string" && typeof msg.viewerPeerId === "string") {
           traceScreenShare("native-viewer-joined-event", { streamId: msg.streamId, peerId: msg.viewerPeerId });
-          void startNativeScreenShareViewer(msg.streamId, msg.viewerPeerId);
+          void startPublisherOffer(msg.streamId, msg.viewerPeerId);
         } else {
           traceScreenShare("native-viewer-joined-event-invalid", {
             hasStreamId: typeof msg.streamId === "string",
@@ -889,12 +952,19 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         }
         break;
       case "screenShareViewerLeft":
+        if (msg.streamId === screenShareViewingStreamId.value && downstream.delete(msg.viewerPeerId)) closeScreenSharePeer(peerKey("helper", msg.viewerPeerId));
         if (typeof msg.viewerPeerId === "string" && msg.streamId === screenShareActiveStreamId.value) closeScreenSharePeer(peerKey("owner", msg.viewerPeerId));
         break;
       case "screenShareLeft":
-        if (screenShareViewingStreamId.value === String(msg.streamId || "")) leaveScreenShare();
+        if (screenShareViewingStreamId.value === msg.streamId || pendingView?.id === msg.streamId) leaveScreenShare(false);
         break;
       case "screenShareError":
+        if (msg.requestId?.startsWith("screen-join-")) {
+          if (msg.requestId !== pendingView?.requestId) break;
+          pendingView = undefined;
+        }
+        if (msg.code === "SCREEN_SHARE_ROUTE_FAILED" && screenShareViewingStreamId.value
+          && msg.requestId !== "screen-route-" + screenShareViewingStreamId.value) break;
         screenShareErrorCode.value = typeof msg.code === "string" ? msg.code : "";
         screenShareError.value = String(msg.message || "屏幕共享操作失败");
         if (screenShareStarting.value && (!msg.requestId || msg.requestId === screenSharePendingStartId)) {
@@ -909,6 +979,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         if (screenShareViewing.value && !msg.requestId?.startsWith("screen-start-") && msg.code !== "SCREEN_SHARE_PEER_NOT_FOUND") {
           if (screenShareViewingStreamId.value) sendScreenShareMessage({ type: "screenShareLeave", streamId: screenShareViewingStreamId.value });
           closeShareDirection("viewer");
+          resetRoute();
           screenShareViewingStreamId.value = "";
           screenShareRemoteStream.value = null;
         }
@@ -931,14 +1002,17 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       screenShareError,
       screenShareErrorCode,
       screenShareRemoteVolume,
+      screenShareGateway, screenShareReduced, screenShareMissingAudio, screenShareRoute,
+      screenShareCanAssist, screenShareAssisting, setScreenShareAssist,
       screenShareWebRtcStats,
       startScreenShare,
       stopScreenShare,
       joinScreenShare,
-      leaveScreenShare,
+      leaveScreenShare: () => leaveScreenShare(),
     },
     handleMessage,
-    setIceServers(servers?: ScreenShareIceServer[]): void {
+    setIceServers(servers?: ScreenShareIceServer[], gateway = false): void {
+      screenShareGateway.value = gateway;
       screenShareIceServers = normalizeScreenShareIceServers(servers);
     },
     refreshStreams(): void { sendScreenShareMessage({ type: "screenShareList" }); },

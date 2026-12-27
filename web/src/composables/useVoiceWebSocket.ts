@@ -2396,7 +2396,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         // as soon as the session is ready so a muted reconnect is visible to
         // native TeamSpeak users even before WebRTC negotiation completes.
         sendCmd("setMicrophoneMuted", { muted: microphoneMuted.value });
-        screenShare.setIceServers(msg.screenShareIceServers);
+        screenShare.setIceServers(msg.screenShareIceServers, msg.screenShareGateway === true);
         webRtcStunServer = msg.webRtcStunServer ?? "";
         backgroundCallAvailable.value = webRtcEnabled.value;
         sessionTrace.record("call.background", { automatic: true, available: backgroundCallAvailable.value });

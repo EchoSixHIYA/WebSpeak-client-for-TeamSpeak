@@ -1,3 +1,4 @@
+import type { ScreenGateway, ScreenGatewayFactory } from "./screen-share-sfu.js";
 import { randomUUID } from "node:crypto";
 import type { Logger } from "../logger.js";
 import type { TSClient, TSRawNotification } from "./ts-client.js";
@@ -16,11 +17,21 @@ export interface ScreenShareParticipant {
   tsClient: Pick<TSClient, "getClientId" | "getChannelId" | "isConnected" | "sendProtocolCommand">;
 }
 
-interface ScreenStreamRecord extends ScreenShareStreamDescription {
+interface ScreenStreamRecord extends Omit<ScreenShareStreamDescription, "viewerCount" | "viewers"> {
   targetKey: string;
   channelId: bigint;
   ownerEntryId: string;
   viewerEntryIds: Map<string, symbol>;
+  routes: Map<string, {
+    peerId: string;
+    parent: string;
+    routed: boolean;
+    assist: boolean;
+    triedDirect: boolean;
+    triedHelper: boolean;
+  }>;
+  allowGateway?: boolean;
+  gateway?: { id: string; relay: ScreenGateway };
   sourceClientId?: number;
   /** The gateway TS client that publishes a browser-owned stream to TS6. */
   teamSpeakPublisherEntryId?: string;
@@ -36,7 +47,7 @@ function screenStreamKey(targetKey: string, streamId: string): string {
   return `${targetKey}\u0000${streamId}`;
 }
 
-/** Coordinates channel-scoped browser/native sharing; media stays peer-to-peer. */
+/** Coordinates channel-scoped browser/native sharing; only approved browser streams can use the optional SFU. */
 export class ScreenShareCoordinator {
   private readonly screenStreams = new Map<string, ScreenStreamRecord>();
   private readonly discoveries = new Map<string, {
@@ -48,6 +59,7 @@ export class ScreenShareCoordinator {
     private readonly entries: ReadonlyMap<string, ScreenShareParticipant>,
     private readonly sendToEntry: (entryId: string, message: ServerMessage) => boolean,
     private readonly logger: Pick<Logger, "debug" | "info" | "warn">,
+    private readonly createGateway?: ScreenGatewayFactory,
   ) {}
 
   handleMessage(
@@ -74,11 +86,12 @@ export class ScreenShareCoordinator {
         name: message.name?.trim() || `${entry.nickname} 的屏幕`,
         audio: message.audio === true,
         createdAt: Date.now(),
-        viewerCount: 0,
-        viewers: [],
         targetKey: teamSpeakTargetKey(entry.target),
         channelId: entry.tsClient.getChannelId(),
         ownerEntryId: entry.id,
+        routes: new Map(),
+        ...(message.codec ? { codec: message.codec } : {}),
+        allowGateway: message.allowGateway === true,
         viewerEntryIds: new Map(),
         teamSpeakPublisherEntryId: entry.id,
         nativeViewerClids: new Set(),
@@ -148,16 +161,25 @@ export class ScreenShareCoordinator {
       }
       const alreadyJoined = stream.viewerEntryIds.has(entry.id);
       if (!alreadyJoined) stream.viewerEntryIds.set(entry.id, Symbol("screen-membership"));
-      stream.viewerCount = this.screenShareViewerCount(stream);
+      if (stream.source === "browser" && !alreadyJoined) {
+        const helper = message.routed && this.childCount(stream, stream.ownerEntryId) >= 2
+          ? this.pickHelper(stream, entry.id) : undefined;
+        stream.routes.set(entry.id, {
+          peerId: entry.screenPeerId, parent: helper ?? stream.ownerEntryId, routed: !!message.routed,
+          assist: false, triedDirect: !helper, triedHelper: !!helper,
+        });
+      }
+      const route = stream.routes.get(entry.id);
       sendJson({
         type: "screenShareJoined",
         requestId: message.requestId,
         stream: this.describeScreenStream(stream),
         ownerPeerId: stream.ownerPeerId,
+        ...(route?.routed ? { upstreamPeerId: this.parentPeerId(stream, route.parent) } : {}),
         mode: stream.source,
       });
-      if (stream.source === "browser" && !alreadyJoined) {
-        this.sendToEntry(stream.ownerEntryId, {
+      if (route && !alreadyJoined) {
+        this.sendToEntry(route.parent, {
           type: "screenShareViewerJoined",
           streamId: stream.streamId,
           viewerPeerId: entry.screenPeerId,
@@ -175,6 +197,18 @@ export class ScreenShareCoordinator {
     if (message.type === "screenShareLeave") {
       this.leaveScreenStream(entry, stream);
       if (message.requestId) sendJson({ type: "screenShareCompleted", requestId: message.requestId });
+      return;
+    }
+
+    if (message.type === "screenShareAssist" || message.type === "screenShareRouteFailed") {
+      const route = stream.routes.get(entry.id);
+      if (!route?.routed) return;
+      if (message.type === "screenShareRouteFailed") {
+        if (message.targetPeerId === this.parentPeerId(stream, route.parent)) this.reroute(stream, entry.id);
+      } else if (route.parent === stream.ownerEntryId) {
+        route.assist = message.enabled;
+        if (!route.assist) this.releaseChildren(stream, entry.id);
+      }
       return;
     }
 
@@ -247,9 +281,10 @@ export class ScreenShareCoordinator {
       ...(typeof stream.ownerClientId === "number" ? { ownerClientId: stream.ownerClientId } : {}),
       ownerNickname: stream.ownerNickname,
       name: stream.name,
+      ...(stream.codec ? { codec: stream.codec } : {}),
       audio: stream.audio,
       createdAt: stream.createdAt,
-      viewerCount: stream.viewerCount,
+      viewerCount: this.screenShareViewerCount(stream),
       viewers: this.describeScreenViewers(stream),
     };
   }
@@ -301,7 +336,10 @@ export class ScreenShareCoordinator {
    */
   private pruneStaleViewers(stream: ScreenStreamRecord): void {
     for (const entryId of [...stream.viewerEntryIds.keys()]) {
-      if (!this.entries.has(entryId)) stream.viewerEntryIds.delete(entryId);
+      if (!this.entries.has(entryId)) {
+        stream.viewerEntryIds.delete(entryId);
+        this.releaseRoute(stream, entryId);
+      }
     }
   }
 
@@ -337,15 +375,16 @@ export class ScreenShareCoordinator {
     }
     const message: ServerMessage = { type: "screenShareStopped", streamId: stream.streamId, reason };
     this.broadcastScreenMessage(stream, message);
+    stream.routes.clear();
+    stream.gateway?.relay.close();
+    stream.gateway = undefined;
     stream.viewerEntryIds.clear();
     stream.nativeViewerClids.clear();
-    stream.viewerCount = 0;
   }
 
   private leaveScreenStream(entry: ScreenShareParticipant, stream: ScreenStreamRecord): void {
     if (!stream.viewerEntryIds.delete(entry.id)) return;
-    stream.viewerCount = this.screenShareViewerCount(stream);
-    if (stream.source === "browser") this.sendToEntry(stream.ownerEntryId, { type: "screenShareViewerLeft", streamId: stream.streamId, viewerPeerId: entry.screenPeerId });
+    if (stream.source === "browser") this.releaseRoute(stream, entry.id);
     else {
       void entry.tsClient.sendProtocolCommand(buildTeamSpeakCommand("removeclientfromstream", {
         id: stream.streamId,
@@ -355,6 +394,107 @@ export class ScreenShareCoordinator {
     }
     this.sendToEntry(entry.id, { type: "screenShareLeft", streamId: stream.streamId });
     this.broadcastScreenMessage(stream, this.screenShareViewerCountMessage(stream));
+  }
+
+  private childCount(stream: ScreenStreamRecord, parent: string): number {
+    let count = 0;
+    for (const route of stream.routes.values()) if (route.parent === parent) count++;
+    return count;
+  }
+
+  private participantInRoom(stream: ScreenStreamRecord, id: string): ScreenShareParticipant | undefined {
+    const entry = this.entries.get(id);
+    return entry?.tsClient.isConnected() && entry.tsClient.getChannelId() === stream.channelId
+      && teamSpeakTargetKey(entry.target) === stream.targetKey ? entry : undefined;
+  }
+
+  private pickHelper(stream: ScreenStreamRecord, viewer: string): string | undefined {
+    // One hop, two subscribers per volunteer. Prefer an idle volunteer first.
+    let spare: string | undefined;
+    for (const [id, route] of stream.routes) {
+      if (!route.assist || id === viewer || route.parent !== stream.ownerEntryId || !this.participantInRoom(stream, id)) continue;
+      const load = this.childCount(stream, id);
+      if (!load) return id;
+      if (load === 1) spare = id;
+    }
+    return spare;
+  }
+
+  private parentPeerId(stream: ScreenStreamRecord, parent: string): string | undefined {
+    return parent === stream.gateway?.id ? parent : this.entries.get(parent)?.screenPeerId;
+  }
+
+  private releaseChildren(stream: ScreenStreamRecord, parent: string): void {
+    for (const [id, route] of [...stream.routes]) {
+      if (route.parent === parent) this.reroute(stream, id);
+    }
+  }
+
+  private releaseRoute(stream: ScreenStreamRecord, id: string): void {
+    const route = stream.routes.get(id);
+    if (!route) return;
+    stream.routes.delete(id);
+    if (stream.gateway && stream.gateway.id === route.parent) {
+      stream.gateway.relay.remove(id);
+      if (!this.childCount(stream, route.parent)) {
+        stream.gateway.relay.close();
+        stream.gateway = undefined;
+        this.sendToEntry(stream.ownerEntryId, { type: "screenShareViewerLeft", streamId: stream.streamId, viewerPeerId: route.parent });
+      }
+    } else {
+      this.sendToEntry(route.parent, { type: "screenShareViewerLeft", streamId: stream.streamId, viewerPeerId: route.peerId });
+    }
+    if (route.assist) this.releaseChildren(stream, id);
+  }
+
+  private gatewayParent(stream: ScreenStreamRecord): string | undefined {
+    if (!stream.allowGateway || !this.createGateway) return;
+    if (stream.gateway) return this.childCount(stream, stream.gateway.id) < 8 ? stream.gateway.id : undefined;
+    const id = "sfu-" + randomUUID();
+    const owner = stream.ownerEntryId;
+    const relay = this.createGateway(owner, stream.audio, (target, signal) => {
+      if (stream.gateway?.id !== id || !this.participantInRoom(stream, target)) return;
+      if (target !== owner && stream.routes.get(target)?.parent !== id) return;
+      this.sendToEntry(target, { type: "screenShareSignal", streamId: stream.streamId, fromPeerId: id, signal });
+    }, failed => {
+      if (stream.gateway?.id !== id) return;
+      if (failed === owner) this.releaseChildren(stream, id);
+      else if (stream.routes.get(failed)?.parent === id) this.reroute(stream, failed);
+    });
+    if (!relay) return;
+    stream.gateway = { id, relay };
+    this.sendToEntry(owner, { type: "screenShareViewerJoined", streamId: stream.streamId, gateway: true, viewerPeerId: id });
+    return id;
+  }
+
+  private reroute(stream: ScreenStreamRecord, id: string): void {
+    const old = stream.routes.get(id);
+    if (!old) return;
+    const wasGateway = old.parent === stream.gateway?.id;
+    this.releaseRoute(stream, id);
+    const viewer = this.participantInRoom(stream, id);
+    const owner = this.participantInRoom(stream, stream.ownerEntryId);
+    let parent: string | undefined;
+    if (owner && viewer && !wasGateway) {
+      if (!old.triedDirect) parent = stream.ownerEntryId;
+      else if (!old.triedHelper) parent = this.pickHelper(stream, id);
+      parent ??= this.gatewayParent(stream);
+    }
+    if (!parent || !viewer) {
+      stream.viewerEntryIds.delete(id);
+      this.sendToEntry(id, { type: "screenShareLeft", streamId: stream.streamId });
+      this.sendToEntry(id, { type: "screenShareError", requestId: "screen-route-" + stream.streamId,
+        code: "SCREEN_SHARE_ROUTE_FAILED", message: "屏幕共享可用线路均连接失败，请检查网络或中继配置" });
+      this.broadcastScreenMessage(stream, this.screenShareViewerCountMessage(stream));
+      return;
+    }
+    stream.routes.set(id, { ...old, parent, assist: false, triedDirect: true, triedHelper: true });
+    if (parent !== stream.gateway?.id) {
+      this.sendToEntry(parent, { type: "screenShareViewerJoined", streamId: stream.streamId,
+        viewerPeerId: viewer.screenPeerId, viewerNickname: viewer.nickname });
+    }
+    this.sendToEntry(id, { type: "screenShareJoined", stream: this.describeScreenStream(stream), rerouted: true,
+      ownerPeerId: stream.ownerPeerId, mode: "browser", upstreamPeerId: this.parentPeerId(stream, parent) });
   }
 
   private relayScreenShareSignal(
@@ -438,7 +578,6 @@ export class ScreenShareCoordinator {
             || this.screenStreams.get(screenStreamKey(stream.targetKey, stream.streamId)) !== stream
             || !stream.nativeViewerClids.delete(viewerClid)) return;
           // The native notification may already have removed this viewer.
-          stream.viewerCount = this.screenShareViewerCount(stream);
           this.sendToEntry(entry.id, { type: "screenShareViewerLeft", streamId: stream.streamId, viewerPeerId: targetPeerId });
           this.broadcastScreenMessage(stream, this.screenShareViewerCountMessage(stream));
         }).catch((error: unknown) => {
@@ -498,15 +637,18 @@ export class ScreenShareCoordinator {
       sendJson({ type: "screenShareError", code: "SCREEN_SHARE_SIGNAL_FORBIDDEN", message: "无权发送该屏幕共享信令" });
       return;
     }
-    // Keep the browser P2P graph bipartite: the owner may signal only an
-    // active viewer, and a viewer may signal only the owner. Without this
-    // check one viewer could inject SDP/ICE into another viewer's peer.
-    const targetEntry = isOwner
-      ? [...stream.viewerEntryIds.keys()]
-        .map((id) => this.entries.get(id))
-        .find((candidate) => candidate?.screenPeerId === targetPeerId)
-      : targetPeerId === owner.screenPeerId ? owner : undefined;
+    // Only an assigned edge may exchange SDP/ICE. A viewer cannot nominate another peer.
+    const route = stream.routes.get(entry.id);
+    if (stream.gateway?.id === targetPeerId && (isOwner || route?.parent === targetPeerId)) {
+      stream.gateway.relay.signal(entry.id, signal);
+      return;
+    }
+    const targetId = route && this.parentPeerId(stream, route.parent) === targetPeerId
+      ? route.parent
+      : [...stream.routes].find(([, child]) => child.parent === entry.id && child.peerId === targetPeerId)?.[0];
+    const targetEntry = targetId ? this.participantInRoom(stream, targetId) : undefined;
     if (!targetEntry || targetEntry.id === entry.id) {
+      if (signal.kind === "iceCandidate" || signal.kind === "close") return;
       sendJson({ type: "screenShareError", code: "SCREEN_SHARE_PEER_NOT_FOUND", message: "观看者已离开" });
       return;
     }
@@ -668,7 +810,6 @@ export class ScreenShareCoordinator {
       }
       const alreadyRegistered = stream.nativeViewerClids.has(viewerClientId);
       stream.nativeViewerClids.add(viewerClientId);
-      stream.viewerCount = this.screenShareViewerCount(stream);
       const deliveredToBrowser = this.sendToEntry(stream.ownerEntryId, {
         type: "screenShareNativeViewerJoined",
         streamId: stream.streamId,
@@ -770,12 +911,11 @@ export class ScreenShareCoordinator {
         name: params.name || "TeamSpeak 屏幕共享",
         audio: params.audio === "1",
         createdAt: Date.now(),
-        viewerCount: 0,
-        viewers: [],
         targetKey,
         channelId: BigInt(sourceChannel.id),
         ownerEntryId: "",
         viewerEntryIds: new Map(),
+        routes: new Map(),
         nativeViewerClids: new Set(),
         sourceClientId,
       };
@@ -807,7 +947,6 @@ export class ScreenShareCoordinator {
       if (browserStream) {
         browserStream.teamSpeakStreamId = undefined;
         browserStream.nativeViewerClids.clear();
-        browserStream.viewerCount = this.screenShareViewerCount(browserStream);
         this.sendToEntry(browserStream.ownerEntryId, {
           type: "screenShareError",
           code: "SCREEN_SHARE_NATIVE_PUBLISHER_STOPPED",
@@ -828,7 +967,6 @@ export class ScreenShareCoordinator {
         && candidate.nativeViewerClids.has(viewerClientId));
       if (!stream) return;
       stream.nativeViewerClids.delete(viewerClientId);
-      stream.viewerCount = this.screenShareViewerCount(stream);
       this.sendToEntry(stream.ownerEntryId, {
         type: "screenShareViewerLeft",
         streamId: stream.streamId,

@@ -1,10 +1,8 @@
 /**
  * Screen-share signaling for browser peers and native TeamSpeak peers.
  *
- * Media never passes through this module. The gateway only authenticates the
- * connected TeamSpeak session and relays SDP/ICE messages. Browser peers use
- * the configured ICE servers only for candidate discovery/negotiation; this
- * module never handles the resulting media packets.
+ * Only control messages pass through this module. Browser media uses a
+ * negotiated WebRTC path (direct, volunteer or optional gateway).
  */
 
 export interface ScreenShareIceServer {
@@ -103,7 +101,14 @@ export interface ScreenShareViewerDescription {
   avatar?: string;
 }
 
+export type ScreenShareCodec = "h264" | "av1" | "vp8";
+
+export function isScreenShareCodec(value: unknown): value is ScreenShareCodec {
+  return value === "h264" || value === "av1" || value === "vp8";
+}
+
 export interface ScreenShareStreamDescription {
+  codec?: ScreenShareCodec;
   streamId: string;
   source: "browser" | "teamspeak";
   ownerPeerId: string;
@@ -126,6 +131,8 @@ export type ScreenShareClientMessage =
       requestId?: string;
       name?: string;
       audio?: boolean;
+      codec?: ScreenShareCodec;
+      allowGateway?: boolean;
     }
   | {
       type: "screenShareStop";
@@ -133,7 +140,18 @@ export type ScreenShareClientMessage =
       streamId: string;
     }
   | {
+      type: "screenShareAssist";
+      streamId: string;
+      enabled: boolean;
+    }
+  | {
+      type: "screenShareRouteFailed";
+      streamId: string;
+      targetPeerId: string;
+    }
+  | {
       type: "screenShareJoin";
+      routed?: boolean;
       requestId?: string;
       streamId: string;
     }
@@ -182,7 +200,20 @@ export function parseScreenShareMessage(raw: string): ScreenShareMessageParseRes
         ...(requestId ? { requestId } : {}),
         ...(name ? { name } : {}),
         ...(value.audio === true ? { audio: true } : {}),
+        ...(isScreenShareCodec(value.codec) ? { codec: value.codec } : {}),
+        ...(value.allowGateway === true ? { allowGateway: true } : {}),
       };
+    }
+    case "screenShareAssist": {
+      const streamId = parseIdentifier(value.streamId, MAX_STREAM_ID_LENGTH);
+      if (!streamId || typeof value.enabled !== "boolean") return invalid("INVALID_SCREEN_SHARE_ASSIST", "无效的共享转发设置");
+      return { type: value.type, streamId, enabled: value.enabled };
+    }
+    case "screenShareRouteFailed": {
+      const streamId = parseIdentifier(value.streamId, MAX_STREAM_ID_LENGTH);
+      const targetPeerId = parseIdentifier(value.targetPeerId, MAX_PEER_ID_LENGTH);
+      if (!streamId || !targetPeerId) return invalid("INVALID_SCREEN_SHARE_ROUTE", "无效的共享线路");
+      return { type: value.type, streamId, targetPeerId };
     }
     case "screenShareStop":
     case "screenShareJoin":
@@ -191,6 +222,7 @@ export function parseScreenShareMessage(raw: string): ScreenShareMessageParseRes
       if (!streamId) return invalid("INVALID_SCREEN_SHARE_STREAM", "屏幕共享标识无效");
       return {
         type: value.type,
+        ...(value.type === "screenShareJoin" && value.routed === true ? { routed: true } : {}),
         ...(requestId ? { requestId } : {}),
         streamId,
       };
