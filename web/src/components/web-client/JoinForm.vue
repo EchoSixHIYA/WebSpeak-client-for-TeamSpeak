@@ -53,14 +53,6 @@
       ></label>
     </div>
     <div
-      v-if="openTargetPrefillBlocked"
-      class="notice warning-notice"
-      data-ws-part="home.notice"
-      data-ws-state="target-prefill-blocked"
-      ><span class="notice-symbol">i</span
-      ><span>{{ t("openTargetDefaultNotPrefilled") }}</span></div
-    >
-    <div
       v-if="accelerationRelays.length"
       class="acceleration-choice"
       data-ws-part="home.relay-choice"
@@ -276,7 +268,6 @@ const accelerationRelayId = defineModel<string>("accelerationRelayId", { require
 defineProps<{
   autofocusNickname?: boolean;
   accessMode: "fixed" | "open";
-  openTargetPrefillBlocked: boolean;
   accelerationRelays: ReadonlyArray<{ id: string; name: string }>;
   quickServers: readonly QuickServer[];
   isFavorite: boolean;
