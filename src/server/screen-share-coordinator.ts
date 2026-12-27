@@ -47,7 +47,7 @@ function screenStreamKey(targetKey: string, streamId: string): string {
   return `${targetKey}\u0000${streamId}`;
 }
 
-/** Coordinates channel-scoped browser/native sharing; only approved browser streams can use the optional SFU. */
+/** Coordinates channel-scoped browser/native sharing; only compatible browsers can be routed through the SFU. */
 export class ScreenShareCoordinator {
   private readonly screenStreams = new Map<string, ScreenStreamRecord>();
   private readonly discoveries = new Map<string, {

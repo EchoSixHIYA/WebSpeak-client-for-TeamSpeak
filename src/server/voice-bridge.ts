@@ -253,7 +253,8 @@ export class VoiceBridge {
       return false;
     }, this.logger, (owner, audio, send, failed) => {
       const config = this.getWebRtcOptions();
-      if (!config?.enabled || process.env.WEBSPEAK_SCREEN_SFU !== "1") return;
+      const publisher = this.entries.get(owner);
+      if (!publisher || !config?.enabled || !this.screenGatewayAvailable(publisher, config)) return;
       return new ScreenShareSfu(owner, audio, async id => {
         const entry = this.entries.get(id);
         if (!entry) throw new Error("Screen participant disconnected");
@@ -561,7 +562,7 @@ export class VoiceBridge {
             audioJitterMaxMs: voiceIce?.jitterMaxMs ?? 300,
           } : {}),
           screenShareIceServers: this.getScreenShareIceServers(entry!.id, voiceIce),
-          screenShareGateway: webRtcAvailable && process.env.WEBSPEAK_SCREEN_SFU === "1",
+          screenShareGateway: this.screenGatewayAvailable(entry!, webRtc),
           accelerated: Boolean(entry!.acceleration),
           ...(entry!.pluginSession ? { pluginSession: entry!.pluginSession } : {}),
           ...(entry!.rememberIdentity ? { identity: tsClient.getIdentityString() } : {}),
@@ -1224,6 +1225,12 @@ export class VoiceBridge {
   private resolveConnection(url: URL): JoinTicketPayload | null {
     const token = url.searchParams.get("ticket");
     return token ? this.options.joinTickets.consume(token) : null;
+  }
+
+  private screenGatewayAvailable(entry: WebClientEntry, config?: WebRtcAudioOptions): boolean {
+    const flag = process.env.WEBSPEAK_SCREEN_SFU?.trim().toLowerCase();
+    return config?.enabled === true && (!flag || flag === "1" || flag === "true")
+      && Boolean(config.publicHost || entry.webrtcPublicHost || hasVoiceTurnServer(entry.voiceIceServers));
   }
 
   private getWebRtcOptions(): WebRtcAudioOptions | undefined {

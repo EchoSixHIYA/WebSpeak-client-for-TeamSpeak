@@ -9,7 +9,6 @@ export interface ScreenShareOutputSettings {
   codec?: ScreenShareCodec | "auto";
   preference?: "motion" | "detail";
   autoDowngrade?: boolean;
-  allowGateway?: boolean;
 }
 
 export function captureOptions(audio: boolean, settings: ScreenShareOutputSettings): DisplayMediaStreamOptions {

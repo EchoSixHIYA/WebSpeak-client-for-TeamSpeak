@@ -204,6 +204,21 @@ test("a direct connection defaults to the adaptive audio profile without inventi
   assert.deepEqual(connected.voiceIceServers, [{ urls: "stun:stun.example.invalid:3478" }]);
 });
 
+test("screen relay is available by default on a configured gateway and honors the deployment opt-out", { timeout: 10_000 }, async t => {
+  const previous = process.env.WEBSPEAK_SCREEN_SFU;
+  t.after(() => {
+    if (previous === undefined) delete process.env.WEBSPEAK_SCREEN_SFU;
+    else process.env.WEBSPEAK_SCREEN_SFU = previous;
+  });
+  for (const enabled of [true, false]) {
+    if (enabled) delete process.env.WEBSPEAK_SCREEN_SFU;
+    else process.env.WEBSPEAK_SCREEN_SFU = "0";
+    const f = await fixture(t, { webRtc: { enabled: true, publicHost: "192.0.2.10" } });
+    const connected = await waitForBufferedMessage<Record<string, unknown>>(f.messages, "connected");
+    assert.equal(connected.screenShareGateway, enabled);
+  }
+});
+
 test("the console can force a Cloudflare ingress and disable automatic relay retry", { timeout: 5_000 }, async t => {
   const f = await fixture(t, {
     webRtc: { enabled: true },
@@ -224,6 +239,7 @@ test("the console can force a Cloudflare ingress and disable automatic relay ret
   assert.equal(connected.voiceProfile, "adaptive");
   assert.equal(connected.webrtcAvailable, false);
   assert.equal(connected.webrtcUnavailableReason, "NO_MEDIA_PATH");
+  assert.equal(connected.screenShareGateway, false);
   assert.equal(connected.voiceRelayAutoRetry, false);
 });
 

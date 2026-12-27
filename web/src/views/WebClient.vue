@@ -1133,7 +1133,7 @@
       v-if="screenShareSettingsOpen"
       :model="screenShareControls"
       :t="t"
-      @close="screenShareSettingsOpen = false; screenShareControls.allowGateway.value = false"
+      @close="screenShareSettingsOpen = false"
     />
 
     <MemberActionsMenu

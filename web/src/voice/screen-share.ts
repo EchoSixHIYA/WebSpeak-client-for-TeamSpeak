@@ -778,7 +778,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       screenShareCodec = codec;
       screenShareMissingAudio.value = audio && !audioTrack;
       sendScreenShareMessage({ type: "screenShareStart", requestId: screenSharePendingStartId, audio: !!audioTrack,
-        codec, allowGateway: requested.allowGateway === true, name: "我的屏幕" });
+        codec, allowGateway: screenShareGateway.value, name: "我的屏幕" });
     } catch (error: unknown) {
       acquiredStream?.getTracks().forEach(track => track.stop());
       if (startGeneration !== screenShareStartGeneration) return;
@@ -923,7 +923,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
         break;
       }
       case "screenShareViewerJoined":
-        if (msg.gateway && msg.viewerPeerId.startsWith("sfu-") && screenShareOutputSettings?.allowGateway) {
+        if (msg.gateway && msg.viewerPeerId.startsWith("sfu-") && screenShareGateway.value) {
           void startPublisherOffer(msg.streamId, msg.viewerPeerId);
         } else if (msg.streamId === screenShareViewingStreamId.value && screenShareAssisting.value) {
           downstream.add(msg.viewerPeerId);

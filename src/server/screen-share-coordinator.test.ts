@@ -525,7 +525,7 @@ test("failure can use a volunteer, stale failures are ignored and routes cannot 
   assert.ok(f.messages.some(({ to, message }) => to === viewer.id && message.type === "screenShareError" && message.code === "SCREEN_SHARE_ROUTE_FAILED"));
 });
 
-test("gateway requires publisher consent, rejects unrelated viewers and retires with the final subscriber", () => {
+test("gateway requires publisher support, rejects unrelated viewers and retires with the final subscriber", () => {
   for (const allowGateway of [false, true]) {
     const signals: string[] = [];
     let opened = 0;

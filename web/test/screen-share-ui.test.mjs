@@ -411,7 +411,7 @@ test("the built-in voice grid has one dedicated share action and keeps the membe
   assert.match(live, /voice.member.stop-share/);
 });
 
-test("the share form defaults to 1080p60, honors disabled sound and grants gateway permission once", async t => {
+test("the share form defaults to 1080p60, honors disabled sound and uses automatic gateway fallback", async t => {
   const f = mount(t);
   try {
     await f.ui.startWithSettings();
@@ -420,14 +420,11 @@ test("the share form defaults to 1080p60, honors disabled sound and grants gatew
     f.ui.resolutionPreset.value = "2160p";
     f.ui.codec.value = "av1";
     f.ui.audioKbps.value = 0;
-    f.ui.allowGateway.value = true;
     f.ui.autoDowngrade.value = false;
     f.ui.preference.value = "detail";
     await f.ui.startWithSettings();
     assert.deepEqual(f.starts[1], [false, { maxWidth: 3840, maxHeight: 2160, maxFrameRate: 60, codec: "av1",
-      preference: "detail", autoDowngrade: false, allowGateway: true }]);
-    await f.ui.startWithSettings();
-    assert.equal(f.starts[2][1].allowGateway, undefined);
+      preference: "detail", autoDowngrade: false }]);
     assert.equal(f.storage.get("webspeak:screen-share-audio"), "0");
     assert.equal(f.storage.get("webspeak:screen-share-codec"), "av1");
   } finally { f.app.unmount(); }
@@ -445,6 +442,7 @@ test("the localized settings component renders quality controls and hides a disa
         const html = await renderToString(createSSRApp(Dialog, { model: f.ui, t: key => messages[key] ?? key }));
         assert.equal((html.match(/<select/g) ?? []).length, 6);
         assert.equal(html.includes(messages.screenShareGateway), enabled);
+        assert.equal((html.match(/type="checkbox"/g) ?? []).length, 1, "only automatic quality reduction is a checkbox");
         assert.ok(html.includes(messages.screenShareAdaptive));
         assert.ok(html.includes("4K") && html.includes("60 FPS") && html.includes("128 kbps"));
         assert.doesNotMatch(html, />screenShare[A-Z]/);

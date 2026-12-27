@@ -100,9 +100,7 @@
       </div>
       <div class="screen-share-policies">
         <label><input type="checkbox" v-model="autoDowngrade" />{{ t("screenShareAdaptive") }}</label>
-        <label v-if="delivery.screenShareGateway.value">
-          <input type="checkbox" v-model="allowGateway" />{{ t("screenShareGateway") }}
-        </label>
+        <span v-if="delivery.screenShareGateway.value">{{ t("screenShareGateway") }}</span>
       </div>
       <p
         class="screen-share-settings-note"
@@ -138,7 +136,7 @@ import Icon from "../Icon.vue";
 import { useDialogFocus } from "../../composables/useDialogFocus.js";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
 const props = defineProps<{ model: ReturnType<typeof useWebClientScreenShare>; t: (key: string) => string }>();
-const { codec, codecOptions, preference, audioKbps, audioOptions, autoDowngrade, allowGateway, delivery } = props.model;
+const { codec, codecOptions, preference, audioKbps, audioOptions, autoDowngrade, delivery } = props.model;
 const { resolutionOptions: screenShareResolutionOptions, frameRateOptions: screenShareFrameRateOptions, bitrateOptions: screenShareBitrateOptions, resolutionPreset: screenShareResolutionPreset, frameRate: screenShareFrameRate, bitratePreset: screenShareBitratePreset, startWithSettings: startScreenShareWithSettings } = props.model;
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLElement | null>(null);

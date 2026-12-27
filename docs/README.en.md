@@ -220,7 +220,7 @@ Browsers and native TeamSpeak 6 clients can share with each other. New profiles 
 Two consecutive overloaded encoding windows of about two seconds each trigger at most one automatic reduction per share. The encoder drops from 60 to 30 FPS or reduces resolution at lower frame rates. The selected window and saved defaults stay unchanged.
 
 - **Viewer relay** is off by default. A direct viewer can use the people button in the player to donate upload bandwidth for up to two viewers in the same channel for this share. After two direct connections, additional viewers can use volunteers. If a volunteer leaves, the client tries remaining paths.
-- **Gateway fallback** requires WebRTC and `WEBSPEAK_SCREEN_SFU=1` followed by a gateway restart. Ensure the WebRTC UDP range and public address or TURN path work. The publisher must also allow gateway relay for that share. When peer paths fail, the gateway can access the media and forwards one VP8 / Opus publication to up to eight subscribers. Budget for outbound traffic and a process limit of 24 SFU endpoints including publishers.
+- **Gateway fallback** is automatic when WebRTC is enabled and a media path is available. Ensure the WebRTC UDP range and public address or TURN path work. To disable automatic fallback, set `WEBSPEAK_SCREEN_SFU=0` and restart the gateway. When peer paths fail, the gateway can access the media and forwards one VP8 / Opus publication to up to eight subscribers. Budget for outbound traffic and a process limit of 24 SFU endpoints including publishers.
 
 ### Relay mode
 

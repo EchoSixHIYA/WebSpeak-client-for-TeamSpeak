@@ -50,7 +50,7 @@ socket.onopen = async () => {
     source.addTrack(sound.stream.getAudioTracks()[0]);
     navigator.mediaDevices.getDisplayMedia = async () => source;
     const [host, first, second, third, fourth, fifth] = clients.map(c => c.api);
-    await host.startScreenShare(true, { allowGateway: true });
+    await host.startScreenShare();
     await wait("publisher", () => host.screenShareActive.value);
     const watch = async (viewer, path, join = true) => {
       if (join) viewer.joinScreenShare(host.screenShareActiveStreamId.value);
