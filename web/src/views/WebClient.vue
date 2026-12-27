@@ -88,8 +88,11 @@
 
       <div class="join-notices-anchor">
         <div class="join-notices">
-          <div
+          <DismissibleNotice
             v-if="voiceState.error"
+            :key="voiceState.errorCode + voiceState.error"
+            role="alert"
+            :close-label="t('close')"
             class="notice error-notice"
             data-ws-part="home.notice"
             data-ws-state="error"
@@ -99,41 +102,45 @@
               ><code v-if="voiceState.errorCode"
                 >{{ t("errorCode") }}: {{ visibleErrorCode(voiceState.errorCode) }}</code
               ></span
-            ></div
+            ></DismissibleNotice
           >
-          <div
+          <DismissibleNotice
             v-if="browserError"
+            :close-label="t('close')"
             class="notice warning-notice"
             data-ws-part="home.notice"
             data-ws-state="warning"
             ><span class="notice-symbol">i</span
-            ><span>{{ localizedMessage(browserError) }}</span></div
+            ><span>{{ localizedMessage(browserError) }}</span></DismissibleNotice
           >
-          <div
+          <DismissibleNotice
             v-if="!serverConfigLoading && !initialized"
+            :close-label="t('close')"
             class="notice warning-notice"
             data-ws-part="home.notice"
             data-ws-state="unconfigured"
             ><span class="notice-symbol">i</span
             ><span
               >{{ t("notConfigured") }} <a href="/admin">{{ t("configureNow") }}</a></span
-            ></div
+            ></DismissibleNotice
           >
-          <div
+          <DismissibleNotice
             v-if="!localPersistenceAvailable"
+            :close-label="t('close')"
             class="notice warning-notice"
             data-ws-part="home.notice"
             data-ws-state="storage-warning"
             ><span class="notice-symbol">i</span
-            ><span>{{ t("localPersistenceUnavailable") }}</span></div
+            ><span>{{ t("localPersistenceUnavailable") }}</span></DismissibleNotice
           >
-          <div
+          <DismissibleNotice
             v-if="openTargetPrefillBlocked"
+            :close-label="t('close')"
             class="notice warning-notice"
             data-ws-part="home.notice"
             data-ws-state="target-prefill-blocked"
             ><span class="notice-symbol">i</span
-            ><span>{{ t("openTargetDefaultNotPrefilled") }}</span></div
+            ><span>{{ t("openTargetDefaultNotPrefilled") }}</span></DismissibleNotice
           >
         </div>
       </div>
@@ -471,22 +478,7 @@
         ><Icon name="sliders" :size="16" /></button>
       </nav>
 
-      <div
-        v-if="isMobileViewport && (favoriteSwitchPending || favoriteSwitchFailed)"
-        :class="['favorite-switch-banner', 'favorite-switch-mobile-banner', { failed: favoriteSwitchFailed }]"
-        data-ws-part="voice.favorite-servers.switch-status"
-        :data-ws-state="favoriteSwitchFailed ? 'failed' : 'connecting'"
-        role="status"
-        aria-live="polite"
-      >
-        <span class="favorite-switch-indicator"><Icon :name="favoriteSwitchFailed ? 'info' : 'server'" :size="17" /></span>
-        <span class="favorite-switch-copy">
-          <strong>{{ favoriteSwitchFailed ? t('favoriteConnectionFailed', { server: favoriteSwitchLabel }) : t('favoriteSwitching', { server: favoriteSwitchLabel }) }}</strong>
-          <small v-if="favoriteSwitchPending">{{ t('connecting') }}</small>
-          <small v-else>{{ favoriteSwitchError || t('quickConnectFailed') }}</small>
-        </span>
-        <button v-if="favoriteSwitchFailed" type="button" @click="leaveVoiceWorkspace">{{ t('back') }}</button>
-      </div>
+      <div v-if="isMobileViewport" ref="mobileNoticeAnchor" class="workspace-notices-anchor"></div>
 
       <main
         class="workspace"
@@ -606,109 +598,120 @@
           @close="closeStagePlugin"
         />
 
-        <div class="workspace-banners">
-          <div
-            v-if="!isMobileViewport && (favoriteSwitchPending || favoriteSwitchFailed)"
-            :class="['favorite-switch-banner', { failed: favoriteSwitchFailed }]"
-            data-ws-part="voice.favorite-servers.switch-status"
-            :data-ws-state="favoriteSwitchFailed ? 'failed' : 'connecting'"
-            role="status"
-            aria-live="polite"
+        <!-- On mobile the workspace is hidden on Channels and More. Keep the
+             same notices and actions mounted just below the server strip there. -->
+        <div class="workspace-notices-anchor">
+          <Teleport
+            :to="mobileNoticeAnchor ?? 'body'"
+            :disabled="!mobileNoticeAnchor || mobileSection === 'voice' || mobileSection === 'chat'"
           >
-            <span class="favorite-switch-indicator"><Icon :name="favoriteSwitchFailed ? 'info' : 'server'" :size="17" /></span>
-            <span class="favorite-switch-copy">
-              <strong>{{ favoriteSwitchFailed ? t('favoriteConnectionFailed', { server: favoriteSwitchLabel }) : t('favoriteSwitching', { server: favoriteSwitchLabel }) }}</strong>
-              <small v-if="favoriteSwitchPending">{{ t('connecting') }}</small>
-              <small v-else>{{ favoriteSwitchError || t('quickConnectFailed') }}</small>
-            </span>
-            <button v-if="favoriteSwitchFailed" type="button" @click="leaveVoiceWorkspace">{{ t('back') }}</button>
-          </div>
+            <div class="workspace-banners">
+              <div
+                v-if="favoriteSwitchPending || favoriteSwitchFailed"
+                :class="['favorite-switch-banner', { failed: favoriteSwitchFailed }]"
+                data-ws-part="voice.favorite-servers.switch-status"
+                :data-ws-state="favoriteSwitchFailed ? 'failed' : 'connecting'"
+                role="status"
+                aria-live="polite"
+              >
+                <span class="favorite-switch-indicator"><Icon :name="favoriteSwitchFailed ? 'info' : 'server'" :size="17" /></span>
+                <span class="favorite-switch-copy">
+                  <strong>{{ favoriteSwitchFailed ? t('favoriteConnectionFailed', { server: favoriteSwitchLabel }) : t('favoriteSwitching', { server: favoriteSwitchLabel }) }}</strong>
+                  <small v-if="favoriteSwitchPending">{{ t('connecting') }}</small>
+                  <small v-else>{{ favoriteSwitchError || t('quickConnectFailed') }}</small>
+                </span>
+                <button v-if="favoriteSwitchFailed" type="button" @click="leaveVoiceWorkspace">{{ t('back') }}</button>
+              </div>
 
-          <div
-            v-if="voiceState.reconnecting || voiceState.reconnectFailed"
-            :class="['reconnect-banner', { failed: voiceState.reconnectFailed }]"
-            data-ws-part="voice.connection-status"
-            role="status"
-          >
-            <div class="reconnect-copy"
-              ><strong>{{
-                voiceState.reconnectFailed ? t("reconnectFailed") : t("connectionInterrupted")
-              }}</strong
-              ><span v-if="voiceState.reconnecting">{{
-                t("reconnectingAttempt", { attempt: voiceState.reconnectAttempt })
-              }}</span
-              ><span v-else>{{ localizedMessage(voiceState.error) }}</span></div
-            >
-            <div class="reconnect-actions"
-              ><button
-                v-if="voiceState.reconnectFailed"
-                type="button"
-                class="secondary-button"
-                @click="reconnectMobile"
-                >{{ t("reconnectNow") }}</button
-              ><button
-                type="button"
-                class="text-button"
-                @click="leaveVoiceWorkspace"
-                >{{ t("back") }}</button
-              ></div
-            >
-          </div>
-          <div
-            v-if="voiceState.audioNotice"
-            class="reconnect-banner degraded"
-            data-ws-part="voice.audio-status"
-            role="status"
-            ><div class="reconnect-copy"
-              ><strong>{{ t("audioStatus") }}</strong
-              ><span>{{
-                localizedAudioNotice(voiceState.audioNoticeCode, voiceState.audioNotice)
-              }}</span></div
-            ><div
-              v-if="voiceState.audioNoticeCode === 'WEBRTC_FAILED'"
-              class="reconnect-actions"
-              ><button
-                type="button"
-                class="secondary-button"
-                data-action="reconnect-webrtc"
-                :disabled="voiceState.webrtcReconnecting"
-                @click="reconnectWebRtc"
-                >{{ voiceState.webrtcReconnecting ? t("reconnectingWebRtc") : t("reconnectWebRtc") }}</button
-              ></div
-            ></div
-          >
-        </div>
-        <div class="workspace-notifications">
-          <MicrophonePermissionNotice
-            v-if="microphoneUnavailable && !microphoneNoticeDismissed"
-            :failure="microphonePermissionFailure"
-            :target="microphoneGuidanceTarget"
-            :retrying="microphonePermissionRetryPending"
-            :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
-            :t="t"
-            floating
-            dismissible
-            @retry="handleMicrophoneRetry"
-            @dismiss="microphoneNoticeDismissed = true"
-          />
-          <div
-            v-for="poke in visiblePokes"
-            :key="poke.id"
-            class="poke-banner"
-            data-ws-part="voice.poke"
-            role="status"
-            ><Icon
-              name="bell"
-              :size="17" /><span
-              ><strong>{{ poke.invokerName }}</strong> {{ t("pokedYou")
-              }}<small v-if="poke.message">：{{ poke.message }}</small></span
-            ><button
-              type="button"
-              @click="dismissPoke(poke.id)"
-              ><Icon
-                name="close"
-                :size="15" /></button
-          ></div>
+              <div
+                v-if="voiceState.reconnecting || voiceState.reconnectFailed"
+                :class="['reconnect-banner', { failed: voiceState.reconnectFailed }]"
+                data-ws-part="voice.connection-status"
+                role="status"
+              >
+                <div class="reconnect-copy"
+                  ><strong>{{
+                    voiceState.reconnectFailed ? t("reconnectFailed") : t("connectionInterrupted")
+                  }}</strong
+                  ><span v-if="voiceState.reconnecting">{{
+                    t("reconnectingAttempt", { attempt: voiceState.reconnectAttempt })
+                  }}</span
+                  ><span v-else>{{ localizedMessage(voiceState.error) }}</span></div
+                >
+                <div class="reconnect-actions"
+                  ><button
+                    v-if="voiceState.reconnectFailed"
+                    type="button"
+                    class="secondary-button"
+                    @click="reconnectMobile"
+                    >{{ t("reconnectNow") }}</button
+                  ><button
+                    type="button"
+                    class="text-button"
+                    @click="leaveVoiceWorkspace"
+                    >{{ t("back") }}</button
+                  ></div
+                >
+              </div>
+              <DismissibleNotice
+                v-if="voiceState.audioNotice"
+                :key="voiceState.audioNoticeCode + voiceState.audioNotice"
+                :close-label="t('close')"
+                class="reconnect-banner degraded"
+                data-ws-part="voice.audio-status"
+                role="status"
+                ><div class="reconnect-copy"
+                  ><strong>{{ t("audioStatus") }}</strong
+                  ><span>{{
+                    localizedAudioNotice(voiceState.audioNoticeCode, voiceState.audioNotice)
+                  }}</span></div
+                ><div
+                  v-if="voiceState.audioNoticeCode === 'WEBRTC_FAILED'"
+                  class="reconnect-actions"
+                  ><button
+                    type="button"
+                    class="secondary-button"
+                    data-action="reconnect-webrtc"
+                    :disabled="voiceState.webrtcReconnecting"
+                    @click="reconnectWebRtc"
+                    >{{ voiceState.webrtcReconnecting ? t("reconnectingWebRtc") : t("reconnectWebRtc") }}</button
+                  ></div
+                ></DismissibleNotice
+              >
+              <div v-if="(microphoneUnavailable && !microphoneNoticeDismissed) || visiblePokes.length" class="workspace-notifications">
+                <MicrophonePermissionNotice
+                  v-if="microphoneUnavailable && !microphoneNoticeDismissed"
+                  :failure="microphonePermissionFailure"
+                  :target="microphoneGuidanceTarget"
+                  :retrying="microphonePermissionRetryPending"
+                  :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
+                  :t="t"
+                  floating
+                  dismissible
+                  @retry="handleMicrophoneRetry"
+                  @dismiss="microphoneNoticeDismissed = true"
+                />
+                <div
+                  v-for="poke in visiblePokes"
+                  :key="poke.id"
+                  class="poke-banner"
+                  data-ws-part="voice.poke"
+                  role="status"
+                  ><Icon
+                    name="bell"
+                    :size="17" /><span
+                    ><strong>{{ poke.invokerName }}</strong> {{ t("pokedYou")
+                    }}<small v-if="poke.message">：{{ poke.message }}</small></span
+                  ><button
+                    type="button"
+                    @click="dismissPoke(poke.id)"
+                    ><Icon
+                      name="close"
+                      :size="15" /></button
+                ></div>
+              </div>
+            </div>
+          </Teleport>
         </div>
 
         <div
@@ -1245,6 +1248,7 @@ import { observeMobileViewport } from "../services/mobile-viewport.js";
 import { resolvePluginRailTarget } from "../services/plugin-rail-target.js";
 import { computed, h, nextTick, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watch } from "vue";
 import Icon from "../components/Icon.vue";
+import DismissibleNotice from "../components/web-client/DismissibleNotice.vue";
 import MemberAvatarContent from "../components/web-client/MemberAvatarContent.vue";
 import { nativeMemberAvatars } from "../services/member-avatar-presentation.js";
 import VoiceConnectionStatus from "../components/web-client/VoiceConnectionStatus.vue";
@@ -1478,6 +1482,7 @@ const toast = ref("");
 const toastError = ref(false);
 const localPersistenceAvailable = isLocalPersistenceAvailable();
 const identityReady = ref(!localPersistenceAvailable);
+const mobileNoticeAnchor = ref<HTMLElement | null>(null);
 const mobileSection = ref<"channels" | "chat" | "voice" | "more">("channels");
 const isMobileViewport = ref(window.matchMedia("(max-width: 740px)").matches);
 const wideWorkspaceQuery = window.matchMedia("(min-width: 981px)");
@@ -2532,6 +2537,8 @@ const skinPluginWidgets = {
     accelerationRelayId: accelerationRelayId.value,
     "onUpdate:accelerationRelayId": (value: string) => { accelerationRelayId.value = value; },
     accessMode: accessMode.value,
+    // A skin surface replaces the default home page, including its notices.
+    openTargetPrefillBlocked: openTargetPrefillBlocked.value,
     accelerationRelays: accelerationRelays.value,
     quickServers: quickServersForDisplay.value,
     isFavorite: isFavorite.value,

@@ -490,7 +490,6 @@ test("connection failures and status notices float without pushing page content 
   const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
   const joinForm = await readFile(new URL("../src/components/web-client/JoinForm.vue", import.meta.url), "utf8");
   const css = postcss.parse(await readFile(new URL("../src/styles/web-client.css", import.meta.url), "utf8"));
-  const official = postcss.parse(await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8"));
   const declaration = (root, selector, prop, media = null) => {
     let found;
     root.walkRules(rule => {
@@ -513,11 +512,13 @@ test("connection failures and status notices float without pushing page content 
   const joinNotices = source.slice(noticesStart, noticesEnd);
   assert.equal((joinNotices.match(/data-ws-part="home\.notice"/g) || []).length, 5, "all home notices must live in the floating layer");
   assert.equal((source.match(/data-ws-part="home\.notice"/g) || []).length, 5, "no home notice may stay inside the join card");
-  assert.doesNotMatch(joinForm, /home\.notice|openTargetPrefillBlocked/);
+  assert.match(joinForm, /v-if="openTargetPrefillBlocked"/);
+  assert.match(source, /openTargetPrefillBlocked: openTargetPrefillBlocked\.value/);
+  assert.doesNotMatch(source, /:open-target-prefill-blocked=/);
   const joinCard = source.slice(source.indexOf('class="join-card"'), source.indexOf("<JoinForm", source.indexOf('class="join-card"')));
   assert.doesNotMatch(joinCard, /home\.notice|class="notice/);
 
-  // Workspace: reconnect, audio and desktop favorite-switch banners share one out-of-flow layer.
+  // Workspace: reconnect, audio and favorite-switch banners share one out-of-flow layer.
   const layerStart = source.indexOf('class="workspace-banners"');
   const layerEnd = source.indexOf('class="workspace-notifications"', layerStart);
   assert.ok(layerStart > 0 && layerEnd > layerStart, "missing .workspace-banners layer");
@@ -528,13 +529,15 @@ test("connection failures and status notices float without pushing page content 
   assert.match(workspaceBanners, /data-action="reconnect-webrtc"/);
   assert.match(workspaceBanners, /@click="reconnectWebRtc"/);
   assert.match(workspaceBanners, /:disabled="voiceState\.webrtcReconnecting"/);
-  // The mobile favorite-switch banner stays outside .workspace so the channels tab keeps showing it.
-  const mobileBanner = source.indexOf("favorite-switch-mobile-banner");
-  assert.ok(mobileBanner > 0 && mobileBanner < source.indexOf('class="workspace"'));
-  assert.ok((source.match(/data-ws-part="voice\.favorite-servers\.switch-status"/g) || []).length === 2, "desktop and mobile switch banners keep their part hook");
+  // One copy of the controls follows the visible tab even if .workspace is hidden.
+  assert.equal((source.match(/data-ws-part="voice\.favorite-servers\.switch-status"/g) || []).length, 1);
+  assert.ok(source.indexOf('ref="mobileNoticeAnchor"') > 0);
+  assert.ok(source.indexOf('ref="mobileNoticeAnchor"') < source.indexOf('class="workspace"'));
+  assert.match(source, /:to="mobileNoticeAnchor/);
+  assert.ok(source.indexOf('class="workspace-notifications"') < source.indexOf("</Teleport>", layerStart));
 
   // CSS: both layers are positioned out of flow and never take space in the page flow.
-  assert.equal(declaration(css, ".join-notices-anchor", "position"), "relative");
+  assert.equal(declaration(css, ".join-notices-anchor", "position"), "sticky");
   assert.equal(declaration(css, ".join-notices-anchor", "height"), "0");
   assert.equal(declaration(css, ".join-notices-anchor", "z-index"), "5");
   assert.equal(declaration(css, ".join-notices", "position"), "absolute");
@@ -542,10 +545,11 @@ test("connection failures and status notices float without pushing page content 
   assert.equal(declaration(css, ".join-notices", "pointer-events"), "none");
   assert.equal(declaration(css, ".join-notices > .notice", "margin"), "0");
   assert.equal(declaration(css, ".join-header", "z-index"), "10");
-  assert.equal(declaration(css, ".workspace", "position"), "relative");
+  assert.equal(declaration(css, ".workspace-notices-anchor", "position"), "relative");
   assert.equal(declaration(css, ".workspace-banners", "position"), "absolute");
   assert.equal(declaration(css, ".workspace-banners", "pointer-events"), "none");
   assert.equal(declaration(css, ".workspace-banners > .reconnect-banner, .workspace-banners > .favorite-switch-banner", "margin"), "0");
-  assert.equal(declaration(css, ".app-shell .favorite-switch-mobile-banner", "position"), "fixed");
-  assert.equal(declaration(official, 'html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace', "--workspace-banner-offset", "(min-width: 741px)"), "64px");
+  assert.equal(declaration(css, ".workspace-notices-anchor", "height"), "0");
+  assert.equal(declaration(css, ".workspace-banners", "top"), "8px");
+  assert.equal(declaration(css, ".workspace-notifications", "position"), undefined);
 });

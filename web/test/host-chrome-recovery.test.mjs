@@ -88,7 +88,7 @@ test("open skins mount stage tabs and content, preserving a plugin between autho
           return code.replace("  function handleMessage(raw: unknown): void {", "  if (new URLSearchParams(location.search).get('channelTouch') === '1') (window as any).__voiceChannelFixtureReceive = handleMessage;\n  function handleMessage(raw: unknown): void {");
         }
         if (!normalized.endsWith("/src/views/WebClient.vue")) return;
-        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,activeStage,screenShareStreams,screenShareViewingStreamId};");
+        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,openTargetPrefillBlocked,skinPluginWidgets,favoriteSwitchFailed,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,activeStage,screenShareStreams,screenShareViewingStreamId};");
       },
       configureServer(server) {
         server.middlewares.use("/__skin_stage_package",(request,response)=>{

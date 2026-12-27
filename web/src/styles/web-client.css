@@ -571,7 +571,9 @@
    The zero-height anchor sits directly below the wrapped join header, so
    the layer follows the header height and never overlaps its controls. */
 .join-notices-anchor {
-  position: relative;
+  position: sticky;
+  top: 0;
+  flex: none;
   z-index: 5;
   height: 0;
 }
@@ -591,7 +593,7 @@
 .join-notices > .notice {
   margin: 0;
   pointer-events: auto;
-  box-shadow: 0 10px 28px rgba(35, 68, 63, .16);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 740px) {
@@ -4605,48 +4607,40 @@
   cursor: pointer;
 }
 
-.workspace-notifications {
-  position: fixed;
-  z-index: 36;
-  top: calc(82px / var(--ui-scale, 1));
-  right: calc(24px / var(--ui-scale, 1));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  width: min(360px, calc(100% - 48px));
-  pointer-events: none;
-}
-
-.workspace-notifications > * {
-  pointer-events: auto;
-}
-
-@media (max-width: 740px) {
-  .workspace-notifications {
-    right: 12px;
-    width: min(360px, calc(100% - 24px));
-  }
-}
-
-/* Reconnect / audio / favorite-switch status banners float over the workspace
-   top edge so showing them never pushes the scroll area down. */
-.workspace {
+/* Follow the actual bottom of the header, mobile tabs or server strip.
+   All workspace messages share a stack so their actions never cover each other. */
+.workspace-notices-anchor {
   position: relative;
-  --workspace-banner-offset: 81px;
+  z-index: 24;
+  flex: none;
+  height: 0;
+  min-width: 0;
 }
 
 .workspace-banners {
   position: absolute;
-  z-index: 24;
-  top: var(--workspace-banner-offset);
+  top: 8px;
   left: 50%;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(950px, calc(100% - 64px));
+  width: min(950px, calc(100% - 32px));
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.join-notices,
+.workspace-banners {
+  max-height: calc(55dvh / var(--ui-scale, 1));
+  overflow-y: auto;
+  filter: drop-shadow(0 6px 12px rgba(20, 40, 35, .14));
+  overscroll-behavior: contain;
+}
+
+.join-notices > .notice,
+.workspace-banners > * {
+  flex: none;
+  min-width: 0;
 }
 
 .workspace-banners > .reconnect-banner,
@@ -4654,30 +4648,42 @@
   width: auto;
   margin: 0;
   pointer-events: auto;
-  box-shadow: 0 10px 28px rgba(20, 40, 35, .14);
 }
 
-.app-shell .favorite-switch-mobile-banner {
-  position: fixed;
-  z-index: 44;
-  top: calc(70px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  width: min(440px, calc(100% - 20px));
-  margin: 0;
-  transform: translateX(-50%);
-  box-shadow: 0 10px 28px rgba(20, 40, 35, .16);
+.workspace-banners .reconnect-copy {
+  flex-wrap: wrap;
+  row-gap: 3px;
 }
 
-@media (max-width: 740px) {
-  .workspace {
-    --workspace-banner-offset: 8px;
-  }
-  .app-shell.mobile-view-voice .workspace {
-    --workspace-banner-offset: 52px;
-  }
-  .workspace-banners {
-    width: calc(100% - 30px);
-  }
+.workspace-banners .reconnect-copy span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.workspace-banners .reconnect-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.workspace-banners .reconnect-actions button {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.workspace-notifications {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-end;
+  gap: 8px;
+  width: min(360px, 100%);
+}
+
+.workspace-notifications > * {
+  pointer-events: auto;
 }
 
 .poke-banner {
