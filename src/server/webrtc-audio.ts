@@ -10,6 +10,7 @@ import type { Logger as LoggerType } from "../logger.js";
 import type { TSVoiceData } from "./ts-client.js";
 import { WEBRTC_UDP_PORT_RANGE } from "./webrtc-config.js";
 import { OpusEncoder } from "./opus-codec.js";
+import { IngressRtpSequenceTracker, softLimitSample } from "./mixer-dsp.js";
 import type { WebRtcSessionDescription } from "../shared/webrtc.js";
 import { addOpusFmtpParameters } from "../shared/opus-sdp.js";
 import type { VoiceIceServer, VoiceIceTransportPolicy } from "../shared/voice-ice.js";
@@ -29,6 +30,9 @@ const MAX_MIXER_QUEUE_FRAMES = 6;
 const MAX_MIXER_PACER_LAG_MS = AUDIO_CLOCK_INTERVAL_MS * 2;
 const MAX_MIXER_FRAME_AGE_MS = 200;
 const MAX_MIXER_QUEUE_AFTER_LATE_TICK = 2;
+export const ADAPTIVE_STEADY_MAX_FRAMES = 2;
+export const PARTIAL_PCM_MAX_GAP_MS = 200;
+export const ADAPTIVE_DTX_HOLD_MS = 200;
 // The pre-CFT implementation used a 4-frame queue, an 80 ms age bound and one
 // retained frame after a late tick. Keep those values for direct deployments.
 const LEGACY_MAX_MIXER_QUEUE_FRAMES = 4;
@@ -66,6 +70,8 @@ export interface WebRtcAudioSessionOptions {
   iceTransportPolicy?: VoiceIceTransportPolicy;
   /** `legacy` preserves the direct-deployment mixer; `adaptive` is the CFT path. */
   profile?: VoiceProfile;
+  /** Monotonic clock injection point for deterministic mixer tests. */
+  now?: () => number;
   publicHost?: string;
   udpPortRange?: [number, number];
   logger: LoggerType;
@@ -96,6 +102,14 @@ export interface WebRtcAudioStats {
   webrtcDownlinkDecodedFrames: number;
   webrtcDownlinkDecodeErrors: number;
   webrtcDownlinkShortFrames: number;
+  /** RTP packets suppressed while the adaptive mixer is in silence DTX. */
+  dtxSkippedPackets?: number;
+  /** Estimated ingress RTP packets lost from sequence gaps. */
+  ingressRtpPacketsLost?: number;
+  /** Ingress RTP packets that arrived late (small backward sequence jump). */
+  ingressRtpOutOfOrder?: number;
+  /** Ingress RTP packets repeating the last accepted sequence number. */
+  ingressRtpDuplicates?: number;
 }
 
 interface PendingAudioFrame {
@@ -143,6 +157,12 @@ export class WebRtcAudioSession {
   private readonly maxMixerFrameAgeMs: number;
   private readonly mixerQueueAfterLateTick: number;
   private readonly rtpMarkerAlways: boolean;
+  private readonly adaptiveMixer: boolean;
+  private readonly clock?: () => number;
+  private readonly ingressSequenceTracker = new IngressRtpSequenceTracker();
+  private readonly lastEnqueueAtMs = new Map<number, number>();
+  private lastActiveAtMs = 0;
+  private dtxRecoveryMarkerPending = false;
   private microphoneMuted: boolean;
   private accompanimentActive: boolean;
   private readonly stats: WebRtcAudioStats = {
@@ -164,17 +184,24 @@ export class WebRtcAudioSession {
     webrtcDownlinkDecodedFrames: 0,
     webrtcDownlinkDecodeErrors: 0,
     webrtcDownlinkShortFrames: 0,
+    dtxSkippedPackets: 0,
+    ingressRtpPacketsLost: 0,
+    ingressRtpOutOfOrder: 0,
+    ingressRtpDuplicates: 0,
   };
 
   constructor(options: WebRtcAudioSessionOptions) {
+    this.clock = options.now;
     this.logger = options.logger.child({ component: "webrtc-audio", connectionId: options.connectionId });
     this.onVoiceFrame = options.onVoiceFrame;
     this.onVoiceActivity = options.onVoiceActivity;
     const profile = options.profile ?? "legacy";
+    this.adaptiveMixer = profile !== "legacy";
     this.mixerQueueFrames = profile === "legacy" ? LEGACY_MAX_MIXER_QUEUE_FRAMES : MAX_MIXER_QUEUE_FRAMES;
     this.maxMixerFrameAgeMs = profile === "legacy" ? LEGACY_MAX_MIXER_FRAME_AGE_MS : MAX_MIXER_FRAME_AGE_MS;
     this.mixerQueueAfterLateTick = profile === "legacy" ? LEGACY_MAX_MIXER_QUEUE_AFTER_LATE_TICK : MAX_MIXER_QUEUE_AFTER_LATE_TICK;
     this.rtpMarkerAlways = profile === "legacy";
+    this.lastActiveAtMs = this.now();
     this.microphoneMuted = options.microphoneMuted === true;
     this.accompanimentActive = options.accompanimentActive === true;
     this.outgoingTrack = new MediaStreamTrack({ kind: "audio" });
@@ -204,26 +231,7 @@ export class WebRtcAudioSession {
     audio.onTrack.subscribe((track) => {
       track.onReceiveRtp.subscribe((rtp) => {
         if (this.closed) return;
-        const receivedAt = performance.now();
-        if (this.lastIngressRtpAt !== null) this.stats.webrtcIngressRtpMaxGapMs = Math.max(this.stats.webrtcIngressRtpMaxGapMs, Math.round(receivedAt - this.lastIngressRtpAt));
-        this.lastIngressRtpAt = receivedAt;
-        this.stats.webrtcIngressRtpFirstAt ??= Date.now();
-        this.stats.webrtcIngressRtpLastAt = Date.now();
-        this.stats.webrtcIngressRtpFrames++;
-        if (!this.opusPayloadTypes.has(rtp.header.payloadType)) return;
-        const payload = Buffer.from(rtp.payload);
-        // A muted microphone must stop the browser user's TeamSpeak voice
-        // packets at the gateway. Browser-side track.enabled/gain changes
-        // still produce RTP comfort-silence on some browsers, and forwarding
-        // those packets makes TeamSpeak keep the user in the speaking state.
-        // When accompaniment is active, keep forwarding the mixed track: the
-        // browser has already removed only the microphone component.
-        if (this.microphoneMuted && !this.accompanimentActive) return;
-        // Forward every valid negotiated Opus payload unchanged. Do not
-        // decode it for RMS analysis or pass it through a speech/silence gate:
-        // quiet frames are still part of the codec timeline and dropping them
-        // can cause downstream gaps, clicks, or decoder recovery artifacts.
-        this.onVoiceFrame(payload, this.accompanimentActive ? 5 : 4);
+        this.handleIngressRtp(rtp);
       });
       void audio.sender.replaceTrack(this.outgoingTrack).catch((error: unknown) => {
         this.logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Could not attach WebRTC output track");
@@ -249,7 +257,7 @@ export class WebRtcAudioSession {
       throw new Error("WebRTC Opus codec is unavailable");
     }
 
-    this.nextAudioDeadline = performance.now();
+    this.nextAudioDeadline = this.now();
     this.scheduleAudioTick();
     this.activityTimer = setInterval(() => this.flushSpeakerActivity(), SPEAKER_ACTIVITY_INTERVAL_MS);
     this.activityTimer.unref?.();
@@ -264,6 +272,44 @@ export class WebRtcAudioSession {
 
   getStats(): WebRtcAudioStats {
     return { ...this.stats, webrtcQueueCurrentFrames: this.getQueueFrameCount() };
+  }
+
+  private now(): number {
+    return this.clock ? this.clock() : performance.now();
+  }
+
+  private handleIngressRtp(rtp: RtpPacket): void {
+    const receivedAt = this.now();
+    if (this.lastIngressRtpAt !== null) this.stats.webrtcIngressRtpMaxGapMs = Math.max(this.stats.webrtcIngressRtpMaxGapMs, Math.round(receivedAt - this.lastIngressRtpAt));
+    this.lastIngressRtpAt = receivedAt;
+    this.stats.webrtcIngressRtpFirstAt ??= Date.now();
+    this.stats.webrtcIngressRtpLastAt = Date.now();
+    this.stats.webrtcIngressRtpFrames++;
+    const header = rtp.header as { payloadType: number; sequenceNumber?: number; seqNumber?: number };
+    const sequenceNumber = header.sequenceNumber ?? header.seqNumber;
+    if (sequenceNumber !== undefined) {
+      const duplicate = this.ingressSequenceTracker.observe(sequenceNumber);
+      this.stats.ingressRtpPacketsLost = this.ingressSequenceTracker.counters.packetsLost;
+      this.stats.ingressRtpOutOfOrder = this.ingressSequenceTracker.counters.outOfOrder;
+      this.stats.ingressRtpDuplicates = this.ingressSequenceTracker.counters.duplicates;
+      // Only the adaptive profile suppresses retransmitted duplicate RTP
+      // packets. Legacy keeps forwarding everything byte-for-byte as before.
+      if (duplicate && this.adaptiveMixer) return;
+    }
+    if (!this.opusPayloadTypes.has(rtp.header.payloadType)) return;
+    const payload = Buffer.from(rtp.payload);
+    // A muted microphone must stop the browser user's TeamSpeak voice
+    // packets at the gateway. Browser-side track.enabled/gain changes
+    // still produce RTP comfort-silence on some browsers, and forwarding
+    // those packets makes TeamSpeak keep the user in the speaking state.
+    // When accompaniment is active, keep forwarding the mixed track: the
+    // browser has already removed only the microphone component.
+    if (this.microphoneMuted && !this.accompanimentActive) return;
+    // Forward every valid negotiated Opus payload unchanged. Do not
+    // decode it for RMS analysis or pass it through a speech/silence gate:
+    // quiet frames are still part of the codec timeline and dropping them
+    // can cause downstream gaps, clicks, or decoder recovery artifacts.
+    this.onVoiceFrame(payload, this.accompanimentActive ? 5 : 4);
   }
 
   async createAnswer(offer: WebRtcSessionDescription): Promise<WebRtcSessionDescription> {
@@ -300,6 +346,7 @@ export class WebRtcAudioSession {
       this.decoderByClient.delete(data.clientId);
       this.decoderCodecByClient.delete(data.clientId);
       this.partialPcmByClient.delete(data.clientId);
+      this.lastEnqueueAtMs.delete(data.clientId);
       this.pendingFrames.delete(data.clientId);
       decoder = undefined;
     }
@@ -336,6 +383,17 @@ export class WebRtcAudioSession {
       // decoded frame per speaker and split every decoded buffer into the
       // fixed 20 ms cadence used by the WebRTC mixer instead of discarding
       // anything after the first 20 ms.
+      const receivedAt = this.now();
+      if (this.adaptiveMixer) {
+        const lastReceivedAt = this.lastEnqueueAtMs.get(data.clientId);
+        if (lastReceivedAt !== undefined && receivedAt - lastReceivedAt > PARTIAL_PCM_MAX_GAP_MS) {
+          // A partial 10 ms PCM tail left over from an earlier sentence must
+          // never be glued onto the start of a new one.
+          this.partialPcmByClient.delete(data.clientId);
+          this.lastEnqueueAtMs.delete(data.clientId);
+        }
+        this.lastEnqueueAtMs.set(data.clientId, receivedAt);
+      }
       const pendingPcm = this.partialPcmByClient.get(data.clientId);
       const combined = pendingPcm ? Buffer.concat([pendingPcm, stereoPcm]) : stereoPcm;
       const rms = this.calculateRms(pcm);
@@ -357,7 +415,7 @@ export class WebRtcAudioSession {
         }
         queue.push({
           pcm: Buffer.from(combined.subarray(offset, offset + AUDIO_FRAME_BYTES)),
-          receivedAt: performance.now(),
+          receivedAt,
         });
         enqueued = true;
         offset += AUDIO_FRAME_BYTES;
@@ -365,7 +423,7 @@ export class WebRtcAudioSession {
       if (offset < combined.length) this.partialPcmByClient.set(data.clientId, Buffer.from(combined.subarray(offset)));
       else this.partialPcmByClient.delete(data.clientId);
       if (enqueued) {
-        this.lastQueueEnqueuedAt = performance.now();
+        this.lastQueueEnqueuedAt = receivedAt;
         this.stats.webrtcQueuePeakFrames = Math.max(this.stats.webrtcQueuePeakFrames, this.getQueueFrameCount());
       }
     } catch {
@@ -385,6 +443,7 @@ export class WebRtcAudioSession {
     this.memberVolumes.clear();
     this.partialPcmByClient.clear();
     this.activeSpeakerIds.clear();
+    this.lastEnqueueAtMs?.clear();
     // Publish the completion before disposing resources: even reentrant or
     // concurrent callers must wait for the same physical peer shutdown.
     this.closePromise = Promise.resolve().then(async () => {
@@ -405,14 +464,14 @@ export class WebRtcAudioSession {
 
   private scheduleAudioTick(): void {
     if (this.closed) return;
-    const delay = Math.max(0, this.nextAudioDeadline - performance.now());
+    const delay = Math.max(0, this.nextAudioDeadline - this.now());
     this.audioTimer = setTimeout(() => this.flushAudio(), delay);
     this.audioTimer.unref?.();
   }
 
   private flushAudio(): void {
     if (this.closed) return;
-    const now = performance.now();
+    const now = this.now();
     if (now > this.nextAudioDeadline + MAX_MIXER_PACER_LAG_MS) {
       this.stats.webrtcPacerLateTicks++;
       this.nextAudioDeadline = now;
@@ -428,13 +487,23 @@ export class WebRtcAudioSession {
     if (!this.encoder) {
       return;
     }
+    const now = this.now();
+    if (this.adaptiveMixer) this.pruneAdaptiveMixerState(now);
     if (!this.pendingFrames.size) {
-      if (this.lastQueueEnqueuedAt !== null && performance.now() - this.lastQueueEnqueuedAt <= MIXER_UNDERRUN_WINDOW_MS) {
+      if (this.lastQueueEnqueuedAt !== null && now - this.lastQueueEnqueuedAt <= MIXER_UNDERRUN_WINDOW_MS) {
         this.stats.webrtcQueueUnderrunTicks++;
       }
     }
     const mixed = new Int32Array(AUDIO_FRAME_SAMPLES * AUDIO_CHANNELS);
     const hasAudio = this.pendingFrames.size > 0;
+    if (this.adaptiveMixer) {
+      if (hasAudio) {
+        this.lastActiveAtMs = now;
+      } else if (this.shouldSuppressSilence(now)) {
+        this.advanceRtpClockForDtx();
+        return;
+      }
+    }
     for (const [clientId, queue] of this.pendingFrames) {
       const frame = queue.shift();
       if (queue.length === 0) this.pendingFrames.delete(clientId);
@@ -442,6 +511,20 @@ export class WebRtcAudioSession {
       const volume = this.memberVolumes.get(clientId) ?? 1;
       for (let index = 0; index < AUDIO_FRAME_SAMPLES * AUDIO_CHANNELS; index++) {
         mixed[index] += Math.round(frame.pcm.readInt16LE(index * 2) * volume);
+      }
+    }
+    if (this.adaptiveMixer) {
+      // Converge any remaining burst backlog only after this tick consumed its
+      // frame: a 40/60 ms TeamSpeak packet is split into 2-3 back-to-back 20 ms
+      // frames, so shedding before the shift would drop the head of every
+      // packet. The consumed frame always plays; excess above the steady bound
+      // is collapsed oldest-first within the same tick.
+      for (const [clientId, queue] of this.pendingFrames) {
+        while (queue.length > ADAPTIVE_STEADY_MAX_FRAMES) {
+          queue.shift();
+          this.stats.webrtcQueueDroppedFrames++;
+        }
+        if (queue.length === 0) this.pendingFrames.delete(clientId);
       }
     }
 
@@ -454,7 +537,9 @@ export class WebRtcAudioSession {
       // the waveform's apparent loudness as the source level changes, which
       // is especially noticeable on music. Only clip actual overflow caused
       // by simultaneous speakers; never normalize by the active speaker count.
-      const sample = Math.max(-32_768, Math.min(32_767, mixed[index]!));
+      const sample = this.adaptiveMixer
+        ? softLimitSample(mixed[index]!)
+        : Math.max(-32_768, Math.min(32_767, mixed[index]!));
       pcm.writeInt16LE(sample, index * 2);
     }
     try {
@@ -467,10 +552,12 @@ export class WebRtcAudioSession {
   }
 
   private sendRtpAudio(encoded: Buffer, hasAudio: boolean): void {
-    const now = performance.now();
+    const now = this.now();
+    const recoveringFromDtx = this.dtxRecoveryMarkerPending === true;
     const marker = this.rtpMarkerAlways
       ? true
-      : hasAudio && (this.lastAudioRtpAt === null || now - this.lastAudioRtpAt > 40);
+      : hasAudio && (recoveringFromDtx || this.lastAudioRtpAt === null || now - this.lastAudioRtpAt > 40);
+    if (recoveringFromDtx && hasAudio) this.dtxRecoveryMarkerPending = false;
     const packet = new RtpPacket(new RtpHeader({
       payloadType: this.outgoingPayloadType,
       sequenceNumber: this.sequenceNumber,
@@ -481,7 +568,7 @@ export class WebRtcAudioSession {
     this.sequenceNumber = (this.sequenceNumber + 1) & 0xffff;
     this.timestamp = (this.timestamp + AUDIO_FRAME_SAMPLES) >>> 0;
     this.outgoingTrack.writeRtp(packet);
-    const sentAt = performance.now();
+    const sentAt = this.now();
     if (hasAudio) this.lastAudioRtpAt = sentAt;
     if (this.lastEgressRtpAt !== null) this.stats.webrtcEgressRtpMaxGapMs = Math.max(this.stats.webrtcEgressRtpMaxGapMs, Math.round(sentAt - this.lastEgressRtpAt));
     this.lastEgressRtpAt = sentAt;
@@ -518,6 +605,7 @@ export class WebRtcAudioSession {
     this.partialPcmByClient.delete(clientId);
     this.memberVolumes.delete(clientId);
     this.activeSpeakerIds.delete(clientId);
+    this.lastEnqueueAtMs?.delete(clientId);
     const decoder = this.decoderByClient.get(clientId);
     if (!decoder) return;
     this.decoderByClient.delete(clientId);
@@ -537,7 +625,7 @@ export class WebRtcAudioSession {
   }
 
   private trimQueuesAfterLateTick(): void {
-    const now = performance.now();
+    const now = this.now();
     for (const [clientId, queue] of this.pendingFrames) {
       while (queue.length > this.mixerQueueAfterLateTick) {
         queue.shift();
@@ -549,6 +637,46 @@ export class WebRtcAudioSession {
       }
       if (queue.length === 0) this.pendingFrames.delete(clientId);
     }
+  }
+
+  /** Adaptive-only stale frame and partial PCM cleanup. */
+  private pruneAdaptiveMixerState(now: number): void {
+    for (const [clientId, queue] of this.pendingFrames) {
+      while (queue[0] && now - queue[0].receivedAt > this.maxMixerFrameAgeMs) {
+        queue.shift();
+        this.stats.webrtcQueueDroppedFrames++;
+      }
+      if (queue.length === 0) this.pendingFrames.delete(clientId);
+    }
+    for (const clientId of this.partialPcmByClient.keys()) {
+      const lastReceivedAt = this.lastEnqueueAtMs.get(clientId);
+      if (lastReceivedAt !== undefined && now - lastReceivedAt > PARTIAL_PCM_MAX_GAP_MS) {
+        this.partialPcmByClient.delete(clientId);
+        this.lastEnqueueAtMs.delete(clientId);
+      }
+    }
+  }
+
+  private shouldSuppressSilence(now: number): boolean {
+    if (!this.adaptiveMixer) return false;
+    const dtxSetting = (process.env.WEBSPEAK_VOICE_DTX ?? "").trim();
+    if (/^(?:0|false|no|off)$/i.test(dtxSetting)) return false;
+    return now - this.lastActiveAtMs > ADAPTIVE_DTX_HOLD_MS;
+  }
+
+  private advanceRtpClockForDtx(): void {
+    // One suppressed 20 ms tick is indistinguishable on the wire from one
+    // lost packet: advance sequence and timestamp exactly one frame so the
+    // receiver's jitter buffer resumes with the correct RTP timeline.
+    this.sequenceNumber = (this.sequenceNumber + 1) & 0xffff;
+    this.timestamp = (this.timestamp + AUDIO_FRAME_SAMPLES) >>> 0;
+    this.stats.dtxSkippedPackets = (this.stats.dtxSkippedPackets ?? 0) + 1;
+    this.dtxRecoveryMarkerPending = true;
+    // The suppressed tick still occupies the egress RTP timeline (sequence
+    // and timestamp advanced above), so keep the egress gap clock in step;
+    // otherwise the first packet after DTX reports the whole silence stretch
+    // as one oversized egress gap.
+    this.lastEgressRtpAt = this.now();
   }
 
   private getQueueFrameCount(): number {
