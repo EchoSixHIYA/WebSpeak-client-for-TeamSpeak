@@ -1,5 +1,5 @@
 import { opusPacketDurationUs } from "./opus-packet.js";
-import { buildConcealmentFrame } from "./plc.js";
+import { synthesizeConcealmentFrames } from "./pcm-concealment.js";
 import { JitterEstimator, shouldResetSchedule } from "./jitter-buffer.js";
 
 type RemotePlaybackMode = "legacy" | "adaptive";
@@ -167,12 +167,18 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
   function insertConcealment(stream: SpeakerPlayback, startTime: number, count: number): number {
     const frameSamples = stream.lastFrameSamples || 960;
     const channels = stream.lastPcm?.length || (stream.codec === 4 ? 1 : 2);
+    // Pitch-based extrapolation from the last decoded frame tail, per channel,
+    // with a decaying envelope across the consecutive concealed frames.
+    const perChannel: Float32Array[][] = [];
+    for (let channel = 0; channel < channels; channel++) {
+      const last = stream.lastPcm?.[channel] ?? stream.lastPcm?.[0];
+      perChannel.push(synthesizeConcealmentFrames(last, count, frameSamples));
+    }
     let at = startTime;
     for (let index = 0; index < count; index++) {
       const buffer = stream.context.createBuffer(channels, frameSamples, 48_000);
       for (let channel = 0; channel < channels; channel++) {
-        const last = stream.lastPcm?.[channel] ?? stream.lastPcm?.[0];
-        buffer.copyToChannel(buildConcealmentFrame(last, frameSamples), channel);
+        buffer.copyToChannel(perChannel[channel]?.[index] ?? new Float32Array(frameSamples), channel);
       }
       attachSource(stream, buffer, at);
       at += frameSamples / 48_000;

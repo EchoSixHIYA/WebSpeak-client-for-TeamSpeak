@@ -115,6 +115,17 @@ export class AudioPacer {
     this.onStats?.(this.getStats());
   }
 
+  /**
+   * Discard everything still queued without closing the pacer or cancelling
+   * its timer. Used when the WebRTC route is torn down: frames captured on the
+   * old route must not drain into the other uplink afterwards.
+   */
+  clear(): void {
+    if (this.closed) return;
+    this.queue.length = 0;
+    this.emitStats();
+  }
+
   getStats(): AudioPacerStats {
     return {
       currentFrames: this.queue.length,

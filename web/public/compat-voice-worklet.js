@@ -200,13 +200,30 @@ class CompatVoicePlayerProcessor extends AudioWorkletProcessor {
     this.telemetryQuanta += 1;
     if (this.telemetryQuanta >= TELEMETRY_QUANTA) {
       this.telemetryQuanta = 0;
+      // maxBufferedMs / underruns / droppedFrames are per-window values: they
+      // are reset right after this message, so each telemetry describes the
+      // window that just ended. window* fields mirror them explicitly for
+      // hosts that read window semantics, while targetMs reports the active
+      // start-up cushion and bufferedMs the largest backlog (ms) currently
+      // queued by any single speaker at the instant telemetry is emitted.
       const maxBufferedMs = Math.round((this.maxBufferedObservedSamples / sampleRate) * 1000);
       this.maxBufferedObservedSamples = 0;
+      let bufferedSamples = 0;
+      for (const speaker of this.speakers.values()) {
+        if (speaker.buffered > bufferedSamples) bufferedSamples = speaker.buffered;
+      }
+      const bufferedMs = Math.round((bufferedSamples / sampleRate) * 1000);
+      const targetMs = Math.round(this.startBufferedSeconds * 1000);
       this.port.postMessage({
         type: "telemetry",
         maxBufferedMs,
         underruns: this.underruns,
         droppedFrames: this.droppedFrames,
+        windowMaxBufferedMs: maxBufferedMs,
+        windowUnderruns: this.underruns,
+        windowDroppedFrames: this.droppedFrames,
+        bufferedMs,
+        targetMs,
       });
       this.underruns = 0;
       this.droppedFrames = 0;

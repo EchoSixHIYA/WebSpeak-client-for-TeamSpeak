@@ -192,7 +192,7 @@ interface WebClientEntry extends SessionDirectoryState {
   events: SessionEventCoordinator | null;
   eventLog: ServerEvent[];
   audioTransport: SessionAudioTransport | null;
-  audioDownlinkVersion: 2 | 3 | 4;
+  audioDownlinkVersion: 2 | 3 | 4 | 5;
   isAlive: boolean;
   lastPongAt: number;
   missedHeartbeats: number;
@@ -304,7 +304,7 @@ export class VoiceBridge {
         ws.close(4001, "Compat downlink ticket required");
         return;
       }
-      if (entry.voiceProfile !== "adaptive" || entry.audioDownlinkVersion !== 4 || !entry.audioTransport) {
+      if (entry.voiceProfile !== "adaptive" || (entry.audioDownlinkVersion !== 4 && entry.audioDownlinkVersion !== 5) || !entry.audioTransport) {
         ws.close(4003, "Compat downlink unavailable");
         return;
       }
@@ -481,6 +481,7 @@ export class VoiceBridge {
           selfId: () => entry!.events?.selfId ?? 0,
           peer: () => entry!.webrtc,
           whisperTargets: () => entry!.whisperActive ? [...entry!.whisperTargetIds] : null,
+          compatProtocolVersion: () => entry!.audioDownlinkVersion,
           sendJson: message => sendJson(message),
           pacing: entry!.voiceProfile === "adaptive",
         }, this.dependencies.createEncoder?.() ?? new OpusEncoder(48000, 1));
@@ -555,6 +556,10 @@ export class VoiceBridge {
           ...(entry!.voiceProfile === "adaptive" ? {
             audioFrameVersion: 2 as const,
             audioDownlinkVersions: [...new Set([2, 3, 4])] as (2 | 3 | 4)[],
+            // Advertised as an extra optional field so pre-v5 clients, whose
+            // `connected` validator whitelists only 2/3/4 per array entry, keep
+            // accepting this message and simply ignore the unknown key.
+            audioMaxDownlinkVersion: 5 as const,
             audioFrameMsOptions: [...new Set([20, voiceIce?.downlinkFrameMs ?? 20])] as (20 | 40)[],
             audioUplinkCodecs: voiceIce?.opusWebSocket === true
               ? ["pcm", "opus"] as ("pcm" | "opus")[]
@@ -880,16 +885,24 @@ export class VoiceBridge {
             return;
           }
           const jitterMaxMs = voiceIce?.jitterMaxMs ?? 300;
-          if (command.payload.downlinkVersion === 4) {
+          if (command.payload.downlinkVersion === 4 || command.payload.downlinkVersion === 5) {
             // Raw per-packet downlink: frames are sent as they arrive from
             // TeamSpeak and buffered in the browser AudioWorklet, so jitter
-            // absorption no longer depends on a Node batch timer.
-            entry!.audioDownlinkVersion = 4;
-            sendJson({ type: "audioConfig", downlinkVersion: 4, frameMs: 20, uplinkCodecs, jitterMaxMs });
+            // absorption no longer depends on a Node batch timer. v5 adds a
+            // per-speaker seq and audio clock (0xF4 frames); the transport
+            // reads the negotiated version through `compatProtocolVersion`.
+            entry!.audioDownlinkVersion = command.payload.downlinkVersion;
+            // A v3 client can jump straight to v4/v5: stop the batch timer so
+            // queued frames do not keep flushing as 0xF3 batches. This leaves
+            // an attached compat socket alone (v4 <-> v5 switches keep it).
+            entry!.audioTransport?.stopDownlinkBatch();
+            sendJson({ type: "audioConfig", downlinkVersion: command.payload.downlinkVersion, frameMs: 20, uplinkCodecs, jitterMaxMs });
             return;
           }
           const frameMs = Math.min(command.payload.maxFrameMs, voiceIce?.downlinkFrameMs ?? 20) as 20 | 40;
           entry!.audioDownlinkVersion = 3;
+          // Also closes a v5 compat socket (4003) so 0xF4 frames stop before
+          // the v3 batch timer takes over on the control socket.
           entry!.audioTransport?.setDownlinkBatch(frameMs);
           sendJson({
             type: "audioConfig",
@@ -901,7 +914,7 @@ export class VoiceBridge {
           return;
         }
         if (command.type === "compatDownlinkTicket") {
-          if (entry!.voiceProfile !== "adaptive" || entry!.audioDownlinkVersion !== 4) {
+          if (entry!.voiceProfile !== "adaptive" || (entry!.audioDownlinkVersion !== 4 && entry!.audioDownlinkVersion !== 5)) {
             sendProtocolError(sendJson, "COMPAT_DOWNLINK_UNAVAILABLE", "兼容模式独立下行不可用", command.requestId);
             return;
           }
@@ -1269,6 +1282,9 @@ export class VoiceBridge {
     const generation = ++entry.webrtcGeneration;
     const peer = entry.webrtc;
     entry.webrtc = null;
+    // Drop WebRTC uplink frames still queued in the transport pacer so they
+    // cannot interleave with WebSocket audio after the fallback.
+    entry.audioTransport?.resetWebRtcUplink();
     // Enqueue the reset even while an offer is still preparing its first peer.
     // A later offer's input changes are then ordered after this restoration.
     const restoreInput = this.entries.get(entry.id) === entry && entry.tsClient.isConnected()
@@ -1356,7 +1372,10 @@ export class VoiceBridge {
       sendJson({ type: "webrtcAnswer", ...request, payload: { sdp: answer } });
       this.logger.info({ entryId: entry.id }, "WebRTC audio negotiation completed");
     } catch (error: unknown) {
-      if (entry.webrtc === peer) entry.webrtc = null;
+      if (entry.webrtc === peer) {
+        entry.webrtc = null;
+        entry.audioTransport?.resetWebRtcUplink();
+      }
       try { await peer?.close(); } catch { /* best effort */ }
       if (isCurrent()) {
         try { await entry.tsClient.setAccompanimentActive(false); } catch { /* best effort */ }

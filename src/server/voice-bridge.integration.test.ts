@@ -8,6 +8,8 @@ import pino from "pino";
 import { VoiceBridge, MAX_HEARTBEAT_GRACE_MS, HEARTBEAT_UPLINK_GRACE_MS } from "./voice-bridge.js";
 import { JoinTicketStore } from "./join-ticket.js";
 import { OpusEncoder } from "./opus-codec.js";
+import { decodeVoiceBatch, decodeVoiceV5Frame, VOICE_V5_FRAME_TAG } from "../shared/voice-audio.js";
+import { parseServerMessage } from "../shared/server-messages.js";
 import { normalizeTeamSpeakKickedReason } from "../errors.js";
 import type { TSClient, TSClientAvatar, TSDirectorySnapshot } from "./ts-client.js";
 import type { AudioFlowStats } from "./audio-stats.js";
@@ -114,6 +116,24 @@ function waitForMessage<T extends Record<string, unknown>>(socket: WebSocket, ty
       const message = JSON.parse(data.toString()) as { type?: string };
       if (message.type === type) resolve(message as unknown as T);
     });
+  });
+}
+
+function nextBinary(socket: WebSocket, accept: (data: Buffer) => boolean, timeoutMs = 2_000): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off("message", onMessage);
+      reject(new Error("timed out waiting for a binary frame"));
+    }, timeoutMs);
+    const onMessage = (data: Buffer, binary: boolean) => {
+      if (!binary) return;
+      const frame = Buffer.from(data);
+      if (!accept(frame)) return;
+      clearTimeout(timer);
+      socket.off("message", onMessage);
+      resolve(frame);
+    };
+    socket.on("message", onMessage);
   });
 }
 
@@ -408,6 +428,203 @@ test("compat audio socket requires a one-time ticket, answers pings and rejects 
     compat.close();
     await closed;
   }
+});
+
+test("a v5 client receives sequenced 0xF4 frames with an audio clock on the compat socket", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  await waitForBufferedMessage(f.messages, "connected");
+  const controlUrl = f.socket.url ? new URL(f.socket.url) : null;
+  const port = controlUrl?.port;
+  assert.ok(port, "control socket must expose the loopback gateway port");
+  const config = waitForMessage<{ downlinkVersion: number; frameMs: number; jitterMaxMs: number }>(f.socket, "audioConfig");
+  f.socket.send(JSON.stringify({ type: "audioCaps", requestId: "caps-v5", payload: { downlinkVersion: 5, maxFrameMs: 20, codecs: ["pcm"] } }));
+  const negotiated = await config;
+  assert.equal(negotiated.downlinkVersion, 5);
+  assert.equal(negotiated.frameMs, 20);
+  assert.equal(negotiated.jitterMaxMs, 300);
+
+  const ticketReply = waitForMessage<{ ticket: string }>(f.socket, "compatDownlinkTicket");
+  f.socket.send(JSON.stringify({ type: "compatDownlinkTicket", requestId: "compat-v5", payload: {} }));
+  const compat = new WebSocket(`ws://127.0.0.1:${port}/ws/compat-audio?ticket=${encodeURIComponent((await ticketReply).ticket)}`);
+  t.after(() => compat.terminate());
+  await once(compat, "open");
+
+  const firstFrame = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([9, 8, 7]) });
+  const [rawFirst, firstBinary] = await firstFrame as [Buffer, boolean];
+  assert.equal(firstBinary, true);
+  assert.equal(rawFirst[0], VOICE_V5_FRAME_TAG);
+  const first = decodeVoiceV5Frame(rawFirst);
+  assert.ok(first);
+  assert.equal(first.codec, 4);
+  assert.equal(first.clientId, 2);
+  assert.equal(first.seq, 0);
+  assert.deepEqual([...first.payload], [9, 8, 7]);
+
+  const secondFrame = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 5, data: Buffer.from([6]) });
+  const [rawSecond] = await secondFrame as [Buffer, boolean];
+  const second = decodeVoiceV5Frame(rawSecond);
+  assert.ok(second);
+  assert.equal(second.codec, 5);
+  assert.equal(second.clientId, 2);
+  assert.equal(second.seq, 1);
+  assert.deepEqual([...second.payload], [6]);
+  assert.ok(second.audioMs >= first.audioMs + 20, `audioMs must advance at least 20 ms, got ${first.audioMs} -> ${second.audioMs}`);
+  assert.equal(f.messages.filter(message => message.binary).length, 0, "v5 frames only travel on the compat socket");
+});
+
+test("renegotiating from v5 to v3 closes the compat socket and restores batched control-socket audio", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  await waitForBufferedMessage(f.messages, "connected");
+  const controlUrl = f.socket.url ? new URL(f.socket.url) : null;
+  const port = controlUrl?.port;
+  assert.ok(port, "control socket must expose the loopback gateway port");
+  const negotiate = (downlinkVersion: number) => {
+    const config = waitForMessage<{ downlinkVersion: number }>(f.socket, "audioConfig");
+    f.socket.send(JSON.stringify({ type: "audioCaps", requestId: `caps-${downlinkVersion}`, payload: { downlinkVersion, maxFrameMs: 20, codecs: ["pcm"] } }));
+    return config;
+  };
+  assert.equal((await negotiate(5)).downlinkVersion, 5);
+  const ticketReply = waitForMessage<{ ticket: string }>(f.socket, "compatDownlinkTicket");
+  f.socket.send(JSON.stringify({ type: "compatDownlinkTicket", requestId: "compat-downgrade", payload: {} }));
+  const compat = new WebSocket(`ws://127.0.0.1:${port}/ws/compat-audio?ticket=${encodeURIComponent((await ticketReply).ticket)}`);
+  t.after(() => compat.terminate());
+  await once(compat, "open");
+  const compatFrames: Buffer[] = [];
+  compat.on("message", (data, binary) => { if (binary) compatFrames.push(Buffer.from(data as Buffer)); });
+
+  const v5Frame = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([1, 2]) });
+  assert.equal(((await v5Frame) as [Buffer, boolean])[0][0], VOICE_V5_FRAME_TAG);
+
+  const compatClosed = once(compat, "close");
+  assert.equal((await negotiate(3)).downlinkVersion, 3);
+  const [closeCode] = await compatClosed as [number, Buffer];
+  assert.equal(closeCode, 4003);
+
+  const batch = nextBinary(f.socket, data => data[0] === 0xf3);
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([3, 4]) });
+  const decoded = decodeVoiceBatch(await batch);
+  assert.ok(decoded, "v3 audio returns to 0xF3 batches on the control socket");
+  assert.equal(decoded.entries[0]?.clientId, 2);
+  assert.deepEqual([...decoded.entries[0]!.data], [3, 4]);
+  assert.equal(compatFrames.length, 1, "no 0xF4 frame after the downgrade");
+});
+
+test("renegotiating directly from v3 to v5 stops the batch timer and switches the compat socket to 0xF4", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  await waitForBufferedMessage(f.messages, "connected");
+  const controlUrl = f.socket.url ? new URL(f.socket.url) : null;
+  const port = controlUrl?.port;
+  assert.ok(port, "control socket must expose the loopback gateway port");
+  const negotiate = (downlinkVersion: number) => {
+    const config = waitForMessage<{ downlinkVersion: number }>(f.socket, "audioConfig");
+    f.socket.send(JSON.stringify({ type: "audioCaps", requestId: `caps-${downlinkVersion}`, payload: { downlinkVersion, maxFrameMs: 20, codecs: ["pcm"] } }));
+    return config;
+  };
+  assert.equal((await negotiate(3)).downlinkVersion, 3);
+  assert.equal((await negotiate(5)).downlinkVersion, 5);
+
+  // Without a compat socket the control socket must send v4-style per-packet
+  // v2 frames straight away instead of holding frames for a 0xF3 batch tick.
+  const direct = nextBinary(f.socket, () => true);
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([7]) });
+  const rawDirect = await direct;
+  assert.notEqual(rawDirect[0], 0xf3, "the v3 batch timer must be stopped after switching to v5");
+  assert.deepEqual([...rawDirect], [4, 0, 2, 7]);
+
+  const ticketReply = waitForMessage<{ ticket: string }>(f.socket, "compatDownlinkTicket");
+  f.socket.send(JSON.stringify({ type: "compatDownlinkTicket", requestId: "compat-v3-to-v5", payload: {} }));
+  const compat = new WebSocket(`ws://127.0.0.1:${port}/ws/compat-audio?ticket=${encodeURIComponent((await ticketReply).ticket)}`);
+  t.after(() => compat.terminate());
+  await once(compat, "open");
+  const frame = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([8, 9]) });
+  const [rawCompat, binary] = await frame as [Buffer, boolean];
+  assert.equal(binary, true);
+  assert.equal(rawCompat[0], VOICE_V5_FRAME_TAG);
+  const decoded = decodeVoiceV5Frame(rawCompat);
+  assert.ok(decoded);
+  assert.equal(decoded.clientId, 2);
+  assert.equal(decoded.codec, 4);
+  assert.equal(decoded.seq, 0);
+  assert.deepEqual([...decoded.payload], [8, 9]);
+  assert.ok(f.messages.every(message => !message.binary || message.data[0] !== 0xf3), "no 0xF3 batch was sent after the direct v3 to v5 switch");
+});
+
+test("renegotiating from v4 to v5 keeps the compat socket connected and starts 0xF4 framing", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  await waitForBufferedMessage(f.messages, "connected");
+  const controlUrl = f.socket.url ? new URL(f.socket.url) : null;
+  const port = controlUrl?.port;
+  assert.ok(port, "control socket must expose the loopback gateway port");
+  const negotiate = (downlinkVersion: number) => {
+    const config = waitForMessage<{ downlinkVersion: number }>(f.socket, "audioConfig");
+    f.socket.send(JSON.stringify({ type: "audioCaps", requestId: `caps-${downlinkVersion}`, payload: { downlinkVersion, maxFrameMs: 20, codecs: ["pcm"] } }));
+    return config;
+  };
+  assert.equal((await negotiate(4)).downlinkVersion, 4);
+  const ticketReply = waitForMessage<{ ticket: string }>(f.socket, "compatDownlinkTicket");
+  f.socket.send(JSON.stringify({ type: "compatDownlinkTicket", requestId: "compat-v4-to-v5", payload: {} }));
+  const compat = new WebSocket(`ws://127.0.0.1:${port}/ws/compat-audio?ticket=${encodeURIComponent((await ticketReply).ticket)}`);
+  t.after(() => compat.terminate());
+  let closed = false;
+  compat.on("close", () => { closed = true; });
+  await once(compat, "open");
+
+  const first = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([1, 2]) });
+  const [rawV4] = await first as [Buffer, boolean];
+  assert.deepEqual([...rawV4], [4, 0, 2, 1, 2], "v4 frames keep the raw v2 packet");
+
+  assert.equal((await negotiate(5)).downlinkVersion, 5);
+  assert.equal(closed, false, "switching v4 to v5 keeps the compat socket open");
+  const second = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([3, 4]) });
+  const [rawV5, binary] = await second as [Buffer, boolean];
+  assert.equal(binary, true);
+  assert.equal(rawV5[0], VOICE_V5_FRAME_TAG);
+  const decoded = decodeVoiceV5Frame(rawV5);
+  assert.ok(decoded);
+  assert.equal(decoded.seq, 0, "v4 packets do not consume v5 sequence numbers");
+  assert.deepEqual([...decoded.payload], [3, 4]);
+  assert.equal(closed, false);
+});
+
+test("renegotiating from v5 to v4 keeps the compat socket connected and returns to raw v2 packets", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  await waitForBufferedMessage(f.messages, "connected");
+  const controlUrl = f.socket.url ? new URL(f.socket.url) : null;
+  const port = controlUrl?.port;
+  assert.ok(port, "control socket must expose the loopback gateway port");
+  const negotiate = (downlinkVersion: number) => {
+    const config = waitForMessage<{ downlinkVersion: number }>(f.socket, "audioConfig");
+    f.socket.send(JSON.stringify({ type: "audioCaps", requestId: `caps-${downlinkVersion}`, payload: { downlinkVersion, maxFrameMs: 20, codecs: ["pcm"] } }));
+    return config;
+  };
+  assert.equal((await negotiate(5)).downlinkVersion, 5);
+  const ticketReply = waitForMessage<{ ticket: string }>(f.socket, "compatDownlinkTicket");
+  f.socket.send(JSON.stringify({ type: "compatDownlinkTicket", requestId: "compat-v5-to-v4", payload: {} }));
+  const compat = new WebSocket(`ws://127.0.0.1:${port}/ws/compat-audio?ticket=${encodeURIComponent((await ticketReply).ticket)}`);
+  t.after(() => compat.terminate());
+  let closed = false;
+  compat.on("close", () => { closed = true; });
+  await once(compat, "open");
+
+  const first = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([5]) });
+  const [rawV5] = await first as [Buffer, boolean];
+  assert.equal(rawV5[0], VOICE_V5_FRAME_TAG);
+  assert.equal(decodeVoiceV5Frame(rawV5)?.seq, 0);
+
+  assert.equal((await negotiate(4)).downlinkVersion, 4);
+  assert.equal(closed, false, "switching v5 to v4 keeps the compat socket open");
+  const second = once(compat, "message");
+  f.sdk.emit("voiceData", { clientId: 2, codec: 4, data: Buffer.from([6]) });
+  const [rawV4] = await second as [Buffer, boolean];
+  assert.deepEqual([...rawV4], [4, 0, 2, 6], "v4 frames match the v2 packet byte for byte");
+  assert.equal(closed, false);
 });
 
 test("an adaptive client upgrades to one v3 batch per tick", { timeout: 5_000 }, async t => {
@@ -957,4 +1174,107 @@ test("an authenticated creator may supply a missing server password without disc
  f.socket.send(JSON.stringify({type:"createInvite",requestId:"provided",payload:{expiresInMinutes:1,serverPassword:"creator-provided"}}));
  assert.equal((await reply).requestId,"provided");
  assert.ok(!JSON.stringify(f.messages).includes("creator-provided"));
+});
+
+test("adaptive connected passes the baseline element whitelist and unknown-key-tolerant parser shape", { timeout: 5_000 }, async t => {
+  // Condensed, faithful copy of the baseline valid.connected validator from
+  // c9865237:src/shared/server-messages.ts:148-160 (the audioDownlinkVersions
+  // whitelist is line 156). It keeps the original optional() semantics
+  // (undefined passes, otherwise the check must hold) and inspects declared
+  // fields only, so unknown keys such as audioMaxDownlinkVersion are ignored.
+  // This fixture stays independent of the production parseServerMessage so a
+  // future change there cannot silently break pre-v5 clients.
+  const baselineConnectedAccepts = (value: Record<string, unknown>): boolean => {
+    const optional = (field: unknown, check: (field: unknown) => boolean): boolean => field === undefined || check(field);
+    const text = (field: unknown): field is string => typeof field === "string";
+    const finite = (field: unknown): field is number => typeof field === "number" && Number.isFinite(field);
+    const boolean = (field: unknown): field is boolean => typeof field === "boolean";
+    const clientId = (field: unknown): field is number => finite(field) && Number.isInteger(field) && field > 0 && field <= 65535;
+    return value.type === "connected"
+      && optional(value.screenShareGateway, boolean)
+      && clientId(value.tsClientId)
+      && optional(value.members, Array.isArray)
+      && optional(value.serverEventLog, Array.isArray)
+      && optional(value.webrtcAvailable, boolean)
+      && optional(value.webRtcStunServer, v => text(v)) // baseline line 150: normalizeVoiceStunServer(v) !== null
+      && optional(value.webrtcUnavailableReason, v => v === "DISABLED" || v === "NO_MEDIA_PATH")
+      && optional(value.voiceProfile, v => v === "legacy" || v === "adaptive")
+      && optional(value.voiceIceServers, Array.isArray)
+      && optional(value.voiceIceTransportPolicy, v => v === "all" || v === "relay")
+      && optional(value.voiceRelayAutoRetry, boolean)
+      && optional(value.audioFrameVersion, v => v === 2)
+      && optional(value.audioDownlinkVersions, v => Array.isArray(v) && v.length > 0 && v.every(version => version === 2 || version === 3 || version === 4))
+      && optional(value.audioFrameMsOptions, v => Array.isArray(v) && v.length > 0 && v.every(ms => ms === 20 || ms === 40))
+      && optional(value.audioUplinkCodecs, v => Array.isArray(v) && v.length > 0 && v.every(codec => codec === "pcm" || codec === "opus"))
+      && optional(value.audioJitterMaxMs, v => finite(v) && Number.isInteger(v) && v >= 80 && v <= 500)
+      && optional(value.whisperTargetIds, v => Array.isArray(v) && v.every(clientId))
+      && optional(value.whisperActive, boolean)
+      && optional(value.accelerated, boolean);
+  };
+  const f = await fixture(t, {
+    webRtc: { enabled: true, stunServer: "stun:stun.example.invalid:3478" },
+  });
+  const connected = await waitForBufferedMessage<Record<string, unknown>>(f.messages, "connected");
+  assert.equal(connected.voiceProfile, "adaptive");
+  const versions = connected.audioDownlinkVersions;
+  assert.ok(Array.isArray(versions) && versions.length > 0, "audioDownlinkVersions must stay a non-empty array");
+  // The baseline (pre-v5) client validator is a strict per-entry whitelist of
+  // 2|3|4. Any other entry silently drops the whole connected message.
+  assert.ok(versions.every(version => version === 2 || version === 3 || version === 4), "every advertised version must pass the baseline whitelist");
+  assert.ok(versions.includes(4), "v4 remains advertised for existing clients");
+  assert.equal(connected.audioMaxDownlinkVersion, 5, "v5 is advertised out of band");
+  // The baseline validator accepts the real emitted message as-is, unknown key included.
+  assert.equal(baselineConnectedAccepts(connected), true, "the emitted connected message must satisfy the baseline c9865237 validator");
+  // Negative control: a 5 inside the array would have made the baseline validator reject it.
+  assert.equal(baselineConnectedAccepts({ ...connected, audioDownlinkVersions: [5, 4, 3, 2] }), false, "a 5 in the list would drop the baseline connected message");
+  // The current shared parser must accept the same advertisement too.
+  const parsed = parseServerMessage(connected);
+  assert.ok(parsed?.type === "connected", "the updated parser must accept the advertisement too");
+  assert.deepEqual(parsed.audioDownlinkVersions, [2, 3, 4]);
+  assert.equal(parsed.audioMaxDownlinkVersion, 5);
+});
+
+test("legacy profile connected does not advertise any v5 field and stays at the baseline shape", { timeout: 5_000 }, async t => {
+  const f = await fixture(t, {
+    webRtc: { enabled: true },
+    voiceIce: {
+      servers: [],
+      transportPolicy: "all",
+      gatewayTransportPolicy: "all",
+      profile: "legacy",
+      opusWebSocket: false,
+      jitterMaxMs: 300,
+      downlinkFrameMs: 20,
+      ingressMode: "auto",
+      assumeCloudflare: false,
+      autoRelayRetry: true,
+    },
+  });
+  const connected = await waitForBufferedMessage<Record<string, unknown>>(f.messages, "connected");
+  assert.equal(connected.voiceProfile, "legacy");
+  assert.equal("audioMaxDownlinkVersion" in connected, false);
+  assert.equal(connected.audioMaxDownlinkVersion, undefined);
+  assert.equal("audioDownlinkVersions" in connected, false);
+  assert.equal(connected.audioDownlinkVersions, undefined);
+});
+
+test("audioCaps negotiates downlinkVersion 5 only on request and 4 keeps the baseline reply", { timeout: 5_000 }, async t => {
+  const f = await fixture(t);
+  await waitForBufferedMessage(f.messages, "connected");
+  const negotiate = (downlinkVersion: number, requestId: string) => {
+    const pending = waitForMessage<Record<string, unknown>>(f.socket, "audioConfig");
+    f.socket.send(JSON.stringify({ type: "audioCaps", requestId, payload: { downlinkVersion, maxFrameMs: 20, codecs: ["pcm"] } }));
+    return pending;
+  };
+  const v4 = await negotiate(4, "caps-v4");
+  assert.equal(v4.downlinkVersion, 4);
+  assert.equal(parseServerMessage(v4)?.type, "audioConfig");
+  const v5 = await negotiate(5, "caps-v5");
+  assert.equal(v5.downlinkVersion, 5);
+  const parsed = parseServerMessage(v5);
+  assert.ok(parsed?.type === "audioConfig");
+  assert.equal(parsed.downlinkVersion, 5);
+  const v4Again = await negotiate(4, "caps-v4-again");
+  assert.equal(v4Again.downlinkVersion, 4);
+  assert.equal(parseServerMessage(v4Again)?.type, "audioConfig");
 });

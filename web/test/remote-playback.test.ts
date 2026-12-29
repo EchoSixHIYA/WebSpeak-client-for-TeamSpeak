@@ -161,3 +161,88 @@ test("a stale decoder output cannot consume a fresh slot after a sequence reset"
   assert.equal(decoder.closed, 0, "a schedule reset must preserve Opus decoder state");
   playback.clearAll();
 });
+
+class RecordingContext extends FakeContext {
+  copied: Float32Array[] = [];
+  createBuffer(_channels: number, frames: number, sampleRate: number) {
+    return {
+      duration: frames / sampleRate,
+      copyToChannel: (samples: Float32Array) => { this.copied.push(new Float32Array(samples)); },
+    };
+  }
+}
+
+function voicedChunk(timestamp: number, frequency: number, amplitude = 0.5) {
+  const samples = new Float32Array(960);
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = amplitude * Math.sin(2 * Math.PI * frequency * index / 48_000);
+  }
+  return {
+    timestamp,
+    sampleRate: 48_000,
+    numberOfChannels: 1,
+    numberOfFrames: 960,
+    closed: 0,
+    copyTo(destination: Float32Array) { destination.set(samples); },
+    close() { this.closed++; },
+  };
+}
+
+function rmsOf(samples: Float32Array): number {
+  let energy = 0;
+  for (const value of samples) energy += value * value;
+  return Math.sqrt(energy / Math.max(1, samples.length));
+}
+
+test("remote fallback uses pitch-based concealment for seq gaps and counts concealedFrames", async t => {
+  installFakes(t);
+  t.mock.method(performance, "now", () => 1_000);
+  const context = new RecordingContext();
+  const playback = createRemotePlayback({
+    getContext: () => context as unknown as AudioContext,
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+    mode: "adaptive",
+    maxBufferAheadMs: 80,
+  });
+  playback.play(7, 4, opusFrame, { audioStartMs: 0, seq: 1 });
+  const decoder = FakeDecoder.instances.at(-1)!;
+  decoder.callbacks.output(voicedChunk(0, 150));
+  const sourcesBeforeGap = FakeSource.instances.length;
+  playback.play(7, 4, opusFrame, { audioStartMs: 60, seq: 4 }); // lost seq 2 and 3
+  decoder.callbacks.output(voicedChunk(20_000, 150));
+
+  assert.equal(playback.getStats().concealedFrames, 2);
+  // The two concealed frames bridge the gap. (The follow-up real frame is
+  // skipped by the adaptive lead correction because the retransmitted burst
+  // now sits further ahead than the target.)
+  assert.equal(FakeSource.instances.length - sourcesBeforeGap, 2, "two concealed frames bridge the lost seq gap");
+  const copied = context.copied;
+  const concealedFirst = copied.at(-2)!;
+  const concealedSecond = copied.at(-1)!;
+  assert.equal(concealedFirst.length, 960);
+  assert.equal(concealedSecond.length, 960);
+  const firstRms = rmsOf(concealedFirst);
+  const secondRms = rmsOf(concealedSecond);
+  assert.ok(firstRms > 0.05, `concealed audio should carry the voiced tail energy, got ${firstRms}`);
+  assert.ok(firstRms > secondRms && secondRms > 0, `concealment envelope must decay: ${firstRms}, ${secondRms}`);
+  playback.clearAll();
+});
+
+test("buildConcealmentFrame from plc.ts keeps the baseline loop-and-fade helper", async () => {
+  const { buildConcealmentFrame } = await import("../src/voice/plc.js");
+  const lastFrame = new Float32Array([1, 0.5, -0.25, 0.125]);
+  const length = 8;
+  const output = buildConcealmentFrame(lastFrame, length);
+  assert.equal(output.length, length);
+  for (let index = 0; index < length; index += 1) {
+    const fade = 1 - index / Math.max(1, length - 1);
+    assert.ok(Math.abs(output[index] - lastFrame[index % lastFrame.length] * fade) < 1e-7, `sample ${index}`);
+  }
+  assert.deepEqual([...buildConcealmentFrame(undefined, 4)], [0, 0, 0, 0]);
+  assert.deepEqual([...buildConcealmentFrame(new Float32Array(0), 4)], [0, 0, 0, 0]);
+  const single = buildConcealmentFrame(lastFrame, 1);
+  assert.equal(single.length, 1);
+  assert.ok(Math.abs(single[0] - 1) < 1e-7, "a single-sample frame keeps full amplitude with no fade division by zero");
+});

@@ -20,7 +20,7 @@ export interface ClientCommandPayloads {
   setMemberVolume: { clientId: number; volume: number };
   latencyProbe: { sequence: string };
   audioStatsProbe: { sequence: string };
-  audioCaps: { downlinkVersion: 3 | 4; maxFrameMs: 20 | 40; codecs: ("pcm" | "opus")[] };
+  audioCaps: { downlinkVersion: 3 | 4 | 5; maxFrameMs: 20 | 40; codecs: ("pcm" | "opus")[] };
   compatDownlinkTicket: Record<string, never>;
   /** Application-level liveness plus the page visibility the server cannot see. */
   clientPing: { visibility?: "visible" | "hidden" | "prerender" };
@@ -122,7 +122,7 @@ export function parseClientCommand(raw: string): ClientCommandResult {
   if (value.type === "audioCaps") {
     const payload = value.payload;
     const codecs = payload.codecs;
-    if ((payload.downlinkVersion !== 3 && payload.downlinkVersion !== 4) || (payload.maxFrameMs !== 20 && payload.maxFrameMs !== 40)
+    if ((payload.downlinkVersion !== 3 && payload.downlinkVersion !== 4 && payload.downlinkVersion !== 5) || (payload.maxFrameMs !== 20 && payload.maxFrameMs !== 40)
       || !Array.isArray(codecs) || codecs.length < 1 || codecs.length > 2
       || codecs.some(codec => codec !== "pcm" && codec !== "opus")
       || new Set(codecs).size !== codecs.length) {

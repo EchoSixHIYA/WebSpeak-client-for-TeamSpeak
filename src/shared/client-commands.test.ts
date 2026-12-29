@@ -83,6 +83,18 @@ const invalidCommand: ClientCommand = { type: "moveClient", payload: { muted: tr
 void invalidCommand;
 
 
+test("audio caps accept downlink version 5 while unsupported versions stay rejected", () => {
+  for (const downlinkVersion of [3, 4, 5]) {
+    const command = { type: "audioCaps", requestId: "caps", payload: { downlinkVersion, maxFrameMs: 20, codecs: ["pcm"] } };
+    assert.deepEqual(parseClientCommand(JSON.stringify(command)), command);
+  }
+  for (const downlinkVersion of [2, 6, 0, "5", null]) {
+    const parsed = parseClientCommand(JSON.stringify({ type: "audioCaps", payload: { downlinkVersion, maxFrameMs: 20, codecs: ["pcm"] } }));
+    assert.ok("error" in parsed, `downlinkVersion ${String(downlinkVersion)}`);
+    assert.equal(parsed.error.code, "INVALID_AUDIO_CAPS");
+  }
+});
+
 test("invitation commands bound both expiry and optional creator credentials", () => {
  for(const payload of [{expiresInMinutes:0},{expiresInMinutes:43201},{expiresInMinutes:1.5},{expiresInMinutes:60,serverPassword:1},{expiresInMinutes:60,serverPassword:"x".repeat(513)},{expiresInMinutes:60,channelPassword:"x".repeat(513)}]) {
   assert.ok("error" in parseClientCommand(JSON.stringify({type:"createInvite",payload})));

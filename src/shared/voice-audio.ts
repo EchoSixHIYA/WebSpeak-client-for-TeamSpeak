@@ -31,6 +31,60 @@ export interface DecodedVoiceBatch {
 }
 
 /**
+ * Downlink v5 single-frame tag. Frames carry their own sequence and audio
+ * clock so a browser can detect loss/reordering and size its jitter buffer
+ * without a Node-side batch timer. Layout (big-endian):
+ *   0xF4 | codec:u8 | clientId:u16be | seq:u8 | audioMs:u32be | payload
+ * The codec byte matches the v2 compatibility packet (`4` = Opus voice,
+ * `5` = Opus music/accompaniment), so one parser can share it.
+ */
+export const VOICE_V5_FRAME_TAG = 0xf4;
+export const VOICE_V5_HEADER_BYTES = 9;
+const VOICE_V5_MAX_PAYLOAD_BYTES = VOICE_MAX_OPUS_FRAME_BYTES;
+
+export interface DecodedVoiceV5Frame {
+  codec: number;
+  clientId: number;
+  seq: number;
+  audioMs: number;
+  payload: Uint8Array;
+}
+
+const isVoiceV5Codec = (codec: number): boolean => codec === 4 || codec === 5;
+
+/** Encodes one v5 downlink frame; throws RangeError on input it cannot represent. */
+export function encodeVoiceV5Frame(codec: number, clientId: number, seq: number, audioMs: number, payload: Uint8Array): Buffer {
+  if (!isVoiceV5Codec(codec)) throw new RangeError("Invalid voice codec");
+  if (!Number.isInteger(clientId) || clientId < 1 || clientId > 65_535) throw new RangeError("Invalid client id");
+  if (!Number.isInteger(seq) || seq < 0 || seq > 255) throw new RangeError("Invalid sequence");
+  if (!Number.isInteger(audioMs) || audioMs < 0 || audioMs > 0xffff_ffff) throw new RangeError("Invalid audio clock");
+  if (payload.length < 1 || payload.length > VOICE_V5_MAX_PAYLOAD_BYTES) throw new RangeError("Invalid voice payload length");
+  const frame = Buffer.allocUnsafe(VOICE_V5_HEADER_BYTES + payload.length);
+  frame[0] = VOICE_V5_FRAME_TAG;
+  frame[1] = codec;
+  frame.writeUInt16BE(clientId, 2);
+  frame[4] = seq;
+  frame.writeUInt32BE(audioMs, 5);
+  frame.set(payload, VOICE_V5_HEADER_BYTES);
+  return frame;
+}
+
+/** Strict decoder; returns null for anything the encoder would not have produced. */
+export function decodeVoiceV5Frame(frame: Uint8Array): DecodedVoiceV5Frame | null {
+  if (!(frame instanceof Uint8Array)) return null;
+  if (frame.length < VOICE_V5_HEADER_BYTES + 1 || frame[0] !== VOICE_V5_FRAME_TAG) return null;
+  if (frame.length - VOICE_V5_HEADER_BYTES > VOICE_V5_MAX_PAYLOAD_BYTES) return null;
+  const codec = frame[1]!;
+  if (!isVoiceV5Codec(codec)) return null;
+  const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+  const clientId = view.getUint16(2, false);
+  if (clientId < 1) return null;
+  const seq = frame[4]!;
+  const audioMs = view.getUint32(5, false);
+  return { codec, clientId, seq, audioMs, payload: frame.subarray(VOICE_V5_HEADER_BYTES) };
+}
+
+/**
  * Encode one downlink batch:
  *   0xF3 | count:u8 | audioStartMs:u32be | entries
  *   entry: codec:u8 | clientId:u16be | seq:u8 | length:u16be | payload

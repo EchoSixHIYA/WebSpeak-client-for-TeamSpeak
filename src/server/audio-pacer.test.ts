@@ -71,3 +71,27 @@ test("a late event-loop turn resets the deadline instead of bursting", () => {
   assert.equal(pacer.getStats().lateTicks, 1);
   pacer.close();
 });
+
+test("clear drops queued frames but keeps the timer alive and the pacer open", () => {
+  const clock = fakeClock();
+  const sent: number[] = [];
+  const samples: number[] = [];
+  const pacer = new AudioPacer((_data, codec) => sent.push(codec), {
+    now: clock.now, schedule: clock.schedule, cancel: clock.cancel, maxFrames: 4,
+    onStats: stats => samples.push(stats.currentFrames),
+  });
+  pacer.push(Buffer.from([1]), 1);
+  pacer.push(Buffer.from([2]), 2);
+  pacer.clear();
+  assert.equal(pacer.getStats().currentFrames, 0);
+  assert.equal(samples.at(-1), 0, "clear emits one current-depth stats sample");
+  assert.equal(clock.hasTask(), true, "the armed timer is left alive");
+  clock.runNext();
+  assert.deepEqual(sent, []);
+  assert.equal(clock.hasTask(), false, "a cleared pacer goes idle instead of firing frames");
+  pacer.push(Buffer.from([3]), 3);
+  assert.equal(clock.hasTask(), true, "the pacer accepts frames again after clear");
+  clock.runNext();
+  assert.deepEqual(sent, [3]);
+  pacer.close();
+});
