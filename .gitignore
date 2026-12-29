@@ -1,6 +1,9 @@
 node_modules/
 dist/
 web/dist/
+docs-site/node_modules/
+docs-site/.vitepress/dist/
+docs-site/.vitepress/cache/
 web/skin-wasm-interpreter/target/
 mobile/node_modules/
 web/android/.gradle/
