@@ -8,11 +8,11 @@
 
 ```mermaid
 flowchart LR
-  Browser["访客浏览器"] -->|1. 加载网页 & 申请票据| Ingress["入口网关 (:3040)"]
-  Ingress -.->|共享密钥签发一次性语音票据| Browser
-  Browser -->|2. WSS 直连中继语音网关 (:3041 / HTTPS)| Relay["中继节点 (WEBSPEAK_MODE=relay)"]
-  Browser <-->|WebRTC UDP 40000-40099| Relay
-  Relay <-->|UDP 语音 & TS 协议| TS["目标 TeamSpeak 3/6 服务器"]
+  Browser["访客浏览器"] -->|"1. 加载网页 & 申请票据"| Ingress["入口网关 (:3040)"]
+  Ingress -.->|"共享密钥签发一次性语音票据"| Browser
+  Browser -->|"2. WSS 直连中继语音网关 (:3041 / HTTPS)"| Relay["中继节点 (WEBSPEAK_MODE=relay)"]
+  Browser <-->|"WebRTC UDP 40000-40099"| Relay
+  Relay <-->|"UDP 语音 & TS 协议"| TS["目标 TeamSpeak 3/6 服务器"]
 ```
 
 - 中继实例同时运行**独立语音网关**（默认监听 `127.0.0.1:3041`）和**旧版 UDP 兼容转发**（默认 `39087/UDP`），不提供访客首页和管理后台。

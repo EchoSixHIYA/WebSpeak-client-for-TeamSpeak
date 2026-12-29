@@ -15,6 +15,7 @@ async function renderDiagram() {
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'loose',
+      suppressErrorRendering: true,
       theme: isDark.value ? 'dark' : 'default',
       fontFamily: 'var(--vp-font-family-base)',
     })

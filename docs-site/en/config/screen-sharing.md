@@ -6,9 +6,9 @@ WebSpeak supports screen and window-audio sharing both **between browsers** and 
 
 ```mermaid
 flowchart TD
-  Pub["Publisher (Browser / Native TS6)"] -->|1. Direct P2P First (up to 2 direct viewers)| V1["Direct Viewers A / B"]
-  V1 -->|2. Automatic Viewer Relay (each serves up to 2 peers)| V2["Additional Viewers C / D / E / F"]
-  Pub -.->|3. Automatic Fallback When Peer Paths Fail| SFU["WebSpeak Gateway SFU (up to 8 subscribers)"]
+  Pub["Publisher (Browser / Native TS6)"] -->|"1. Direct P2P First (up to 2 direct viewers)"| V1["Direct Viewers A / B"]
+  V1 -->|"2. Automatic Viewer Relay (each serves up to 2 peers)"| V2["Additional Viewers C / D / E / F"]
+  Pub -.->|"3. Automatic Fallback When Peer Paths Fail"| SFU["WebSpeak Gateway SFU (up to 8 subscribers)"]
   SFU -.-> V3["Restricted-Network Viewers"]
 ```
 

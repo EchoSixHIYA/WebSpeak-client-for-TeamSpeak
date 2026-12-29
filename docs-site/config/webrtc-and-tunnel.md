@@ -8,12 +8,12 @@ WebSpeak 默认支持两条语音路径：**WebRTC 低延迟媒体路径**（推
 
 ```mermaid
 flowchart LR
-  Browser["访客浏览器"] -->|HTTPS / WSS 网页与信令| Ingress["反向代理 / Cloudflare Tunnel"]
-  Ingress -->|HTTP / WS :3040| Gateway["WebSpeak 网关"]
-  Browser <-->|1. 优先直连 UDP 40000-40099| Gateway
-  Browser <-.->|2. 仅 UDP 被拦时自动后备| TURN["外部 coturn (3478/UDP+TCP)"]
-  TURN <-.->|49160-49200/UDP| Gateway
-  Gateway <-->|TeamSpeak UDP 语音| TS["TeamSpeak 3/6 服务器"]
+  Browser["访客浏览器"] -->|"HTTPS / WSS 网页与信令"| Ingress["反向代理 / Cloudflare Tunnel"]
+  Ingress -->|"HTTP / WS :3040"| Gateway["WebSpeak 网关"]
+  Browser <-->|"1. 优先直连 UDP 40000-40099"| Gateway
+  Browser <-.->|"2. 仅 UDP 被拦时自动后备"| TURN["外部 coturn (3478/UDP+TCP)"]
+  TURN <-.->|"49160-49200/UDP"| Gateway
+  Gateway <-->|"TeamSpeak UDP 语音"| TS["TeamSpeak 3/6 服务器"]
 ```
 
 核心设计原则只有三条：

@@ -6,20 +6,20 @@ WebSpeak separates the **browser client** from a **self-hosted Node.js voice gat
 
 ```mermaid
 flowchart LR
-  Browser["Visitor Browser / Vue 3 SPA\n(GTCRN / RNNoise / AGC / Skins / Plugins)"] -->|1. POST /api/join-ticket| Http["WebSpeak HTTP / HTTPS (:3040)\nStatic SPA · /admin · Skins · Tickets"]
-  Browser <-->|2. WSS /ws/voice\nJSON Control · Chat · Screen Signaling · Compat Audio| Bridge["VoiceBridge & SessionManager\n(Up to 100 Concurrent Sessions)"]
-  Browser <-->|3. Optional WebRTC UDP 40000-40099\nLow-Latency Voice & Accompaniment| Werift["werift WebRTC Mixer & Opus"]
-  Browser <-.->|4. Optional Separate HTTPS Origin (:3042)| PluginRT["Plugin Runtime\nIsolated Origin + Optional Node Workers"]
+  Browser["Visitor Browser / Vue 3 SPA<br/>(GTCRN / RNNoise / AGC / Skins / Plugins)"] -->|"1. POST /api/join-ticket"| Http["WebSpeak HTTP / HTTPS (:3040)<br/>Static SPA · /admin · Skins · Tickets"]
+  Browser <-->|"2. WSS /ws/voice<br/>JSON Control · Chat · Screen Signaling · Compat Audio"| Bridge["VoiceBridge & SessionManager<br/>(Up to 100 Concurrent Sessions)"]
+  Browser <-->|"3. Optional WebRTC UDP 40000-40099<br/>Low-Latency Voice & Accompaniment"| Werift["werift WebRTC Mixer & Opus"]
+  Browser <-.->|"4. Optional Separate HTTPS Origin (:3042)"| PluginRT["Plugin Runtime<br/>Isolated Origin + Optional Node Workers"]
 
   subgraph Gateway["WebSpeak Node.js Gateway (Node 22.12+)"]
     Http --> DB[("SQLite webspeak.db + master.key")]
     Bridge <--> Werift
-    Bridge <--> Adapter["TS Client Adapter\n(@honeybbq/teamspeak)"]
-    Http -.->|Optional /admin/ts-admin| TSAdmin["QueryClient\n(WebQuery / SSH / TCP)"]
+    Bridge <--> Adapter["TS Client Adapter<br/>(@honeybbq/teamspeak)"]
+    Http -.->|"Optional /admin/ts-admin"| TSAdmin["QueryClient<br/>(WebQuery / SSH / TCP)"]
   end
 
-  Adapter <-->|Standard TS Client Protocol UDP| TS["TeamSpeak 3 / 6 Server"]
-  TSAdmin -.->|Optional Management Link| TS
+  Adapter <-->|"Standard TS Client Protocol UDP"| TS["TeamSpeak 3 / 6 Server"]
+  TSAdmin -.->|"Optional Management Link"| TS
 ```
 
 ## Connection & Control Handshake

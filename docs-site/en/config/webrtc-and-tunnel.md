@@ -8,12 +8,12 @@ This page explains how to configure direct UDP media behind reverse proxies, Clo
 
 ```mermaid
 flowchart LR
-  Browser["Visitor Browser"] -->|HTTPS / WSS Web & Signaling| Ingress["Reverse Proxy / Cloudflare Tunnel"]
-  Ingress -->|HTTP / WS :3040| Gateway["WebSpeak Gateway"]
-  Browser <-->|1. Direct UDP First 40000-40099| Gateway
-  Browser <-.->|2. Fallback Only When UDP Is Blocked| TURN["External coturn (3478/UDP+TCP)"]
-  TURN <-.->|49160-49200/UDP| Gateway
-  Gateway <-->|TeamSpeak UDP Voice| TS["TeamSpeak 3/6 Server"]
+  Browser["Visitor Browser"] -->|"HTTPS / WSS Web & Signaling"| Ingress["Reverse Proxy / Cloudflare Tunnel"]
+  Ingress -->|"HTTP / WS :3040"| Gateway["WebSpeak Gateway"]
+  Browser <-->|"1. Direct UDP First 40000-40099"| Gateway
+  Browser <-.->|"2. Fallback Only When UDP Is Blocked"| TURN["External coturn (3478/UDP+TCP)"]
+  TURN <-.->|"49160-49200/UDP"| Gateway
+  Gateway <-->|"TeamSpeak UDP Voice"| TS["TeamSpeak 3/6 Server"]
 ```
 
 Three design principles apply:

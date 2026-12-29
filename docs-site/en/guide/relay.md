@@ -8,11 +8,11 @@ A relay is **not a general-purpose VPN**: it forwards only the TeamSpeak session
 
 ```mermaid
 flowchart LR
-  Browser["Visitor Browser"] -->|1. Load UI & request join ticket| Ingress["Ingress Gateway (:3040)"]
-  Ingress -.->|Signs one-time voice ticket with shared token| Browser
-  Browser -->|2. Direct WSS to relay voice gateway (:3041 / HTTPS)| Relay["Relay Node (WEBSPEAK_MODE=relay)"]
-  Browser <-->|WebRTC UDP 40000-40099| Relay
-  Relay <-->|TeamSpeak UDP Voice & Protocol| TS["Target TeamSpeak 3/6 Server"]
+  Browser["Visitor Browser"] -->|"1. Load UI & request join ticket"| Ingress["Ingress Gateway (:3040)"]
+  Ingress -.->|"Signs one-time voice ticket with shared token"| Browser
+  Browser -->|"2. Direct WSS to relay voice gateway (:3041 / HTTPS)"| Relay["Relay Node (WEBSPEAK_MODE=relay)"]
+  Browser <-->|"WebRTC UDP 40000-40099"| Relay
+  Relay <-->|"TeamSpeak UDP Voice & Protocol"| TS["Target TeamSpeak 3/6 Server"]
 ```
 
 - Each relay instance runs both an **independent voice gateway** (`127.0.0.1:3041` by default) and the **legacy UDP compatibility forwarder** (`39087/UDP`), with no visitor UI or `/admin` console.

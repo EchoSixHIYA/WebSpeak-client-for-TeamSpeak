@@ -6,20 +6,20 @@ WebSpeak 采用清晰的**浏览器端 + Node.js 语音网关**双层架构：�
 
 ```mermaid
 flowchart LR
-  Browser["访客浏览器 / Vue 3 SPA\n(GTCRN / RNNoise / AGC / 皮肤 / 插件)"] -->|1. POST /api/join-ticket| Http["WebSpeak HTTP / HTTPS (:3040)\n静态前端 · 管理后台 · 皮肤与票据"]
-  Browser <-->|2. WSS /ws/voice\nJSON 控制 · 聊天 · 屏幕信令 · 兼容音频| Bridge["VoiceBridge & SessionManager\n(最多 100 并发会话)"]
-  Browser <-->|3. 可选 WebRTC UDP 40000-40099\n低延迟语音 & 桌面伴奏| Werift["werift WebRTC 混音与 Opus"]
-  Browser <-.->|4. 可选独立 HTTPS 源 (:3042)| PluginRT["插件运行时\n独立前端源 + 可选 Node 子进程"]
+  Browser["访客浏览器 / Vue 3 SPA<br/>(GTCRN / RNNoise / AGC / 皮肤 / 插件)"] -->|"1. POST /api/join-ticket"| Http["WebSpeak HTTP / HTTPS (:3040)<br/>静态前端 · 管理后台 · 皮肤与票据"]
+  Browser <-->|"2. WSS /ws/voice<br/>JSON 控制 · 聊天 · 屏幕信令 · 兼容音频"| Bridge["VoiceBridge & SessionManager<br/>(最多 100 并发会话)"]
+  Browser <-->|"3. 可选 WebRTC UDP 40000-40099<br/>低延迟语音 & 桌面伴奏"| Werift["werift WebRTC 混音与 Opus"]
+  Browser <-.->|"4. 可选独立 HTTPS 源 (:3042)"| PluginRT["插件运行时<br/>独立前端源 + 可选 Node 子进程"]
 
   subgraph Gateway["WebSpeak Node.js 网关 (Node 22.12+)"]
     Http --> DB[("SQLite webspeak.db + master.key")]
     Bridge <--> Werift
-    Bridge <--> Adapter["TS Client Adapter\n(@honeybbq/teamspeak)"]
-    Http -.->|可选 /admin/ts-admin| TSAdmin["QueryClient\n(WebQuery / SSH / TCP)"]
+    Bridge <--> Adapter["TS Client Adapter<br/>(@honeybbq/teamspeak)"]
+    Http -.->|"可选 /admin/ts-admin"| TSAdmin["QueryClient<br/>(WebQuery / SSH / TCP)"]
   end
 
-  Adapter <-->|标准 TS 客户端协议 UDP| TS["TeamSpeak 3 / 6 服务器"]
-  TSAdmin -.->|可选独立管理连接| TS
+  Adapter <-->|"标准 TS 客户端协议 UDP"| TS["TeamSpeak 3 / 6 服务器"]
+  TSAdmin -.->|"可选独立管理连接"| TS
 ```
 
 ## 连接与控制协议流程
