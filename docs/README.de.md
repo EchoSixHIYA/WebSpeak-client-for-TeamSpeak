@@ -3,7 +3,7 @@
   <p><a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./README.en.md">English</a> &nbsp;·&nbsp; <strong>Deutsch</strong> &nbsp;·&nbsp; <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a></p>
   <h1>WebSpeak · Deutsch</h1>
   <p><strong>TeamSpeak 3 oder 6 direkt im Browser nutzen.</strong></p>
-  <p><a href="../README.md">Projektseite</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">Stabile Version herunterladen</a> · <a href="#latest-release-notes">Änderungen</a></p>
+  <p><a href="../README.md">Projektseite</a> · <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/">Online-Dokumentation (EN/ZH)</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">Stabile Version herunterladen</a> · <a href="#latest-release-notes">Änderungen</a></p>
 </div>
 
 WebSpeak verbindet einen Browserclient mit einem selbst gehosteten Sprach-Gateway. Gäste öffnen einen Link, um zu sprechen, zu chatten oder ihren Bildschirm zu teilen. Betreiber können einen festen TeamSpeak-Server vorgeben oder öffentliche Adressen zulassen.

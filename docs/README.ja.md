@@ -3,7 +3,7 @@
   <p><a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./README.en.md">English</a> &nbsp;·&nbsp; <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp; <a href="./README.ru.md">Русский</a> &nbsp;·&nbsp; <strong>日本語</strong></p>
   <h1>WebSpeak · 日本語</h1>
   <p><strong>ブラウザーから TeamSpeak 3 / 6 に参加。</strong></p>
-  <p><a href="../README.md">プロジェクトトップ</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">安定版をダウンロード</a> · <a href="#latest-release-notes">更新履歴</a></p>
+  <p><a href="../README.md">プロジェクトトップ</a> · <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/">オンラインドキュメント (EN/ZH)</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">安定版をダウンロード</a> · <a href="#latest-release-notes">更新履歴</a></p>
 </div>
 
 WebSpeak はブラウザークライアントとセルフホスト型の音声ゲートウェイを提供します。リンクを開くだけで、通話、チャット、画面共有ができます。管理者は接続先を固定するか、利用者による公開アドレスの入力を許可できます。

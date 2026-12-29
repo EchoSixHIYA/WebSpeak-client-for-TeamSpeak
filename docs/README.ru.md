@@ -3,7 +3,7 @@
   <p><a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./README.en.md">English</a> &nbsp;·&nbsp; <a href="./README.de.md">Deutsch</a> &nbsp;·&nbsp; <strong>Русский</strong> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a></p>
   <h1>WebSpeak · Русский</h1>
   <p><strong>Подключайтесь к TeamSpeak 3 или 6 из браузера.</strong></p>
-  <p><a href="../README.md">Главная страница</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">Скачать стабильную версию</a> · <a href="#latest-release-notes">История версий</a></p>
+  <p><a href="../README.md">Главная страница</a> · <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/">Онлайн-документация (EN/ZH)</a> · <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest">Скачать стабильную версию</a> · <a href="#latest-release-notes">История версий</a></p>
 </div>
 
 WebSpeak объединяет браузерный клиент и голосовой шлюз, который можно разместить на своём сервере. Гости переходят по ссылке, общаются в каналах и показывают экран. Администратор может задать один сервер TeamSpeak или разрешить ввод публичных адресов.

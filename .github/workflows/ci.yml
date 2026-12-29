@@ -30,6 +30,20 @@ jobs:
       - name: Test and build application
         run: npm run verify
 
+  docs:
+    name: VitePress docs build and link check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.2
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - run: npm ci --prefix docs-site --no-audit --no-fund
+      - run: npm --prefix docs-site run build
+
   docker-smoke:
     needs: verify
     runs-on: ubuntu-latest
