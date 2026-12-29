@@ -29,7 +29,7 @@ WebSpeak 内置了一套可移植的外挂皮肤系统（`.wskin`），无需修
 
 仓库内提供了从最小演示到完整成品的多套示例皮肤源码与完整规格文档：
 
-- **唯一权威规范**：[docs/SKIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/SKIN_DEVELOPMENT.md)（完整覆盖清单格式、数据投影、权限、安全白名单、Host Chrome 与 v4 Wasm 契约）
+- **完整开发规格（站内）**：[皮肤系统（`.wskin`）完整开发规格与示例参考](/reference/skin-development)（完整覆盖清单格式、数据投影、权限、安全白名单、Host Chrome、v4 Wasm 契约与 7 套官方示例；仓库原文：[docs/SKIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/SKIN_DEVELOPMENT.md)）
 - **AI 辅助开发 Skill**：[.agents/skills/webspeak-skin-development/SKILL.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md)
 - **官方示例参考**：
   - [Classic 4.1.22 (`ts3-classic-console`)](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master/docs/examples/ts3-classic-console) — 经典浅色布局、应用抽屉与插件侧栏（`npm run skin:classic:build`）

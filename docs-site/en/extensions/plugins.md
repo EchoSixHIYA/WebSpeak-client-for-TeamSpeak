@@ -137,6 +137,6 @@ Package with the standalone builder script (safe to copy into your plugin reposi
 node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 ```
 
-- **Full Specification**: [docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md)
+- **Full Specification (On-Site)**: [Functional Plugins (`.wplugin`) Full Development Reference](/en/reference/plugin-development) (repository source: [docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md))
 - **Agent Skill**: [.agents/skills/webspeak-plugin-development/SKILL.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
 - **Official Catalog**: [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) (requires a full 40-char commit SHA `package.ref` and 64-char SHA-256)

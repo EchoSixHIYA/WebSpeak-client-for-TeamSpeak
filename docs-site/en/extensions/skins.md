@@ -27,7 +27,7 @@ While inside a voice room, sign in to `/admin` in another tab of the same browse
 
 ## Authoring Resources & Reference Skins
 
-- **Canonical Specification**: [docs/SKIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/SKIN_DEVELOPMENT.md)
+- **Complete Specification (On-Site)**: [Skin System (`.wskin`) Full Development & Examples Reference](/en/reference/skin-development) (repository source: [docs/SKIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/SKIN_DEVELOPMENT.md))
 - **Agent Skill**: [.agents/skills/webspeak-skin-development/SKILL.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md)
 - **Reference Packages in the Repository**:
   - [Classic 4.1.22 (`ts3-classic-console`)](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master/docs/examples/ts3-classic-console) — light classic layout, app drawer and pinned plugin rail (`npm run skin:classic:build`)

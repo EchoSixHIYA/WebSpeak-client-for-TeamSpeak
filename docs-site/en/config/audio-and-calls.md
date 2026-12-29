@@ -30,7 +30,7 @@ Key behaviors:
 - **Raw vs. Denoised A/B mic test**: records one 5-second sample and exposes both the dry input and the denoised + AGC track side by side.
 - **Reverse-proxy CSP note**: if your proxy injects a strict `Content-Security-Policy`, allow `wasm-unsafe-eval` and `worker-src 'self' blob:`.
 
-Full technical reference: [docs/MICROPHONE_DENOISE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_DENOISE.md).
+Full technical parameters & manual verification: [Microphone Denoising & AGC Reference](/en/reference/microphone-processing).
 
 ## 2. Automatic Microphone Gain (AGC)
 
@@ -41,7 +41,7 @@ Enabled by default since `v0.3.6` via an independent `mic-agc-worklet` (toggleab
 - **Respects manual trim**: sits ahead of your manual input volume slider (`0%` remains fully silent).
 - **Fault tolerant**: if the worklet fails to load or errors at runtime, AGC is bypassed cleanly while preserving denoising and voice transmission.
 
-Full algorithm notes: [docs/MICROPHONE_AGC.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_AGC.md).
+Full gain algorithm & latency budget: [Microphone Denoising & AGC Reference](/en/reference/microphone-processing).
 
 ## 3. Background & Lock-Screen Calling
 
@@ -54,7 +54,7 @@ Enabled automatically since `v0.3.4` (requires WebRTC; no manual toggle) with ta
 Background capture still depends on browser and OS power-saving policies; WebSpeak never uses fake silent audio hacks. To troubleshoot issues, return to the foreground (without refreshing) and export **Audio & background call diagnostics** from the Voice Status panel—exports contain counters and lifecycle events only, never audio or chat text.
 :::
 
-Details: [docs/EXPERIMENTAL_BACKGROUND_CALLS.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/EXPERIMENTAL_BACKGROUND_CALLS.md).
+Full details: [Background & Lock-Screen Calls Reference](/en/reference/background-calls).
 
 ## 4. Three-Layer Heartbeats & Browser Reconnection
 
@@ -68,4 +68,4 @@ WebSpeak combines three liveness signals so temporary WebSocket control-plane st
 
 On unexpected gateway disconnects, the browser retries with bounded jittered exponential backoff (`1s → 2s → 4s → 8s → 15s`, up to 10 attempts), preserving the server, channel, nickname and invite target. Terminal close signals—manual disconnect, `teamSpeak-kicked`, admin termination or configuration/policy rejections—stop retries immediately.
 
-Full specification: [docs/HEARTBEAT_AND_RECONNECT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/HEARTBEAT_AND_RECONNECT.md).
+Complete close-code matrix, foreground probes & gateway log fields: [Heartbeats, Grace & Reconnection Reference](/en/reference/heartbeat-and-reconnect).

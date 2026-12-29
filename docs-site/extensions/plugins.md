@@ -138,6 +138,6 @@ export default async function activate({ dataDir, config, publicConfig, events, 
 node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 ```
 
-- **完整开发规范**：[docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md)
+- **完整开发规格（站内）**：[功能插件（`.wplugin`）完整开发规格](/reference/plugin-development)（仓库原文：[docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md)）
 - **AI 辅助开发 Skill**：[.agents/skills/webspeak-plugin-development/SKILL.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
 - **官方分发目录**：[Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin)（要求 `package.ref` 为 40 位完整提交 SHA 并附 64 位 SHA-256 校验和）

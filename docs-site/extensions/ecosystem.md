@@ -6,8 +6,8 @@ WebSpeak 通过开放的 `.wskin` 与 `.wplugin` 契约以及配套 Agent Skill 
 
 | 扩展类型 | 官方分发目录 | 开发文档 | Agent Skill |
 | --- | --- | --- | --- |
-| **皮肤包 (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [皮肤系统指南](/extensions/skins) · [完整规格](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/SKIN_DEVELOPMENT.md) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
-| **功能插件 (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [功能插件指南](/extensions/plugins) · [完整规格](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
+| **皮肤包 (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [皮肤概览](/extensions/skins) · [完整规格](/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
+| **功能插件 (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [插件概览](/extensions/plugins) · [完整规格](/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
 
 使用对应的 Agent Skill 开发时，编码 Agent 会按照标准工作流完成实现、构建与真实验证，在你的独立仓库中发布源码、发行包与 SHA-256 校验元数据，并自动向对应的官方目录仓库发起规范收录 PR，最后交由维护者审查合入。
 

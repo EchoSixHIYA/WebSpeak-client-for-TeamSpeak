@@ -2,7 +2,7 @@
 
 WebSpeak 默认支持两条语音路径：**WebRTC 低延迟媒体路径**（推荐，同时解锁桌面端伴奏与移动端后台通话）与**自适应兼容 WebSocket 路径**（兜底保障）。
 
-本页重点说明如何在公网直连、反向代理、Cloudflare Tunnel 以及受限移动网络下正确配置媒体链路。完整排查清单与回滚细则也可查阅仓库原文 [docs/CLOUDFLARE_TUNNEL_VOICE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/CLOUDFLARE_TUNNEL_VOICE.md)。
+本页重点说明如何在公网直连、反向代理、Cloudflare Tunnel 以及受限移动网络下正确配置媒体链路。全量环境变量、自适应 v4/v3 兼容协议、验收清单与回滚步骤见站内 [Cloudflare Tunnel 与 coturn 完整参考](/reference/cloudflare-tunnel-voice)。
 
 ## 核心拓扑：信令走隧道、媒体直连 UDP、TURN 仅做后备
 

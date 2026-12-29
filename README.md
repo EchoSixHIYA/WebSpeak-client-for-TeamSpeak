@@ -3,13 +3,12 @@
 
   <p>
     <strong>
-      <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/">📖 在线文档站</a> &nbsp;·&nbsp;
-      <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/">📖 Online Docs</a> &nbsp;·&nbsp;
-      <a href="./docs/README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
-      <a href="./docs/README.en.md">English</a> &nbsp;·&nbsp;
-      <a href="./docs/README.de.md">Deutsch</a> &nbsp;·&nbsp;
-      <a href="./docs/README.ru.md">Русский</a> &nbsp;·&nbsp;
-      <a href="./docs/README.ja.md">日本語</a>
+      📖 Docs:
+      <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/">简体中文</a> ·
+      <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/">English</a> ·
+      <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/de/">Deutsch</a> ·
+      <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/ru/">Русский</a> ·
+      <a href="https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/ja/">日本語</a>
     </strong>
   </p>
 
@@ -83,11 +82,11 @@ Full release history: [中文更新日志](https://echosixhiya.github.io/WebSpea
 
 ## Documentation & Quick Start
 
-> **All installation, HTTPS, WebRTC/Cloudflare Tunnel, screen sharing, relay, extension and troubleshooting guides live on our bilingual documentation site:**
+> **All installation, HTTPS, WebRTC/Cloudflare Tunnel, screen sharing, relay, skin/plugin specs, engineering references and troubleshooting guides live on our 5-language documentation site:**
 >
-> 👉 **[中文在线文档站](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/)** · **[English Documentation Site](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/)**
+> 👉 **[简体中文](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/)** · **[English](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/)** · **[Deutsch](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/de/)** · **[Русский](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/ru/)** · **[日本語](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/ja/)**
 >
-> [Quick Start](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/getting-started) · [Docker & HTTPS](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/docker) · [Packages & Source](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/release-and-source) · [WebRTC & Tunnel](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/webrtc-and-tunnel) · [Screen Sharing](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/screen-sharing) · [Denoising & Calls](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/audio-and-calls) · [Relay Mode](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/relay) · [FAQ](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/faq/)
+> [Quick Start](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/getting-started) · [Docker & HTTPS](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/docker) · [Packages & Source](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/release-and-source) · [WebRTC & Tunnel](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/webrtc-and-tunnel) · [Screen Sharing](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/screen-sharing) · [Denoising & Calls](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/audio-and-calls) · [Relay Mode](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/relay) · [Engineering Reference](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/cloudflare-tunnel-voice) · [FAQ](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/faq/)
 
 **Quick Docker launch on Linux (`amd64` / `arm64`):**
 
@@ -110,8 +109,8 @@ Open `http://127.0.0.1:3040/admin` (`admin` / `admin`), set a 12+ character pass
 
 | Extension | Documentation | Catalog & Agent Skill |
 | --- | --- | --- |
-| **Skins (`.wskin`)** | [Docs (ZH)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/extensions/skins) · [Docs (EN)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/skins) · [Full Spec](./docs/SKIN_DEVELOPMENT.md) | [webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) · [Skin Agent Skill](./.agents/skills/webspeak-skin-development/SKILL.md) |
-| **Plugins (`.wplugin`)** | [Docs (ZH)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/extensions/plugins) · [Docs (EN)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/plugins) · [Full Spec](./docs/PLUGIN_DEVELOPMENT.md) | [webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) · [Plugin Agent Skill](./.agents/skills/webspeak-plugin-development/SKILL.md) |
+| **Skins (`.wskin`)** | [Overview (EN)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/skins) · [Full Reference (EN)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/skin-development) · [完整规格 (ZH)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/skin-development) | [webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) · [Skin Agent Skill](./.agents/skills/webspeak-skin-development/SKILL.md) |
+| **Plugins (`.wplugin`)** | [Overview (EN)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/plugins) · [Full Reference (EN)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/plugin-development) · [完整规格 (ZH)](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/plugin-development) | [webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) · [Plugin Agent Skill](./.agents/skills/webspeak-plugin-development/SKILL.md) |
 
 Local development requires Node.js `22.12+` (`npm ci --ignore-scripts && npm rebuild @discordjs/opus --foreground-scripts && npm --prefix web ci && npm run verify`). See the [Source & Development Guide](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/release-and-source).
 

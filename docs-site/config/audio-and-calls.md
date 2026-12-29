@@ -30,7 +30,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式互斥)
 - **A/B 双轨试听**：麦克风测试从同一段 5 秒采集里同时保留「原始干声」和「降噪 + AGC 后」两条录音，方便直接对比键盘声与环境噪音抑制效果。
 - **CSP 反向代理提示**：如果反代层额外加了严格的 `Content-Security-Policy`，需允许 `wasm-unsafe-eval` 与 `worker-src 'self' blob:`。
 
-详细技术文档见 [docs/MICROPHONE_DENOISE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_DENOISE.md)。
+详细技术参数与手工验证清单见站内 [麦克风降噪与 AGC 完整规格](/reference/microphone-processing)。
 
 ## 2. 麦克风自动增益（AGC）
 
@@ -41,7 +41,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式互斥)
 - **保留手动音量**：AGC 位于手动输入音量之前，用户手动调低输入音量或拉到 `0%` 静音依然完全生效。
 - **故障绕过**：若 AudioWorklet 加载或运行失败，自动绕过 AGC 而不影响正常开麦与降噪。
 
-详细算法说明见 [docs/MICROPHONE_AGC.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_AGC.md)。
+完整数字增益公式与延迟预算见站内 [麦克风降噪与 AGC 完整规格](/reference/microphone-processing)。
 
 ## 3. 后台与锁屏通话
 
@@ -54,7 +54,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式互斥)
 后台收音受操作系统省电策略与浏览器限制，WebSpeak 不会使用播放静音文件或轮询强行保活等 hack 手段。如需排查异常，请在通话中打开顶部「语音状态」点击**导出音频与后台通话诊断**（不包含任何录音或聊天内容）。
 :::
 
-详见 [docs/EXPERIMENTAL_BACKGROUND_CALLS.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/EXPERIMENTAL_BACKGROUND_CALLS.md)。
+详见站内 [后台与锁屏通话完整说明](/reference/background-calls)。
 
 ## 4. 三层保活宽限与断线重连
 
@@ -68,4 +68,4 @@ WebSpeak 通过三层信号共同判定会话活性，避免 WSS 控制面短暂
 
 当网关连接意外中断时，浏览器自动执行带抖动的指数退避重连（`1s → 2s → 4s → 8s → 15s`，最多 10 次），自动保留原服务器、频道、昵称与邀请目标；对于主动退出、被踢出（`teamSpeak-kicked`）、管理员终止、配置/权限错误或目标拒绝等终态关闭码则立即停止重试，避免刷屏触发防洪。
 
-详见 [docs/HEARTBEAT_AND_RECONNECT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/HEARTBEAT_AND_RECONNECT.md)。
+全部关闭码对照表、前台探活状态机与网关日志字段见站内 [心跳、宽限期与浏览器重连规格](/reference/heartbeat-and-reconnect)。

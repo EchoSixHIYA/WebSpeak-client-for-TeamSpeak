@@ -105,17 +105,17 @@ Detailed deployment guides:
 ## Administration & Advanced Configuration
 
 - **[Administration & Optional TS Management](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/administration)** — Access modes, SRV/Nickname resolution, channel sounds (`/admin/sounds`), WebQuery/SSH/TCP management & environment variables
-- **[WebRTC, Cloudflare Tunnel & TURN](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/webrtc-and-tunnel)** — Ingress modes, direct-UDP-first bare-IP media, `coturn` fallback & adaptive audio tuning (repo deep dive: [CLOUDFLARE_TUNNEL_VOICE.md](./CLOUDFLARE_TUNNEL_VOICE.md))
+- **[WebRTC, Cloudflare Tunnel & TURN](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/webrtc-and-tunnel)** · **[Tunnel & coturn Rollout/Rollback Reference](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/cloudflare-tunnel-voice)**
 - **[Screen Sharing, Viewer Relay & SFU](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/screen-sharing)** — 1080p 60 FPS auto-downscaling, viewer relay, automatic SFU fallback & external ICE/TURN
-- **[Denoising, AGC, Background Calls & Reconnect](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/audio-and-calls)** — GTCRN/RNNoise, `-20 dBFS` AGC, desktop/mobile background voice & three-layer liveness
+- **[Denoising, AGC, Background Calls & Reconnect](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/config/audio-and-calls)** · **[Heartbeats & Close Codes](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/heartbeat-and-reconnect)** · **[Denoise & AGC Spec](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/microphone-processing)** · **[Background Calls](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/background-calls)**
 - **[Distributed Relay Mode](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/relay)** — Standalone relay deployment, HTTPS voice gateway (`:3041`) & ingress pairing
 
 <a id="extensions"></a>
 
 ## Skins & Functional Plugins
 
-- **Skins (`.wskin`):** [Docs Guide](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/skins) · [Full Spec](./SKIN_DEVELOPMENT.md) · [Agent Skill](../.agents/skills/webspeak-skin-development/SKILL.md) · [Skin Catalog](https://github.com/Huddle-Up-Forge/webspeak-skins)
-- **Functional Plugins (`.wplugin`):** [Docs Guide](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/plugins) · [Full Spec](./PLUGIN_DEVELOPMENT.md) · [Agent Skill](../.agents/skills/webspeak-plugin-development/SKILL.md) · [Plugin Catalog](https://github.com/Huddle-Up-Forge/webspeak-plugin)
+- **Skins (`.wskin`):** [Overview](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/skins) · [Full Reference](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/skin-development) · [Agent Skill](../.agents/skills/webspeak-skin-development/SKILL.md) · [Skin Catalog](https://github.com/Huddle-Up-Forge/webspeak-skins)
+- **Functional Plugins (`.wplugin`):** [Overview](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/extensions/plugins) · [Full Reference](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/reference/plugin-development) · [Agent Skill](../.agents/skills/webspeak-plugin-development/SKILL.md) · [Plugin Catalog](https://github.com/Huddle-Up-Forge/webspeak-plugin)
 
 <a id="troubleshooting"></a>
 

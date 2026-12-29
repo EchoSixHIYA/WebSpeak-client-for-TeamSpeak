@@ -2,7 +2,7 @@
 
 WebSpeak provides two voice transports: the **WebRTC low-latency media path** (recommended; unlocks desktop accompaniment and mobile background calling) and the **adaptive compatibility WebSocket path** (automatic fallback).
 
-This page explains how to configure direct UDP media behind reverse proxies, Cloudflare Tunnel and restrictive mobile networks. For full rollout and rollback checklists, see [docs/CLOUDFLARE_TUNNEL_VOICE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/CLOUDFLARE_TUNNEL_VOICE.md).
+This page explains how to configure direct UDP media behind reverse proxies, Cloudflare Tunnel and restrictive mobile networks. For the full environment variable matrix, adaptive v4/v3 internals, verification checklist and rollback steps, see [Cloudflare Tunnel & coturn Full Reference](/en/reference/cloudflare-tunnel-voice).
 
 ## Core Topology: Tunneled Signaling, Direct UDP Media, Fallback TURN
 

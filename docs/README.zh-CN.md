@@ -105,17 +105,17 @@ docker compose pull && docker compose up -d
 ## 管理与高级配置
 
 - **[管理控制台与可选 TS 管理](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/config/administration)**：访问策略、SRV/Nickname 解析、频道提示音（`/admin/sounds`）、WebQuery/SSH/TCP 管理及环境变量速查
-- **[WebRTC、Cloudflare Tunnel 与 TURN 后备](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/config/webrtc-and-tunnel)**：接入方式选择、裸 IP 直连 UDP + `coturn` 后备与自适应音频调优（仓库专题：[CLOUDFLARE_TUNNEL_VOICE.md](./CLOUDFLARE_TUNNEL_VOICE.md)）
+- **[WebRTC、Cloudflare Tunnel 与 TURN 后备](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/config/webrtc-and-tunnel)** · **[Tunnel 与 coturn 完整验收回滚参考](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/cloudflare-tunnel-voice)**
 - **[跨端屏幕共享与互助 / SFU](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/config/screen-sharing)**：1080p 60 FPS 自动降档、观众互助机制、网关 SFU 兜底与外部 ICE/TURN 配置
-- **[AI 降噪、AGC、后台通话与重连](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/config/audio-and-calls)**：GTCRN/RNNoise 降噪、-20 dBFS AGC、桌面/移动端后台策略与三层保活重连
+- **[AI 降噪、AGC、后台通话与重连](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/config/audio-and-calls)** · **[心跳与重连关闭码](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/heartbeat-and-reconnect)** · **[降噪与 AGC 完整规格](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/microphone-processing)** · **[后台与锁屏通话](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/background-calls)**
 - **[分布式中继模式](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/guide/relay)**：多节点部署、HTTPS 语音网关（`:3041`）与入口网关对接
 
 <a id="extensions"></a>
 
 ## 皮肤与功能插件
 
-- **皮肤包（`.wskin`）**：[在线文档](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/extensions/skins) · [完整规格](./SKIN_DEVELOPMENT.md) · [Agent Skill](../.agents/skills/webspeak-skin-development/SKILL.md) · [皮肤商店索引](https://github.com/Huddle-Up-Forge/webspeak-skins)
-- **功能插件（`.wplugin`）**：[在线文档](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/extensions/plugins) · [完整规格](./PLUGIN_DEVELOPMENT.md) · [Agent Skill](../.agents/skills/webspeak-plugin-development/SKILL.md) · [插件商店索引](https://github.com/Huddle-Up-Forge/webspeak-plugin)
+- **皮肤包（`.wskin`）**：[在线概览](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/extensions/skins) · [站内完整规格](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/skin-development) · [Agent Skill](../.agents/skills/webspeak-skin-development/SKILL.md) · [皮肤商店索引](https://github.com/Huddle-Up-Forge/webspeak-skins)
+- **功能插件（`.wplugin`）**：[在线概览](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/extensions/plugins) · [站内完整规格](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/reference/plugin-development) · [Agent Skill](../.agents/skills/webspeak-plugin-development/SKILL.md) · [插件商店索引](https://github.com/Huddle-Up-Forge/webspeak-plugin)
 
 <a id="troubleshooting"></a>
 
