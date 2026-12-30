@@ -1065,7 +1065,7 @@
         v-if="isMobileViewport"
         :open="mobileServerSheetOpen"
         :favorites="railServersForDisplay"
-        :recents="railRecentServersForDisplay"
+        :recents="mobileSheetRecents"
         :is-current="isQuickServerTarget"
         :can-switch="serverCanSwitch"
         :connecting="voiceState.connecting"
@@ -2807,6 +2807,13 @@ const pinnedVoicePanelApps = computed(() => orderRailPluginOptions(railPluginApp
 const mobileCurrentServer = computed<QuickServer | undefined>(() =>
   macosHeaderServers.value.find(isQuickServerTarget) ?? macosHeaderServers.value[0],
 );
+const mobileSheetRecents = computed<QuickServer[]>(() => {
+  const favorites = railServersForDisplay.value;
+  const recents = railRecentServersForDisplay.value;
+  if (favorites.some(isQuickServerTarget) || recents.some(isQuickServerTarget)) return recents;
+  const current = mobileCurrentServer.value;
+  return current ? [current, ...recents] : recents;
+});
 const mobileLatencyLabel = computed(() => {
   if (voiceState.connected) {
     const rtt = performance.stats.value.uplinkRttMs;

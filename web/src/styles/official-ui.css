@@ -4912,8 +4912,16 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
     background: var(--ws-color-surface);
     border: 1px solid var(--ws-color-border-subtle);
     border-radius: 16px;
-    overflow: hidden;
+    overflow: visible;
     flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group > :first-child {
+    border-top-left-radius: 15px;
+    border-top-right-radius: 15px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group > :last-child {
+    border-bottom-left-radius: 15px;
+    border-bottom-right-radius: 15px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row {
     width: 100%;
@@ -4977,12 +4985,21 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
     padding: 8px 14px;
     gap: 12px;
     border: 0;
-    border-radius: 0;
+    border-radius: 15px 15px 0 0;
     background: transparent;
     color: var(--ws-color-text-primary);
     box-shadow: none;
     font-size: 14.5px;
     font-weight: 500;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group .mobile-skin-switcher .skin-trigger > .ui-icon:first-child {
+    width: 28px;
+    height: 28px;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--ws-color-field);
+    color: var(--ws-color-accent);
+    box-sizing: border-box;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group .mobile-skin-switcher .skin-dropdown {
     position: static;
@@ -4998,10 +5015,15 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
     gap: 12px;
     border: 0;
     border-top: 1px solid var(--ws-color-border-subtle);
-    border-radius: 0;
+    border-radius: 0 0 15px 15px;
     background: transparent;
     font-size: 14.5px;
     font-weight: 500;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group .language-dropdown {
+    z-index: 60;
+    right: 0;
+    left: auto;
   }
 
   /* Diagnostics host & Unified Floating Voice Mini-Bar / Call Dock */
@@ -5315,17 +5337,43 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
     min-height: 54px;
     display: flex;
     align-items: center;
-    gap: 11px;
-    padding: 8px 12px;
-    border: 0;
+    gap: 4px;
+    padding: 2px 6px 2px 0;
     border-top: 1px solid var(--ws-color-border-subtle);
     background: transparent;
     color: var(--ws-color-text-primary);
-    text-align: left;
-    cursor: pointer;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-row:first-child {
     border-top: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-select {
+    flex: 1;
+    min-width: 0;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 6px 6px 6px 12px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-select:disabled {
+    cursor: default;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-star {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--ws-color-text-tertiary);
+    cursor: pointer;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-row-label {
     flex: 1;
@@ -5350,14 +5398,6 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-check {
     color: var(--ws-color-accent);
-  }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-star {
-    width: 36px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    border-radius: 10px;
-    color: var(--ws-color-text-tertiary);
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-star.is-fav {
     color: var(--ws-color-warning);
@@ -5449,6 +5489,10 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
     color: var(--ws-color-accent);
     font-weight: 650;
   }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-ns-seg button:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-group {
     background: var(--ws-color-field);
     border: 1px solid var(--ws-color-border-subtle);
@@ -5499,6 +5543,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
   }
 
   /* Member, Audio, and Diagnostics sheets unified edge-to-edge drawer */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-menu-backdrop {
+    z-index: 1000;
+  }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-connection-perf .performance-panel {
     position: fixed;
     top: auto;
@@ -5562,6 +5609,23 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
 @media (prefers-reduced-motion: no-preference) {
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.member-context-menu, .member-submenu-panel, .ws-popover, .skin-dropdown, .language-dropdown) {
     animation: ws-reveal-menu 140ms ease-out both;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq.is-speaking i {
+    transform-origin: bottom;
+    animation: ws-mini-eq-pulse 900ms ease-in-out infinite;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq.is-speaking i:nth-child(2) {
+    animation-delay: 160ms;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq.is-speaking i:nth-child(3) {
+    animation-delay: 320ms;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq.is-speaking i:nth-child(4) {
+    animation-delay: 100ms;
+  }
+  @keyframes ws-mini-eq-pulse {
+    0%, 100% { transform: scaleY(0.45); }
+    50% { transform: scaleY(1); }
   }
   @keyframes ws-reveal-menu {
     from { opacity: 0; transform: translateY(3px); }
