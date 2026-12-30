@@ -348,13 +348,12 @@ jobs:
           const tag = process.env.RELEASE_REF;
           const languages = [['简体中文', 'zh-CN'], ['English', 'en'], ['Deutsch', 'de'], ['Русский', 'ru'], ['日本語', 'ja']];
           const sections = languages.map(([label, locale]) => {
-            const source = readFileSync(`docs/README.${locale}.md`, 'utf8');
-            const start = source.indexOf(`### [${tag}](`);
-            if (start < 0) throw new Error(`Missing ${tag} release notes for ${locale}`);
-            const remaining = source.slice(start);
-            const next = remaining.indexOf('\n### [v', 1);
-            const notes = (next < 0 ? remaining : remaining.slice(0, next)).trim();
-            return `## ${label}\n\n${notes}\n\n[Project documentation](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/${tag}/docs/README.${locale}.md)`;
+            const prefix = locale === 'zh-CN' ? '' : locale + '/';
+            const source = readFileSync(`docs-site/${prefix}guide/changelog.md`, 'utf8');
+            const section = source.split(/^## /m).find(part => part.startsWith(`[${tag}](`));
+            if (!section?.trim()) throw new Error(`Missing ${tag} release notes for ${locale}`);
+            const docs = `https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/${prefix}`;
+            return `## ${label}\n\n### ${section.trim()}\n\n[Project documentation](${docs})`;
           });
           writeFileSync(join(process.env.RUNNER_TEMP, 'webspeak-release-notes.md'), sections.join('\n\n---\n\n') + '\n');
           NODE
