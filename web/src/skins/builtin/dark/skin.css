@@ -1,14 +1,14 @@
 /* Built-in package: builtin.dark. Scoped to public WebSpeak pages only. */
 .ws-skin-root[data-ws-skin="builtin.dark"] {
   color-scheme: dark;
-  --ws-page-bg: #0e1214;
-  --ws-surface-1: #151b1e;
-  --ws-surface-raised: #1b2226;
-  --ws-surface-2: #20282c;
-  --ws-surface-3: #283136;
-  --ws-text: #edf3f3;
-  --ws-text-muted: #a7b4b8;
-  --ws-text-tertiary: #78868b;
+  --ws-page-bg: #161616;
+  --ws-surface-1: #1d1d1f;
+  --ws-surface-raised: #242426;
+  --ws-surface-2: #29292b;
+  --ws-surface-3: #353537;
+  --ws-text: #f0f0f2;
+  --ws-text-muted: #b9b9be;
+  --ws-text-tertiary: #a1a1a6;
   --ws-accent: #62d4c7;
   --ws-accent-hover: #7be0d4;
   --ws-accent-pressed: #4fc4b7;
@@ -18,8 +18,8 @@
   --ws-warning: #e5b66f;
   --ws-danger: #ff8b86;
   --ws-info: #93b4ff;
-  --ws-border: #2a3337;
-  --ws-border-strong: #3a454a;
+  --ws-border: #313135;
+  --ws-border-strong: #46464b;
   --surface-0: var(--ws-page-bg);
   --surface-1: var(--ws-surface-1);
   --surface-2: var(--ws-surface-2);

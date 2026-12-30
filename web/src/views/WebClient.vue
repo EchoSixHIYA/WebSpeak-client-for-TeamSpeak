@@ -334,16 +334,606 @@
       </div>
     </section>
 
-    <!-- Connected application shell -->
+    <!-- Connected application shell (Built-in macOS 3-pane layout) -->
+    <div
+      v-else-if="showVoiceShell && builtinWorkspace && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive"
+      ref="workspaceShell"
+      :class="['app-shell', 'ws-macos-shell', `mobile-view-${mobileSection}`]"
+      :style="workspaceSizingStyle"
+      :data-ws-macos="'true'"
+      :data-right-collapsed="wideWorkspace && workspaceRightCollapsed ? 'true' : 'false'"
+      :data-ws-resizing="workspaceResizing ? 'true' : undefined"
+      :data-performance-open="performancePanelOpen ? 'true' : 'false'"
+      data-ws-part="voice.shell"
+      @click="memberMenu = null"
+    >
+      <header class="ws-macos-header workspace-header" data-ws-part="voice.header">
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.before"></div>
+        <div class="ws-header-leading">
+          <div class="ws-brand">
+            <img class="rail-brand" src="/webspeak-icon.jpg" alt="WebSpeak" />
+            <strong><span>Web</span>Speak</strong>
+          </div>
+          <span class="ws-brand-divider" aria-hidden="true"></span>
+          <div
+            ref="serverRailListRef"
+            class="ws-server-strip"
+            role="group"
+            :aria-label="t('quickServers')"
+            data-ws-part="voice.favorite-servers.rail"
+            @pointerdown="serverRailSort.onPointerDown"
+          >
+            <button
+              v-for="server in macosHeaderServers"
+              :key="server.id"
+              type="button"
+              :class="['ws-server-current', { active: isQuickServerTarget(server) }]"
+              data-ws-part="voice.favorite-servers.server"
+              :data-ws-state="isQuickServerTarget(server) ? 'current' : 'idle'"
+              :data-ws-server-kind="server.isFavorite ? 'favorite' : 'recent'"
+              :data-rail-drag-id="server.id"
+              :aria-label="t('switchToServer', { server: server.label })"
+              :aria-pressed="isQuickServerTarget(server)"
+              :disabled="voiceState.connecting && isQuickServerTarget(server)"
+              :aria-disabled="!serverCanSwitch(server)"
+              :title="serverCanSwitch(server) ? server.label + '\n' + server.address : t('serverSwitchRestricted')"
+              @contextmenu.prevent="openServerRailMenu($event, server)"
+              @click.stop="connectQuickServer(server)"
+            >
+              <span class="ws-server-avatar-top" :style="isQuickServerTarget(server) ? undefined : avatarStyle(server.label)">
+                <img v-if="server.serverIcon" :src="server.serverIcon" alt="" aria-hidden="true" />
+                <template v-else>{{ avatarInitial(server.serverName || server.label) }}</template>
+                <i v-if="isQuickServerTarget(server) && voiceState.connected"></i>
+              </span>
+            </button>
+            <button
+              type="button"
+              class="ws-server-shortcut"
+              data-ws-part="voice.favorite-servers.add"
+              :aria-label="t('addFavoriteServer')"
+              :title="t('addFavoriteServer')"
+              @click.stop="openFavoriteServerDialog"
+            ><Icon name="plus" :size="15" /></button>
+            <button
+              type="button"
+              class="ws-server-shortcut"
+              data-ws-part="voice.favorite-servers.manage"
+              :aria-label="t('railManageTitle')"
+              :title="t('railManageTitle')"
+              @click.stop="railManageOpen = true"
+            ><Icon name="sliders" :size="15" /></button>
+          </div>
+        </div>
+        <div class="ws-breadcrumbs breadcrumbs" data-ws-part="voice.breadcrumbs">
+          <Icon name="volume" :size="16" class="ws-header-channel-icon" />
+          <strong>{{ currentChannelName }}</strong>
+          <span v-if="voiceState.connected" class="ws-connected"><i class="ws-dot"></i>{{ t("connected") }}</span>
+        </div>
+        <div class="ws-header-actions workspace-actions" data-ws-part="voice.header-actions">
+          <button
+            v-if="!mobileMode"
+            type="button"
+            class="header-action ws-header-extra"
+            :title="t('copyInvite')"
+            :aria-label="t('copyInvite')"
+            @click="doShare"
+          ><Icon name="share" :size="17" /></button>
+          <button
+            v-if="accessMode === 'open'"
+            type="button"
+            :class="['header-action', 'favorite-current-toggle', 'ws-header-extra', { active: isFavorite }]"
+            data-ws-part="voice.favorite-servers.current-toggle"
+            :data-ws-state="isFavorite ? 'saved' : 'unsaved'"
+            :title="t(isFavorite ? 'removeFavorite' : 'saveFavorite')"
+            :aria-label="t(isFavorite ? 'removeFavorite' : 'saveFavorite')"
+            :aria-pressed="isFavorite"
+            @click="toggleFavorite"
+          ><Icon name="star" :size="17" /></button>
+          <a
+            v-if="!mobileMode && !isMobileViewport"
+            class="header-action voice-admin-console ws-header-extra"
+            data-ws-part="voice.admin-console"
+            href="/admin"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="t('adminConsoleNewTab')"
+            :aria-label="t('adminConsoleNewTab')"
+          ><Icon name="settings" :size="17" /></a>
+          <span class="ws-tool-divider" aria-hidden="true"></span>
+          <SkinSwitcher
+            v-model="activeSkinId"
+            class="workspace-skin-switcher"
+            :menu-label="t('skinSelector')"
+            :options="skinOptions"
+            :plugin-library-available="pluginLibraryAvailable"
+            @change="onSkinChange"
+          />
+          <LanguageSwitcher
+            skin-icon
+            v-model="language"
+            class="workspace-language"
+            :menu-label="t('languageMenu')"
+            @change="persistLanguage"
+          />
+          <span class="ws-tool-divider ws-pane-toggle-divider" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="header-action ws-pane-toggle"
+            :title="workspaceRightCollapsed ? t('expandVoicePanel') : t('collapseVoicePanel')"
+            :aria-label="workspaceRightCollapsed ? t('expandVoicePanel') : t('collapseVoicePanel')"
+            aria-controls="ws-voice-panel"
+            :aria-expanded="!workspaceRightCollapsed"
+            @click="workspaceSizing.toggleRightCollapsed()"
+          ><Icon name="panel-right" :size="17" /></button>
+        </div>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.after"></div>
+      </header>
+
+      <div class="workspace-notices-anchor">
+        <div class="workspace-banners">
+          <div
+            v-if="favoriteSwitchPending || favoriteSwitchFailed"
+            :class="['favorite-switch-banner', { failed: favoriteSwitchFailed }]"
+            data-ws-part="voice.favorite-servers.switch-status"
+            :data-ws-state="favoriteSwitchFailed ? 'failed' : 'connecting'"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="favorite-switch-indicator"><Icon :name="favoriteSwitchFailed ? 'info' : 'server'" :size="17" /></span>
+            <span class="favorite-switch-copy">
+              <strong>{{ favoriteSwitchFailed ? t('favoriteConnectionFailed', { server: favoriteSwitchLabel }) : t('favoriteSwitching', { server: favoriteSwitchLabel }) }}</strong>
+              <small v-if="favoriteSwitchPending">{{ t('connecting') }}</small>
+              <small v-else>{{ favoriteSwitchError || t('quickConnectFailed') }}</small>
+            </span>
+            <button v-if="favoriteSwitchFailed" type="button" @click="leaveVoiceWorkspace">{{ t('back') }}</button>
+          </div>
+          <div
+            v-if="voiceState.reconnecting || voiceState.reconnectFailed"
+            :class="['reconnect-banner', { failed: voiceState.reconnectFailed }]"
+            data-ws-part="voice.connection-status"
+            role="status"
+          >
+            <div class="reconnect-copy">
+              <strong>{{ voiceState.reconnectFailed ? t("reconnectFailed") : t("connectionInterrupted") }}</strong>
+              <span v-if="voiceState.reconnecting">{{ t("reconnectingAttempt", { attempt: voiceState.reconnectAttempt }) }}</span>
+              <span v-else>{{ localizedMessage(voiceState.error) }}</span>
+            </div>
+            <div class="reconnect-actions">
+              <button v-if="voiceState.reconnectFailed" type="button" class="secondary-button" @click="reconnectMobile">{{ t("reconnectNow") }}</button>
+              <button type="button" class="text-button" @click="leaveVoiceWorkspace">{{ t("back") }}</button>
+            </div>
+          </div>
+          <DismissibleNotice
+            v-if="voiceState.audioNotice"
+            :key="voiceState.audioNoticeCode + voiceState.audioNotice"
+            :close-label="t('close')"
+            class="reconnect-banner degraded"
+            data-ws-part="voice.audio-status"
+            role="status"
+          >
+            <div class="reconnect-copy">
+              <strong>{{ t("audioStatus") }}</strong>
+              <span>{{ localizedAudioNotice(voiceState.audioNoticeCode, voiceState.audioNotice) }}</span>
+            </div>
+            <div v-if="voiceState.audioNoticeCode === 'WEBRTC_FAILED'" class="reconnect-actions">
+              <button
+                type="button"
+                class="secondary-button"
+                data-action="reconnect-webrtc"
+                :disabled="voiceState.webrtcReconnecting"
+                @click="reconnectWebRtc"
+              >{{ voiceState.webrtcReconnecting ? t("reconnectingWebRtc") : t("reconnectWebRtc") }}</button>
+            </div>
+          </DismissibleNotice>
+          <div v-if="(microphoneUnavailable && !microphoneNoticeDismissed) || visiblePokes.length" class="workspace-notifications">
+            <MicrophonePermissionNotice
+              v-if="microphoneUnavailable && !microphoneNoticeDismissed"
+              :failure="microphonePermissionFailure"
+              :target="microphoneGuidanceTarget"
+              :retrying="microphonePermissionRetryPending"
+              :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
+              :t="t"
+              floating
+              dismissible
+              @retry="handleMicrophoneRetry"
+              @dismiss="microphoneNoticeDismissed = true"
+            />
+            <div
+              v-for="poke in visiblePokes"
+              :key="poke.id"
+              class="poke-banner"
+              data-ws-part="voice.poke"
+              role="status"
+            >
+              <Icon name="bell" :size="17" />
+              <span><strong>{{ poke.invokerName }}</strong> {{ t("pokedYou") }}<small v-if="poke.message">：{{ poke.message }}</small></span>
+              <button type="button" @click="dismissPoke(poke.id)"><Icon name="close" :size="15" /></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.channel-panel.before"></div>
+      <ChannelMemberPanel
+        id="ws-channel-panel"
+        v-model:query="memberQuery"
+        :model="memberControls"
+        :filtered-member-channels="filteredMemberChannels"
+        :current-channel-id="currentChannel?.id"
+        :switching-channel-id="switchingChannelId"
+        :mobile-visible="mobileSection === 'channels'"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'channels' ? 'true' : undefined"
+        :is-mobile-viewport="isMobileViewport"
+        :volumes="volumes"
+        :avatar-style="avatarStyle"
+        :avatar-initial="avatarInitial"
+        :range-style="rangeStyle"
+        :macos-layout="true"
+        :server-name="currentServerDisplayName"
+        :online-count="members.length"
+        :t="t"
+        @select-channel="selectChannel"
+        @volume-input="onVolInput"
+      >
+        <div
+          class="ws-voice-dock"
+          :class="{ 'ws-mic-muted': microphoneMuted || microphoneUnavailable }"
+        >
+          <div class="ws-audio-profile">
+            <span class="ws-dock-avatar" :style="selfMember ? avatarStyle(selfMember.nickname, true, selfMember.avatar) : undefined">
+              <MemberAvatarContent v-if="selfMember" :avatar="selfMember.avatar" :initial="avatarInitial(selfMember.nickname)" />
+              <template v-else>{{ avatarInitial(nickname || "?") }}</template>
+            </span>
+            <div class="ws-audio-profile-copy">
+              <strong>{{ selfMember?.nickname || nickname }} <span class="ws-you-label">{{ t("you") }}</span></strong>
+              <span>{{ selfMicCaption }}</span>
+            </div>
+            <Icon
+              :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'activity'"
+              :size="16"
+              :class="['ws-local-mic-status', { 'ws-muted-icon': microphoneMuted || microphoneUnavailable }]"
+            />
+          </div>
+          <div class="ws-meter" aria-hidden="true">
+            <i v-for="bar in 24" :key="bar" :class="meterBarClass(bar)"></i>
+          </div>
+        </div>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.audio-dock.before"></div>
+        <Teleport :to="mobileAudioHostTarget ?? 'body'" :disabled="!isMobileViewport || !mobileAudioHostTarget">
+          <div class="ws-control-card">
+            <AudioDock
+              :model="audioDockState"
+              :controls="audioControls"
+              :t="t"
+              :range-style="rangeStyle"
+              :macos-layout="true"
+              :is-mobile-viewport="isMobileViewport"
+              @settings="settingsOpen = true"
+              @output-mute="toggleOutputMute"
+              @leave="leaveVoiceWorkspace"
+            />
+          </div>
+        </Teleport>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.audio-dock.after"></div>
+      </ChannelMemberPanel>
+      <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.channel-panel.after"></div>
+
+      <main
+        class="workspace ws-macos-workspace"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'chat' ? 'true' : undefined"
+        data-ws-part="voice.workspace"
+      >
+        <div class="ws-workspace-bar">
+          <VoiceStageTabs
+            v-bind="stageTabProps"
+            @select="selectStage"
+            @close="closeStagePlugin"
+          />
+        </div>
+
+        <div class="ws-macos-workspace-body">
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.chat.before"></div>
+          <ChatPanel
+            v-show="activeStage === 'chat'"
+            :model="chat"
+            :t="t"
+            :current-channel-name="currentChannelName"
+            :mobile-hidden="false"
+            :macos-layout="true"
+            :self-name="selfMember?.nickname || nickname"
+            :server-events="serverEvents"
+            :avatar-style="avatarStyle"
+            :avatar-initial="avatarInitial"
+            :message-avatar="messageAvatar"
+            :format-time="formatTime"
+          />
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.chat.after"></div>
+          <div v-show="activeStage !== 'chat'" class="ws-macos-stage-wrap">
+            <VoiceStagePanels
+              v-bind="stagePanelProps"
+              @plugin-target="stagePluginHost = $event"
+              @stop-share="stopScreenShare"
+            />
+          </div>
+        </div>
+      </main>
+
+      <aside
+        id="ws-voice-panel"
+        class="ws-voice-panel voice-section"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' ? 'true' : undefined"
+        data-ws-part="voice.activity"
+      >
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.activity.before"></div>
+        <div class="ws-voice-heading" data-ws-part="voice.activity-heading">
+          <div class="ws-voice-heading-title">
+            <Icon name="activity" :size="17" />
+            <h2>{{ t("stageVoice") }}</h2>
+          </div>
+          <span class="ws-online"><i class="ws-dot"></i>{{ t("onlineShort", { count: currentMembers.length }) }}</span>
+        </div>
+        <div class="ws-voice-content" @scroll.passive="pinPopoverOpen = false">
+          <div class="ws-members-caption">
+            <span>{{ t("channelMembers") }}</span>
+            <strong>{{ currentChannelName }}</strong>
+          </div>
+          <VoiceMemberCards
+            :compact-panel="true"
+            :current-members="currentMembers"
+            :is-mobile-viewport="isMobileViewport"
+            :show-screen-share="true"
+            :volumes="volumes"
+            :range-style="rangeStyle"
+            :sharing="memberSharingState"
+            :controls="screenShareControls"
+            :is-speaking="isSpeaking"
+            :avatar-style="avatarStyle"
+            :avatar-initial="avatarInitial"
+            :t="t"
+            @member-actions="openMemberActions"
+            @show-screen="selectStage('screen')"
+            @stop-share="stopScreenShare"
+            @volume-input="onVolInput"
+          />
+          <WhisperControls
+            v-if="whisperTargetIds.size"
+            :targets="whisperTargets"
+            :active="whisperActive"
+            :enabled="true"
+            :controls="audioControls"
+            :t="t"
+            @clear="clearWhisperTargets"
+          />
+          <div class="ws-screen-share">
+            <button
+              type="button"
+              :disabled="screenShareStarting"
+              @click="screenShareActive ? stopScreenShare() : screenShareControls.startWithSettings()"
+            >
+              <Icon name="monitor" :size="16" />
+              <span>{{ screenShareActive ? t("stopScreenShare") : t("startScreenShare") }}</span>
+            </button>
+            <button
+              type="button"
+              class="ws-icon-button"
+              :title="t('screenShareSettings')"
+              :aria-label="t('screenShareSettings')"
+              :aria-expanded="screenShareSettingsOpen"
+              @click="screenShareSettingsOpen = !screenShareSettingsOpen"
+            ><Icon name="settings" :size="15" /></button>
+          </div>
+          <template v-if="thirdPartyAllowed && voiceState.connected && pluginSession">
+            <div
+              v-for="app in pinnedVoicePanelApps"
+              :key="app.id"
+              class="ws-screen-share ws-pinned-app"
+            >
+              <button
+                type="button"
+                class="ws-app-open"
+                :aria-pressed="isPluginAppOpen(app.id)"
+                :title="app.name"
+                @click="openVoicePanelApp(app.id)"
+              >
+                <PluginAppIcon class="ws-pinned-app-mark" :name="app.name" :src="app.iconDataUrl" />
+                <span>{{ app.name }}</span>
+              </button>
+              <button
+                type="button"
+                class="ws-icon-button ws-pin-control"
+                :title="t('managePinnedApps')"
+                :aria-label="t('managePinnedApps')"
+                :aria-expanded="pinPopoverOpen && pinPopoverAppId === app.id"
+                @click.stop="togglePinPopover($event.currentTarget as HTMLElement, app.id)"
+              ><Icon name="pin" :size="15" /></button>
+            </div>
+            <button
+              v-if="!pinnedVoicePanelApps.length"
+              type="button"
+              class="ws-add-pin"
+              :aria-label="t('managePinnedApps')"
+              :aria-expanded="pinPopoverOpen"
+              @click.stop="togglePinPopover($event.currentTarget as HTMLElement)"
+            >
+              <Icon name="plus" :size="14" />
+              <span>{{ t("pinnedApps") }}</span>
+            </button>
+          </template>
+        </div>
+        <div class="ws-voice-connection-host">
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.before"></div>
+          <VoicePerformancePanel
+            class="ws-voice-connection-perf"
+            :model="performance"
+            :screen-share-web-rtc-stats="screenShareWebRtcStats"
+            :t="t"
+          />
+          <button
+            type="button"
+            class="ws-voice-connection"
+            :class="{ disconnected: !voiceState.connected }"
+            :aria-expanded="performancePanelOpen"
+            @click.stop="performance.togglePanel()"
+          >
+            <span class="ws-signal-wrap"><Icon name="signal" :size="19" class="ws-signal" /></span>
+            <span class="ws-connection-copy">
+              <strong>{{ voiceState.connected ? t("voiceConnected") : voiceState.reconnecting ? t("connectionInterrupted") : t("connecting") }}</strong>
+              <span>{{ currentChannelName }}</span>
+            </span>
+            <span class="ws-latency">
+              <strong>{{ performance.stats.value.uplinkRttMs != null ? `${Math.round(performance.stats.value.uplinkRttMs)} ms` : "—" }}</strong>
+              <small>{{ t("voiceLatency") }}</small>
+            </span>
+          </button>
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.after"></div>
+        </div>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.activity.after"></div>
+      </aside>
+
+      <PinnedAppsPopover
+        :open="pinPopoverOpen"
+        :anchor="pinPopoverAnchor"
+        :boundary="workspaceShell"
+        :apps="railPluginApps"
+        :is-pinned="(app) => railPluginOptionEffectivePinned(app, railPluginLayout)"
+        :is-mobile-viewport="isMobileViewport"
+        :t="t"
+        @close="pinPopoverOpen = false"
+        @toggle-pin="setPluginRailPinned"
+        @open-library="openPluginLibraryFromPopover"
+      />
+
+      <WorkspaceSplitter
+        v-if="workspaceSizingEnabled"
+        side="left"
+        :value="workspaceSizing.leftWidth.value"
+        :min="workspaceSizing.leftLimits.value.min"
+        :max="workspaceSizing.leftLimits.value.max"
+        controls="ws-channel-panel"
+        :label="t('resizeChannelPanel')"
+        @resize="(w) => workspaceSizing.resize('left', w)"
+        @dragging="workspaceResizing = $event"
+        @change="workspaceSizing.persist"
+        @reset="workspaceSizing.reset('left')"
+      />
+      <WorkspaceSplitter
+        v-if="workspaceSizingEnabled && !workspaceRightCollapsed"
+        side="right"
+        :value="workspaceSizing.rightWidth.value"
+        :min="workspaceSizing.rightLimits.value.min"
+        :max="workspaceSizing.rightLimits.value.max"
+        controls="ws-voice-panel"
+        :label="t('resizeVoicePanel')"
+        @resize="(w) => workspaceSizing.resize('right', w)"
+        @dragging="workspaceResizing = $event"
+        @change="workspaceSizing.persist"
+        @reset="workspaceSizing.reset('right')"
+      />
+
+      <section
+        v-if="isMobileViewport"
+        class="mobile-more-panel"
+        :data-ws-mobile-inactive="mobileSection !== 'more' ? 'true' : undefined"
+        data-ws-part="voice.mobile-more"
+      >
+        <h2>{{ t("mobileMore") }}</h2>
+        <button
+          type="button"
+          @click="settingsOpen = true"
+        ><Icon name="settings" :size="18" />{{ t("audioSettings") }}</button>
+        <button
+          type="button"
+          class="mobile-library-entry"
+          data-ws-part="voice.mobile-plugin-library"
+          :disabled="!pluginLibraryAvailable"
+          @click="openMobilePluginLibrary"
+        >
+          <Icon name="grid" :size="18" />
+          <span>{{ hostChromeCopy[language].library }}</span>
+          <small v-if="!pluginLibraryAvailable">{{ hostChromeCopy[language].libraryUnavailable }}</small>
+          <small v-else-if="!thirdPartyAllowed">{{ hostChromeCopy[language].libraryAuthorizationRequired }}</small>
+          <Icon v-else name="chevron-right" :size="16" />
+        </button>
+        <SkinSwitcher
+          v-model="activeSkinId"
+          class="mobile-skin-switcher"
+          :menu-label="t('skinSelector')"
+          :options="skinOptions"
+          :plugin-library-available="pluginLibraryAvailable"
+          @change="onSkinChange"
+        />
+        <div class="language-menu-row">
+          <Icon name="translate" :size="18" /><span>{{ t("languageMenu") }}</span>
+          <LanguageSwitcher skin-icon v-model="language" :menu-label="t('languageMenu')" @change="persistLanguage" />
+        </div>
+        <button v-if="!mobileMode" type="button" :disabled="!voiceState.connected" @click="doShare">
+          <Icon name="share" :size="18" />{{ t('copyInvite') }}
+        </button>
+        <button
+          v-if="accessMode === 'open'"
+          type="button"
+          :class="{ active: isFavorite }"
+          data-ws-part="voice.favorite-servers.current-toggle"
+          :data-ws-state="isFavorite ? 'saved' : 'unsaved'"
+          :aria-pressed="isFavorite"
+          @click="toggleFavorite"
+        ><Icon name="star" :size="18" />{{ t(isFavorite ? 'removeFavorite' : 'saveFavorite') }}</button>
+        <a
+          v-if="!mobileMode"
+          class="mobile-more-link"
+          data-ws-part="voice.mobile-admin-console"
+          href="/admin"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="t('adminConsoleNewTab')"
+        ><Icon name="settings" :size="18" /><span>{{ t("adminConsole") }}</span></a>
+        <button type="button" class="danger" @click="leaveVoiceWorkspace">
+          <Icon name="door" :size="18" />{{ t("exit") }}
+        </button>
+      </section>
+
+      <div ref="mobileAudioHostTarget" class="ws-mobile-audio-host" v-show="isMobileViewport"></div>
+      <nav
+        class="mobile-nav ws-mobile-nav"
+        data-ws-part="voice.mobile-nav"
+        :aria-label="t('mobileNavigation')"
+      >
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.mobile-nav.before"></div>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'channels' }"
+          :aria-current="mobileSection === 'channels' ? 'page' : undefined"
+          @click="selectMobileSection('channels')"
+        ><Icon name="server" :size="18" /><span>{{ t("mobileChannels") }}</span></button>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'chat' }"
+          :aria-current="mobileSection === 'chat' ? 'page' : undefined"
+          @click="selectMobileSection('chat')"
+        ><Icon name="message" :size="18" /><span>{{ t("mobileWorkspace") }}</span></button>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'voice' }"
+          :aria-current="mobileSection === 'voice' ? 'page' : undefined"
+          @click="selectMobileSection('voice')"
+        ><Icon name="activity" :size="18" /><span>{{ t("mobileVoice") }}</span></button>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'more' }"
+          data-ws-mobile-more
+          :aria-current="mobileSection === 'more' ? 'page' : undefined"
+          @click="selectMobileSection('more')"
+        ><Icon name="more" :size="18" /><span>{{ t("mobileMore") }}</span></button>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.mobile-nav.after"></div>
+      </nav>
+      <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.workspace.overlay"></div>
+    </div>
+
+    <!-- Connected application shell (Legacy / Third-party skins) -->
     <div
       v-else-if="showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive"
       ref="workspaceShell"
       :class="['app-shell', `mobile-view-${mobileSection}`]"
-      :style="workspaceSizingStyle"
-      :data-ws-resizing="workspaceResizing ? 'true' : undefined"
-      :data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed ? 'true' : undefined"
-      :data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed ? 'true' : undefined"
-      :data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && stageFillsWorkspace ? 'true' : undefined"
       :data-ws-stage-layout="standardStageEnabled ? 'true' : undefined"
       :data-performance-open="performancePanelOpen ? 'true' : 'false'"
       :data-favorite-rail="'true'"
@@ -521,19 +1111,6 @@
             />
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.after"></div>
             <div id="webspeak-plugin-toolbar" ref="pluginToolbarTarget" class="webspeak-plugin-toolbar-host" data-ws-part="voice.plugin-toolbar"></div>
-            <button
-              v-if="workspaceSizingEnabled && workspaceChatCollapsed"
-              type="button"
-              class="header-action chat-header-toggle"
-              data-ws-part="voice.chat.expand"
-              :title="t('expandChatPanel')"
-              :aria-label="t('expandChatPanel')"
-              aria-expanded="false"
-              @click="workspaceSizing.setCollapsed(false)"
-              ><Icon
-                name="hash"
-                :size="18"
-            /></button>
             <button
               class="header-action"
               :title="t('copyInvite')"
@@ -861,19 +1438,6 @@
                 <button type="button" class="mobile-voice-leave" :aria-label="t('exit')" :title="t('exit')" @click="leaveVoiceWorkspace"><Icon name="door" :size="17" /></button
                 >
               </div>
-              <Teleport :to="sidebarDockTarget ?? 'body'" :disabled="!sidebarDockActive">
-                <div v-if="builtinWorkspace && !isMobileViewport" ref="stageDock" class="stage-dock" :class="{ 'stage-dock-sidebar': sidebarDockActive }">
-                  <div v-if="selfMember" class="stage-self">
-                    <span :style="{ ...avatarStyle(selfMember.nickname, true, selfMember.avatar), color: 'var(--ws-color-accent)' }"><MemberAvatarContent :avatar="selfMember.avatar" :initial="avatarInitial(selfMember.nickname)" /></span>
-                    <div><strong>{{ selfMember.nickname }}</strong>
-                      <small>{{ microphoneUnavailable ? t("microphoneUnavailable") : microphoneMuted ? t("microphoneMuted") : isSpeaking(selfMember) ? t("speaking") : t("microphoneActive") }}</small>
-                    </div>
-                  </div>
-                  <button class="stage-leave" type="button" :title="t('exitVoice')" :aria-label="t('exitVoice')" @click="leaveVoiceWorkspace">
-                    <Icon name="door" :size="16" /><span>{{ t("exit") }}</span>
-                  </button>
-                </div>
-              </Teleport>
             </section>
 
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.activity.after"></div>
@@ -883,23 +1447,14 @@
               :t="t"
               :current-channel-name="currentChannelName"
               :mobile-hidden="mobileSection !== 'chat'"
-              :collapsible="workspaceSizingEnabled"
-              :restorable="workspaceSizingEnabled && workspaceChatStacked"
               :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'chat' ? 'true' : undefined"
               :server-events="serverEvents"
               :avatar-style="avatarStyle"
               :avatar-initial="avatarInitial"
               :message-avatar="messageAvatar"
               :format-time="formatTime"
-              @collapse="workspaceSizing.setCollapsed(true)"
-              @restore="workspaceSizing.setStacked(false)"
             />
             <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.chat.after"></div>
-            <WorkspaceSplitter v-if="workspaceSizingEnabled" side="chat" :value="workspaceChatWidth"
-              :min="workspaceSizing.min" :max="workspaceChatMax"
-              :label="t('resizeChatPanel')"
-              @resize="workspaceSizing.resize" @dragging="workspaceResizing = $event"
-              @change="workspaceSizing.persist" @reset="workspaceSizing.reset" />
           </div>
         </div>
       </main>
@@ -922,7 +1477,6 @@
         @select-channel="selectChannel"
         @volume-input="onVolInput"
       >
-        <div v-if="builtinWorkspace && wideWorkspace" v-show="sidebarDockActive" ref="sidebarDockTarget" class="stage-sidebar-dock-host"></div>
         <div v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls" role="toolbar" :aria-label="t('desktopAudioControls')">
           <button type="button" class="mobile-voice-toggle" :class="{ muted: microphoneMuted || microphoneUnavailable }" :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : t('microphone')" :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')" :aria-pressed="microphoneUnavailable ? undefined : !microphoneMuted" @click="toggleMicrophone"><Icon :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'" :size="20" /><span>{{ t('microphone') }}</span></button>
           <button type="button" class="mobile-voice-toggle" :class="{ muted: outputMuted }" :aria-label="t('speaker')" :title="outputMuted ? t('outputMuted') : t('speaker')" :aria-pressed="!outputMuted" @click="toggleOutputMute"><Icon :name="outputMuted ? 'volume-off' : 'volume'" :size="20" /><span>{{ t('speaker') }}</span></button>
@@ -1102,10 +1656,10 @@
       :connected="voiceState.connected"
       :language="language"
       :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget"
-      :rail-target="mobileWorkspaceNavigation ? null : resolvedPluginRailTarget"
+      :rail-target="mobileWorkspaceNavigation || builtinWorkspace ? null : resolvedPluginRailTarget"
       :grouped-rail="builtinWorkspace"
       :presentation="mobileWorkspaceNavigation ? 'dialog' : skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')"
-      :hide-toolbar="mobileWorkspaceNavigation"
+      :hide-toolbar="mobileWorkspaceNavigation || builtinWorkspace"
       :plugin-rail-layout="railPluginLayout"
       :is-mobile-viewport="isMobileViewport"
       :on-host-invoke="invokePluginHostCapability"
@@ -1142,6 +1696,9 @@
       :volumes="volumes"
       :whisper-target-ids="whisperTargetIds"
       :range-style="rangeStyle"
+      :avatar-style="avatarStyle"
+      :avatar-initial="avatarInitial"
+      :member-channel-name="memberChannelName"
       :t="t"
       @private-chat="openPrivateChat"
       @volume-input="onVolInput"
@@ -1290,6 +1847,8 @@ import ChatPanel from "../components/web-client/ChatPanel.vue";
 import WebClientHeader from "../components/web-client/WebClientHeader.vue";
 import IdentityImportDialog from "../components/web-client/IdentityImportDialog.vue";
 import FavoriteServerDialog, { type FavoriteServerDraft } from "../components/web-client/FavoriteServerDialog.vue";
+import PinnedAppsPopover from "../components/web-client/PinnedAppsPopover.vue";
+import PluginAppIcon from "../components/web-client/PluginAppIcon.vue";
 import RailManageDialog from "../components/web-client/RailManageDialog.vue";
 import RailActionMenu, { type RailActionMenuItem } from "../components/web-client/RailActionMenu.vue";
 import { useWebClientRailCustomization } from "../composables/useWebClientRailCustomization.js";
@@ -1321,7 +1880,7 @@ import { useWebClientServerHistory } from "../composables/useWebClientServerHist
 import { getInitialLanguage, type Language } from "../i18n/web-client.js";
 import { clearLocalData as clearStoredLocalData, isLocalPersistenceAvailable, loadLocalPreferences, loadStoredIdentity, removeStoredIdentity, saveLocalPreferences, saveStoredIdentity, type FavoriteServer } from "../services/local-persistence.js";
 import { isQuickServerAddressLabel, quickServerTargetKey, quickServerTargetsEqual, type QuickServer } from "../services/quick-servers.js";
-import { orderRailServers, type RailPluginOption } from "../services/rail-layout.js";
+import { orderRailPluginOptions, orderRailServers, railPluginOptionEffectivePinned, type RailPluginOption } from "../services/rail-layout.js";
 import { requestIdentityProviderLogin as dispatchIdentityProviderLogin } from "../services/identity-provider.js";
 import type { InstalledSkin, SkinHomeCopy } from "../services/skin-pack.js";
 import { isPublicSkinEnabled } from "../services/skin-catalog.js";
@@ -1493,7 +2052,7 @@ const identityReady = ref(!localPersistenceAvailable);
 const mobileNoticeAnchor = ref<HTMLElement | null>(null);
 const mobileSection = ref<"channels" | "chat" | "voice" | "more">("channels");
 const isMobileViewport = ref(window.matchMedia("(max-width: 740px)").matches);
-const wideWorkspaceQuery = window.matchMedia("(min-width: 981px)");
+const wideWorkspaceQuery = window.matchMedia("(min-width: 741px)");
 const wideWorkspace = ref(wideWorkspaceQuery.matches);
 const updateWideWorkspace = () => { wideWorkspace.value = wideWorkspaceQuery.matches; };
 let mobileAwayController: MobileAwayController | undefined;
@@ -1605,24 +2164,63 @@ const { activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,
 const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."));
 provide(nativeMemberAvatars, builtinWorkspace);
 const workspaceShell = ref<HTMLElement | null>(null);
+const mobileAudioHostTarget = ref<HTMLElement | null>(null);
+const pinPopoverOpen = ref(false);
+const pinPopoverAnchor = ref<HTMLElement | null>(null);
+const pinPopoverAppId = ref<string | null>(null);
 const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
 const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
-const { width: workspaceChatWidth, collapsed: workspaceChatCollapsed, stacked: workspaceChatStacked, max: workspaceChatMax, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
+const { rightCollapsed: workspaceRightCollapsed, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
 const standardStageEnabled = computed(() => builtinWorkspace.value || activeSkin.value?.workspace?.stage === "tabs");
 const stagePluginTarget = computed(() => skinPluginSurfaceActive.value || skinRuntimePluginSurfaceActive.value
   ? skinStagePluginHost.value
   : standardStageEnabled.value ? stagePluginHost.value : null);
 const { activeStage, stageTabs, pluginStage, selectStage, onPluginStage } = useVoiceStage({
-  screenSharePreview, screenShareViewingStreamId, pluginPanelRef, t,
+  screenSharePreview, screenShareViewingStreamId, pluginPanelRef,
+  chatFirst: builtinWorkspace,
+  t,
   pluginLabel: () => pluginTranslations[language.value].title,
-  showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = "voice"; },
+  showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = builtinWorkspace.value ? "chat" : "voice"; },
 });
-const stageFillsWorkspace = computed(() => activeStage.value === "plugin" || activeStage.value === "preview" || activeStage.value === "screen");
-// Keep the same audio controls mounted when a plugin takes over the stage or
-// the chat stacks below the stage. Custom skins retain their own placement;
-// narrow layouts keep their existing dock.
-const sidebarDockActive = computed(() => builtinWorkspace.value && wideWorkspace.value && Boolean(sidebarDockTarget.value)
-  && (activeStage.value === "plugin" || (workspaceChatStacked.value && !workspaceChatCollapsed.value)));
+const selfMicCaption = computed(() => {
+  if (microphoneUnavailable.value) return t("microphoneUnavailable");
+  if (microphoneMuted.value) return t("microphoneMuted");
+  if (selfMember.value && isSpeaking(selfMember.value)) return t("speaking");
+  return t("autoDetect");
+});
+function meterBarClass(bar: number): string {
+  if (microphoneMuted.value || microphoneUnavailable.value) return "";
+  const level = Math.max(0, Math.min(1, micLevel.value));
+  const active = Math.round(level * 24);
+  if (bar <= active) return "ws-meter-active";
+  if (bar <= active + 3 && active > 0) return "ws-meter-trail";
+  return "";
+}
+function togglePinPopover(anchor: HTMLElement, appId: string | null = null): void {
+  if (pinPopoverOpen.value && pinPopoverAnchor.value === anchor) {
+    pinPopoverOpen.value = false;
+    pinPopoverAppId.value = null;
+    return;
+  }
+  memberMenu.value = null;
+  pinPopoverAnchor.value = anchor;
+  pinPopoverAppId.value = appId;
+  pinPopoverOpen.value = true;
+}
+function openVoicePanelApp(id: string): void {
+  pluginPanelRef.value?.toggleApp(id);
+}
+function isPluginAppOpen(id: string): boolean {
+  return Boolean(pluginPanelRef.value?.isAppOpen(id));
+}
+function openPluginLibraryFromPopover(): void {
+  pinPopoverOpen.value = false;
+  if (mobileWorkspaceNavigation.value) openMobilePluginLibrary();
+  else pluginPanelRef.value?.openLibrary();
+}
+function memberChannelName(clientId: number): string {
+  return memberChannels.value.find((item) => item.members.some((member) => member.id === clientId))?.name ?? currentChannelName.value;
+}
 function closeStagePlugin() {
   pluginPanelRef.value?.close();
 }
@@ -1856,7 +2454,7 @@ const chat = useWebClientChat({
 watch(() => mobileViewport.height, () => chat.scrollIfFollowing(), { flush: "post" });
 const { tab: chatTab, openPrivateChat: openPrivateConversation } = chat;
 function openPrivateChat(clientId: number): void {
-  workspaceSizing.setCollapsed(false);
+  if (builtinWorkspace.value) selectStage("chat");
   openPrivateConversation(clientId);
 }
 const {
@@ -1972,17 +2570,40 @@ const serverRailSort = useRailSortable({
   itemSelector: "[data-rail-drag-id]",
   onReorder: ids => railCustomization.setServerOrder(ids),
   onContext: (id, point) => {
-    const server = favoriteServersForDisplay.value.find(item => item.id === id);
+    const server = (builtinWorkspace.value ? macosHeaderServers.value : favoriteServersForDisplay.value).find(item => item.id === id);
     if (server) openServerRailMenuAt(server, point);
   },
 });
 const railServersForDisplay = computed(() => serverRailSort.applyPreview(
   orderRailServers(favoriteServersForDisplay.value, railCustomization.serverOrder.value),
 ));
-const serverRailMenuItems = computed<RailActionMenuItem[]>(() => serverRailMenu.value ? [
-  { id: "unpin", label: t("railRemoveFromRail"), icon: "star" },
-  { id: "manage", label: t("railManageTitle"), icon: "sliders" },
-] : []);
+const macosHeaderServers = computed<QuickServer[]>(() => {
+  const favorites = railServersForDisplay.value;
+  if (favorites.some(isQuickServerTarget)) return favorites;
+  const current = quickServersForDisplay.value.find(isQuickServerTarget);
+  if (current) return [current, ...favorites];
+  const fallback: QuickServer = {
+    id: currentServerTarget().toLowerCase() || "current",
+    address: currentServerTarget(),
+    label: currentServerDisplayName.value,
+    serverName: currentServerDisplayName.value,
+    isFavorite: false,
+    ...(voiceServerInfo.value?.icon ? { serverIcon: voiceServerInfo.value.icon } : {}),
+  };
+  return [fallback, ...favorites];
+});
+const pinnedVoicePanelApps = computed(() => orderRailPluginOptions(railPluginApps.value, railPluginLayout.value));
+const serverRailMenuItems = computed<RailActionMenuItem[]>(() => {
+  if (!serverRailMenu.value) return [];
+  const items: RailActionMenuItem[] = [];
+  if (serverRailMenu.value.server.isFavorite) {
+    items.push({ id: "unpin", label: t("railRemoveFromRail"), icon: "star" });
+  } else if (accessMode.value === "open" && isQuickServerTarget(serverRailMenu.value.server)) {
+    items.push({ id: "pin", label: t("saveFavorite"), icon: "star" });
+  }
+  items.push({ id: "manage", label: t("railManageTitle"), icon: "sliders" });
+  return items;
+});
 
 function connectQuickServer(server: QuickServer): void {
   if (serverConfigLoading.value || !identityReady.value) return;
@@ -2123,6 +2744,7 @@ function openServerRailMenu(event: MouseEvent, server: QuickServer): void {
 
 function openServerRailMenuAt(server: QuickServer, point: RailMenuPoint): void {
   if (serverRailMenu.value?.server.id === server.id) return;
+  memberMenu.value = null;
   serverRailMenu.value = { server, x: Math.round(point.clientX), y: Math.round(point.clientY) };
 }
 
@@ -2131,6 +2753,7 @@ function onServerRailMenuSelect(action: string): void {
   serverRailMenu.value = null;
   if (!server) return;
   if (action === "unpin") void unpinRailServer(server.id);
+  else if (action === "pin") void toggleFavorite();
   else if (action === "manage") railManageOpen.value = true;
 }
 

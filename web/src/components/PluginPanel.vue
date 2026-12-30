@@ -519,7 +519,7 @@ function reveal() {
 function hideStage() {
   if (docked.value && visible.value) visible.value = false;
 }
-defineExpose({ reveal, hideStage, close, openLibrary });
+defineExpose({ reveal, hideStage, close, openLibrary, toggleApp: toggleShortcut, isAppOpen });
 const stageTitle = computed(() => appView.value ? current.value?.manifest.name ?? '' : '');
 watch([docked, current, visible, stageTitle, error], () => {
   emit('stage', {

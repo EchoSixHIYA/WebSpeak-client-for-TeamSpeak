@@ -22,6 +22,7 @@
         <strong>{{ title }}</strong>
         <small v-if="subtitle">{{ subtitle }}</small>
       </header>
+      <div class="rail-action-menu-separator" role="separator"></div>
       <div class="rail-action-menu-items">
         <button
           v-for="item in items"

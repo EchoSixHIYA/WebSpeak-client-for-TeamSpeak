@@ -1,6 +1,7 @@
 <template>
-  <div ref="root" class="skin-switcher" :class="{ open }" @keydown.esc="close">
+  <div ref="root" class="skin-switcher" :class="{ open }" @keydown="onKeyDown">
     <button
+      ref="trigger"
       type="button"
       class="skin-trigger"
       data-ws-part="skin.trigger"
@@ -18,7 +19,8 @@
       <Icon name="chevron-down" :size="12" />
     </button>
 
-    <div v-if="open" :id="menuId" class="skin-dropdown" data-ws-part="skin.menu" role="listbox" :aria-label="menuLabel" @click.stop>
+    <div v-if="open" :id="menuId" ref="menu" class="skin-dropdown" data-ws-part="skin.menu" role="listbox" :aria-label="menuLabel" @click.stop>
+      <div class="menu-heading compact"><strong>{{ menuLabel }}</strong></div>
       <button
         v-for="option in options"
         :key="option.value"
@@ -35,6 +37,7 @@
         <span>{{ option.label }}</span>
         <Icon v-if="modelValue === option.value" name="check" :size="14" />
       </button>
+      <div class="menu-separator skin-separator" role="separator"></div>
       <button type="button" class="skin-option skin-authorization" role="option" :aria-selected="false" @click="authorization">
         <Icon name="shield" :size="16" /><span>{{ authorizationCopy.menu }}</span><small>{{ thirdPartyAllowed ? authorizationCopy.enabled : authorizationCopy.disabled }}</small>
       </button>
@@ -46,7 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import Icon from "./Icon.vue";
 import { authorizationLanguage, canUseSkin, openInstanceAuthorization, thirdPartyAllowed } from '../services/instance-authorization.js';
 import { instanceAuthorizationCopy } from '../i18n/instance-authorization.js';
@@ -74,23 +77,63 @@ const emit = defineEmits<{
 const options = computed(() => props.options.filter(option => canUseSkin(option.value)));
 const authorizationCopy = computed(() => instanceAuthorizationCopy[authorizationLanguage.value]);
 const libraryLabel = computed(() => hostChromeCopy[authorizationLanguage.value]?.library ?? hostChromeCopy.en.library);
-function authorization() { close(); openInstanceAuthorization(); }
-function openLibrary() { close(); openPluginLibrary(); }
+function authorization() { close(true); openInstanceAuthorization(); }
+function openLibrary() { close(true); openPluginLibrary(); }
 const selectedOption = computed(() => options.value.find((option) => option.value === props.modelValue) ?? options.value[0] ?? {
   value: props.modelValue,
   label: props.menuLabel,
   icon: "compass",
 });
 const root = ref<HTMLElement | null>(null);
+const trigger = ref<HTMLButtonElement | null>(null);
+const menu = ref<HTMLElement | null>(null);
 const open = ref(false);
 const menuId = `skin-menu-${Math.random().toString(36).slice(2, 9)}`;
 
-function toggle() { open.value = !open.value; }
-function close() { open.value = false; }
+function toggle(event?: MouseEvent) {
+  open.value = !open.value;
+  if (open.value && event?.detail === 0) {
+    void nextTick(() => focusOption(0));
+  }
+}
+function close(returnFocus = false) {
+  open.value = false;
+  if (returnFocus) trigger.value?.focus({ preventScroll: true });
+}
+function focusableOptions(): HTMLButtonElement[] {
+  return Array.from(menu.value?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? []);
+}
+function focusOption(index: number): void {
+  const list = focusableOptions();
+  if (!list.length) return;
+  list[((index % list.length) + list.length) % list.length]?.focus({ preventScroll: true });
+}
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    if (!open.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+    return;
+  }
+  if (!open.value) return;
+  if (event.key === "Tab") {
+    close(false);
+    return;
+  }
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  const list = focusableOptions();
+  if (!list.length) return;
+  event.preventDefault();
+  const current = list.indexOf(document.activeElement as HTMLButtonElement);
+  if (event.key === "Home") focusOption(0);
+  else if (event.key === "End") focusOption(list.length - 1);
+  else focusOption(current + (event.key === "ArrowDown" ? 1 : -1));
+}
 function select(value: string) {
   emit("update:modelValue", value);
   emit("change", value);
-  close();
+  close(true);
 }
 function onDocumentPointerDown(event: PointerEvent) {
   if (root.value && !root.value.contains(event.target as Node)) close();
@@ -106,6 +149,10 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
   z-index: 20;
   flex: 0 0 auto;
   color: var(--text-muted);
+}
+.menu-heading.compact,
+.skin-separator {
+  display: none;
 }
 .skin-authorization{margin-top:6px;border-top:1px solid #8bdad8!important}
 .skin-authorization small{margin-left:auto;font-size:10px;opacity:.75}
@@ -230,18 +277,6 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
 
   .skin-switcher.join-skin-switcher .skin-trigger > span,
   .skin-switcher.join-skin-switcher .skin-trigger > .ui-icon:last-child { display: none; }
-}
-
-@media (max-width: 740px) {
-  .skin-switcher.mobile-skin-switcher .skin-dropdown {
-    position: static;
-    width: 100%;
-    min-width: 0;
-    max-height: min(45vh, 280px);
-    margin-top: 8px;
-    overflow-y: auto;
-    box-sizing: border-box;
-  }
 }
 
 @media (max-width: 740px) {

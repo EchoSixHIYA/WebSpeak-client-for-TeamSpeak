@@ -1,6 +1,7 @@
 <template>
-  <div ref="root" class="language-switcher" :class="{ open }" @keydown.esc="close">
+  <div ref="root" class="language-switcher" :class="{ open }" @keydown="onKeyDown">
     <button
+      ref="trigger"
       type="button"
       class="language-trigger"
       data-ws-part="language.trigger"
@@ -17,7 +18,8 @@
       <Icon name="chevron-down" :size="13" />
     </button>
 
-    <div v-if="open" :id="menuId" class="language-dropdown" data-ws-part="language.menu" role="listbox" :aria-label="menuLabel" @click.stop>
+    <div v-if="open" :id="menuId" ref="menu" class="language-dropdown" data-ws-part="language.menu" role="listbox" :aria-label="menuLabel" @click.stop>
+      <div class="menu-heading compact"><strong>{{ menuLabel }}</strong></div>
       <button
         v-for="option in options"
         :key="option.value"
@@ -32,19 +34,20 @@
         @keydown.enter.prevent="select(option.value)"
         @keydown.space.prevent="select(option.value)"
       >
+        <Icon class="language-option-check" name="check" :size="15" />
         <span class="language-option-flag" aria-hidden="true">{{ option.flag }}</span>
         <span class="language-option-copy">
           <strong>{{ option.label }}</strong>
           <small>{{ option.code }}</small>
         </span>
-        <Icon v-if="modelValue === option.value" name="check" :size="14" />
+        <Icon v-if="modelValue === option.value" class="language-option-check-end" name="check" :size="14" />
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import Icon from "./Icon.vue";
 
 type Language = "zh" | "en" | "de" | "ru" | "ja";
@@ -63,7 +66,7 @@ const emit = defineEmits<{
 }>();
 
 const options: Array<{ value: Language; code: string; label: string; flag: string }> = [
-  { value: "zh", code: "ZH", label: "中文", flag: "🇨🇳" },
+  { value: "zh", code: "ZH", label: "简体中文", flag: "🇨🇳" },
   { value: "en", code: "EN", label: "English", flag: "🇬🇧" },
   { value: "de", code: "DE", label: "Deutsch", flag: "🇩🇪" },
   { value: "ru", code: "RU", label: "Русский", flag: "🇷🇺" },
@@ -71,22 +74,61 @@ const options: Array<{ value: Language; code: string; label: string; flag: strin
 ];
 
 const root = ref<HTMLElement | null>(null);
+const trigger = ref<HTMLButtonElement | null>(null);
+const menu = ref<HTMLElement | null>(null);
 const open = ref(false);
 const menuId = `language-menu-${Math.random().toString(36).slice(2, 9)}`;
 const currentLanguage = computed(() => options.find((option) => option.value === props.modelValue) ?? options[0]);
 
-function toggle() {
+function toggle(event?: MouseEvent) {
   open.value = !open.value;
+  if (open.value && event?.detail === 0) {
+    void nextTick(() => focusOption(0));
+  }
 }
 
-function close() {
+function close(returnFocus = false) {
   open.value = false;
+  if (returnFocus) trigger.value?.focus({ preventScroll: true });
+}
+
+function focusableOptions(): HTMLButtonElement[] {
+  return Array.from(menu.value?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? []);
+}
+
+function focusOption(index: number): void {
+  const list = focusableOptions();
+  if (!list.length) return;
+  list[((index % list.length) + list.length) % list.length]?.focus({ preventScroll: true });
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    if (!open.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+    return;
+  }
+  if (!open.value) return;
+  if (event.key === "Tab") {
+    close(false);
+    return;
+  }
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  const list = focusableOptions();
+  if (!list.length) return;
+  event.preventDefault();
+  const current = list.indexOf(document.activeElement as HTMLButtonElement);
+  if (event.key === "Home") focusOption(0);
+  else if (event.key === "End") focusOption(list.length - 1);
+  else focusOption(current + (event.key === "ArrowDown" ? 1 : -1));
 }
 
 function select(value: Language) {
   emit("update:modelValue", value);
   emit("change", value);
-  close();
+  close(true);
 }
 
 function onDocumentPointerDown(event: PointerEvent) {
@@ -104,6 +146,14 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
   flex: 0 0 auto;
   color: #006a64;
   font-family: inherit;
+}
+
+.menu-heading.compact {
+  display: none;
+}
+
+.language-option-check {
+  display: none;
 }
 
 .language-trigger {

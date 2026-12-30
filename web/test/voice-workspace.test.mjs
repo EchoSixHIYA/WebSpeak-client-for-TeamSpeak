@@ -172,23 +172,14 @@ test("workspace startup initializes the skin before the synchronous sizing watch
   t.after(() => scope.stop());
   const activeSkinId = ref("builtin.light"), wideWorkspace = ref(true);
   const model = scope.run(() => setup(computed, ref, useWorkspacePanelWidths, wideWorkspace, { activeSkinId }));
-  assert.equal(model.stacked.value, true, "new workspaces default to the stacked chat layout");
+  assert.equal(model.rightCollapsed.value, false);
   assert.equal(model.style.value, undefined);
-  model.setStacked(false);
-  assert.ok(model.style.value?.["--ws-chat-width"]);
-  assert.equal(model.style.value?.["--ws-channel-width"], undefined);
+  model.resize("left", 320);
+  model.resize("right", 310);
+  assert.equal(model.style.value?.["--ws-left-size"], "320px");
+  assert.equal(model.style.value?.["--ws-right-size"], "310px");
   activeSkinId.value = "builtin.dark";
-  assert.ok(model.style.value?.["--ws-chat-width"]);
-  const origin = model.width.value;
-  for (const threshold of [210, model.max.value + 25]) {
-    model.dragging.value = true;
-    model.resize(origin - 20, origin);
-    model.resize(threshold, origin);
-    model.dragging.value = false;
-    model.setCollapsed(false);
-    model.setStacked(false);
-    assert.equal(model.width.value, origin, "crossing a threshold must not save an intermediate width");
-  }
+  assert.equal(model.style.value?.["--ws-left-size"], "320px");
   activeSkinId.value = "community.example";
   assert.equal(model.style.value, undefined);
   activeSkinId.value = "builtin.light";
@@ -197,227 +188,134 @@ test("workspace startup initializes the skin before the synchronous sizing watch
   await nextTick();
 });
 
-test("the channel tree width is fixed and the chat dock collapses or stacks past its thresholds", async () => {
-  const { channelTreeWidth, workspaceWidth, defaultChatWidth, chatWidthLimit, fitChatWidth, resolveChatWidth, resizeChat, setChatCollapsed, setChatStacked, workspaceLayoutMode, CHAT_MIN } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
-  assert.equal(workspaceLayoutMode({ preferred: {}, collapsed: false, stacked: false }), "dock");
-  assert.equal(workspaceLayoutMode({ preferred: {}, collapsed: true, stacked: false }), "collapsed");
-  assert.equal(workspaceLayoutMode({ preferred: {}, collapsed: false, stacked: true }), "stacked");
-  assert.equal(workspaceLayoutMode({ preferred: {}, collapsed: true, stacked: true }), "collapsed");
-  assert.equal(channelTreeWidth(1440), 288);
-  assert.equal(channelTreeWidth(900), 220);
-  assert.equal(channelTreeWidth(1920), 292);
-  assert.equal(workspaceWidth(1440), 1088);
-  assert.equal(defaultChatWidth(1440), 374);
-  assert.equal(chatWidthLimit(1440), 544);
-  assert.equal(chatWidthLimit(981), 348);
-  assert.equal(chatWidthLimit(1920), 560);
-  assert.equal(fitChatWidth(981, 560), 348);
-  const base = { preferred: {}, collapsed: false, stacked: false };
-  assert.equal(resolveChatWidth(1440, base), 374);
-  let state = resizeChat(1440, base, 520, 374);
-  assert.equal(state.preferred.chat, 520);
-  assert.equal(resolveChatWidth(1440, state), 520);
-  // Pulling wider than the side-dock limit stacks chat below the stage instead of widening it further.
-  const stacked = resizeChat(1440, state, 545, 520);
-  assert.equal(stacked.stacked, true);
-  assert.equal(stacked.collapsed, false);
-  assert.equal(stacked.preferred.chat, 520);
-  assert.equal(resolveChatWidth(1440, stacked), 520);
-  assert.equal(resizeChat(1440, stacked, 400, 520), stacked, "a stale drag must not leave the stacked layout");
-  // Narrowing below the minimum hides the dock; the saved width stays for reopening.
-  const collapsed = resizeChat(1440, state, CHAT_MIN - 1, 520);
-  assert.equal(collapsed.collapsed, true);
-  assert.equal(collapsed.preferred.chat, 520);
-  assert.equal(resolveChatWidth(1440, collapsed), 520);
-  assert.equal(resolveChatWidth(1440, setChatCollapsed(collapsed, false)), 520);
-  assert.equal(setChatCollapsed(base, false), base);
-  // Restoring from the stacked layout returns to the saved side-dock width.
-  const restored = setChatStacked(stacked, false);
-  assert.equal(restored.stacked, false);
-  assert.equal(restored.collapsed, false);
-  assert.equal(resolveChatWidth(1440, restored), 520);
-  assert.equal(setChatCollapsed(stacked, true).stacked, true);
-  assert.equal(setChatStacked(collapsed, true).collapsed, false);
-  assert.equal(setChatStacked(collapsed, true).stacked, true);
+test("dual-pane macOS sizing clamps widths, preserves center minimum, and handles collapse", async () => {
+  const {
+    LEFT_MIN, LEFT_MAX, RIGHT_MIN, RIGHT_MAX, CENTER_MIN,
+    defaultPaneWidth, minimumCenterWidth, paneLimits, fitPaneWidths,
+    resizePane, setRightCollapsed, resetPaneWidth,
+  } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
+  assert.equal(LEFT_MIN, 184);
+  assert.equal(LEFT_MAX, 400);
+  assert.equal(RIGHT_MIN, 190);
+  assert.equal(RIGHT_MAX, 400);
+  assert.equal(CENTER_MIN, 300);
+  assert.equal(defaultPaneWidth("left", 1000), 240);
+  assert.equal(defaultPaneWidth("right", 1000), 240);
+  assert.equal(minimumCenterWidth(1200, false), 300);
+  assert.equal(minimumCenterWidth(600, false), 226);
+  assert.equal(minimumCenterWidth(600, true), 300);
+
+  const base = { preferred: {}, rightCollapsed: false };
+  const wide = fitPaneWidths(1200, base);
+  assert.equal(wide.left, 288);
+  assert.equal(wide.right, 288);
+  const clamped = resizePane(1200, base, "left", 999);
+  assert.equal(clamped.preferred.left, 400);
+  const clampedMin = resizePane(1200, clamped, "left", 50);
+  assert.equal(clampedMin.preferred.left, 184);
+
+  const squeezed = fitPaneWidths(720, { preferred: { left: 360, right: 360 }, rightCollapsed: false });
+  assert.ok(squeezed.left >= LEFT_MIN && squeezed.right >= RIGHT_MIN);
+  assert.ok(squeezed.left + squeezed.right <= 720 - minimumCenterWidth(720, false));
+
+  const limits = paneLimits("right", 900, 300, 250, false);
+  assert.equal(limits.min, RIGHT_MIN);
+  assert.equal(limits.max, 300);
+
+  const collapsed = setRightCollapsed(clamped, true);
+  assert.equal(collapsed.rightCollapsed, true);
+  assert.equal(resizePane(1200, collapsed, "right", 350), collapsed, "cannot resize collapsed right pane");
+  assert.deepEqual(resetPaneWidth(clamped, "left"), base);
 });
 
-test("desktop splitters are opt-in to the built-in workspace and preserve skin hooks", async () => {
+test("chatFirst stage mode starts on chat, opens plugins with folder icon, and falls back to chat", async t => {
+  const { useVoiceStage } = await vite.ssrLoadModule("/src/composables/useVoiceStage.ts");
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const screenSharePreview = ref(null), screenShareViewingStreamId = ref("");
+  const chatFirst = ref(true);
+  const pluginPanelRef = ref({ reveal() {}, hideStage() {} });
+  const stage = scope.run(() => useVoiceStage({
+    screenSharePreview, screenShareViewingStreamId, pluginPanelRef, chatFirst,
+    t: key => key, pluginLabel: () => "Plugins", showVoicePage() {},
+  }));
+  assert.equal(stage.activeStage.value, "chat");
+  assert.deepEqual(stage.stageTabs.value.map(tab => [tab.id, tab.icon]), [["chat", "message"]]);
+  stage.onPluginStage({ open: true, visible: true, title: "Files" });
+  assert.equal(stage.activeStage.value, "plugin");
+  assert.equal(stage.stageTabs.value.at(-1)?.icon, "folder");
+  stage.onPluginStage({ open: false, visible: false, title: "" });
+  assert.equal(stage.activeStage.value, "chat");
+  chatFirst.value = false;
+  await nextTick();
+  assert.equal(stage.activeStage.value, "voice");
+});
+
+test("desktop splitters and secondary menu spec are opt-in to the built-in macOS workspace", async () => {
   const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
   const splitter = await readFile(new URL("../src/components/web-client/WorkspaceSplitter.vue", import.meta.url), "utf8");
-  const chat = await readFile(new URL("../src/components/web-client/ChatPanel.vue", import.meta.url), "utf8");
+  const memberMenu = await readFile(new URL("../src/components/web-client/MemberActionsMenu.vue", import.meta.url), "utf8");
+  const audioDock = await readFile(new URL("../src/components/web-client/AudioDock.vue", import.meta.url), "utf8");
+  const langSwitcher = await readFile(new URL("../src/components/LanguageSwitcher.vue", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8");
-  const widthsSource = await readFile(new URL("../src/composables/useWorkspacePanelWidths.ts", import.meta.url), "utf8");
+  assert.match(source, /ws-macos-shell/);
   assert.match(source, /workspaceSizingEnabled = computed\(\(\) => builtinWorkspace\.value && wideWorkspace\.value\)/);
-  assert.match(source, /<WorkspaceSplitter v-if="workspaceSizingEnabled" side="chat"/);
-  assert.doesNotMatch(source, /WorkspaceSplitter[^>]*side="channels"/);
-  assert.doesNotMatch(source, /resizeChannelPanel|chat-collapsed-rail/);
-  assert.match(source, /data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed \? 'true' : undefined"/);
-  assert.match(source, /data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed \? 'true' : undefined"/);
-  assert.match(source, /data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && stageFillsWorkspace \? 'true' : undefined"/);
-  assert.match(source, /const stageFillsWorkspace = computed\(\(\) => activeStage\.value === "plugin" \|\| activeStage\.value === "preview" \|\| activeStage\.value === "screen"\)/);
-  const header = source.slice(source.indexOf('class="workspace-header"'), source.indexOf('</header>', source.indexOf('class="workspace-header"')));
-  assert.match(header, /v-if="workspaceSizingEnabled && workspaceChatCollapsed"[\s\S]*?data-ws-part="voice\.chat\.expand"[\s\S]*?workspaceSizing\.setCollapsed\(false\)[\s\S]*?<Icon\s+name="hash"/);
-  assert.match(source, /:restorable="workspaceSizingEnabled && workspaceChatStacked"/);
-  assert.match(source, /@restore="workspaceSizing\.setStacked\(false\)"/);
-  assert.match(source, /@collapse="workspaceSizing\.setCollapsed\(true\)"/);
-  assert.match(source, /const sidebarDockActive = computed\(\(\) => builtinWorkspace\.value && wideWorkspace\.value && Boolean\(sidebarDockTarget\.value\)\s*&& \(activeStage\.value === "plugin" \|\| \(workspaceChatStacked\.value && !workspaceChatCollapsed\.value\)\)\);/);
-  assert.match(chat, /v-if="collapsible"[\s\S]*?data-ws-part="voice\.chat\.collapse"/);
-  assert.match(chat, /v-if="restorable"[\s\S]*?data-ws-part="voice\.chat\.restore"[\s\S]*?emit\('restore'\)/);
-  assert.match(splitter, /role="separator" tabindex="0"/);
+  assert.match(source, /<WorkspaceSplitter[\s\S]*?side="left"/);
+  assert.match(source, /<WorkspaceSplitter[\s\S]*?side="right"/);
+  assert.match(source, /ws-pane-toggle/);
+  assert.match(source, /<PinnedAppsPopover/);
+  assert.match(source, /:macos-layout="true"/);
+  assert.match(splitter, /role="separator"/);
   assert.match(splitter, /setPointerCapture/);
-  assert.match(splitter, /emit\("resize",[^\n]*drag\.origin\);/);
-  assert.match(splitter, /@dblclick.stop.prevent="emit\('reset'\)"/);
-  assert.match(css, /grid-template-columns: 64px clamp\(220px, 20vw, 292px\) minmax\(0, 1fr\)/);
-  assert.doesNotMatch(css, /--ws-channel-width|workspace-splitter-channels|chat-collapsed-rail|chat-collapsed-toggle/);
-  assert.match(css, /var\(--ws-chat-width,/);
-  assert.match(css, /data-ws-chat-collapsed="true"\]\s*\.chat-panel\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css, /data-ws-chat-collapsed="true"\]\s*\.workspace-content\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);\s*\}/);
-  assert.match(css, /data-ws-chat-collapsed="true"\]\s*\.workspace-splitter,\s*[^}]*data-ws-chat-stacked="true"\]\s*\.workspace-splitter\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.workspace-scroll\s*\{[^}]*overflow-y:\s*auto[^}]*background:\s*var\(--ws-color-surface\)/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.workspace-content\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*width:\s*min\(1360px, calc\(100% - 64px\)\)[^}]*height:\s*100%/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.voice-section\s*\{[^}]*height:\s*clamp\(280px, 44dvh, 420px\)[^}]*overflow:\s*hidden/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel\s*\{[^}]*flex:\s*1 1 0;[^}]*border-top:\s*1px solid[^}]*background:\s*transparent/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel \.chat-heading\s*\{[^}]*order:\s*0/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel \.message-list\s*\{[^}]*flex:\s*1 1 auto;[^}]*max-height:\s*none;[^}]*overflow-y:\s*auto/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel \.chat-empty\[data-ws-state="messages-empty"\]\s*\{[^}]*min-height:\s*0;[^}]*height:\s*100%/);
-  assert.match(css, /data-ws-chat-stacked="true"\]\s*\.chat-panel \.message-composer\s*\{[^}]*position:\s*relative;[^}]*flex:\s*0 0 auto/);
-  assert.match(css, /data-ws-stage-full="true"\]\s*\.workspace-scroll\s*\{[^}]*overflow:\s*hidden/);
-  assert.match(css, /data-ws-stage-full="true"\]\s*\.workspace-content\s*\{[^}]*display:\s*grid;[^}]*height:\s*100%;[^}]*padding:\s*0/);
-  assert.match(css, /data-ws-stage-full="true"\]\s*\.voice-section\s*\{[^}]*height:\s*auto;[^}]*overflow:\s*hidden/);
-  assert.match(css, /data-ws-stage-full="true"\]\s*\.chat-panel\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css, /data-ws-stage-full="true"\]\s*\.workspace-splitter\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css, /\.app-shell \.voice-section \{ view-transition-name: ws-voice-stage; \}/);
-  assert.match(css, /\.app-shell \.chat-panel \{ view-transition-name: ws-chat-panel; \}/);
-  assert.match(css, /\.app-shell \.stage-dock \{ view-transition-name: ws-audio-dock; \}/);
-  assert.match(css, /\.chat-header-toggle \{ view-transition-name: ws-chat-toggle; \}/);
-  assert.match(css, /::view-transition-group\(\*\)[\s\S]*?animation-duration:\s*var\(--ws-duration-slow, 220ms\)/);
-  assert.match(css, /\[data-ws-vt="switch"\]::view-transition-old\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-slide-out/);
-  assert.match(css, /\[data-ws-vt="switch"\]::view-transition-new\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-slide-in/);
-  assert.match(css, /\[data-ws-vt="collapse"\]::view-transition-old\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-collapse-out/);
-  assert.match(css, /\[data-ws-vt="expand"\]::view-transition-new\(ws-chat-panel\)\s*\{\s*animation:\s*ws-chat-panel-expand-in/);
-  assert.match(css, /\[data-ws-vt="collapse"\]::view-transition-new\(ws-chat-toggle\)\s*\{\s*animation:\s*ws-chat-toggle-pop/);
-  assert.match(css, /\[data-ws-vt="expand"\]::view-transition-old\(ws-chat-toggle\)/);
-  assert.match(css, /@keyframes ws-chat-panel-slide-in/);
-  assert.match(css, /@keyframes ws-chat-panel-slide-out/);
-  assert.match(css, /@keyframes ws-chat-panel-collapse-out[\s\S]*?var\(--ws-chat-collapse-x/);
-  assert.match(css, /@keyframes ws-chat-panel-expand-in[\s\S]*?var\(--ws-chat-collapse-x/);
-  assert.match(css, /@keyframes ws-chat-toggle-pop/);
-  assert.match(css, /@keyframes ws-chat-toggle-out/);
-  assert.match(css, /@keyframes ws-chat-toggle-in/);
-  assert.match(css, /@supports not \(view-transition-name: none\)/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*html\[data-ws-route="webclient"\]::view-transition-group\(\*\)/);
-  assert.match(widthsSource, /startViewTransition/);
-  assert.match(widthsSource, /await nextTick\(\)/);
-  assert.match(widthsSource, /prefers-reduced-motion: reduce/);
-  assert.match(widthsSource, /export function workspaceLayoutMode/);
-  assert.match(widthsSource, /export function defaultWorkspaceChatState/);
-  assert.match(widthsSource, /dataset\.wsVt/);
-  assert.match(widthsSource, /--ws-chat-collapse-x/);
-  assert.match(widthsSource, /\.animate\(/);
-  assert.match(widthsSource, /if \(queued\) \{ queued = next; return; \}/);
-  assert.match(css, /\.chat-restore-button\s*\{/);
+  assert.match(splitter, /@dblclick\.stop\.prevent="emit\('reset'\)"/);
+  assert.match(memberMenu, /<output>.*%<\/output>/);
+  assert.match(memberMenu, /class="submenu-back"/);
+  assert.match(audioDock, /ws-audio-popover/);
+  assert.match(audioDock, /moreAudioSettings/);
+  assert.match(langSwitcher, /language-option-check/);
+  assert.match(langSwitcher, /简体中文/);
+  assert.match(css, /\.ws-macos-shell/);
+  assert.match(css, /--ws-left-size/);
+  assert.match(css, /--ws-right-size/);
+  assert.match(css, /data-right-collapsed="true"/);
+  assert.match(css, /min\(224px, calc\(100vw - 16px\)\)/);
+  assert.match(css, /min\(244px, calc\(100vw - 16px\)\)/);
+  assert.match(css, /min\(192px, calc\(100vw - 16px\)\)/);
+  assert.match(css, /min\(254px, calc\(100vw - 16px\)\)/);
+  assert.match(css, /border-radius: 16px/);
+  assert.match(css, /border-radius: 17px/);
+  assert.match(css, /border-radius: 10px/);
   assert.match(css, /data-ws-resizing="true"[^\n]*ws-plugin-docked[^\n]*\{\s*pointer-events: none !important/);
 });
 
-test("chat width preferences survive constrained viewports, reloads, collapse and stacked state", async () => {
-  const { resolveChatWidth, resizeChat, parseWorkspaceChatState, setChatCollapsed, setChatStacked, serializeWorkspaceChatState } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
-  const initial = parseWorkspaceChatState({ chat: 560 });
-  const narrow = resolveChatWidth(981, initial);
-  assert.equal(narrow, 348);
-  assert.equal(resizeChat(981, initial, 348, narrow), initial, "a no-op drag must not replace a larger preference");
-  const resized = resizeChat(981, initial, 300, narrow);
-  assert.equal(resized.preferred.chat, 300);
-  const reloaded = parseWorkspaceChatState(JSON.parse(serializeWorkspaceChatState(resized)));
-  assert.equal(resolveChatWidth(981, reloaded), 300);
-  assert.equal(resolveChatWidth(1600, reloaded), 300);
-  const collapsed = setChatCollapsed(reloaded, true);
-  const storedCollapsed = parseWorkspaceChatState(JSON.parse(serializeWorkspaceChatState(collapsed)));
-  assert.equal(storedCollapsed.collapsed, true);
-  assert.equal(storedCollapsed.stacked, false);
-  assert.equal(resolveChatWidth(1600, storedCollapsed), 300);
-  assert.equal(resolveChatWidth(1600, setChatCollapsed(storedCollapsed, false)), 300);
-  const stackedCollapsed = setChatCollapsed(setChatStacked(reloaded, true), true);
-  const storedStacked = parseWorkspaceChatState(JSON.parse(serializeWorkspaceChatState(stackedCollapsed)));
-  assert.equal(storedStacked.stacked, true);
-  assert.equal(storedStacked.collapsed, true);
-  assert.equal(resolveChatWidth(1600, setChatCollapsed(storedStacked, false)), 300);
-  assert.equal(setChatStacked(storedStacked, false).stacked, false);
-  const legacy = parseWorkspaceChatState({ channels: 288, chat: 374, applied: { width: 1440, widths: { channels: 288, chat: 374 } } });
-  assert.equal(legacy.collapsed, false);
-  assert.equal(legacy.stacked, false);
-  assert.equal(resolveChatWidth(1440, legacy), 374);
-});
+test("pane preferences survive reloads, ignore legacy shapes, and clear resets storage", async t => {
+  const { parseWorkspacePaneState, serializeWorkspacePaneState, useWorkspacePanelWidths, WORKSPACE_WIDTHS_KEY } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
+  assert.deepEqual(parseWorkspacePaneState(null), { preferred: {}, rightCollapsed: false });
+  assert.deepEqual(parseWorkspacePaneState({ chat: 374, stacked: true, collapsed: true }), { preferred: {}, rightCollapsed: false });
+  assert.deepEqual(parseWorkspacePaneState({ left: 100, right: 999, rightCollapsed: true }), { preferred: { left: 184, right: 400 }, rightCollapsed: true });
+  const roundTripped = parseWorkspacePaneState(JSON.parse(serializeWorkspacePaneState({ preferred: { left: 260, right: 280 }, rightCollapsed: true })));
+  assert.deepEqual(roundTripped, { preferred: { left: 260, right: 280 }, rightCollapsed: true });
 
-test("reset clears chat customization and malformed storage falls back to defaults", async () => {
-  const { defaultChatWidth, resolveChatWidth, parseWorkspaceChatState, serializeWorkspaceChatState } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
-  const dock = { preferred: {}, collapsed: false, stacked: false };
-  assert.deepEqual(parseWorkspaceChatState(JSON.parse(serializeWorkspaceChatState(dock))), dock);
-  assert.deepEqual(parseWorkspaceChatState({ chat: -50, collapsed: "yes" }), { preferred: { chat: 240 }, collapsed: false, stacked: false });
-  assert.equal(parseWorkspaceChatState({ chat: "300", collapsed: true }).preferred.chat, undefined);
-  assert.equal(parseWorkspaceChatState({ chat: NaN, collapsed: true }).preferred.chat, undefined);
-  assert.equal(parseWorkspaceChatState({ collapsed: true }).collapsed, true);
-  assert.equal(parseWorkspaceChatState({ stacked: true }).stacked, true);
-  assert.deepEqual(parseWorkspaceChatState(null), { preferred: {}, collapsed: false, stacked: true });
-  const malformed = parseWorkspaceChatState({ chat: 300, applied: { width: 981, widths: { chat: 560 } } });
-  assert.equal(malformed.applied, undefined);
-  const overLimit = parseWorkspaceChatState({ chat: 560, applied: { width: 1440, chat: 560 } });
-  assert.equal(overLimit.applied, undefined);
-  assert.equal(resolveChatWidth(1920, parseWorkspaceChatState(null)), defaultChatWidth(1920));
-});
-
-test("layout mode transitions run through view transitions and clear retires pending updates", async t => {
-  const { useWorkspacePanelWidths } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
   const store = new Map();
-  const callbacks = [];
   const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
     getItem: key => store.get(key) ?? null,
     setItem: (key, value) => { store.set(key, String(value)); },
     removeItem: key => { store.delete(key); },
   } });
-  const documentElement = { dataset: {}, style: { setProperty() {}, removeProperty() {} } };
-  Object.defineProperty(globalThis, "document", { configurable: true, value: {
-    documentElement,
-    querySelector() { return null; },
-    startViewTransition(callback) { callbacks.push(callback); return { finished: Promise.resolve() }; },
-  } });
   t.after(() => {
     if (previousLocalStorage) Object.defineProperty(globalThis, "localStorage", previousLocalStorage);
     else delete globalThis.localStorage;
-    if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
-    else delete globalThis.document;
   });
   const scope = effectScope();
   t.after(() => scope.stop());
-  const enabled = ref(true), shell = ref(null);
-  const model = scope.run(() => useWorkspacePanelWidths(shell, enabled));
-  model.setCollapsed(true);
-  assert.equal(callbacks.length, 1, "mode change should schedule a view transition");
-  assert.equal(model.collapsed.value, false, "rendered state waits for the transition update callback");
-  assert.match(store.get("webspeak:workspace-panel-widths") ?? "", /"collapsed":true/, "target state persists before the transition finishes");
-  await callbacks.shift()();
-  await nextTick();
-  assert.equal(model.collapsed.value, true);
-  // Expanding schedules another transition; clearing while it is pending must win over the stale callback.
-  model.setCollapsed(false);
-  assert.equal(callbacks.length, 1);
+  const model = scope.run(() => useWorkspacePanelWidths(ref(null), ref(true)));
+  model.setRightCollapsed(true);
+  assert.equal(model.rightCollapsed.value, true);
+  assert.match(store.get(WORKSPACE_WIDTHS_KEY) ?? "", /"rightCollapsed":true/);
   model.clear();
-  await callbacks.shift()();
-  await nextTick();
-  assert.equal(model.collapsed.value, false);
-  assert.equal(model.stacked.value, true);
-  assert.equal(store.has("webspeak:workspace-panel-widths"), false);
-  // Return to the side dock, then verify width-only changes stay immediate and never schedule a transition.
-  model.setStacked(false);
-  assert.equal(callbacks.length, 1);
-  await callbacks.shift()();
-  await nextTick();
-  assert.equal(model.stacked.value, false);
-  const transitionsBeforeResize = callbacks.length;
-  model.resize(300, 286);
-  assert.equal(callbacks.length, transitionsBeforeResize, "plain width changes must not use view transitions");
-  assert.equal(model.width.value, 300);
+  assert.equal(model.rightCollapsed.value, false);
+  assert.equal(store.has(WORKSPACE_WIDTHS_KEY), false);
 });
 
 test("the classic independent welcome body is restored without overriding the new header and stage", async () => {
@@ -476,7 +374,8 @@ test("mobile shell page selection cannot be overridden by stage display rules", 
   assert.match(source, /class="mobile-library-entry"\s+data-ws-part="voice.mobile-plugin-library"\s+:disabled="!pluginLibraryAvailable"/);
   assert.match(source, /class="mobile-more-panel"\s+:data-ws-mobile-inactive="mobileSection !== 'more'/);
   assert.match(source, /:mount-revision="`\$\{accessMode\}:\$\{isMobileViewport\}`"/);
-  assert.match(source, /:hide-toolbar="mobileWorkspaceNavigation"/);
+  assert.match(source, /:hide-toolbar="mobileWorkspaceNavigation \|\| builtinWorkspace"/);
+  assert.match(source, /class="ws-mobile-audio-host"/);
   assert.match(source, /:data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' \? 'true' : undefined"\s+data-ws-part="voice.activity"/);
   assert.match(source, /v-if="!isMobileViewport \|\| mobileSection === 'voice'" class="mobile-voice-controls"/);
   assert.match(source, /v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls"/);
@@ -530,11 +429,10 @@ test("connection failures and status notices float without pushing page content 
   assert.match(workspaceBanners, /@click="reconnectWebRtc"/);
   assert.match(workspaceBanners, /:disabled="voiceState\.webrtcReconnecting"/);
   // One copy of the controls follows the visible tab even if .workspace is hidden.
-  assert.equal((source.match(/data-ws-part="voice\.favorite-servers\.switch-status"/g) || []).length, 1);
+  assert.equal((source.match(/data-ws-part="voice\.favorite-servers\.switch-status"/g) || []).length, 2);
   assert.ok(source.indexOf('ref="mobileNoticeAnchor"') > 0);
-  assert.ok(source.indexOf('ref="mobileNoticeAnchor"') < source.indexOf('class="workspace"'));
   assert.match(source, /:to="mobileNoticeAnchor/);
-  assert.ok(source.indexOf('class="workspace-notifications"') < source.indexOf("</Teleport>", layerStart));
+  assert.ok(source.indexOf('class="workspace-notifications"') < source.indexOf('class="ws-macos-workspace-body"'));
 
   // CSS: both layers are positioned out of flow and never take space in the page flow.
   assert.equal(declaration(css, ".join-notices-anchor", "position"), "sticky");

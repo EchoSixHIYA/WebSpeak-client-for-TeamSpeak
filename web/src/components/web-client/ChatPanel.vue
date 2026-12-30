@@ -173,7 +173,7 @@
             class="message-body"
             data-ws-part="voice.chat.message-body"
             ><div class="message-meta"
-              ><strong>{{ message.isSelf ? t("you") : message.invokerName }}</strong
+              ><strong>{{ macosLayout ? (message.isSelf ? (selfName || t("you")) : message.invokerName) : (message.isSelf ? t("you") : message.invokerName) }}<span v-if="macosLayout && message.isSelf" class="ws-you-label">{{ t("you") }}</span></strong
               ><time>{{ formatTime(message.timestamp) }}</time></div
             ><div
               class="message-bubble"
@@ -209,8 +209,8 @@
         :aria-label="t('send')"
         ><Icon
           name="send"
-          :size="18"
-      /></button>
+          :size="macosLayout ? 16 : 18"
+      /><span v-if="macosLayout">{{ t("send") }}</span></button>
     </form>
     <p
       v-if="chatStatus"
@@ -243,6 +243,8 @@ const props = defineProps<{
   mobileHidden: boolean;
   collapsible?: boolean;
   restorable?: boolean;
+  macosLayout?: boolean;
+  selfName?: string;
   serverEvents: readonly ServerEvent[];
   avatarStyle: (name: string, isSelf?: boolean, avatar?: string) => CSSProperties;
   avatarInitial: (name: string) => string;
