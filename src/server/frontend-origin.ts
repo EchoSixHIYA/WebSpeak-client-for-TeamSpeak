@@ -14,6 +14,14 @@ export function acceptsOrigin(request: Request, frontendOrigin?: string): boolea
   }
 }
 
+/** Fetch Metadata accounts for public suffixes and schemes. If a proxy strips
+ * it, don't assume that an external frontend can use first-party cookies. */
+export function needsFirstPartyContext(request: Request, frontendOrigin?: string): boolean {
+  if (!frontendOrigin || request.header("origin") !== frontendOrigin) return false;
+  const site = request.header("sec-fetch-site");
+  return site !== "same-origin" && site !== "same-site";
+}
+
 export function frontendCors(frontendOrigin: string): RequestHandler {
   return (request, response, next) => {
     // The plugin control plane uses its own bearer-only CORS policy.

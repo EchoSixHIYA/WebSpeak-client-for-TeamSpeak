@@ -357,6 +357,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { gatewayOrigin } from "../services/gateway.js";
 import { createAdminApi, isAdminRequestCancelled, type AdminApiError as ApiError } from "../services/admin-api.js";
 import { useAdminI18n } from "../composables/useAdminI18n.js";
 import { RouterLink, useRoute, useRouter } from "vue-router";
@@ -501,6 +502,11 @@ async function loadAdminView() {
   try {
     const session = await adminApi.session(request.signal);
     if (!request.isCurrent()) return;
+    // Navigate before collecting credentials. Only the build-time gateway can be the destination.
+    if (session.gatewayAdminRequired && gatewayOrigin && gatewayOrigin !== window.location.origin) {
+      window.location.replace(gatewayOrigin + (route.path.startsWith("/admin/") ? route.path : "/admin"));
+      return;
+    }
     if (!session.authenticated) {
       resetPrivateState(); csrfToken.value = ""; screen.value = "login";
       if (route.path !== "/admin/login") await router.replace("/admin/login");

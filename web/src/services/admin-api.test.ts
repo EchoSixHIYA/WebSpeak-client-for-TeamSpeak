@@ -171,7 +171,9 @@ test("successful HTTP status cannot turn an incomplete settings or login respons
     await assert.rejects(api.login("admin", "test"), error => error instanceof AdminApiError && error.code === "INVALID_ADMIN_RESPONSE");
   }
   assert.throws(() => adminResponses.session({ authenticated: true, mustChangePassword: false }), /INVALID_ADMIN_RESPONSE/);
-  assert.deepEqual(adminResponses.session({ authenticated: false }), { authenticated: false, mustChangePassword: undefined, csrfToken: undefined });
+  assert.deepEqual(adminResponses.session({ authenticated: false }), { authenticated: false, mustChangePassword: undefined, csrfToken: undefined, gatewayAdminRequired: undefined });
+  assert.equal(adminResponses.session({ authenticated: false, gatewayAdminRequired: true }).gatewayAdminRequired, true);
+  assert.throws(() => adminResponses.session({ authenticated: false, gatewayAdminRequired: "true" }));
 });
 
 test("nested malformed list entries are rejected before replacing the current page snapshot", async () => {

@@ -1,5 +1,5 @@
 import express from "express";
-import { acceptsOrigin, frontendCors } from "./frontend-origin.js";
+import { acceptsOrigin, frontendCors, needsFirstPartyContext } from "./frontend-origin.js";
 import { deploymentOrigin } from "../shared/deployment-origin.js";
 import { createServer as createHttpsServer } from "node:https";
 import { createServer as createHttpServer } from "node:http";
@@ -97,14 +97,19 @@ export function createWebServer(options: WebServerOptions): WebServer {
   app.get("/api/public-config", async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     const acceleration = resolveAccelerationOptions(options.voiceBridgeOptions.acceleration);
-    let visitorNumber = readVisitorNumberCookie(request.header("cookie"));
-    if (visitorNumber === null && options.nextVisitorNumber) {
+    const frontendVisitor = needsFirstPartyContext(request, frontendOrigin);
+    let visitorNumber = frontendVisitor ? null : readVisitorNumberCookie(request.header("cookie"));
+    // Cross-site requests cannot return the Lax cookie. Only allocate on a first visit.
+    const assignVisitor = frontendVisitor ? request.query.visitor === "new" : visitorNumber === null;
+    if (assignVisitor && options.nextVisitorNumber) {
       try {
         visitorNumber = options.nextVisitorNumber();
-        response.setHeader(
-          "Set-Cookie",
-          `${VISITOR_NUMBER_COOKIE}=${visitorNumber}; Max-Age=31536000; Path=/; SameSite=Lax${options.certDir ? "; Secure" : ""}`,
-        );
+        if (!frontendVisitor) {
+          response.setHeader(
+            "Set-Cookie",
+            `${VISITOR_NUMBER_COOKIE}=${visitorNumber}; Max-Age=31536000; Path=/; SameSite=Lax${options.certDir ? "; Secure" : ""}`,
+          );
+        }
       } catch (error: unknown) {
         logger.warn({ err: error instanceof Error ? error.message : String(error) }, "Visitor number could not be assigned");
       }
@@ -134,6 +139,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
       ...publicConfig,
       target,
       targetPrefillBlocked,
+      ...(frontendVisitor ? { visitorStorage: "frontend" } : {}),
       ...(visitorNumber === null ? {} : { visitorNumber }),
       ...(visitorTotal === null ? {} : { visitorTotal }),
       accelerationAvailable: acceleration.length > 0,

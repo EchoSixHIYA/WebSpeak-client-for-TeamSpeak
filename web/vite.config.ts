@@ -3,7 +3,9 @@ import { defineConfig } from "vite";
 import { deploymentOrigin } from "../src/shared/deployment-origin.js";
 import vue from "@vitejs/plugin-vue";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Android serves this bundle from its embedded gateway. Never import web deployment variables.
+  envPrefix: mode === "android" ? [] : "VITE_",
   // Shared skin parsers live outside web/. Resolve them from the frontend install.
   resolve: { dedupe: ["postcss", "postcss-selector-parser", "postcss-value-parser"] },
   plugins: [
@@ -12,7 +14,7 @@ export default defineConfig({
       name: "validate-gateway-origin",
       configResolved(config) {
         const gateway = deploymentOrigin(config.env.VITE_WEBSPEAK_GATEWAY_ORIGIN);
-        if (config.command === "build" && process.env.CF_PAGES === "1" && !gateway.startsWith("https://")) {
+        if (mode !== "android" && config.command === "build" && process.env.CF_PAGES === "1" && !gateway.startsWith("https://")) {
           throw new Error("Set VITE_WEBSPEAK_GATEWAY_ORIGIN to your HTTPS gateway origin in Cloudflare Pages build variables.");
         }
       },
@@ -38,4 +40,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

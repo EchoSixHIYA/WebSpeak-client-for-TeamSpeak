@@ -7,7 +7,9 @@ Serve `web/dist` from a static host such as Cloudflare Pages and keep the gatewa
 | `VITE_WEBSPEAK_GATEWAY_ORIGIN` | Web build environment | `https://api.example.com` |
 | `WEBSPEAK_FRONTEND_ORIGIN` | Gateway runtime environment | `https://voice.example.com` |
 
-Use one HTTPS origin per setting, with an optional port and no path, query, credentials or wildcard. HTTP is supported on loopback for local development. **Use two subdomains of the same site** for the admin console. Its HTTP-only cookie remains `SameSite=Strict`. For Pages, bind a custom domain instead of pairing a `pages.dev` URL with an unrelated API domain.
+Use one HTTPS origin per setting, with an optional port and no path, query, credentials or wildcard. HTTP is supported on loopback for local development. **Prefer two HTTPS subdomains of the same site** to keep the admin console on the frontend. With an unrelated site (for example, a `pages.dev` URL), opening the console takes you to the gateway's bundled UI before login. The HTTP-only session cookie stays `SameSite=Strict`. Serve the gateway UI too, including `/admin`, its subpaths and static assets, and preserve `Sec-Fetch-Site` in proxies. If that header is missing, the gateway treats the configured external frontend as cross-site.
+
+For cross-site visits the frontend remembers the visitor number locally for one year per gateway. If storage is blocked, the site skips counting the visit. Same-site visits still use the existing cookie. Android builds always use the embedded gateway, even when the web build variable is set.
 
 ## Cloudflare Pages
 
@@ -43,7 +45,9 @@ To roll back, use the gateway's bundled UI, unset the gateway variable and resta
 
 ## 中文部署说明
 
-默认不设置这两个变量即可沿用一体化部署。前后端分离时，请使用同一主域下的两个 HTTPS 子域名，管理会话仍使用 `SameSite=Strict`。Cloudflare Pages 请绑定自己的子域名。
+默认不设置这两个变量即可沿用一体化部署。前后端分离时，推荐使用同站的两个 HTTPS 子域名，后台可直接在前端域名下使用。如果前端使用跨站域名（例如独立的 `pages.dev` 地址），进入后台时会先跳转到网关自带的管理页面，再登录。管理会话仍使用 `SameSite=Strict`。请确保网关的 `/admin`、其子路径和静态资源可以访问，并让反代保留 `Sec-Fetch-Site`。缺少该请求头时，网关按跨站方式处理已配置的外部前端。
+
+跨站访问时，前端按网关分别保存访客编号，有效期一年。浏览器禁止本地存储时跳过计数。同站访问沿用原有 Cookie。Android 打包时会忽略网页构建的网关变量，始终使用应用内的网关。
 
 1. 网关与前端使用同一版本。设置网关运行时变量 `WEBSPEAK_FRONTEND_ORIGIN=https://voice.example.com`，使用 Compose 时可写入项目的 `.env` 后重建服务。只填写自己控制的正式站点，该来源可以读取已登录的管理数据。
 2. 网关反代放行 `/api/*` 的 OPTIONS 预检与 `/ws/*` 的 WebSocket 升级，保留 Host 和 Origin。由网关处理 CORS，保留原有 WebRTC UDP 和 ICE 配置。

@@ -24,7 +24,7 @@
     "web:dev": "cd web && npx vite --host",
     "web:build": "npm --prefix web run build",
     "skin:wasm:build": "node scripts/build-skin-wasm-interpreter.mjs",
-    "android:prepare": "npm run build && npm --prefix web run build && node mobile/pack.mjs",
+    "android:prepare": "npm run build && npm --prefix web run build -- --mode android && node mobile/pack.mjs",
     "android:sync": "npm run android:prepare && cd web && npx cap sync android",
     "acceleration:poc": "node scripts/acceleration-poc/smoke.mjs",
     "acceleration:ipv6-smoke": "node scripts/acceleration-poc/smoke-ipv6.mjs",

@@ -1,4 +1,4 @@
-import { acceptsOrigin } from "../server/frontend-origin.js";
+import { acceptsOrigin, needsFirstPartyContext } from "../server/frontend-origin.js";
 import { Router, raw as expressRaw, type NextFunction, type Request, type Response } from "express";
 import { existsSync, readFileSync } from "node:fs";
 import type { Logger } from "../logger.js";
@@ -96,6 +96,7 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
     response.json({
       initialized: options.service.isInitialized(),
       authenticated: Boolean(session),
+      ...(needsFirstPartyContext(request, options.frontendOrigin) ? { gatewayAdminRequired: true } : {}),
       mustChangePassword: Boolean(session) && options.service.isPasswordChangeRequired(),
       ...(session ? { csrfToken: session.csrfToken, expiresAt: session.expiresAt } : {}),
     });

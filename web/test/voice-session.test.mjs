@@ -3,7 +3,7 @@ import { before, after, beforeEach, afterEach, test } from "node:test";
 import { setImmediate as nextTurn, setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
-import { createServer } from "vite";
+import { createServer, resolveConfig } from "vite";
 import { computed, effectScope, nextTick, ref } from "vue";
 import { encodeVoiceBatch } from "../../src/shared/voice-audio.ts";
 import { channelSoundUrl, channelSoundUrlFor, CHANNEL_SOUND_URLS, loadChannelSoundManifest } from "../src/voice/notification-sounds.ts";
@@ -5128,7 +5128,7 @@ test("a v4 ticket response cancels the timeout, rejects duplicates and respects 
   assert.equal(browserTimers.size, count);
 });
 
-test("a split web build routes tickets and sockets to the gateway and leaves bundled assets local", async t => {
+async function splitGateway(t) {
   const gateway = "https://api.example.com:9443";
   const split = await createServer({
     configFile: false, root: fileURLToPath(new URL("../", import.meta.url)),
@@ -5137,6 +5137,11 @@ test("a split web build routes tickets and sockets to the gateway and leaves bun
   });
   t.after(() => split.close());
   split.config.env.VITE_WEBSPEAK_GATEWAY_ORIGIN = gateway;
+  return { gateway, split };
+}
+
+test("a split web build routes tickets and sockets to the gateway and leaves bundled assets local", async t => {
+  const { split, gateway } = await splitGateway(t);
   const { gatewayUrl, gatewayCredentials } = await split.ssrLoadModule("/src/services/gateway.ts");
   assert.equal(gatewayCredentials, "include");
   assert.equal(gatewayUrl("/api/skins/a/package"), gateway + "/api/skins/a/package");
@@ -5156,4 +5161,49 @@ test("a split web build routes tickets and sockets to the gateway and leaves bun
     const host = new URL(voiceEndpoint ?? gateway).host;
     assert.equal(TestSocket.instances.at(-1)?.url, `wss://${host}/ws/voice?ticket=test-ticket`);
   }
+});
+
+test("split frontend reuses its visitor number, including when no third-party cookies are available", async t => {
+  const { split, gateway } = await splitGateway(t);
+  const { fetchPublicConfig } = await split.ssrLoadModule("/src/services/public-config.ts");
+  let count = 0;
+  let sameSite = false;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.credentials, "include");
+    assert.equal(new URL(url).origin, gateway);
+    const fresh = new URL(url).search === "?visitor=new";
+    const config = sameSite ? { visitorNumber: 13 } : {
+      visitorStorage: "frontend", visitorNumber: fresh ? ++count : undefined, visitorTotal: count,
+    };
+    return { ok: true, json: async () => config };
+  };
+  assert.equal((await fetchPublicConfig()).visitorNumber, 1);
+  assert.equal((await fetchPublicConfig()).visitorNumber, 1);
+  sameSite = true;
+  assert.equal((await fetchPublicConfig()).visitorNumber, 13);
+  sameSite = false;
+  replaceGlobal("localStorage", { getItem: () => null, setItem() { throw Error("denied"); } });
+  assert.equal((await fetchPublicConfig()).visitorNumber, undefined);
+  assert.equal(count, 1);
+});
+
+test("Android bundles ignore split deployment settings while Pages still requires an HTTPS gateway", async t => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const manifest = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
+  assert.match(manifest.scripts["android:prepare"], /--mode android/);
+  const original = { ...process.env };
+  t.after(() => {
+    for (const key of ["CF_PAGES", "VITE_WEBSPEAK_GATEWAY_ORIGIN"]) {
+      if (original[key] === undefined) delete process.env[key];
+      else process.env[key] = original[key];
+    }
+  });
+  process.env.CF_PAGES = "1";
+  process.env.VITE_WEBSPEAK_GATEWAY_ORIGIN = "https://api.example.com";
+  const android = await resolveConfig({ root, mode: "android" }, "build");
+  assert.equal(android.env.VITE_WEBSPEAK_GATEWAY_ORIGIN, undefined);
+  const pages = await resolveConfig({ root, mode: "production" }, "build");
+  assert.equal(pages.env.VITE_WEBSPEAK_GATEWAY_ORIGIN, "https://api.example.com");
+  process.env.VITE_WEBSPEAK_GATEWAY_ORIGIN = "";
+  await assert.rejects(resolveConfig({ root, mode: "production" }, "build"), /HTTPS gateway/);
 });

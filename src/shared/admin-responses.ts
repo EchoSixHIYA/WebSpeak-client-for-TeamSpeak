@@ -115,7 +115,10 @@ const tsAdminOverview = object({
   observedAt: text,
 });
 const savedTsAdminSettings = object({ ok: choice(true), settings: tsAdminSettings });
-const sessionStatus = object({ authenticated: boolean, mustChangePassword: optional(boolean), csrfToken: optional(text) });
+const sessionStatus = object({
+  authenticated: boolean, mustChangePassword: optional(boolean), csrfToken: optional(text),
+  gatewayAdminRequired: optional(boolean),
+});
 const updateStep = object({
   name: text,
   status: choice("running", "succeeded", "failed"),

@@ -223,6 +223,7 @@ test("split deployment trusts one exact origin for tickets and cookie-backed adm
   const login = await fetch(url + "/admin/login", { method: "POST", headers, body: JSON.stringify({ username: "admin", password: "test" }) });
   assert.equal(login.status, 200);
   assert.equal(login.headers.get("access-control-allow-credentials"), "true");
+  assert.match(login.headers.get("set-cookie")!, /SameSite=Strict/i);
   const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
   const { csrfToken } = await login.json() as { csrfToken: string };
   const logout = (token: string) => fetch(url + "/admin/logout", {
@@ -230,6 +231,43 @@ test("split deployment trusts one exact origin for tickets and cookie-backed adm
   });
   assert.equal((await logout("wrong")).status, 403);
   assert.equal((await logout(csrfToken)).status, 200);
+});
+
+test("split deployments keep Strict admin sessions and only allocate cross-site visitor numbers on demand", async t => {
+  const origin = "https://voice.example.org";
+  const port = await availablePort(), url = `http://127.0.0.1:${port}/api`;
+  let visits = 0;
+  const gateway = createWebServer({
+    port, logger, frontendOrigin: origin,
+    adminService: { isInitialized: () => true, getPublicConfig: () => ({}) } as unknown as AdminService,
+    nextVisitorNumber: () => ++visits, visitorCount: () => visits,
+    voiceBridgeOptions: { joinTickets: new JoinTicketStore() },
+  });
+  await gateway.start();
+  t.after(() => gateway.stop());
+  for (const [headers, expected] of [
+    [{ origin, "sec-fetch-site": "same-site" }, false],
+    [{ origin, "sec-fetch-site": "cross-site" }, true],
+    [{ origin }, true],
+    [{}, false],
+  ] as const) {
+    const response = await fetch(url + "/admin/session", { headers });
+    assert.equal((await response.json() as { gatewayAdminRequired?: boolean }).gatewayAdminRequired === true, expected);
+  }
+  const headers = { origin, "sec-fetch-site": "cross-site" };
+  const first = await fetch(url + "/public-config?visitor=new", { headers });
+  assert.equal(first.headers.has("set-cookie"), false);
+  const config = await first.json() as { visitorStorage: string; visitorNumber: number };
+  assert.equal(config.visitorStorage, "frontend");
+  assert.equal(config.visitorNumber, 1);
+  const repeat = await fetch(url + "/public-config", { headers });
+  assert.equal((await repeat.json() as { visitorTotal: number }).visitorTotal, 1);
+  const sameSite = { origin, "sec-fetch-site": "same-site" };
+  const local = await fetch(url + "/public-config?visitor=new", { headers: sameSite });
+  const cookie = local.headers.get("set-cookie")!;
+  assert.match(cookie, /SameSite=Lax/);
+  await fetch(url + "/public-config?visitor=new", { headers: { ...sameSite, cookie: cookie.split(";")[0]! } });
+  assert.equal(visits, 2);
 });
 
 test("deployment origins reject paths, wildcards, credentials and insecure remote sites", () => {
