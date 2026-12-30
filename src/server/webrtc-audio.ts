@@ -104,11 +104,11 @@ export interface WebRtcAudioStats {
   webrtcDownlinkShortFrames: number;
   /** RTP packets suppressed while the adaptive mixer is in silence DTX. */
   dtxSkippedPackets?: number;
-  /** Estimated ingress RTP packets lost from sequence gaps. */
+  /** Estimated missing Opus packets, corrected for recent reordering. */
   ingressRtpPacketsLost?: number;
   /** Ingress RTP packets that arrived late (small backward sequence jump). */
   ingressRtpOutOfOrder?: number;
-  /** Ingress RTP packets repeating the last accepted sequence number. */
+  /** Repeated Opus packets within the current source's sequence window. */
   ingressRtpDuplicates?: number;
 }
 
@@ -285,18 +285,15 @@ export class WebRtcAudioSession {
     this.stats.webrtcIngressRtpFirstAt ??= Date.now();
     this.stats.webrtcIngressRtpLastAt = Date.now();
     this.stats.webrtcIngressRtpFrames++;
-    const header = rtp.header as { payloadType: number; sequenceNumber?: number; seqNumber?: number };
-    const sequenceNumber = header.sequenceNumber ?? header.seqNumber;
-    if (sequenceNumber !== undefined) {
-      const duplicate = this.ingressSequenceTracker.observe(sequenceNumber);
-      this.stats.ingressRtpPacketsLost = this.ingressSequenceTracker.counters.packetsLost;
-      this.stats.ingressRtpOutOfOrder = this.ingressSequenceTracker.counters.outOfOrder;
-      this.stats.ingressRtpDuplicates = this.ingressSequenceTracker.counters.duplicates;
-      // Only the adaptive profile suppresses retransmitted duplicate RTP
-      // packets. Legacy keeps forwarding everything byte-for-byte as before.
-      if (duplicate && this.adaptiveMixer) return;
-    }
     if (!this.opusPayloadTypes.has(rtp.header.payloadType)) return;
+    const { sequenceNumber, ssrc } = rtp.header;
+    const duplicate = this.ingressSequenceTracker.observe(sequenceNumber, ssrc);
+    const { packetsLost, outOfOrder, duplicates } = this.ingressSequenceTracker.counters;
+    this.stats.ingressRtpPacketsLost = packetsLost;
+    this.stats.ingressRtpOutOfOrder = outOfOrder;
+    this.stats.ingressRtpDuplicates = duplicates;
+    // The legacy profile keeps its original forwarding behavior.
+    if (duplicate && this.adaptiveMixer) return;
     const payload = Buffer.from(rtp.payload);
     // A muted microphone must stop the browser user's TeamSpeak voice
     // packets at the gateway. Browser-side track.enabled/gain changes
@@ -494,7 +491,6 @@ export class WebRtcAudioSession {
         this.stats.webrtcQueueUnderrunTicks++;
       }
     }
-    const mixed = new Int32Array(AUDIO_FRAME_SAMPLES * AUDIO_CHANNELS);
     const hasAudio = this.pendingFrames.size > 0;
     if (this.adaptiveMixer) {
       if (hasAudio) {
@@ -504,6 +500,7 @@ export class WebRtcAudioSession {
         return;
       }
     }
+    const mixed = new Int32Array(AUDIO_FRAME_SAMPLES * AUDIO_CHANNELS);
     for (const [clientId, queue] of this.pendingFrames) {
       const frame = queue.shift();
       if (queue.length === 0) this.pendingFrames.delete(clientId);
@@ -533,10 +530,8 @@ export class WebRtcAudioSession {
     // and can suppress otherwise valid speech without any packet loss.
     const pcm = Buffer.allocUnsafe(AUDIO_FRAME_BYTES);
     for (let index = 0; index < AUDIO_FRAME_SAMPLES * AUDIO_CHANNELS; index++) {
-      // Keep a fixed gain for the mixed path. Per-sample soft limiting changes
-      // the waveform's apparent loudness as the source level changes, which
-      // is especially noticeable on music. Only clip actual overflow caused
-      // by simultaneous speakers; never normalize by the active speaker count.
+      // Keep gain independent of speaker count. Adaptive mode softens peaks,
+      // while legacy mode clips only at the int16 boundaries.
       const sample = this.adaptiveMixer
         ? softLimitSample(mixed[index]!)
         : Math.max(-32_768, Math.min(32_767, mixed[index]!));
@@ -665,17 +660,12 @@ export class WebRtcAudioSession {
   }
 
   private advanceRtpClockForDtx(): void {
-    // One suppressed 20 ms tick is indistinguishable on the wire from one
-    // lost packet: advance sequence and timestamp exactly one frame so the
-    // receiver's jitter buffer resumes with the correct RTP timeline.
-    this.sequenceNumber = (this.sequenceNumber + 1) & 0xffff;
+    // RFC 3550 §5.1 and RFC 7587 §3.1.3: silence consumes sample time,
+    // but only a transmitted RTP packet consumes a sequence number.
     this.timestamp = (this.timestamp + AUDIO_FRAME_SAMPLES) >>> 0;
     this.stats.dtxSkippedPackets = (this.stats.dtxSkippedPackets ?? 0) + 1;
     this.dtxRecoveryMarkerPending = true;
-    // The suppressed tick still occupies the egress RTP timeline (sequence
-    // and timestamp advanced above), so keep the egress gap clock in step;
-    // otherwise the first packet after DTX reports the whole silence stretch
-    // as one oversized egress gap.
+    // Exclude intentional silence from the egress pacing gap metric.
     this.lastEgressRtpAt = this.now();
   }
 

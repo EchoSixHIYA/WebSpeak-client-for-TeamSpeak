@@ -394,13 +394,13 @@ function pushDecodedFrame(mixer: ReturnType<typeof deterministicMixer>, clientId
   mixer.session.pushTeamSpeakVoice({ clientId, codec: 4, data: Buffer.from([0x51]) });
 }
 
-function deliverRtp(mixer: ReturnType<typeof deterministicMixer>, sequenceNumber: number, payload = Buffer.from([sequenceNumber & 0xff])): void {
+function deliverRtp(mixer: ReturnType<typeof deterministicMixer>, sequenceNumber: number, payload = Buffer.from([sequenceNumber & 0xff]), ssrc = 42): void {
   mixer.internals.opusPayloadTypes.add(111);
   mixer.internals.handleIngressRtp(new RtpPacket(new RtpHeader({
     payloadType: 111,
     sequenceNumber,
     timestamp: 0,
-    ssrc: 42,
+    ssrc,
   }), payload));
 }
 
@@ -456,9 +456,9 @@ test("adaptive silence DTX skips encoding and keeps RTP sequence/time continuity
   assert.equal(resumed.header.marker, true);
   const seqDiff = (resumed.header.sequenceNumber - lastBeforeDtx.header.sequenceNumber) & 0xffff;
   const tsDiff = (resumed.header.timestamp - lastBeforeDtx.header.timestamp) >>> 0;
-  assert.equal(seqDiff, 21);
-  assert.equal(tsDiff, (21 * 960) >>> 0);
-  assert.equal(tsDiff, (seqDiff * 960) >>> 0);
+  // Only one new RTP packet was sent, but 21 frame intervals elapsed.
+  assert.equal(seqDiff, 1);
+  assert.equal(tsDiff, 20_160);
   assert.equal(mixer.session.getStats().dtxSkippedPackets, 20);
 
   // Subsequent speech frames resume normal one-per-tick pacing.
@@ -677,9 +677,9 @@ test("ingress RTP sequence tracking reports loss, duplicates and reordering with
   let stats = adaptive.session.getStats();
   assert.equal(stats.webrtcIngressRtpFrames, 7);
   assert.equal(stats.ingressRtpPacketsLost, 1);
-  assert.equal(stats.ingressRtpDuplicates, 1);
-  assert.equal(stats.ingressRtpOutOfOrder, 1);
-  assert.deepEqual(adaptive.forwarded.map(buffer => buffer[0]), [0, 1, 2, 3, 4, 6]);
+  assert.equal(stats.ingressRtpDuplicates, 2);
+  assert.equal(stats.ingressRtpOutOfOrder, 0);
+  assert.deepEqual(adaptive.forwarded.map(buffer => buffer[0]), [0, 1, 2, 3, 4]);
 
   const wrap = deterministicMixer("adaptive");
   t.after(() => wrap.session.close());
@@ -763,6 +763,46 @@ test("WEBSPEAK_VOICE_DTX trims whitespace and keeps adaptive DTX active for norm
   assert.equal(enabled.session.getStats().dtxSkippedPackets, 20);
 });
 
+test("late Opus packets fill a gap only once, including across sequence wrap", async t => {
+  const mixer = deterministicMixer("adaptive");
+  t.after(() => mixer.session.close());
+  for (const seq of [65_534, 0, 1]) deliverRtp(mixer, seq);
+  assert.equal(mixer.session.getStats().ingressRtpPacketsLost, 1);
+  for (const seq of [65_535, 65_535, 0, 2]) deliverRtp(mixer, seq);
+  const stats = mixer.session.getStats();
+  assert.equal(stats.ingressRtpPacketsLost, 0);
+  assert.equal(stats.ingressRtpOutOfOrder, 1);
+  assert.equal(stats.ingressRtpDuplicates, 2);
+  assert.deepEqual(mixer.forwarded.map(buffer => buffer[0]), [254, 0, 1, 255, 2]);
+});
+
+test("old packets outside the history window cannot overwrite a newer packet's slot", async t => {
+  const mixer = deterministicMixer("adaptive");
+  t.after(() => mixer.session.close());
+  for (const seq of [10, 210, 82, 210, 209]) deliverRtp(mixer, seq);
+  const stats = mixer.session.getStats();
+  // 199 missing packets, minus the late packet still in the window.
+  assert.equal(stats.ingressRtpPacketsLost, 198);
+  assert.equal(stats.ingressRtpDuplicates, 1);
+  assert.equal(stats.ingressRtpOutOfOrder, 2);
+});
+
+test("unsupported payloads and a previous SSRC cannot suppress the first Opus packet", async t => {
+  const mixer = deterministicMixer("adaptive");
+  t.after(() => mixer.session.close());
+  mixer.internals.handleIngressRtp(new RtpPacket(new RtpHeader({
+    payloadType: 0, sequenceNumber: 10, ssrc: 42,
+  }), Buffer.from([0])));
+  deliverRtp(mixer, 10, Buffer.from([1]), 42);
+  deliverRtp(mixer, 10, Buffer.from([2]), 43);
+  deliverRtp(mixer, 12, Buffer.from([3]), 43);
+  deliverRtp(mixer, 20_000, Buffer.from([4]), 44);
+  const stats = mixer.session.getStats();
+  assert.equal(stats.ingressRtpPacketsLost, 1);
+  assert.equal(stats.ingressRtpDuplicates, 0);
+  assert.deepEqual(mixer.forwarded.map(buffer => buffer[0]), [1, 2, 3, 4]);
+});
+
 test("ingress RTP tracking handles wrap, backward late packets and repeated duplicates", async t => {
   const wrapForward = deterministicMixer("adaptive");
   t.after(() => wrapForward.session.close());
@@ -802,19 +842,20 @@ test("adaptive DTX recovery wraps RTP sequence near 65535 and marks the resumed 
     await mixer.session.close();
   });
   const rawSession = mixer.session as unknown as { sequenceNumber: number; timestamp: number };
-  rawSession.sequenceNumber = 65_510;
-  rawSession.timestamp = 0;
+  const holdTicks = ADAPTIVE_DTX_HOLD_MS / 20;
+  rawSession.sequenceNumber = 65_535 - holdTicks;
+  rawSession.timestamp = 0xffff_ffff - (holdTicks + 1) * 960;
   let value = 1_000;
   installDecoder(mixer, 6, () => monoPcm(960, value));
   pushDecodedFrame(mixer, 6);
   mixer.internals.mixAndSendAudio();
-  const holdTicks = ADAPTIVE_DTX_HOLD_MS / 20;
   for (let tick = 0; tick < holdTicks; tick++) {
     mixer.advance(20);
     mixer.internals.mixAndSendAudio();
   }
   const lastBeforeDtx = mixer.packets.at(-1)!;
-  assert.equal(lastBeforeDtx.header.sequenceNumber, 65_520);
+  assert.equal(lastBeforeDtx.header.sequenceNumber, 65_535);
+  assert.equal(lastBeforeDtx.header.timestamp, 0xffff_ffff - 960);
 
   for (let tick = 0; tick < 20; tick++) {
     mixer.advance(20);
@@ -828,17 +869,17 @@ test("adaptive DTX recovery wraps RTP sequence near 65535 and marks the resumed 
   pushDecodedFrame(mixer, 6);
   mixer.internals.mixAndSendAudio();
   const resumed = mixer.packets.at(-1)!;
-  assert.equal(resumed.header.sequenceNumber, 5);
+  assert.equal(resumed.header.sequenceNumber, 0);
   assert.equal(resumed.header.marker, true);
-  assert.equal((resumed.header.sequenceNumber - lastBeforeDtx.header.sequenceNumber) & 0xffff, 21);
-  assert.equal((resumed.header.timestamp - lastBeforeDtx.header.timestamp) >>> 0, (21 * 960) >>> 0);
+  assert.equal((resumed.header.sequenceNumber - lastBeforeDtx.header.sequenceNumber) & 0xffff, 1);
+  assert.equal((resumed.header.timestamp - lastBeforeDtx.header.timestamp) >>> 0, 20_160);
 
   mixer.advance(20);
   value = 2_100;
   pushDecodedFrame(mixer, 6);
   mixer.internals.mixAndSendAudio();
   const afterResume = mixer.packets.at(-1)!;
-  assert.equal(afterResume.header.sequenceNumber, 6);
+  assert.equal(afterResume.header.sequenceNumber, 1);
   assert.equal(afterResume.header.marker, false);
 });
 

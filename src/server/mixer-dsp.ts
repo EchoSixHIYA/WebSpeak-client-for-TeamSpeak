@@ -30,46 +30,53 @@ export interface IngressRtpSequenceCounters {
   duplicates: number;
 }
 
-const RTP_SEQUENCE_MODULUS = 0x1_0000;
 const RTP_SEQUENCE_HALF = 0x8000;
 const RTP_SEQUENCE_RESET_JUMP = 30_000;
+const HISTORY_SIZE = 128;
+const MISSING = -1;
+const RECEIVED = 1;
 
-/**
- * Lightweight read-only RTP sequence accounting for an ingress WebRTC audio
- * track. It never alters packet forwarding; callers decide what to do with
- * `observe()` returning true for a duplicate.
- */
+/** Track one microphone SSRC at a time. Keep cumulative session counters. */
 export class IngressRtpSequenceTracker {
+  private ssrc?: number;
   private lastSequence: number | null = null;
+  // Ring slots start at zero (unknown). A missing slot can be filled once.
+  private readonly history = new Int8Array(HISTORY_SIZE);
   readonly counters: IngressRtpSequenceCounters = { packetsLost: 0, outOfOrder: 0, duplicates: 0 };
 
-  /** Observe one packet sequence number. Returns true for an exact duplicate. */
-  observe(sequenceNumber: number): boolean {
+  /** Return true if this Opus packet has already arrived. */
+  observe(sequenceNumber: number, ssrc: number): boolean {
     if (!Number.isInteger(sequenceNumber)) return false;
     const sequence = sequenceNumber & 0xffff;
-    if (this.lastSequence === null) {
-      this.lastSequence = sequence;
+    const slot = sequence % HISTORY_SIZE;
+    // Signed distance in the 16-bit sequence space (65535 -> 0 is +1).
+    const delta = ((sequence - (this.lastSequence ?? sequence) + RTP_SEQUENCE_HALF) & 0xffff) - RTP_SEQUENCE_HALF;
+    if (this.lastSequence === null || ssrc !== this.ssrc || Math.abs(delta) > RTP_SEQUENCE_RESET_JUMP) {
+      // A source change or discontinuity starts a new sequence space.
+      this.ssrc = ssrc;
+      this.history.fill(0);
+    } else if (delta > 0) {
+      this.counters.packetsLost += delta - 1;
+      // Bound the work even when a large sequence gap crosses 65535 -> 0.
+      if (delta >= HISTORY_SIZE) {
+        this.history.fill(MISSING);
+      } else {
+        for (let i = 1; i < delta; i++) this.history[(this.lastSequence + i) % HISTORY_SIZE] = MISSING;
+      }
+    } else {
+      if (-delta < HISTORY_SIZE) {
+        if (this.history[slot] === RECEIVED) {
+          this.counters.duplicates++;
+          return true;
+        }
+        if (this.history[slot] === MISSING) this.counters.packetsLost--;
+        this.history[slot] = RECEIVED;
+      }
+      this.counters.outOfOrder++;
       return false;
     }
-    const delta = (sequence - this.lastSequence) & 0xffff;
-    if (delta === 0) {
-      this.counters.duplicates++;
-      return true;
-    }
-    if (delta < RTP_SEQUENCE_HALF) {
-      // Forward progress, including the 65535 -> 0 wrap-around.
-      if (delta > 1) this.counters.packetsLost += delta - 1;
-      this.lastSequence = sequence;
-      return false;
-    }
-    const backwardJump = RTP_SEQUENCE_MODULUS - delta;
-    if (backwardJump > RTP_SEQUENCE_RESET_JUMP) {
-      // Far too large for mere reordering: a fresh SSRC/sequence baseline.
-      this.lastSequence = sequence;
-      return false;
-    }
-    // Small backward jump: a late/reordered packet. Do not count it as loss.
-    this.counters.outOfOrder++;
+    this.lastSequence = sequence;
+    this.history[slot] = RECEIVED;
     return false;
   }
 }
