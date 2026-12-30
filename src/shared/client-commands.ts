@@ -1,3 +1,8 @@
+// The SDK includes throttle waits and flood retries in its command deadline.
+// Let the gateway report the final outcome before the browser gives up.
+export const CHANNEL_MOVE_TIMEOUT_MS = 10_000;
+export const CHANNEL_SWITCH_REPLY_TIMEOUT_MS = CHANNEL_MOVE_TIMEOUT_MS + 5_000;
+
 /** Payloads stay correlated with their command names across both runtimes. */
 export interface ClientCommandPayloads {
   createInvite: { expiresInMinutes: number; channelPassword?: string; serverPassword?: string };

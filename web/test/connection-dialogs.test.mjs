@@ -68,6 +68,43 @@ test("a waiting channel password request cannot be submitted twice", t => {
   assert.deepEqual(calls, [["2", "draft"]]);
 });
 
+test("a slow channel switch shows a waiting notice once and keeps one move pending", async t => {
+  const { connection, calls, requests, toasts } = mount(t, { connected: true });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const room = { id: "2", name: "Gaming", members: [], passwordProtected: false };
+  connection.selectChannel(room);
+  t.mock.timers.tick(3000);
+  connection.selectChannel(room);
+  t.mock.timers.tick(6942);
+  assert.deepEqual(toasts, ["channelSwitchWaiting"]);
+  assert.equal(calls.length, 1);
+  requests[0].resolve();
+  await nextTurn();
+  assert.equal(connection.switchingChannelId.value, "");
+});
+
+test("a lost switch reply reconciles the confirmed directory, including a late self move", async t => {
+  const { connection, channels, selectedChannelId, channelName, requests, toasts, dialog } = mount(t, { connected: true, channelDialog: true });
+  const timeout = () => Object.assign(new Error("timeout"), { code: "CHANNEL_SWITCH_TIMEOUT" });
+  connection.submitChannelPassword();
+  channels.value = [{ id: "2", name: "Confirmed", members: [{ id: 1 }] }];
+  requests[0].reject(timeout());
+  await nextTurn();
+  assert.equal(selectedChannelId.value, "2");
+  assert.equal(channelName.value, "Confirmed");
+  assert.equal(dialog.open, false);
+  assert.deepEqual(toasts, []);
+  connection.selectChannel({ id: "3", name: "Next", members: [], passwordProtected: false });
+  requests[1].reject(timeout());
+  await nextTurn();
+  assert.equal(selectedChannelId.value, "2");
+  assert.deepEqual(toasts, ["channelSwitchTimeout"]);
+  channels.value = [{ id: "3", name: "Next", members: [{ id: 1 }] }];
+  await nextTurn();
+  assert.equal(selectedChannelId.value, "3");
+  assert.equal(channelName.value, "Next");
+});
+
 test("an ordinary channel error preserves the password and allows retry", async t => {
   const { connection, dialog, errors, requests, calls } = mount(t, { connected: true, channelDialog: true });
   connection.submitChannelPassword();

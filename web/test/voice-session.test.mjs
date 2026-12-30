@@ -2003,6 +2003,25 @@ test("a stale or mismatched channel confirmation cannot commit a switch or clear
   assert.equal(voice.state.channelSwitchedChannelId, "2");
 });
 
+test("a 9,942 ms channel switch still accepts its reply and other commands keep the 8 s deadline", async t => {
+  const socket = await connect();
+  socket.receive({ type: "connected", tsClientId: 1, members: [] });
+  const timers = controlRequestTimers(t);
+  const switching = voice.switchChannel("2");
+  const { requestId } = socket.messages.at(-1);
+  const move = assert.rejects(voice.moveClient(3, "1"), /操作超时/);
+  assert.deepEqual(timers.scheduled.map(timer => timer.delay), [15_000, 8_000]);
+  for (const timer of timers.scheduled) if (timer.delay <= 9_942) timers.fire(timer);
+  await move;
+  socket.receive({ type: "channelSwitched", requestId, channelId: "2" });
+  await switching;
+  assert.equal(voice.state.channelSwitchedChannelId, "2");
+  const timeout = assert.rejects(voice.switchChannel("3"), { code: "CHANNEL_SWITCH_TIMEOUT" });
+  timers.fire(timers.scheduled.at(-1));
+  await timeout;
+  assert.equal(timers.active.size, 0);
+});
+
 test("channel switches wait for their matching gateway acknowledgement and return correlated failures", async t => {
   const socket = await connect();
   await assert.rejects(voice.switchChannel("2"), { code: "SESSION_NOT_READY" });

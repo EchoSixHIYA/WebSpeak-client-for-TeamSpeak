@@ -582,6 +582,8 @@ export class TSClient extends EventEmitter {
     const client = this.client;
     const generation = this.connectionGeneration;
     const isCurrent = () => client !== null && this.client === client && this.connected && this.connectionGeneration === generation;
+    // Discovery is optional. Give an already queued user move priority over the next query.
+    if (command.startsWith("requeststreaminfo ")) await this.channelSwitchQueue;
     const cleanup = /^(?:stopstream|removeclientfromstream)(?:\s|$)/.test(command);
     for (let attempt = 0; ; attempt++) {
       if (!isCurrent()) throw new Error("TeamSpeak session is not ready");

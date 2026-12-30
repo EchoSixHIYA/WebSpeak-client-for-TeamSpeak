@@ -6,7 +6,7 @@ import type { SessionEventCoordinator } from "./session-events.js";
 import type { WebRtcAudioSession } from "./webrtc-audio.js";
 import { snapshotAudioStatus, type AudioStatsSource } from "./audio-stats.js";
 import { pingTeamSpeakSession } from "./network-probe.js";
-import { teamSpeakServerErrorCode } from "../errors.js";
+import { normalizeTeamSpeakError, teamSpeakServerErrorCode } from "../errors.js";
 
 /** Only the session capabilities used by control commands cross this boundary. */
 export interface VoiceCommandContext extends AudioStatsSource {
@@ -71,6 +71,14 @@ export async function handleCommand(
     } catch (error: unknown) {
       const rawMessage = error instanceof Error ? error.message : String(error);
       if (!/already member/i.test(rawMessage)) {
+        if (normalizeTeamSpeakError(error).code === "timeout") {
+          // The SDK directory can contain the move even if the acknowledgement was lost.
+          // Publish membership before the error, without confirming an unverified password.
+          const actual = entry.tsClient.getChannelId();
+          if (actual > 0n) entry.events?.syncConfirmedChannel(actual);
+          sendJson({ type: "error", requestId: command.requestId, error: { code: "CHANNEL_SWITCH_TIMEOUT", message: "频道切换超时，请稍后重试。", recoverable: false } });
+          return;
+        }
         const operation = classifyOperationError(error, "CHANNEL_SWITCH_FAILED", "频道切换失败");
         sendJson({ type: "error", requestId: command.requestId, error: { code: operation.code, message: operation.message, recoverable: false } });
         return;

@@ -1,5 +1,7 @@
 import type { ScreenGateway, ScreenGatewayFactory } from "./screen-share-sfu.js";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { normalizeTeamSpeakError } from "../errors.js";
 import type { Logger } from "../logger.js";
 import type { TSClient, TSRawNotification } from "./ts-client.js";
 import { formatTeamSpeakTarget, teamSpeakTargetKey, type TeamSpeakTarget } from "../domain/teamspeak-target.js";
@@ -60,6 +62,7 @@ export class ScreenShareCoordinator {
     private readonly sendToEntry: (entryId: string, message: ServerMessage) => boolean,
     private readonly logger: Pick<Logger, "debug" | "info" | "warn">,
     private readonly createGateway?: ScreenGatewayFactory,
+    private readonly waitForDiscovery: (ms: number) => Promise<void> = ms => delay(ms, undefined, { ref: false }),
   ) {}
 
   handleMessage(
@@ -245,15 +248,27 @@ export class ScreenShareCoordinator {
     discovery.completion = Promise.resolve().then(async () => {
       try {
         while (discovery.pendingEntry) {
+          // Leave room for subscriptions, mute sync and the user's first channel move.
+          // Connections during this window share the latest directory on this target.
+          await this.waitForDiscovery(3_000);
           const requestedEntry = discovery.pendingEntry;
           discovery.pendingEntry = undefined;
           const queryEntry = this.entries.get(requestedEntry.id) === requestedEntry && requestedEntry.tsClient.isConnected()
             ? requestedEntry
             : [...this.entries.values()].find(candidate => teamSpeakTargetKey(candidate.target) === targetKey && candidate.tsClient.isConnected());
           if (!queryEntry) continue;
-          const clientIds = [...queryEntry.members.keys()].filter(clientId => Number.isInteger(clientId) && clientId > 0);
+          const selfId = queryEntry.tsClient.getClientId();
+          const currentRoom = queryEntry.channelTree.find(channel => channel.id === String(queryEntry.tsClient.getChannelId()));
+          const nearby = new Set(currentRoom?.members?.map(member => member.id));
+          const clientIds = [...queryEntry.members.keys()]
+            .filter(id => Number.isInteger(id) && id > 0 && id !== selfId)
+            .sort((a, b) => Number(nearby.has(b)) - Number(nearby.has(a)));
+          let queried = false;
           for (const clientId of clientIds) {
-            if (this.entries.get(queryEntry.id) !== queryEntry || !queryEntry.tsClient.isConnected()) break;
+            if (queried) await this.waitForDiscovery(1_000);
+            if (this.entries.get(queryEntry.id) !== queryEntry || !queryEntry.tsClient.isConnected() || queryEntry.tsClient.getClientId() !== selfId) break;
+            if (!queryEntry.members.has(clientId)) continue;
+            queried = true;
             try {
               await queryEntry.tsClient.sendProtocolCommand(`requeststreaminfo clid=${clientId}`);
             } catch (error: unknown) {
@@ -262,6 +277,7 @@ export class ScreenShareCoordinator {
                 clientId,
                 err: error instanceof Error ? error.message : String(error),
               }, "Could not query existing TeamSpeak screen stream");
+              if (normalizeTeamSpeakError(error).code === "flooding") break;
             }
           }
         }

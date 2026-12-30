@@ -81,6 +81,18 @@ test("invalid move targets are rejected before invoking the SDK", async () => {
   assert.deepEqual(f.calls, []);
 });
 
+test("a timed-out move publishes actual membership before reporting the timeout, without caching a password", async () => {
+  const f = fixture();
+  f.context.tsClient.switchChannel = async () => { throw new Error("clientmove timed out"); };
+  f.context.events = { syncConfirmedChannel(id) { assert.equal(f.messages.length, 0); f.calls.push(["sync", id]); } };
+  f.context.rememberChannelPassword = () => assert.fail("unconfirmed password");
+  await f.run({ type: "switchChannel", payload: { channelId: "7", password: "guess" }, requestId: "slow" });
+  assert.deepEqual(f.calls, [["sync", 5n]]);
+  const result = f.messages[0];
+  assert.ok(result?.type === "error" && result.requestId === "slow");
+  assert.equal(result.error?.code, "CHANNEL_SWITCH_TIMEOUT");
+});
+
 test("channel switching preserves already-member success and authoritative password errors", async () => {
   const f = fixture();
   f.context.tsClient.switchChannel = async () => { throw new Error("already member"); };

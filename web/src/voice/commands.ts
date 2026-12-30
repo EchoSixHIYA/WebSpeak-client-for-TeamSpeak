@@ -42,7 +42,11 @@ export function createVoiceCommands(options: CommandOptions) {
         if (error !== undefined) reject(error);
         else resolve();
       };
-      const timer = setTimeout(() => finish(new Error("操作超时，请稍后重试")), timeoutMs);
+      const timer = setTimeout(() => {
+        const error = new Error("操作超时，请稍后重试");
+        if (type === "switchChannel") Object.assign(error, { code: "CHANNEL_SWITCH_TIMEOUT" });
+        finish(error);
+      }, timeoutMs);
       pending.set(requestId, {
         switchTarget: type === "switchChannel" && "channelId" in payload ? payload.channelId : undefined,
         isCurrent: () => options.socket() === socket && options.generation() === generation,

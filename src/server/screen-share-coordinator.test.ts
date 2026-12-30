@@ -6,7 +6,7 @@ import { parseServerMessage, type ServerMessage } from "../shared/server-message
 import type { ScreenShareClientMessage } from "../shared/screen-share.js";
 import type { Logger } from "../logger.js";
 
-function fixture(factory?: ConstructorParameters<typeof ScreenShareCoordinator>[3]) {
+function fixture(factory?: ConstructorParameters<typeof ScreenShareCoordinator>[3], wait: (ms: number) => Promise<void> = async () => {}) {
   const entries = new Map<string, ScreenShareParticipant>();
   const messages: Array<{ to: string; message: ServerMessage }> = [];
   const commands: Array<{ from: string; command: string }> = [];
@@ -23,7 +23,7 @@ function fixture(factory?: ConstructorParameters<typeof ScreenShareCoordinator>[
     logs.push({ context: typeof contextOrMessage === "string" ? {} : contextOrMessage, message: message ?? contextOrMessage.toString() });
   }) as Logger["info"];
   const warn = (() => {}) as Logger["warn"];
-  const coordinator = new ScreenShareCoordinator(entries, send, { debug, info, warn }, factory);
+  const coordinator = new ScreenShareCoordinator(entries, send, { debug, info, warn }, factory, wait);
   function participant(id: string, clientId: number, channel = 1n, host = "first.example") {
     const entry: ScreenShareParticipant = {
       id, nickname: id, screenPeerId: `peer-${id}`, target: { host, port: 9987 }, members: new Map([[clientId, {}]]),
@@ -166,6 +166,28 @@ test("a gateway publisher's repeated native notification cannot create a duplica
   assert.ok(f.commands.some(({ command }) => command.startsWith("stopstream id=late-copy ")));
 });
 
+test("native discovery leaves startup quiet, skips self, prioritizes the current room and stops on flood control", async () => {
+  const actions: Array<number | string> = [];
+  const f = fixture(undefined, async ms => { actions.push(ms); });
+  const entry = f.participant("viewer", 1);
+  entry.members = new Map([[1, {}], [17, {}], [18, {}], [19, {}]]);
+  entry.channelTree[0]!.members!.push({ id: 18, nickname: "Nearby" });
+  entry.tsClient.sendProtocolCommand = async command => {
+    actions.push(command);
+    if (command.endsWith("=17")) throw Object.assign(new Error("flooding"), { id: 524 });
+  };
+  await f.coordinator.discoverExistingStreams(entry);
+  assert.deepEqual(actions, [3000, "requeststreaminfo clid=18", 1000, "requeststreaminfo clid=17"]);
+});
+
+test("native discovery does not send a query if the session leaves during startup", async () => {
+  const f = fixture(undefined, async () => { f.entries.clear(); });
+  const entry = f.participant("viewer", 1);
+  entry.members = new Map([[2, {}]]);
+  await f.coordinator.discoverExistingStreams(entry);
+  assert.deepEqual(f.commands, []);
+});
+
 test("native discovery runs again when the last session on a target has left", async () => {
   const f = fixture();
   const first = f.participant("first", 1);
@@ -173,8 +195,9 @@ test("native discovery runs again when the last session on a target has left", a
   f.coordinator.removePeer(first.id);
   f.entries.delete(first.id);
   const second = f.participant("second", 2);
+  second.members = new Map([[7, {}]]);
   await f.coordinator.discoverExistingStreams(second);
-  assert.ok(f.commands.some(({ from, command }) => from === second.id && command === "requeststreaminfo clid=2"));
+  assert.ok(f.commands.some(({ from, command }) => from === second.id && command === "requeststreaminfo clid=7"));
 });
 
 test("a later session rediscovers a previously queried source and announces it only once", async () => {
@@ -215,8 +238,9 @@ test("overlapping discovery uses one trailing pass with the latest directory and
   const pending = f.coordinator.discoverExistingStreams(second);
   const coalesced = f.coordinator.discoverExistingStreams(latest);
   const other = f.participant("other", 4, 1n, "second.example");
+  other.members = new Map([[42, {}]]);
   await f.coordinator.discoverExistingStreams(other);
-  assert.deepEqual(f.commands, [{ from: "other", command: "requeststreaminfo clid=4" }]);
+  assert.deepEqual(f.commands, [{ from: "other", command: "requeststreaminfo clid=42" }]);
   release();
   await Promise.all([running, pending, coalesced]);
   assert.equal(firstQueries, 1);

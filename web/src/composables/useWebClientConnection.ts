@@ -103,6 +103,24 @@ export function useWebClientConnection({
   let attemptedServerCredential: { target: string; password: string } | null = null;
   let channelSelectionAttempt = 0;
   const switchingChannelId = ref("");
+  const unconfirmedChannelId = ref("");
+
+  function reconcileChannel(): boolean {
+    const own = channels.value.find(item => item.members.some(member => member.id === clientId.value));
+    if (!own) return false;
+    selectedChannelId.value = own.id;
+    channelName.value = own.name;
+    if (own.id !== unconfirmedChannelId.value) return false;
+    unconfirmedChannelId.value = "";
+    if (channelPasswordDialog.channelId === own.id) closeChannelPasswordDialog();
+    return true;
+  }
+
+  // A self-move notification can arrive after the request deadline. Only the
+  // latest timed-out attempt in this session may reconcile the password dialog.
+  watch(() => unconfirmedChannelId.value && channels.value.find(item =>
+    item.id === unconfirmedChannelId.value && item.members.some(member => member.id === clientId.value)),
+  channel => { if (channel) reconcileChannel(); });
 
   function currentServerTarget(): string {
     return combineTeamSpeakTarget(serverHost.value, serverPort.value);
@@ -194,6 +212,7 @@ export function useWebClientConnection({
 
   function retireChannelSwitch(): void {
     channelSelectionAttempt += 1;
+    unconfirmedChannelId.value = "";
     switchingChannelId.value = "";
     closeChannelPasswordDialog();
   }
@@ -216,12 +235,17 @@ export function useWebClientConnection({
     const target = currentServerTarget();
     const attempt = ++channelSelectionAttempt;
     const previousTab = chatTab.value;
+    unconfirmedChannelId.value = "";
     switchingChannelId.value = channelId;
     const isCurrent = () => attempt === channelSelectionAttempt && target === currentServerTarget() && isConnected.value;
     let usedPassword = "";
+    let waitingNotice: ReturnType<typeof setTimeout> | undefined;
     try {
       usedPassword = typeof password === "string" ? password : await password;
       if (!isCurrent()) return;
+      waitingNotice = setTimeout(() => {
+        if (isCurrent()) showToast(t("channelSwitchWaiting"));
+      }, 3_000);
       await switchChannel(channelId, usedPassword);
       if (!isCurrent()) return;
       selectedChannelId.value = channelId;
@@ -246,7 +270,15 @@ export function useWebClientConnection({
         });
       } else {
         const raw = error instanceof Error ? error.message : "";
-        const message = raw === "操作超时，请稍后重试" ? t("channelSwitchTimeout")
+        const timedOut = code === "CHANNEL_SWITCH_TIMEOUT" || raw === "操作超时，请稍后重试";
+        if (timedOut) {
+          unconfirmedChannelId.value = channelId;
+          if (reconcileChannel()) {
+            if (code && errorCode.value === code) clearError();
+            return;
+          }
+        }
+        const message = timedOut ? t("channelSwitchTimeout")
           : code === "SESSION_NOT_READY" || raw === "语音连接尚未就绪" || raw === "语音连接已关闭" ? t("channelSwitchNotReady")
             : raw ? localizedMessage(raw) : t("channelSwitchFailed");
         if (channelPasswordDialog.open && channelPasswordDialog.channelId === channelId) {
@@ -256,6 +288,7 @@ export function useWebClientConnection({
       }
       if (code && errorCode.value === code) clearError();
     } finally {
+      if (waitingNotice !== undefined) clearTimeout(waitingNotice);
       if (attempt === channelSelectionAttempt) switchingChannelId.value = "";
     }
   }

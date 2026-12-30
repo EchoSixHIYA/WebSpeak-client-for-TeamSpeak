@@ -64,7 +64,7 @@ import { parseServerMessage } from "../../../src/shared/server-messages.js";
 import { decodeVoiceBatch, VOICE_BATCH_TAG } from "../../../src/shared/voice-audio.js";
 import { channelSoundDefaultUrl } from "../../../src/shared/channel-sounds.js";
 import type { ChatMessage, ChannelEventCause } from "../../../src/shared/voice-models.js";
-import type { ClientCommandPayloads, ClientCommandType } from "../../../src/shared/client-commands.js";
+import { CHANNEL_SWITCH_REPLY_TIMEOUT_MS, type ClientCommandPayloads, type ClientCommandType } from "../../../src/shared/client-commands.js";
 export type { ScreenShareStreamDescription as ScreenShareStream, ScreenShareViewerDescription as ScreenShareViewer, ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
 export type { ChannelMember, ChannelInfo, ChatMessage, ServerEvent, VoiceAudioBridgeStats } from "../../../src/shared/voice-models.js";
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
@@ -2804,7 +2804,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     state.error = "";
     state.errorCode = "";
     state.channelSwitchedChannelId = "";
-    return sendCommandAndWait("switchChannel", { channelId, ...(password ? { password } : {}) });
+    return sendCommandAndWait("switchChannel", { channelId, ...(password ? { password } : {}) }, CHANNEL_SWITCH_REPLY_TIMEOUT_MS);
   }
 
   function moveClient(clientId: number, channelId: string, password = ""): Promise<void> {

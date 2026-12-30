@@ -212,6 +212,23 @@ test("rapid channel switches wait for each TeamSpeak acknowledgement", async () 
   assert.equal(maxActiveSwitches, 1);
 });
 
+test("stream discovery yields to a pending channel move without replaying it", async () => {
+  const f = fixture();
+  const ack = deferred<void>();
+  f.sdk.inputUpdate = async command => {
+    if (command.startsWith("clientmove ")) await ack.promise;
+  };
+  const move = f.client.switchChannel(10n);
+  const discover = f.client.sendProtocolCommand("requeststreaminfo clid=2");
+  await nextTurn();
+  assert.equal(f.sdk.inputCommands.length, 1);
+  assert.match(f.sdk.inputCommands[0]!, /^clientmove /);
+  ack.resolve();
+  await Promise.all([move, discover]);
+  assert.equal(f.sdk.inputCommands[1], "requeststreaminfo clid=2");
+  assert.equal(f.sdk.inputCommands.length, 2);
+});
+
 test("stream cleanup flood retries back off and stop after two retries", async t => {
   const f = fixture();
   t.mock.timers.enable({ apis: ["setTimeout"] });

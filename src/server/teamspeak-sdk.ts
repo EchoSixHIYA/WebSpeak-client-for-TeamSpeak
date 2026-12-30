@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Writable } from "node:stream";
+import { CHANNEL_MOVE_TIMEOUT_MS } from "../shared/client-commands.js";
 import {
   asChannelID,
   asClientID,
@@ -305,7 +306,7 @@ export async function listClientsCompat(client: TeamSpeakSdkClient): Promise<Dir
 }
 
 export async function moveClientCompat(client: TeamSpeakSdkClient, clientId: number, channelId: bigint, password?: string): Promise<void> {
-  await moveClient(client, asClientID(clientId), asChannelID(channelId), { password });
+  await moveClient(client, asClientID(clientId), asChannelID(channelId), { password, timeoutMs: CHANNEL_MOVE_TIMEOUT_MS });
 }
 
 export async function sendTextMessageCompat(client: TeamSpeakSdkClient, mode: number, targetId: bigint, message: string): Promise<void> {
