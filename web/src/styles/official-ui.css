@@ -2591,6 +2591,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-she
   user-select: none;
   cursor: col-resize;
 }
+@media (min-width: 741px) {
+  html[data-ws-route="webclient"]:has(.ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell) .ws-plugin-overlay.ws-plugin-docked :is(.ws-plugin-window, .ws-plugin-browser, .ws-plugin-browser iframe) {
+    border-radius: 0 0 0 17px;
+  }
+  html[data-ws-route="webclient"]:has(.ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell[data-right-collapsed="true"]) .ws-plugin-overlay.ws-plugin-docked :is(.ws-plugin-window, .ws-plugin-browser, .ws-plugin-browser iframe) {
+    border-radius: 0 0 17px 17px;
+  }
+}
 
 /* Header (top bar of Layer 1 elevated card on desktop) */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-header {
@@ -2796,6 +2804,10 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-actions .header-action:hover,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-actions .favorite-current-toggle.active {
   background: var(--ws-color-field);
+  color: var(--ws-color-accent);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-actions .ws-header-apps.active {
+  background: var(--ws-color-accent-soft);
   color: var(--ws-color-accent);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .favorite-current-toggle.active svg {
@@ -3054,7 +3066,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 3px 6px 3px 2px;
+  padding: 3px 10px 3px 2px;
   color: var(--ws-color-text-secondary);
   min-height: 31px;
   border-radius: 8px;
@@ -3093,7 +3105,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   align-items: center;
   gap: 4px;
   margin-left: auto;
+  margin-inline-end: 4px;
   flex: 0 0 auto;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-member.ws-tree-self .member-flags {
+  margin-inline-end: 10px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-self-status {
   color: var(--ws-color-success);

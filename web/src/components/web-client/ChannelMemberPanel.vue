@@ -103,7 +103,6 @@
             <ChannelSpacer v-if="getChannelSpacer(channelItem)" :spacer="getChannelSpacer(channelItem)!" />
             <span v-else>{{ channelItem.name }}</span>
             <small v-if="channelItem.id === switchingChannelId" role="status">{{ t('channelSwitchPending') }}</small>
-            <small v-else-if="!getChannelSpacer(channelItem)">{{ channelItem.members.length }}</small>
           </button>
           <div
             v-if="channelItem.members.length && isChannelExpanded(channelItem)"

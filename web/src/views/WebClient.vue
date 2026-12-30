@@ -499,6 +499,15 @@
           />
           <span class="ws-tool-divider ws-pane-toggle-divider" aria-hidden="true"></span>
           <button
+            v-if="workspaceRightCollapsed && thirdPartyAllowed && pluginLibraryAvailable"
+            type="button"
+            class="header-action ws-header-apps"
+            :class="{ active: activeStage === 'plugin' }"
+            :title="t('openPluginLibrary')"
+            :aria-label="t('openPluginLibrary')"
+            @click.stop="openPluginLibraryFromPopover"
+          ><Icon name="grid" :size="17" /></button>
+          <button
             type="button"
             class="header-action ws-pane-toggle"
             :title="isVoiceCenterDesktop ? (workspaceRightCollapsed ? t('expandChatPanel') : t('collapseChatPanel')) : (workspaceRightCollapsed ? t('expandVoicePanel') : t('collapseVoicePanel'))"
