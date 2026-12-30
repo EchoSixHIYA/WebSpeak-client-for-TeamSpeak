@@ -139,6 +139,25 @@ test("adaptive playback resets its schedule without destroying the decoder", asy
   assert.equal(stats.maxBufferAheadMs, 160);
 });
 
+test("adaptive WebCodecs output survives Chromium timestamp rounding at 260 ms and 520 ms", t => {
+  installFakes(t);
+  const context = new FakeContext();
+  let drops = 0;
+  const playback = createRemotePlayback({
+    getContext: () => context as unknown as AudioContext, mode: "adaptive",
+    getVolume: () => 1, onDecodeError() {}, onDrop() { drops++; },
+  });
+  for (let seq = 0; seq <= 26; seq++) {
+    context.currentTime = seq * 0.02;
+    playback.play(7, 4, opusFrame, { audioStartMs: seq * 20, seq });
+    const timestamp = seq * 20_000 - (seq === 13 || seq === 26 ? 1 : 0);
+    FakeDecoder.instances.at(-1)!.callbacks.output(decodedChunk(timestamp));
+  }
+  assert.equal(drops, 0);
+  assert.equal(FakeSource.instances.length, 27);
+  playback.clearAll();
+});
+
 test("a stale decoder output cannot consume a fresh slot after a sequence reset", t => {
   installFakes(t);
   const context = new FakeContext();

@@ -421,7 +421,9 @@ test("compat worklet matches output timestamps when WebCodecs skips a packet", a
   for (let seq = 0; seq < 4; seq++) playback.play(21, 4, opusFrame, { seq, audioStartMs: seq * 20 });
   await flush();
   const decoder = FakeDecoder.instances.at(-1)!;
-  for (const timestamp of [0, 40_000, 60_000]) {
+  // The 20 ms output is missing. A one-microsecond rounding error on
+  // neighboring real frames must not produce additional gaps.
+  for (const timestamp of [0, 39_999, 60_001]) {
     const chunk = { ...pcmChunk(960, 220), timestamp };
     assert.ok(emitDecoded(decoder, chunk)());
   }

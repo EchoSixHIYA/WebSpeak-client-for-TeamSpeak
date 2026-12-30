@@ -1,5 +1,5 @@
 import { createRemotePlayback, type FallbackPlaybackStats, type PlaybackTiming } from "./remote-playback.js";
-import { opusPacketDurationUs } from "./opus-packet.js";
+import { opusOutputTimestampUs, opusPacketDurationUs } from "./opus-packet.js";
 import { SILENCE_RESET_MS } from "./jitter-buffer.js";
 import { DEFAULT_CONCEALMENT_FRAME_SAMPLES, maxConcealmentFrames, synthesizeConcealmentFrames } from "./pcm-concealment.js";
 
@@ -545,12 +545,13 @@ class WorkletEngine {
       if (!node || this.disposed || !speakerStillOwned(this.speakers, speaker)) return;
       // A decoder may skip an input. Match the timestamp so the following
       // output never inherits its sequence, even after a delayed callback.
-      if (Number.isFinite(chunk.timestamp)) {
-        while (speaker.metaQueue.length && speaker.metaQueue[0]!.timestamp < chunk.timestamp) {
+      const timestamp = opusOutputTimestampUs(chunk.timestamp);
+      if (Number.isFinite(timestamp)) {
+        while (speaker.metaQueue.length && speaker.metaQueue[0]!.timestamp < timestamp) {
           speaker.metaQueue.shift();
           this.noteDrop();
         }
-        if (speaker.metaQueue[0]?.timestamp !== chunk.timestamp) return;
+        if (speaker.metaQueue[0]?.timestamp !== timestamp) return;
       }
       const meta = speaker.metaQueue.shift();
       if (meta === undefined) return;

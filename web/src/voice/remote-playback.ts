@@ -1,4 +1,4 @@
-import { opusPacketDurationUs } from "./opus-packet.js";
+import { opusOutputTimestampUs, opusPacketDurationUs } from "./opus-packet.js";
 import { maxConcealmentFrames, synthesizeConcealmentFrames } from "./pcm-concealment.js";
 import { JitterEstimator, shouldResetSchedule, SILENCE_RESET_MS } from "./jitter-buffer.js";
 
@@ -207,8 +207,9 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
     // Decoder output is asynchronous: a reset can discard older reservations
     // while their frames are still decoding. Match the frame's own timestamp
     // rather than letting stale output consume the next fresh reservation.
-    const start = stream.pendingStarts.get(chunk.timestamp);
-    stream.pendingStarts.delete(chunk.timestamp);
+    const timestamp = opusOutputTimestampUs(chunk.timestamp);
+    const start = stream.pendingStarts.get(timestamp);
+    stream.pendingStarts.delete(timestamp);
     if (start === undefined) {
       // A schedule reset (or a decoder error) discarded this frame's slot.
       options.onDrop();
