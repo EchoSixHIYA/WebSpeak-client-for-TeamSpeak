@@ -1,6 +1,22 @@
 # FAQ & Problemlösung
 
-Schnelle Diagnose-Checklisten für die häufigsten Probleme rund um Bereitstellung, Sprache, Bildschirmfreigabe und Upgrades.
+## Fehler eingrenzen {#connection}
+
+### Seite lädt nicht oder `Failed to fetch` {#http}
+
+Öffne `/health` auf derselben Website im selben Browser. Bei Fehlern prüfe DNS, TLS und Reverse-Proxy. Bei `ok` suche im Netzwerk-Tab die fehlgeschlagene Anfrage.
+
+### `GATEWAY_NETWORK_LOST` {#gateway}
+
+Die Verbindung vom Browser zum Sprach-Gateway ist abgebrochen. Probiere ein anderes Netz. Prüfe WebSocket-Upgrades und Zeitlimits für `/ws/voice` am Proxy.
+
+### `SERVER_REJECTED` {#teamspeak}
+
+Das Gateway hat versucht, TeamSpeak beizutreten. Prüfe das Serverprotokoll zum Fehlerzeitpunkt sowie [Adresse und Sprachport](/de/guide/join-a-call#address).
+
+### Im Kanal, aber kein Ton {#audio}
+
+[Lokale Wiedergabe und beide Richtungen testen](/de/guide/join-a-call#test). Exportiere die Diagnose vor dem Verlassen.
 
 ## Verbindungen & Anti-Flood
 
@@ -57,10 +73,13 @@ Diese fünf Punkte der Reihe nach prüfen:
 
 ## Plugins, Upgrades & Backups
 
-### 8. Funktionale Plugins lassen sich in einer öffentlichen Bereitstellung nicht öffnen
+### 8. Fehler beim Plugin-Start {#plugins}
 
-- Plugins dürfen keinen Origin mit der WebSpeak-Hauptseite teilen. Den Plugin-Laufzeitport (Standard `3042`) über eine **separate HTTPS-Domain** bereitstellen und diese unter `/admin/plugins` → **Anwendungslaufzeit** speichern (siehe [Funktionale Plugins](/de/extensions/plugins)).
-- Sicherstellen, dass der Reverse Proxy WebSocket-Upgrades und ungepufferte SSE-Streams unterstützt.
+- `PLUGIN_PUBLIC_ORIGIN_REQUIRED` — Bei Zugriff außerhalb von Loopback in `/admin/plugins` unter der Anwendungslaufzeit einen im Browser erreichbaren Origin wie `https://apps.example.com` speichern. Leite diese Domain an den Plugin-Dienst auf Port `3042` weiter. Ein Port allein, Loopback oder ein Pfad der Hauptseite reicht nicht.
+- `PLUGIN_SEPARATE_ORIGIN_REQUIRED` — Der Origin stimmt mit der Hauptseite überein. Vergleiche Protokoll, Host und Port. Verwende eine eigene HTTPS-Subdomain.
+- `PLUGIN_START_FAILED` — Der Plugin-Prozess konnte nicht starten. Prüfe Pflichtfelder, Installationshinweise des Autors und Gateway-Protokolle zur Fehlerzeit. Melde Plugin-Name, Version und die um vertrauliche Daten bereinigte Fehlermeldung.
+
+[Beispiel für den Reverse-Proxy](/de/extensions/plugins). Erlaube WebSocket-Upgrades und deaktiviere die Pufferung für SSE.
 
 ### 9. Einstellungen sind nach einem Upgrade / Umzug verschwunden oder Geheimnisse lassen sich nicht entschlüsseln
 

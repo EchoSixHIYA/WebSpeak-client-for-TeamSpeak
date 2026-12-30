@@ -6,13 +6,17 @@ WebSpeak の Android アプリは、Vue クライアントと軽量なローカ�
 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) には、`arm64-v8a`・`armeabi-v7a`・`x86_64` 向けの**デバッグ署名済み APK** が含まれています。手動サイドロードによるテスト向けであり、Google Play 配布用ではありません。
 :::
 
+## 起動しない場合と参加後に無音になる場合 {#startup}
+
+Android 15 の `x86_64` エミュレーターで、`v0.3.7` APK の内蔵ゲートウェイが `Invalid property name in character class` で起動に失敗しました。この結果は当該エミュレーターに限られます。接続画面が出ない場合はブラウザーから HTTPS サイトを開いてください。参加後に音が出ない場合は[録音と再生を確認](/ja/guide/join-a-call#test)します。
+
 ## 対応範囲と現在の制約
 
 | 項目 | 内容 |
 | --- | --- |
 | **ローカルゲートウェイの範囲** | 参加画面、公開設定、スキン、参加チケットエンドポイント、音声 WebSocket ブリッジのみ提供。`/admin` とサーバー側のスキン管理は無効 |
 | **音声トランスポートとコーデック** | ゲートウェイ WebRTC 音声は無効。ネイティブ `@discordjs/opus` の代わりに JavaScript/WASM 版 `opusscript` コーデックを使った互換音声経路を使用 |
-| **同梱 Node.js ランタイム** | 現在の Capacitor Node.js プラグインは `Node.js 18.20.4` を同梱している一方、上流 `@honeybbq/teamspeak` 1.0 は `Node.js 22.12+` を宣言しています。ローカルゲートウェイ、ID 解析、Opus 経路のスモーク確認は完了していますが、**実機での TeamSpeak 接続および双方向音声は未検証**です |
+| **同梱 Node.js ランタイム** | 同梱の `Node.js 18.20.4` に対し、TeamSpeak SDK は `Node.js 22.12+` を要求します。実機での接続と双方向通話は個別に確認が必要です。 |
 | **画面共有** | 検証済み Android WebView ビルドでは `getDisplayMedia` が公開されておらず、ネイティブ `MediaProjection` 連携は未実装です |
 | **バックグラウンド通話** | 永続的な Android フォアグラウンド音声サービスおよび実機バックグラウンド双方向音声は未実装・未検証です |
 

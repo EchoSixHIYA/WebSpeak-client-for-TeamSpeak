@@ -1,17 +1,20 @@
-# 5-Minuten-Schnellstart
+# WebSpeak einrichten und das erste Gespräch testen
 
-WebSpeak bringt einen bestehenden **TeamSpeak-3- oder TeamSpeak-6-Server** direkt in den Browser. Besucher öffnen einen Link, wählen einen Nicknamen und erlauben den Mikrofonzugriff, um ohne Client-Installation zu sprechen, zu chatten und ihren Bildschirm zu teilen. Normale Sprachsitzungen verwenden das reguläre TeamSpeak-Clientprotokoll und **benötigen keine Query-Zugangsdaten**.
+Du hast eine Einladung? [Einem Sprachkanal beitreten](/de/guide/join-a-call). Für den Betrieb brauchst du einen vom Gateway erreichbaren TeamSpeak-3- oder -6-Server. Für Sprachverbindungen sind keine ServerQuery-Zugangsdaten erforderlich.
 
-::: warning Wichtig: TeamSpeak-Flood-Schutz (Anti-Flood)
-Da jede Browsersitzung das Sprach-Gateway über dieselbe Host-IP verlässt, können mehrere Nutzer beim gleichzeitigen Beitreten oder Wiederverbinden den TeamSpeak-Flood-Schutz für Clients (`FLOOD_PROTECTION`) auslösen.
+## 1. Paket auswählen {#package}
 
-- **Vertrauenswürdige / private Server**: Die TeamSpeak-Administration bitten, den **Flood-Schutz für Clients zu deaktivieren**.
-- **Öffentliche Server**: Den Schutz aktiviert lassen und bei Bedarf den Schwellenwert für IP-Sperren im Client-Anti-Flood anheben.
-- Ein Eintrag der Gateway-IP in der ServerQuery-Ausnahmeliste schützt Sprachverbindungen nicht.
-:::
+Unter Linux empfehlen wir Docker Engine mit Compose v2. Sperre während der Einrichtung den öffentlichen Zugang zu `3040/TCP`. Veröffentliche die Seite nach dem Passwortwechsel über HTTPS.
 
-## Bereitstellungsmethode wählen
+| Plattform | Vorgehen |
+| --- | --- |
+| Linux amd64 / arm64 | [Docker Compose](#health) |
+| [Windows x64](/de/guide/release-and-source) | Entpacken und starten mit `start-webspeak.cmd` |
+| [Linux x64 / ARM64](/de/guide/release-and-source) | Entpacken und starten mit `./start-webspeak.sh` |
+| Node.js 22.12+ | [Aus dem Quellcode bauen](/de/guide/release-and-source) |
+| Eigenes Gerät | [Android-Vorschau](/de/guide/android) |
 
+::: details Datenverzeichnisse und Updates
 | Methode | Plattform & Voraussetzungen | Datenspeicherung | Upgrades | Leitfaden |
 | --- | --- | --- | --- | --- |
 | **Docker Compose (Empfohlen)** | Linux (`amd64` / `arm64`) mit Docker Engine & Compose v2 | Volume `webspeak-data` (`/data` im Container) | `docker compose pull && docker compose up -d` auf dem Host ausführen | [Docker Compose & HTTPS](/de/guide/docker) |
@@ -19,35 +22,34 @@ Da jede Browsersitzung das Sprach-Gateway über dieselbe Host-IP verlässt, kön
 | **Windows-Release-ZIP** | Windows `x64` (Node.js-Laufzeit enthalten, kein Docker nötig) | `data/` neben dem Starter | Prozess stoppen, Anwendungsdateien ersetzen und `data/`, `config.json`, `certs/` behalten | [Release-Pakete & Quellcode](/de/guide/release-and-source) |
 | **Aus dem Quellcode bauen** | Node.js `22.12+`, Git, Python / Make / C++-Toolchain | `data/` im Repository | Neueste Commits abrufen und neu bauen | [Release-Pakete & Quellcode](/de/guide/release-and-source) |
 | **Android-Vorschau-APK** | Android-Sideload (eingebettetes Loopback-Gateway, ohne `/admin`) | App-privater Speicher | Neuere Vorschau-APK installieren (echte Gerätesprachtests stehen noch aus) | [Android-Vorschau](/de/guide/android) |
-
-::: tip Schnelle Entscheidungshilfe
-- **Linux-VPS / Server**: **Docker Compose** verwenden (nutzt `network_mode: host`, um einen TeamSpeak-Server auf demselben Host zu erreichen und WebRTC-UDP-Ports direkt freizugeben).
-- **Windows-Server**: `windows-x64.zip` aus den [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) herunterladen, statt die Linux-Compose-Datei mit Host-Netzwerk zu verwenden.
-- **Regionsübergreifende Beschleunigung**: Das Eingangs-Gateway mit dem [Verteilten Relay-Modus](/de/guide/relay) kombinieren.
 :::
 
-## Erste Bereitstellung in 3 Schritten
+## 2. Gateway starten und prüfen {#health}
 
-### Schritt 1: Sprach-Gateway starten
-
-Auf einem Linux-Docker-Host:
+Führe die Befehle auf dem Linux-Host aus. Bei einem bereits gestarteten Release-Paket genügt die URL in der letzten Zeile.
 
 ```bash
 git clone --depth 1 https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak.git
 cd WebSpeak-client-for-TeamSpeak
 docker compose pull
 docker compose up -d
+docker compose ps
+curl -fsS http://127.0.0.1:3040/health
 ```
 
-Das Gateway lauscht standardmäßig auf `3040/TCP`.
+Erwartet werden `"status":"ok"` und die Version. Damit prüfst du nur das Web-Gateway. Bei Fehlern helfen die Startprotokolle unter `docker compose logs --tail=100 webspeak`.
 
-### Schritt 2: Bei `/admin` anmelden und Passwort ändern
+## 3. Anmelden und Passwort ändern {#admin}
 
-1. `http://127.0.0.1:3040/admin` (oder `http://<dein-host>:3040/admin`) öffnen.
-2. Mit `admin` / `admin` anmelden.
-3. Sofort ein neues Administratorpasswort mit mindestens **12 Zeichen** festlegen, bevor der Dienst öffentlich erreichbar gemacht wird.
+Öffne auf dem Gateway-Rechner `http://127.0.0.1:3040/admin`. Bei einem entfernten Linux-Server führe diesen Befehl mit deinem SSH-Benutzernamen und Servernamen auf deinem eigenen Rechner aus.
 
-### Schritt 3: TeamSpeak-Ziel konfigurieren und HTTPS aktivieren
+```bash
+ssh -N -L 13040:127.0.0.1:3040 user@server.example.com
+```
+
+Lass das Terminal offen und rufe lokal `http://127.0.0.1:13040/admin` auf. Melde dich bei einer Neuinstallation mit `admin` / `admin` an und lege ein Passwort mit mindestens **12 Zeichen** fest.
+
+## 4. TeamSpeak verbinden und die Seite veröffentlichen {#target}
 
 1. **Server** öffnen und einen Zugriffsmodus wählen:
    - **Modus mit festem Server**: Verbindet Besucher mit genau einem administrativ festgelegten TeamSpeak-Server (erforderlich, wenn TeamSpeak auf demselben Host läuft).
@@ -59,7 +61,21 @@ Das Gateway lauscht standardmäßig auf `3040/TCP`.
 3. Die Seite über **HTTPS** bereitstellen, damit Browser Mikrofonaufnahme, neuronale Rauschunterdrückung und Bildschirmfreigabe zulassen (siehe [Docker Compose & HTTPS](/de/guide/docker)).
 4. Bei aktiviertem WebRTC den konfigurierten UDP-Bereich (Standard `40000–40099/UDP`) sowohl in der Host-Firewall als auch in der Cloud-Sicherheitsgruppe freigeben.
 
-Danach die öffentliche Willkommensseite öffnen oder einen Einladungslink teilen – Besucher können direkt im Browser beitreten.
+Lauscht TeamSpeak auf demselben Rechner unter `127.0.0.1:9987/UDP`, wähle den festen Modus mit Adresse `127.0.0.1` und Sprachport `9987`. Ein Ping bestätigt nur die Erreichbarkeit. Passwort und Zugangsrechte werden dabei nicht geprüft.
+
+::: warning Wichtig: TeamSpeak-Flood-Schutz (Anti-Flood)
+Da jede Browsersitzung das Sprach-Gateway über dieselbe Host-IP verlässt, können mehrere Nutzer beim gleichzeitigen Beitreten oder Wiederverbinden den TeamSpeak-Flood-Schutz für Clients (`FLOOD_PROTECTION`) auslösen.
+
+- **Vertrauenswürdige / private Server**: Die TeamSpeak-Administration bitten, den **Flood-Schutz für Clients zu deaktivieren**.
+- **Öffentliche Server**: Den Schutz aktiviert lassen und bei Bedarf den Schwellenwert für IP-Sperren im Client-Anti-Flood anheben.
+- Ein Eintrag der Gateway-IP in der ServerQuery-Ausnahmeliste schützt Sprachverbindungen nicht.
+:::
+
+## 5. Mit zwei Geräten testen {#verify}
+
+Tritt über die HTTPS-Seite bei und kopiere den Einladungslink. Öffne ihn auf einem zweiten Gerät mit anderer Identität und anderem Spitznamen. Sprich abwechselnd mit der zweiten Person im selben Kanal. Prüft den Ton auf beiden Seiten und die [Werte im Sprachstatus](/de/guide/join-a-call#test). Lädt die Seite, aber der Beitritt scheitert? [Verbindung prüfen](/de/faq/#connection).
+
+Für einen eigenen Ausgangspunkt für Sprache siehe [verteilte Relays](/de/guide/relay).
 
 ## Empfohlene nächste Schritte
 

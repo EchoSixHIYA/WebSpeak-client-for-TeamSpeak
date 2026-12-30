@@ -16,14 +16,6 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/jpeg', href: `${BASE_PATH}logo.jpg` }],
     ['meta', { name: 'theme-color', content: '#0f766e' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'WebSpeak 文档中心 · Documentation' }],
-    [
-      'meta',
-      {
-        property: 'og:description',
-        content: '打开浏览器，就能加入你的 TeamSpeak 3 / 6 语音频道。支持 WebRTC、AI 降噪、跨端屏幕共享、皮肤与功能插件。',
-      },
-    ],
     [
       'meta',
       {
@@ -32,6 +24,14 @@ export default defineConfig({
       },
     ],
   ],
+
+  transformHead({ pageData, siteData }) {
+    const title = pageData.title || siteData.title
+    return [
+      ['meta', { property: 'og:title', content: title.includes('WebSpeak') ? title : title + ' · WebSpeak' }],
+      ['meta', { property: 'og:description', content: pageData.description || siteData.description }],
+    ]
+  },
 
   markdown: {
     lineNumbers: true,
@@ -123,7 +123,14 @@ export default defineConfig({
       lang: 'zh-CN',
       themeConfig: {
         nav: [
-          { text: '快速部署', link: '/guide/getting-started', activeMatch: '/guide/' },
+          {
+            text: '开始使用',
+            activeMatch: '/guide/',
+            items: [
+              { text: '第一次加入语音频道', link: '/guide/join-a-call' },
+              { text: '部署 WebSpeak', link: '/guide/getting-started' },
+            ],
+          },
           { text: '配置与语音', link: '/config/administration', activeMatch: '/config/' },
           { text: '架构与扩展', link: '/extensions/architecture', activeMatch: '/extensions/' },
           { text: '深度参考', link: '/reference/cloudflare-tunnel-voice', activeMatch: '/reference/' },
@@ -142,7 +149,8 @@ export default defineConfig({
             {
               text: '部署与上手',
               items: [
-                { text: '5 分钟快速上手', link: '/guide/getting-started' },
+                { text: '第一次加入语音频道', link: '/guide/join-a-call' },
+                { text: '部署 WebSpeak', link: '/guide/getting-started' },
                 { text: 'Docker Compose 与 HTTPS', link: '/guide/docker' },
                 { text: '发布包、升级与源码开发', link: '/guide/release-and-source' },
                 { text: '分布式中继模式', link: '/guide/relay' },
@@ -247,9 +255,16 @@ export default defineConfig({
       description: 'Open-source self-hosted TeamSpeak 3 & 6 browser client and voice gateway documentation',
       themeConfig: {
         nav: [
-          { text: 'Deploy', link: '/en/guide/getting-started', activeMatch: '/en/guide/' },
+          {
+            text: 'Start',
+            activeMatch: '/en/guide/',
+            items: [
+              { text: 'Join a voice channel', link: '/en/guide/join-a-call' },
+              { text: 'Host WebSpeak', link: '/en/guide/getting-started' },
+            ],
+          },
           { text: 'Config & Voice', link: '/en/config/administration', activeMatch: '/en/config/' },
-          { text: 'Architecture & Extensions', link: '/en/extensions/architecture', activeMatch: '/en/extensions/' },
+          { text: 'Extensions', link: '/en/extensions/architecture', activeMatch: '/en/extensions/' },
           { text: 'Reference', link: '/en/reference/cloudflare-tunnel-voice', activeMatch: '/en/reference/' },
           { text: 'FAQ', link: '/en/faq/', activeMatch: '/en/faq/' },
           {
@@ -266,7 +281,8 @@ export default defineConfig({
             {
               text: 'Deployment & Guides',
               items: [
-                { text: '5-Minute Quick Start', link: '/en/guide/getting-started' },
+                { text: 'Join a voice channel', link: '/en/guide/join-a-call' },
+                { text: 'Host WebSpeak', link: '/en/guide/getting-started' },
                 { text: 'Docker Compose & HTTPS', link: '/en/guide/docker' },
                 { text: 'Release Packages & Source', link: '/en/guide/release-and-source' },
                 { text: 'Distributed Relay Mode', link: '/en/guide/relay' },
@@ -370,9 +386,16 @@ export default defineConfig({
       description: 'Dokumentation für WebSpeak — selbst gehosteter TeamSpeak 3 & 6 Browserclient und Sprach-Gateway',
       themeConfig: {
         nav: [
-          { text: 'Installation', link: '/de/guide/getting-started', activeMatch: '/de/guide/' },
+          {
+            text: 'Einstieg',
+            activeMatch: '/de/guide/',
+            items: [
+              { text: 'Sprachkanal beitreten', link: '/de/guide/join-a-call' },
+              { text: 'WebSpeak installieren', link: '/de/guide/getting-started' },
+            ],
+          },
           { text: 'Konfiguration', link: '/de/config/administration', activeMatch: '/de/config/' },
-          { text: 'Architektur & Erweiterungen', link: '/de/extensions/architecture', activeMatch: '/de/extensions/' },
+          { text: 'Erweiterungen', link: '/de/extensions/architecture', activeMatch: '/de/extensions/' },
           { text: 'Referenz', link: '/de/reference/cloudflare-tunnel-voice', activeMatch: '/de/reference/' },
           { text: 'FAQ', link: '/de/faq/', activeMatch: '/de/faq/' },
           {
@@ -389,7 +412,8 @@ export default defineConfig({
             {
               text: 'Bereitstellung & Einstieg',
               items: [
-                { text: '5-Minuten-Schnellstart', link: '/de/guide/getting-started' },
+                { text: 'Sprachkanal beitreten', link: '/de/guide/join-a-call' },
+                { text: 'WebSpeak installieren', link: '/de/guide/getting-started' },
                 { text: 'Docker Compose & HTTPS', link: '/de/guide/docker' },
                 { text: 'Release-Pakete & Quellcode', link: '/de/guide/release-and-source' },
                 { text: 'Verteilter Relay-Modus', link: '/de/guide/relay' },
@@ -498,9 +522,16 @@ export default defineConfig({
       description: 'Документация WebSpeak — самостоятельный веб-клиент и голосовой шлюз для TeamSpeak 3 и 6',
       themeConfig: {
         nav: [
-          { text: 'Установка', link: '/ru/guide/getting-started', activeMatch: '/ru/guide/' },
-          { text: 'Настройка и голос', link: '/ru/config/administration', activeMatch: '/ru/config/' },
-          { text: 'Архитектура и расширения', link: '/ru/extensions/architecture', activeMatch: '/ru/extensions/' },
+          {
+            text: 'Начало',
+            activeMatch: '/ru/guide/',
+            items: [
+              { text: 'Вход в голосовой канал', link: '/ru/guide/join-a-call' },
+              { text: 'Установка WebSpeak', link: '/ru/guide/getting-started' },
+            ],
+          },
+          { text: 'Настройки', link: '/ru/config/administration', activeMatch: '/ru/config/' },
+          { text: 'Расширения', link: '/ru/extensions/architecture', activeMatch: '/ru/extensions/' },
           { text: 'Справочник', link: '/ru/reference/cloudflare-tunnel-voice', activeMatch: '/ru/reference/' },
           { text: 'FAQ', link: '/ru/faq/', activeMatch: '/ru/faq/' },
           {
@@ -517,7 +548,8 @@ export default defineConfig({
             {
               text: 'Развёртывание и старт',
               items: [
-                { text: 'Быстрый старт за 5 минут', link: '/ru/guide/getting-started' },
+                { text: 'Вход в голосовой канал', link: '/ru/guide/join-a-call' },
+                { text: 'Установка WebSpeak', link: '/ru/guide/getting-started' },
                 { text: 'Docker Compose и HTTPS', link: '/ru/guide/docker' },
                 { text: 'Релизные пакеты и исходники', link: '/ru/guide/release-and-source' },
                 { text: 'Распределённый режим ретранслятора', link: '/ru/guide/relay' },
@@ -626,10 +658,17 @@ export default defineConfig({
       description: 'WebSpeak ドキュメント — セルフホスト型 TeamSpeak 3 / 6 ブラウザークライアント & 音声ゲートウェイ',
       themeConfig: {
         nav: [
-          { text: '導入ガイド', link: '/ja/guide/getting-started', activeMatch: '/ja/guide/' },
+          {
+            text: 'はじめに',
+            activeMatch: '/ja/guide/',
+            items: [
+              { text: '音声チャンネルに参加', link: '/ja/guide/join-a-call' },
+              { text: 'WebSpeak の導入', link: '/ja/guide/getting-started' },
+            ],
+          },
           { text: '設定と音声', link: '/ja/config/administration', activeMatch: '/ja/config/' },
           { text: '構成と拡張', link: '/ja/extensions/architecture', activeMatch: '/ja/extensions/' },
-          { text: '詳細リファレンス', link: '/ja/reference/cloudflare-tunnel-voice', activeMatch: '/ja/reference/' },
+          { text: 'リファレンス', link: '/ja/reference/cloudflare-tunnel-voice', activeMatch: '/ja/reference/' },
           { text: 'FAQ', link: '/ja/faq/', activeMatch: '/ja/faq/' },
           {
             text: 'オンラインデモ',
@@ -645,7 +684,8 @@ export default defineConfig({
             {
               text: '導入とクイックスタート',
               items: [
-                { text: '5 分クイックスタート', link: '/ja/guide/getting-started' },
+                { text: '音声チャンネルに参加', link: '/ja/guide/join-a-call' },
+                { text: 'WebSpeak の導入', link: '/ja/guide/getting-started' },
                 { text: 'Docker Compose と HTTPS', link: '/ja/guide/docker' },
                 { text: 'リリース版・更新・ソースビルド', link: '/ja/guide/release-and-source' },
                 { text: '分散リレーモード', link: '/ja/guide/relay' },

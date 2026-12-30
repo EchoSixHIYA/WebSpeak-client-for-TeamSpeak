@@ -6,13 +6,17 @@ Die WebSpeak-Android-App bündelt den Vue-Client gemeinsam mit einem schlanken l
 Unter [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) stehen **debug-signierte APKs** für `arm64-v8a`, `armeabi-v7a` und `x86_64` bereit. Sie sind für manuelle Sideload-Tests gedacht, nicht für die Verteilung über Google Play.
 :::
 
+## Startfehler oder kein Ton nach dem Beitritt? {#startup}
+
+Auf einem Android-15-Emulator mit `x86_64` scheiterte der Start des Gateways der APK `v0.3.7` mit `Invalid property name in character class`. Diese Beobachtung gilt nur für diesen Emulator. Erscheint das Anmeldeformular nicht, öffne die HTTPS-Seite im Browser. Fehlt nach dem Beitritt der Ton, [teste Aufnahme und Wiedergabe](/de/guide/join-a-call#test).
+
 ## Funktionsumfang & aktuelle Einschränkungen
 
 | Bereich | Details |
 | --- | --- |
 | **Umfang des lokalen Gateways** | Stellt Beitrittsseite, öffentliche Konfiguration, Skins, Join-Ticket-Endpunkt und Sprach-WebSocket-Bridge bereit. `/admin` und serverseitige Skin-Verwaltung sind deaktiviert |
 | **Sprachtransport & Codec** | Gateway-WebRTC-Sprache ist deaktiviert; nutzt den kompatiblen Sprachpfad mit dem JavaScript/WASM-Codec `opusscript` statt nativem `@discordjs/opus` |
-| **Eingebettete Node.js-Laufzeit** | Das aktuelle Capacitor-Node.js-Plugin bündelt `Node.js 18.20.4`, während Upstream `@honeybbq/teamspeak` 1.0 `Node.js 22.12+` deklariert. Lokales Gateway, Identitätsparser und Opus-Pfade wurden per Smoke-Test geprüft, **echte TeamSpeak-Verbindungen und bidirektionale Sprache auf physischen Geräten sind jedoch noch nicht vollständig verifiziert** |
+| **Eingebettete Node.js-Laufzeit** | Enthält `Node.js 18.20.4`. Das TeamSpeak-SDK verlangt `Node.js 22.12+`. Verbindung und Ton in beide Richtungen müssen auf echten Geräten separat getestet werden. |
 | **Bildschirmfreigabe** | Getestete Android-WebView-Builds stellen kein `getDisplayMedia` bereit; eine native `MediaProjection`-Integration ist noch nicht implementiert |
 | **Hintergrundgespräche** | Ein dauerhafter Android-Foreground-Audio-Service und echte Zwei-Wege-Sprache im Hintergrund auf Geräten sind noch nicht implementiert oder geprüft |
 

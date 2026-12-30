@@ -1,15 +1,23 @@
-# Screen Sharing, Viewer Relay & SFU
+# Share a screen with sound
 
-WebSpeak supports screen and window-audio sharing both **between browsers** and **with native TeamSpeak 6 clients**. Starting in `v0.3.7`, screen sharing includes adaptive quality downscaling, default-on viewer relay and automatic gateway SFU fallback.
+## Try it with someone in your channel {#share}
 
-## Three-Tier Delivery Architecture
+1. Open the room over HTTPS on a desktop. Open sharing settings on your own member card, choose a quality preset and start sharing.
+2. Choose a tab, window or display in the browser picker. Enable audio in the picker before confirming. If there is no audio option, try a browser tab that supports audio capture.
+3. Ask someone in the same channel to open your live stream and adjust **Share volume**. If they hear your voice but not the video, check that slider and the captured source.
+
+Leaving fullscreen or switching tabs can keep the stream playing. Select **Exit viewer** to disconnect from the stream.
+
+## How browsers deliver the stream {#routes}
+
+The first two viewers normally connect directly. Subsequent viewers prefer an available helper. If none qualifies, the gateway still tries a direct connection. **Two is the threshold for looking for helpers, not a limit on direct viewers.** Native TeamSpeak 6 streams negotiate separately.
 
 ```mermaid
 flowchart TD
-  Pub["Publisher (Browser / Native TS6)"] -->|"1. Direct P2P First (up to 2 direct viewers)"| V1["Direct Viewers A / B"]
-  V1 -->|"2. Automatic Viewer Relay (each serves up to 2 peers)"| V2["Additional Viewers C / D / E / F"]
-  Pub -.->|"3. Automatic Fallback When Peer Paths Fail"| SFU["WebSpeak Gateway SFU (up to 8 subscribers)"]
-  SFU -.-> V3["Restricted-Network Viewers"]
+  Pub["Publisher"] -->|P2P| V1["Direct viewer"]
+  V1 -->|Relay| V2["Relayed viewer"]
+  Pub -.->|"Peer routes fail"| SFU["WebSpeak SFU"]
+  SFU -.-> V3["Other viewers"]
 ```
 
 ::: info Transport Separation
@@ -26,7 +34,7 @@ Configure capture options in the sharing dialog:
 - **Resolution presets**: Source, `720p`, `1080p`, `1440p` and `4K`.
 - **Preferred codec**: `Auto`, `H.264`, `VP8` or `AV1`. Native **TeamSpeak 6** receivers prefer `VP8` for maximum compatibility.
 - **System / tab audio**: check the browser's audio-sharing checkbox when picking a window or tab (defaults to a `128 kbps` cap).
-- **Live telemetry & fullscreen**: the player displays the active route (Direct / Relay / SFU), live FPS and viewer count, supports fullscreen viewing and automatically releases decoders when hidden or switched away.
+- The player reports the active route, frame rate and viewer count. Check that route first if voice works but video does not.
 - **Automatic downscaling**: if two consecutive ~2-second encoding windows indicate overload, the current share steps down at most once (`60 → 30 FPS`, or lower resolution at lower frame rates) without asking you to pick the window again or altering saved defaults.
 
 ## Viewer Relay (Enabled by Default)

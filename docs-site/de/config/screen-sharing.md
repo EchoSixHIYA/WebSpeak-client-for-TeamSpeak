@@ -1,15 +1,23 @@
-# Bildschirmfreigabe, Zuschauer-Relay & SFU
+# Bildschirm mit Ton teilen
 
-WebSpeak unterstützt die Freigabe von Bildschirm und Fenster-Audio sowohl **zwischen Browsern** als auch **mit nativen TeamSpeak-6-Clients**. Ab `v0.3.7` bietet die Bildschirmfreigabe automatische Qualitätsanpassung, ein standardmäßig aktives Zuschauer-Relay sowie automatisches Gateway-SFU-Fallback.
+## Im selben Kanal ausprobieren {#share}
 
-## Dreistufige Verteilungsarchitektur
+1. Öffne den Raum am Computer über HTTPS. Wähle in den Freigabeeinstellungen auf deiner Mitgliederkarte die Qualität und starte die Freigabe.
+2. Wähle im Browser einen Tab, ein Fenster oder einen Bildschirm. Aktiviere vor der Bestätigung die Tonfreigabe. Fehlt diese Option, probiere einen Browser-Tab mit Audiounterstützung.
+3. Bitte jemanden im selben Kanal, deinen Livestream zu öffnen und die **Freigabelautstärke** anzupassen. Ist nur deine Stimme zu hören, prüft diesen Regler und die gewählte Quelle.
+
+Beim Wechsel des Tabs oder Verlassen des Vollbilds kann der Stream weiterlaufen. **Ansicht verlassen** trennt die Verbindung.
+
+## Videowege zwischen Browsern {#routes}
+
+Die ersten beiden Zuschauer werden bevorzugt direkt verbunden. Danach sucht das Gateway einen geeigneten Helfer. Ist keiner verfügbar, versucht es weiterhin eine Direktverbindung. **Zwei ist der Schwellenwert für die Helfersuche, keine Obergrenze für Direktverbindungen.** Native TeamSpeak-6-Streams werden separat ausgehandelt.
 
 ```mermaid
 flowchart TD
-  Pub["Sender (Browser / Natives TS6)"] -->|"1. Direktes P2P zuerst (bis zu 2 direkte Zuschauer)"| V1["Direkte Zuschauer A / B"]
-  V1 -->|"2. Automatisches Zuschauer-Relay (versorgt jeweils bis zu 2 Peers)"| V2["Weitere Zuschauer C / D / E / F"]
-  Pub -.->|"3. Automatisches Fallback bei fehlgeschlagenen Peer-Pfaden"| SFU["WebSpeak-Gateway-SFU (bis zu 8 Empfänger)"]
-  SFU -.-> V3["Zuschauer in eingeschränkten Netzen"]
+  Pub["Sender"] -->|P2P| V1["Direkter Zuschauer"]
+  V1 -->|Relay| V2["Zuschauer über Relay"]
+  Pub -.->|"Peer-Verbindung scheitert"| SFU["WebSpeak SFU"]
+  SFU -.-> V3["Weitere Zuschauer"]
 ```
 
 ::: info Trennung der Transportwege
@@ -26,7 +34,7 @@ Aufnahmeoptionen direkt im Freigabedialog festlegen:
 - **Auflösungsstufen**: Originalgröße, `720p`, `1080p`, `1440p` und `4K`.
 - **Bevorzugter Codec**: `Automatisch`, `H.264`, `VP8` oder `AV1`. Native **TeamSpeak-6**-Empfänger bevorzugen `VP8` für höchste Kompatibilität.
 - **System- / Tab-Audio**: Bei der Fenster- oder Tab-Auswahl im Browser das Kontrollkästchen zur Audiofreigabe aktivieren (Standardlimit `128 kbit/s`).
-- **Live-Telemetrie & Vollbild**: Der Player zeigt den aktiven Übertragungsweg (Direkt / Relay / SFU), aktuelle FPS und Zuschauerzahl an, unterstützt Vollbild und gibt Decoder automatisch frei, sobald der Player ausgeblendet oder weggewechselt wird.
+- Der Player zeigt Route, Bildrate und Zuschauerzahl. Prüfe die Route, wenn du Stimmen hörst, aber kein Bild siehst.
 - **Automatische Herunterskalierung**: Zeigen zwei aufeinanderfolgende Encoding-Fenster von je ca. 2 Sekunden eine Überlastung, stuft die laufende Freigabe höchstens einmal herunter (`60 → 30 FPS`, oder bei geringerer Bildrate die Auflösung), ohne eine neue Fensterauswahl anzufordern oder gespeicherte Vorgaben zu verändern.
 
 ## Zuschauer-Relay (Standardmäßig aktiv)

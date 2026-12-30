@@ -6,13 +6,17 @@ The WebSpeak Android app packages the Vue client together with a lightweight loc
 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) includes **debug-signed APKs** for `arm64-v8a`, `armeabi-v7a` and `x86_64`. They are intended for manual sideload testing, not Google Play distribution.
 :::
 
+## Startup failure or silence after joining? {#startup}
+
+On an Android 15 `x86_64` emulator, the gateway bundled with the `v0.3.7` APK failed at startup with `Invalid property name in character class`. This observation is specific to that emulator. If the connection form never appears, try the HTTPS site in your browser. If you can join but hear nothing, [test capture and playback](/en/guide/join-a-call#test).
+
 ## Scope & Current Limitations
 
 | Area | Details |
 | --- | --- |
 | **Local gateway scope** | Serves the join page, public configuration, skins, join-ticket endpoint and voice WebSocket bridge. `/admin` and server-side skin management are disabled |
 | **Voice transport & codec** | Gateway WebRTC voice is disabled; uses the compatibility voice path with the JavaScript/WASM `opusscript` codec instead of native `@discordjs/opus` |
-| **Embedded Node.js runtime** | The current Capacitor Node.js plugin bundles `Node.js 18.20.4`, whereas upstream `@honeybbq/teamspeak` 1.0 declares `Node.js 22.12+`. Local gateway, identity parsing and Opus paths have been smoke-checked, but **real-device TeamSpeak connectivity and two-way audio remain unverified** |
+| **Embedded Node.js runtime** | Bundles `Node.js 18.20.4`. The TeamSpeak SDK specifies `Node.js 22.12+`. Connectivity and two-way audio still need separate checks on physical devices. |
 | **Screen sharing** | Tested Android WebView builds do not expose `getDisplayMedia`; native `MediaProjection` integration is not yet implemented |
 | **Background calling** | A persistent Android foreground audio service and real-device background two-way voice have not yet been implemented or verified |
 

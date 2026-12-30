@@ -1,6 +1,22 @@
 # FAQ & Troubleshooting
 
-Quick diagnostic checklists for the most common deployment, voice, screen-sharing and upgrade issues.
+## Find the failing step {#connection}
+
+### Page unavailable or `Failed to fetch` {#http}
+
+Open `/health` on the same site in this browser. If it fails, check DNS, TLS and the reverse proxy. If it returns `ok`, use the Network panel to identify the failing request.
+
+### `GATEWAY_NETWORK_LOST` {#gateway}
+
+The browser lost its link to the voice gateway. Try another network. Check WebSocket upgrades and proxy timeouts for `/ws/voice`.
+
+### `SERVER_REJECTED` {#teamspeak}
+
+The gateway tried to join TeamSpeak. Check the target server logs at the time of the failure and confirm the [address and voice port](/en/guide/join-a-call#address).
+
+### Joined, but no sound {#audio}
+
+[Test local playback and both directions](/en/guide/join-a-call#test). Export diagnostics before leaving.
 
 ## Connections & Anti-Flood
 
@@ -57,10 +73,13 @@ Check these five items in order:
 
 ## Plugins, Upgrades & Backups
 
-### 8. Functional plugins refuse to open on a public deployment
+### 8. Plugin launch errors {#plugins}
 
-- Plugins cannot share an origin with the main WebSpeak site. Expose the plugin runtime port (default `3042`) on a **separate HTTPS domain** and save it under `/admin/plugins` → **Application runtime** (see [Functional Plugins](/en/extensions/plugins)).
-- Ensure your reverse proxy supports WebSocket upgrades and unbuffered SSE streams.
+- `PLUGIN_PUBLIC_ORIGIN_REQUIRED` — For non-loopback access, save a browser-reachable origin such as `https://apps.example.com` under **Application runtime** in `/admin/plugins`. Proxy that host to the plugin service on port `3042`. A bare port, a loopback address or a path on the main site will not work.
+- `PLUGIN_SEPARATE_ORIGIN_REQUIRED` — The configured origin matches the main site. Compare scheme, hostname and port. Use a dedicated HTTPS subdomain.
+- `PLUGIN_START_FAILED` — The plugin process failed to start. Check required settings, the author’s installation instructions and gateway logs at the time of failure. Include the plugin name, version and redacted error when reporting it.
+
+[See the reverse proxy example](/en/extensions/plugins). Allow WebSocket upgrades and disable buffering for SSE.
 
 ### 9. Settings disappeared or secrets fail to decrypt after upgrading / migrating
 

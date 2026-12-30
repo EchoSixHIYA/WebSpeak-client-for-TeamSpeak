@@ -1,6 +1,22 @@
 # 常见问题速查手册
 
-遇到连不上、WebRTC 回退、屏幕共享黑屏或升级后解密失败？先对照下面的高频问题清单逐项定位。
+## 先看在哪一步失败 {#connection}
+
+### 网页打不开或出现 `Failed to fetch` {#http}
+
+在同一个浏览器访问站点的 `/health`。如果也失败，检查域名、证书和反向代理。若返回 `ok`，在开发者工具的网络面板中找出失败的请求。
+
+### `GATEWAY_NETWORK_LOST` {#gateway}
+
+浏览器到语音网关的连接断了。换网络重试，检查代理是否允许 `/ws/voice` 的 WebSocket 升级以及长连接。
+
+### `SERVER_REJECTED` {#teamspeak}
+
+网关已尝试连接 TeamSpeak。让管理员按发生时间核对目标服务器的日志，并确认[地址和语音端口](/guide/join-a-call#address)。
+
+### 能进频道但没有声音 {#audio}
+
+先做[麦克风回放与双向通话检查](/guide/join-a-call#test)。退出前保存诊断。
 
 ## 连接与防洪
 
@@ -57,10 +73,13 @@
 
 ## 插件、升级与数据备份
 
-### 8. 公网部署下无法打开功能插件
+### 8. 插件启动时的错误码 {#plugins}
 
-- 功能插件不能和 WebSpeak 主站共用同一个域名/源。请为插件运行时端口（默认 `3042`）配置一个**独立的 HTTPS 域名**，并在 `/admin/plugins` 的「应用运行时」中保存该公开源（见 [功能插件指南](/extensions/plugins)）。
-- 反向代理必须支持 WebSocket 升级与 SSE 长连接并关闭响应缓冲。
+- `PLUGIN_PUBLIC_ORIGIN_REQUIRED` — 从非本机地址访问时，需要在 `/admin/plugins` 的**应用运行时**里填入浏览器能够访问的插件源，例如 `https://apps.example.com`。将这个域名反代到插件服务的 `3042` 端口。只填端口、内网回环地址或主站下的路径都不行。
+- `PLUGIN_SEPARATE_ORIGIN_REQUIRED` — 插件源与主站同源。比较协议、主机名和端口，推荐使用单独的 HTTPS 子域名。
+- `PLUGIN_START_FAILED` — 插件进程没有正常启动。核对插件的必填配置和作者的安装说明，查看同一时间的网关日志。报告问题时提供插件名、版本和脱敏后的错误信息。
+
+[查看反向代理配置示例](/extensions/plugins)。代理需要支持 WebSocket 升级，并关闭 SSE 响应缓冲。
 
 ### 9. 升级或迁移后原有设置丢失，或提示无法解密凭据
 

@@ -6,6 +6,10 @@ WebSpeak 的 Android 应用把 Vue 前端与一个轻量本地 Node.js 网关打
 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest) 随版本附带 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个架构的 **debug 签名 APK**，仅供手动侧载体验与测试，不是 Google Play 正式发布包。
 :::
 
+## 启动失败还是进房后无声？ {#startup}
+
+在 Android 15 的 `x86_64` 模拟器上，曾复现 `v0.3.7` APK 的内置网关启动失败，日志出现 `Invalid property name in character class`。这次复现仅覆盖该模拟器环境。如果还没看到连接页，可以先用浏览器打开 HTTPS 站点。已经进入频道却没有声音时，请按[通话自检](/guide/join-a-call#test)分别检查采集和播放。
+
 ## 架构与已知限制
 
 请务必了解 Android 预览版与服务端部署的差异：
@@ -14,7 +18,7 @@ WebSpeak 的 Android 应用把 Vue 前端与一个轻量本地 Node.js 网关打
 | --- | --- |
 | **本地网关范围** | 仅提供加入页、公共配置、皮肤包、入场票据与语音 WebSocket 桥接；**不包含** `/admin` 管理控制台与服务端皮肤管理 |
 | **语音传输与编解码** | 禁用网关 WebRTC 语音，复用兼容语音路径；音频编解码改用 JavaScript / WASM 版 `opusscript`（而非服务端原生 `@discordjs/opus`） |
-| **嵌入式 Node 版本** | 当前 Capacitor Node.js 插件内置 `Node.js 18.20.4`，而上游 TeamSpeak SDK 声明要求 `Node.js 22.12+`——网关、身份解析和 Opus 链路已完成冒烟检查，但**真机 TeamSpeak 连通性与双向通话仍需独立验收** |
+| **嵌入式 Node 版本** | 内置 `Node.js 18.20.4`，TeamSpeak SDK 声明要求 `Node.js 22.12+`。真机连通性和双向语音仍需分别验证。 |
 | **屏幕共享** | 测试环境下的 Android WebView 未暴露 `getDisplayMedia`，屏幕共享需后续接入原生 `MediaProjection` |
 | **后台双向通话** | 尚未接入原生 Android 前台音频服务（Foreground Service），锁屏与后台通话行为尚未独立验收 |
 

@@ -3,7 +3,14 @@ import { onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 
 const props = defineProps<{ code: string }>()
-const { isDark } = useData()
+const { isDark, lang } = useData()
+const loading: Record<string, string> = {
+  'zh-CN': '正在加载图表…',
+  'en-US': 'Loading diagram…',
+  'de-DE': 'Diagramm wird geladen…',
+  'ru-RU': 'Загрузка схемы…',
+  'ja-JP': '図を読み込んでいます…',
+}
 const svg = ref('')
 const errorText = ref('')
 const id = `mermaid-${Math.random().toString(36).slice(2, 10)}`
@@ -36,7 +43,7 @@ watch(isDark, renderDiagram)
   <div class="ws-mermaid">
     <div v-if="svg" class="ws-mermaid-svg" v-html="svg" />
     <pre v-else-if="errorText" class="ws-mermaid-error">{{ errorText }}</pre>
-    <div v-else class="ws-mermaid-loading">Loading diagram...</div>
+    <div v-else class="ws-mermaid-loading">{{ loading[lang] }}</div>
   </div>
 </template>
 
