@@ -113,7 +113,11 @@ export function useWebClientChannels({
   const currentChannelDescription = computed(() => currentChannel.value?.description ?? "");
   const currentMembers = computed<ChannelMember[]>(() => {
     const source = currentChannel.value ? currentChannel.value.members : members;
-    return source.map((member) => ({ ...member, isSelf: member.isSelf || member.id === clientId.value }));
+    const enriched = source.map((member) => ({ ...member, isSelf: member.isSelf || member.id === clientId.value }));
+    const selfIndex = enriched.findIndex((member) => member.isSelf);
+    if (selfIndex <= 0) return enriched;
+    const [self] = enriched.splice(selfIndex, 1);
+    return [self!, ...enriched];
   });
   const memberChannels = computed<TreeChannel[]>(() => {
     if (channelTree.value.length) return channelTree.value;

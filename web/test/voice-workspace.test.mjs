@@ -499,3 +499,32 @@ test("redesigned built-in mobile shell uses contextual header, mini-bar/call doc
   assert.match(css, /\.member-menu-backdrop\s*\{\s*z-index:\s*1000;/);
   assert.match(css, /keyboard-open \.ws-macos-shell :is\(\.ws-mobile-audio-host, \.ws-mobile-nav\)/);
 });
+
+test("currentMembers pins the current user to the top while preserving others' order", async t => {
+  const { useWebClientChannels } = await vite.ssrLoadModule("/src/composables/useWebClientChannels.ts");
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const channels = [{
+    id: "1",
+    parentID: "0",
+    name: "Room",
+    description: "",
+    members: [
+      { id: 10, nickname: "MusicBot" },
+      { id: 2, nickname: "VVEll" },
+      { id: 15, nickname: "VVEll1" },
+    ],
+  }];
+  const view = scope.run(() => useWebClientChannels({
+    channels,
+    members: [],
+    clientId: ref(2),
+    selectedChannelId: ref("1"),
+    channelName: ref("Room"),
+    memberQuery: ref(""),
+    whisperTargetIds: new Set(),
+    t: key => key,
+  }));
+  assert.deepEqual(view.currentMembers.value.map(member => member.id), [2, 10, 15]);
+  assert.equal(view.currentMembers.value[0].isSelf, true);
+});
