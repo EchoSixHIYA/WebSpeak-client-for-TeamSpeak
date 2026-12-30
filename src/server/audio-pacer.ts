@@ -98,9 +98,7 @@ export class AudioPacer {
       this.lateTicks++;
       this.nextAt = now;
     }
-    const frame = this.queue.shift()!;
-    try { this.send(frame.data, frame.codec); } catch { /* sendVoice reports its own failure */ }
-    this.sentFrames++;
+    this.sendFrame(this.queue.shift()!);
     if (this.queue.length) {
       this.nextAt = this.nextAt === null ? now + this.frameMs : this.nextAt + this.frameMs;
       if (this.nextAt < now + 1) this.nextAt = now + this.frameMs;
@@ -111,8 +109,37 @@ export class AudioPacer {
     this.emitStats();
   }
 
+  private sendFrame(frame: PacerFrame): void {
+    try { this.send(frame.data, frame.codec); } catch { /* sendVoice reports its own failure */ }
+    this.sentFrames++;
+  }
+
   private emitStats(): void {
     this.onStats?.(this.getStats());
+  }
+
+  /**
+   * Discard everything still queued without closing the pacer or cancelling
+   * its timer. Used when the WebRTC route is torn down: frames captured on the
+   * old route must not drain into the other uplink afterwards.
+   */
+  clear(): void {
+    if (this.closed) return;
+    this.queue.length = 0;
+    this.emitStats();
+  }
+
+  /** Drain already queued frames in order before switching to direct sending. */
+  flush(): void {
+    if (this.closed || !this.queue.length) return;
+    if (this.timer) this.cancel(this.timer);
+    this.timer = null;
+    this.nextAt = null;
+    for (const frame of this.queue.splice(0)) {
+      if (this.closed) break;
+      this.sendFrame(frame);
+    }
+    this.emitStats();
   }
 
   getStats(): AudioPacerStats {

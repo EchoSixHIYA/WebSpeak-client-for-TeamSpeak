@@ -61,7 +61,7 @@ import {
 } from "../voice/gateway-reconnect.js";
 export type { ScreenShareOutputSettings, ScreenShareCaptureStats, ScreenSharePeerStats, ScreenShareWebRtcStats } from "../voice/screen-share.js";
 import { parseServerMessage } from "../../../src/shared/server-messages.js";
-import { decodeVoiceBatch, VOICE_BATCH_TAG } from "../../../src/shared/voice-audio.js";
+import { decodeVoiceBatch, decodeVoiceV5Frame, VOICE_BATCH_TAG, VOICE_V5_FRAME_TAG } from "../../../src/shared/voice-audio.js";
 import { channelSoundDefaultUrl } from "../../../src/shared/channel-sounds.js";
 import type { ChatMessage, ChannelEventCause } from "../../../src/shared/voice-models.js";
 import { CHANNEL_SWITCH_REPLY_TIMEOUT_MS, type ClientCommandPayloads, type ClientCommandType } from "../../../src/shared/client-commands.js";
@@ -242,6 +242,11 @@ const CONNECTION_FAILURE_MESSAGES: Record<string, string> = {
 
 class CancelledMediaOperation extends Error {
   constructor() { super("媒体操作已取消"); this.name = "AbortError"; }
+}
+
+/** Versions using the dedicated compatibility audio socket. */
+function isCompatAudioDownlinkVersion(version: number): boolean {
+  return version === 4 || version === 5;
 }
 
 export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() => PlatformProfile) }) {
@@ -586,7 +591,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     sendingAccompaniment = false;
     if (!webRtcFailed) remotePlayback.clearAll();
     resumeCompatibilityCapture();
-    if (compatAudioDownlinkVersion === 4 && !compatAudioSocket) requestCompatAudioTicket();
+    if (isCompatAudioDownlinkVersion(compatAudioDownlinkVersion) && !compatAudioSocket) requestCompatAudioTicket();
   }
 
   const webrtc = createWebRtcTransport({
@@ -2422,7 +2427,15 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         compatAudioDownlinkVersion = 0;
         compatAudioTicketPending = false;
         closeCompatAudioSocket();
-        if (adaptiveProfile && msg.audioDownlinkVersions?.includes(4)) {
+        // The separate capability keeps the connected message readable by
+        // older clients whose downlink version list accepts only 2, 3 and 4.
+        if (adaptiveProfile && (msg.audioMaxDownlinkVersion ?? 0) >= 5) {
+          sendCmd("audioCaps", {
+            downlinkVersion: 5,
+            maxFrameMs: 20,
+            codecs: audioUplinkCodecs.includes("opus") ? ["pcm", "opus"] : ["pcm"],
+          });
+        } else if (adaptiveProfile && msg.audioDownlinkVersions?.includes(4)) {
           sendCmd("audioCaps", {
             downlinkVersion: 4,
             maxFrameMs: 20,
@@ -2468,8 +2481,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
         audioJitterMaxMs = msg.jitterMaxMs;
         audioUplinkCodecs = msg.uplinkCodecs;
+        const wasCompatDownlink = isCompatAudioDownlinkVersion(compatAudioDownlinkVersion);
         compatAudioDownlinkVersion = msg.downlinkVersion;
-        if (msg.downlinkVersion !== 4) closeCompatAudioSocket();
+        const usesCompatDownlink = isCompatAudioDownlinkVersion(compatAudioDownlinkVersion);
+        // The batch and dedicated socket families have independent sequence
+        // and clock baselines. Clear playback when changing between them.
+        if (wasCompatDownlink !== usesCompatDownlink) remotePlayback.clearAll();
+        if (!usesCompatDownlink) closeCompatAudioSocket();
         else if (!compatAudioSocket) requestCompatAudioTicket();
         break;
       }
@@ -2477,7 +2495,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         // A response may arrive after a timeout, downgrade or WebRTC takeover.
         if (!compatAudioTicketPending) break;
         clearCompatAudioTicket();
-        if (compatAudioDownlinkVersion === 4 && !webRtcCarriesAudio() && !compatAudioSocket) {
+        if (isCompatAudioDownlinkVersion(compatAudioDownlinkVersion) && !webRtcCarriesAudio() && !compatAudioSocket) {
           openCompatAudioSocket(msg.ticket);
         }
         break;
@@ -2617,6 +2635,21 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       }
       return;
     }
+    if (data[0] === VOICE_V5_FRAME_TAG) {
+      const frame = decodeVoiceV5Frame(data);
+      if (!frame) {
+        audioDiagnostics.count("framesDropped");
+        return;
+      }
+      if (frame.clientId === state.tsClientId) return;
+      audioDiagnostics.count("framesReceived");
+      markSpeaking(frame.clientId);
+      remotePlayback.play(frame.clientId, frame.codec, frame.payload.slice(), {
+        audioStartMs: frame.audioMs,
+        seq: frame.seq,
+      });
+      return;
+    }
     const clientId = (data[1] << 8) | data[2];
     const codec = data[0];
     if (clientId === state.tsClientId) return;
@@ -2694,7 +2727,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   function requestCompatAudioTicket(): void {
     const socket = ws.value;
     if (compatAudioTicketPending || compatAudioSocket || webRtcCarriesAudio() || !state.connected || voiceProfile !== "adaptive"
-      || compatAudioDownlinkVersion !== 4 || !socket || socket.readyState !== WebSocket.OPEN) return;
+      || !isCompatAudioDownlinkVersion(compatAudioDownlinkVersion) || !socket || socket.readyState !== WebSocket.OPEN) return;
     compatAudioTicketPending = true;
     sendCmd("compatDownlinkTicket", {});
     // Do not wedge the retry if the ticket response never arrives.
@@ -2702,7 +2735,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     compatAudioTicketTimer = window.setTimeout(() => {
       compatAudioTicketTimer = null;
       compatAudioTicketPending = false;
-      if (state.connected && voiceProfile === "adaptive" && compatAudioDownlinkVersion === 4 && !compatAudioSocket) {
+      if (state.connected && voiceProfile === "adaptive" && isCompatAudioDownlinkVersion(compatAudioDownlinkVersion) && !compatAudioSocket) {
         requestCompatAudioTicket();
       }
     }, 2_000);
@@ -2714,7 +2747,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     compatAudioReconnectDelayMs = Math.min(COMPAT_AUDIO_MAX_RECONNECT_MS, compatAudioReconnectDelayMs * 2);
     compatAudioTicketTimer = window.setTimeout(() => {
       compatAudioTicketTimer = null;
-      if (state.connected && voiceProfile === "adaptive" && compatAudioDownlinkVersion === 4 && !compatAudioSocket) {
+      if (state.connected && voiceProfile === "adaptive" && isCompatAudioDownlinkVersion(compatAudioDownlinkVersion) && !compatAudioSocket) {
         requestCompatAudioTicket();
       }
     }, delay);
@@ -2774,7 +2807,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       // the fallback alive until the current peer actually carries audio.
       if (event.code === 4009 && webRtcCarriesAudio()) return;
       if (event.code === 4003 || event.code === 4004) return;
-      if (state.connected && voiceProfile === "adaptive" && compatAudioDownlinkVersion === 4) {
+      if (state.connected && voiceProfile === "adaptive" && isCompatAudioDownlinkVersion(compatAudioDownlinkVersion)) {
         scheduleCompatAudioReconnect();
       }
     };

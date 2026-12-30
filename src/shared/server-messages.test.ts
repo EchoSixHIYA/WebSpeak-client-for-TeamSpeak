@@ -167,3 +167,52 @@ test("legacy inline avatars are bounded in total, not merely per entry", () => {
   assert.ok(accepted > 0, "the legacy path still renders the leading avatars");
   assert.ok(viewers.some(viewer => viewer.avatar === undefined), "entries past the budget must fall back to a local lookup");
 });
+
+test("v5 is advertised via the optional audioMaxDownlinkVersion field, not audioDownlinkVersions", () => {
+  // Baseline clients validate every audioDownlinkVersions entry against 2|3|4.
+  // Keeping that whitelist strict and advertising v5 out of band preserves them.
+  const connected = { type: "connected", tsClientId: 1, voiceProfile: "adaptive", audioDownlinkVersions: [2, 3, 4], audioMaxDownlinkVersion: 5 };
+  const parsedConnected = parseServerMessage(connected);
+  assert.ok(parsedConnected?.type === "connected");
+  assert.deepEqual(parsedConnected.audioDownlinkVersions, [2, 3, 4]);
+  assert.equal(parsedConnected.audioMaxDownlinkVersion, 5);
+  assert.equal(parseServerMessage({ type: "connected", tsClientId: 1 })?.type, "connected");
+  for (const bad of [4, 3, 2, 0, -1, 5.5, 256, "5", null, true]) {
+    assert.equal(parseServerMessage({ type: "connected", tsClientId: 1, audioMaxDownlinkVersion: bad }), null, "audioMaxDownlinkVersion " + String(bad));
+  }
+  for (const forward of [6, 255]) {
+    const parsedForward = parseServerMessage({
+      type: "connected", tsClientId: 1, voiceProfile: "adaptive",
+      audioDownlinkVersions: [2, 3, 4], audioMaxDownlinkVersion: forward,
+    });
+    assert.ok(parsedForward?.type === "connected", "audioMaxDownlinkVersion " + forward + " must not drop the connected message");
+    assert.equal(parsedForward.audioMaxDownlinkVersion, forward);
+  }
+  // The array whitelist stays at the baseline 2/3/4: a 5 inside it is rejected.
+  assert.equal(parseServerMessage({ type: "connected", tsClientId: 1, audioDownlinkVersions: [5, 4, 3, 2] }), null);
+  assert.equal(parseServerMessage({ type: "connected", tsClientId: 1, audioDownlinkVersions: [5, 7] }), null, "one invalid entry rejects the list");
+  // audioConfig may still negotiate downlinkVersion 5 for clients that opt in.
+  const config = { type: "audioConfig", downlinkVersion: 5, frameMs: 20, uplinkCodecs: ["pcm", "opus"], jitterMaxMs: 300 };
+  assert.deepEqual(parseServerMessage(config), config);
+  for (const version of [0, 1, 6, "5", null]) {
+    assert.equal(parseServerMessage({ ...config, downlinkVersion: version }), null, "audioConfig " + String(version));
+  }
+});
+
+test("connected audioDownlinkVersions rejects every non-whitelisted element type and value", () => {
+  const badVersions: unknown[] = [0, 1, 6, 7, -1, 2.5, "4", "5", null, true, {}];
+  for (const badVersion of badVersions) {
+    assert.equal(
+      parseServerMessage({ type: "connected", tsClientId: 1, audioDownlinkVersions: [badVersion] }),
+      null,
+      "audioDownlinkVersions element " + String(badVersion) + " (" + typeof badVersion + ") must be rejected",
+    );
+  }
+  // Legal boundary: the exact baseline list and the out-of-band v5 advertisement pass.
+  const validBoundary = { type: "connected", tsClientId: 1, voiceProfile: "adaptive", audioDownlinkVersions: [2, 3, 4], audioMaxDownlinkVersion: 5 };
+  const parsed = parseServerMessage(validBoundary);
+  assert.ok(parsed?.type === "connected");
+  assert.deepEqual(parsed.audioDownlinkVersions, [2, 3, 4]);
+  assert.equal(parsed.audioMaxDownlinkVersion, 5);
+  assert.equal(parseServerMessage({ type: "connected", tsClientId: 1, audioDownlinkVersions: [2, 3, 4] })?.type, "connected");
+});

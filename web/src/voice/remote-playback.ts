@@ -1,13 +1,13 @@
 import { opusPacketDurationUs } from "./opus-packet.js";
-import { buildConcealmentFrame } from "./plc.js";
+import { maxConcealmentFrames, synthesizeConcealmentFrames } from "./pcm-concealment.js";
 import { JitterEstimator, shouldResetSchedule } from "./jitter-buffer.js";
 
 type RemotePlaybackMode = "legacy" | "adaptive";
 
 export interface PlaybackTiming {
-  /** Sender audio clock for the start of this batch (v3 batches only). */
+  /** Sender audio clock for the start of this v3 batch or v5 packet. */
   audioStartMs?: number;
-  /** Per-speaker sequence number carried in the v3 batch entry. */
+  /** Per-speaker sequence number carried in a v3 batch entry or v5 packet. */
   seq?: number;
 }
 
@@ -37,6 +37,7 @@ interface SpeakerPlayback {
   timestamp: number;
   jitter: JitterEstimator;
   anchorSet: boolean;
+  usesSenderClock: boolean;
   anchorCtx: number;
   baseAudioMs: number;
   pendingStarts: Map<number, number>;
@@ -166,13 +167,20 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
 
   function insertConcealment(stream: SpeakerPlayback, startTime: number, count: number): number {
     const frameSamples = stream.lastFrameSamples || 960;
+    const concealCount = Math.min(count, maxConcealmentFrames(frameSamples));
     const channels = stream.lastPcm?.length || (stream.codec === 4 ? 1 : 2);
+    // Pitch-based extrapolation from the last decoded frame tail, per channel,
+    // with a decaying envelope across the consecutive concealed frames.
+    const perChannel: Float32Array[][] = [];
+    for (let channel = 0; channel < channels; channel++) {
+      const last = stream.lastPcm?.[channel] ?? stream.lastPcm?.[0];
+      perChannel.push(synthesizeConcealmentFrames(last, concealCount, frameSamples));
+    }
     let at = startTime;
-    for (let index = 0; index < count; index++) {
+    for (let index = 0; index < concealCount; index++) {
       const buffer = stream.context.createBuffer(channels, frameSamples, 48_000);
       for (let channel = 0; channel < channels; channel++) {
-        const last = stream.lastPcm?.[channel] ?? stream.lastPcm?.[0];
-        buffer.copyToChannel(buildConcealmentFrame(last, frameSamples), channel);
+        buffer.copyToChannel(perChannel[channel]?.[index] ?? new Float32Array(frameSamples), channel);
       }
       attachSource(stream, buffer, at);
       at += frameSamples / 48_000;
@@ -233,7 +241,8 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
     const stream: SpeakerPlayback = {
       mode: streamMode, codec, context, decoder: null, gain: context.createGain(), sources: new Set(),
       playTime: context.currentTime + (streamMode === "adaptive" ? 0.08 : 0), timestamp: 0,
-      jitter: new JitterEstimator(), anchorSet: false, anchorCtx: 0, baseAudioMs: 0, pendingStarts: new Map(),
+      jitter: new JitterEstimator(), anchorSet: false, usesSenderClock: false,
+      anchorCtx: 0, baseAudioMs: 0, pendingStarts: new Map(),
       lastSeq: null, lastPcm: null, lastFrameSamples: 960, lastPacketAt: 0, lastCorrectionAt: 0,
       resets: 0, skippedFrames: 0, concealedFrames: 0, lateFrames: 0, maxAheadMs: 0,
     };
@@ -273,6 +282,14 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
     }
     stream.lastPacketAt = now;
 
+    // A raw control-socket or v4 packet uses the local decoder clock.
+    // Reset the jitter estimator and anchor when the clock domain changes.
+    const usesSenderClock = timing?.audioStartMs !== undefined;
+    if (stream.usesSenderClock !== usesSenderClock) {
+      stream.usesSenderClock = usesSenderClock;
+      stream.anchorSet = false;
+      stream.jitter.reset();
+    }
     const audioStartMs = timing?.audioStartMs ?? stream.timestamp / 1_000;
     const targetMs = stream.jitter.observe(audioStartMs, now, maxBufferAheadMs());
     const target = targetMs / 1_000;
@@ -312,6 +329,8 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
         }
       }
       stream.lastSeq = timing.seq;
+    } else {
+      stream.lastSeq = null;
     }
 
     let playTime = Math.max(stream.playTime, desired);

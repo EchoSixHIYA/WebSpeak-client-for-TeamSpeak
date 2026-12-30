@@ -201,3 +201,51 @@ test("a normal end of speech is not a late packet, but a short starvation gap is
   w.runSamples(24000);
   assert.equal(count(), 1, "only the brief gap during playback is counted");
 });
+
+test("worklet telemetry reports the configured target and the live backlog", () => {
+  const defaults = loadWorklet();
+  for (let index = 0; index < 128; index += 1) defaults.runQuantum();
+  assert.equal((defaults.telemetry.at(-1) as Record<string, number>).targetMs, 40, "default start cushion is reported as targetMs");
+
+  const w = loadWorklet();
+  w.send({ type: "configure", startBufferedMs: 60, maxBufferedMs: 240 });
+  for (let index = 0; index < 128; index += 1) w.runQuantum();
+  const idle = w.telemetry.at(-1) as Record<string, number | string>;
+  assert.equal(idle.type, "telemetry");
+  assert.equal(idle.targetMs, 60);
+  assert.equal(idle.bufferedMs, 0);
+  assert.equal(idle.windowMaxBufferedMs, 0);
+
+  // Queue a 60 ms cushion just before the next telemetry boundary: the
+  // speaker starts immediately and drains 8 quanta (1024 samples) before the
+  // message is emitted, leaving 1856 samples (38.67 -> 39 ms) queued.
+  for (let index = 0; index < 120; index += 1) w.runQuantum();
+  w.pcm(10, 0.3);
+  w.pcm(10, 0.3);
+  w.pcm(10, 0.3);
+  for (let index = 0; index < 8; index += 1) w.runQuantum();
+  const busy = w.telemetry.at(-1) as Record<string, number | string>;
+  assert.equal(busy.targetMs, 60);
+  assert.equal(busy.bufferedMs, 39);
+  assert.equal(busy.windowMaxBufferedMs, 60);
+  assert.equal(busy.maxBufferedMs, 60);
+
+  // The backlog drains to zero in the following window.
+  for (let index = 0; index < 128; index += 1) w.runQuantum();
+  const drained = w.telemetry.at(-1) as Record<string, number | string>;
+  assert.equal(drained.bufferedMs, 0);
+  assert.equal(drained.windowMaxBufferedMs, 0);
+});
+
+test("clear followed by a volume re-send drops stale audio and keeps the user's gain", () => {
+  const w = loadWorklet();
+  w.send({ type: "volume", clientId: 5, gain: 0.3 });
+  w.pcm(5, 0.8);
+  w.pcm(5, 0.8);
+  w.send({ type: "clear", clientId: 5 });
+  w.send({ type: "volume", clientId: 5, gain: 0.3 });
+  w.pcm(5, 0.4);
+  w.pcm(5, 0.4);
+  const out = w.runQuantum();
+  assert.ok(Math.abs(out.left[0] - Math.tanh(0.4 * 0.3)) < 1e-6, "stale audio is gone and gain 0.3 is applied");
+});
