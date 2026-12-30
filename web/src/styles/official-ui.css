@@ -14,6 +14,7 @@
 /* ------------------------------------------------------------------ */
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="voice"],
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-header {
   --ws-color-canvas: #f5f7f8;
   --ws-color-surface: #ffffff;
@@ -64,6 +65,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="voice"],
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-header {
   --ws-color-canvas: #161616;
   --ws-color-surface: #1d1d1f;
@@ -372,6 +374,303 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-la
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-language-switcher .language-current-icon {
   width: 18px !important;
   height: 18px !important;
+}
+
+/* Keep the Apple logo anchor hidden on third-party skins. */
+.join-card-logo {
+  display: none;
+}
+
+/* Built-in Apple Design Language connection card (scoped strictly to .join-card). */
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card {
+  width: 100%;
+  max-width: 440px;
+  justify-self: end;
+  padding: 36px 34px 28px;
+  border: 1px solid var(--ws-color-border);
+  border-radius: 26px;
+  background: var(--ws-color-surface);
+  color: var(--ws-color-text-primary);
+  box-shadow:
+    0 1px 2px rgba(23, 32, 36, 0.03),
+    0 18px 44px -16px rgba(23, 32, 36, 0.09);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card {
+  background: var(--ws-color-surface);
+  border-color: var(--ws-color-border);
+  box-shadow:
+    0 20px 48px -18px rgba(0, 0, 0, 0.56),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.07);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .join-card-effects {
+  display: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .join-card-logo {
+  display: block;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 18px;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow:
+    0 8px 22px -6px color-mix(in srgb, var(--ws-color-accent) 34%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .join-card-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  line-height: 1.24;
+  color: var(--ws-color-text-primary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .card-lead {
+  max-width: 320px;
+  margin: 7px auto 24px;
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--ws-color-text-secondary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .apple-field-group {
+  background: var(--ws-color-surface);
+  border-color: var(--ws-color-border-strong);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card .apple-field-group {
+  background: var(--ws-color-field);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .apple-field:focus-within {
+  background: var(--ws-color-surface);
+  box-shadow:
+    0 0 0 1px var(--ws-color-accent),
+    0 0 0 3.5px color-mix(in srgb, var(--ws-color-accent) 22%, transparent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card .apple-field:focus-within {
+  background: var(--ws-color-surface-raised);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ws-color-text-tertiary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .apple-field:focus-within .field-label {
+  color: var(--ws-color-accent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-wrap {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ws-color-text-primary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-wrap:focus-within {
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-wrap input {
+  font-size: 15px;
+  color: var(--ws-color-text-primary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-wrap input::placeholder {
+  color: color-mix(in srgb, var(--ws-color-text-tertiary) 72%, transparent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .favorite-toggle {
+  justify-self: auto;
+  margin: 0;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ws-color-text-tertiary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .favorite-toggle:hover {
+  background: var(--ws-color-field);
+  color: var(--ws-color-text-primary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .favorite-toggle.is-active {
+  color: var(--ws-color-warning);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-servers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -2px 0 0;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-item {
+  border-radius: 999px;
+  border: 1px solid var(--ws-color-border);
+  background: var(--ws-color-field);
+  gap: 0;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-item:hover {
+  background: var(--ws-color-field-hover);
+  border-color: var(--ws-color-border-strong);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-item.is-selected {
+  background: var(--ws-color-accent-soft);
+  border-color: color-mix(in srgb, var(--ws-color-accent) 40%, var(--ws-color-border));
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-select {
+  height: 26px;
+  padding: 0 4px 0 11px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ws-color-text-primary);
+  background: transparent;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-select:hover {
+  background: transparent;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-item.is-selected .local-server-select {
+  color: var(--ws-color-accent);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-favorite {
+  width: 24px;
+  height: 26px;
+  flex: 0 0 24px;
+  padding: 0 4px 0 0;
+  border-left: 0;
+  color: var(--ws-color-text-tertiary);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .local-server-favorite.active {
+  color: var(--ws-color-warning);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .inset-group {
+  background: var(--ws-color-field);
+  border-color: var(--ws-color-border-subtle);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card .inset-group {
+  background: var(--ws-color-surface-raised);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card .apple-switch-track {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card .apple-switch-track::after {
+  background: #f5f5f7;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .connect-button {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  margin-top: 0;
+  border-radius: 14px;
+  background: var(--ws-color-accent);
+  color: var(--ws-color-on-accent);
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .connect-button:hover:not(:disabled) {
+  background: var(--ws-color-accent-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .connect-button:active:not(:disabled) {
+  background: var(--ws-color-accent-pressed);
+  transform: scale(0.988);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .cancel-connect-button {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ws-color-accent);
+  background: transparent;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .cancel-connect-button:hover {
+  background: var(--ws-color-accent-soft);
+  text-decoration: none;
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .join-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--ws-color-text-tertiary);
+}
+
+@media (max-width: 1080px) {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card {
+    justify-self: center;
+  }
+}
+
+@media (max-width: 740px) {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card {
+    padding: 28px 20px 22px;
+    border-radius: 24px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-wrap input,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .inset-input,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .mac-select {
+    font-size: 16px;
+  }
 }
 
 /* ------------------------------------------------------------------ */

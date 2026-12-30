@@ -326,7 +326,7 @@ test("the classic independent welcome body is restored without overriding the ne
   const root = postcss.parse(css);
   const welcomeRules = [];
   root.walkRules(rule => {
-    if (rule.selectors.some(selector => /\.join-(content|copy|card)(?![\w-])/.test(selector) && !selector.includes(":not(.join-content *)"))) {
+    if (rule.selectors.some(selector => /\.join-(content|copy)(?![\w-])/.test(selector) && !selector.includes(":not(.join-content *)"))) {
       welcomeRules.push(rule);
     }
   });
@@ -337,6 +337,11 @@ test("the classic independent welcome body is restored without overriding the ne
         `welcome visual properties should come from original styles: ${declaration.prop}`);
     }
   }
+  const joinForm = await readFile(new URL("../src/components/web-client/JoinForm.vue", import.meta.url), "utf8");
+  assert.match(joinForm, /aria-controls="join-more-options"/);
+  assert.match(joinForm, /:aria-expanded="optionsOpen"/);
+  assert.match(joinForm, /moreConnectionOptions/);
+  assert.match(css, /data-ws-skin\^="builtin\."\]\[data-ws-page="home"\] \.join-card/);
   assert.match(legacy, /width: min\(1240px, calc\(100% - 64px\)\)/);
   assert.match(legacy, /grid-template-columns: minmax\(0, 1fr\) minmax\(480px, 520px\);/);
   assert.match(legacy, /gap: clamp\(40px, 6vw, 88px\)/);

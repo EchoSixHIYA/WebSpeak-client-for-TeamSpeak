@@ -221,6 +221,9 @@
               ></i
             ></span>
           </div>
+          <div class="join-card-logo" aria-hidden="true">
+            <img src="/webspeak-icon.jpg" alt="WebSpeak" />
+          </div>
           <h2 data-ws-part="home.join-title">{{
             skinHomeCopy.welcomeTitle || t("welcomeBack")
           }}</h2>
@@ -241,6 +244,7 @@
             v-model:remember-identity="rememberIdentity"
             v-model:acceleration-relay-id="accelerationRelayId"
             :access-mode="accessMode"
+            :server-label="skinHomeCopy.brandName || siteName"
             :acceleration-relays="accelerationRelays"
             :quick-servers="quickServers"
             :is-favorite="isFavorite"
