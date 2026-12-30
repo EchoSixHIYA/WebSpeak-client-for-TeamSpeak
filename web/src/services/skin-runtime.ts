@@ -1,3 +1,4 @@
+import { gatewayUrl } from "./gateway.js";
 import { getInstalledSkin, saveInstalledSkin } from "./local-persistence.js";
 import { APP_VERSION } from "./app-version.js";
 import type { InstalledSkin } from "./skin-pack.js";
@@ -72,7 +73,7 @@ async function prepareAndActivate(id: string, expectedVersion: string | undefine
   if (!skin || (expectedVersion && skin.version !== expectedVersion)) {
     try {
       const packageUrl = getBundledSkinPackageUrl(id) ?? `/api/skins/${encodeURIComponent(id)}/package`;
-      const response = await operation.wait(fetch(packageUrl, { cache: "no-cache", signal: operation.signal }));
+      const response = await operation.wait(fetch(gatewayUrl(packageUrl), { cache: "no-cache", signal: operation.signal }));
       if (!response.ok) throw new Error("Skin package is no longer available.");
       const archive = await operation.wait(response.blob());
       const file = new File([archive], `${id}.wskin`, { type: "application/octet-stream" });

@@ -10,6 +10,7 @@ import { AdminService } from "./admin-service.js";
 import { AdminSessionStore } from "./admin-session.js";
 import { createAdminRouter } from "./admin-router.js";
 import { WebSpeakDatabase } from "../persistence/database.js";
+import { deploymentOrigin } from "../shared/deployment-origin.js";
 import { createWebServer } from "../server/server.js";
 import { JoinTicketStore } from "../server/join-ticket.js";
 import type { Logger } from "../logger.js";
@@ -186,4 +187,70 @@ test("failed password updates keep other sessions and concurrent rotations canno
   const loser = winner === current ? other : current;
   assert.equal(await f.authenticated(winner.cookie), true);
   assert.equal(await f.authenticated(loser.cookie), false);
+});
+
+test("split deployment trusts one exact origin for tickets and cookie-backed admin requests", async t => {
+  const frontend = "https://voice.example.com";
+  const port = await availablePort(), url = `http://127.0.0.1:${port}/api`;
+  const service = {
+    isInitialized: () => true, isPasswordChangeRequired: () => false,
+    verifyPassword: async () => true, database: { addAudit() {} },
+    getConnectionPolicy: () => ({ accessMode: "fixed", defaultTarget: "127.0.0.1#9987", serverPassword: "" }),
+  } as unknown as AdminService;
+  const gateway = createWebServer({ port, logger, frontendOrigin: frontend + "/", adminService: service,
+    voiceBridgeOptions: { joinTickets: new JoinTicketStore() } });
+  await gateway.start();
+  t.after(() => gateway.stop());
+
+  const headers = { origin: frontend, "content-type": "application/json" };
+  const preflight = await fetch(url + "/admin/sounds/test", { method: "OPTIONS", headers: {
+    origin: frontend, "access-control-request-method": "PUT", "access-control-request-headers": "x-csrf-token,x-sound-name,content-type",
+  } });
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get("vary")!, /Origin/i);
+  assert.match(preflight.headers.get("access-control-allow-methods")!, /PUT/);
+  assert.match(preflight.headers.get("access-control-allow-headers")!, /X-Sound-Name/i);
+  for (const origin of ["null", frontend + ".invalid", frontend + ":8443", "http://voice.example.com"]) {
+    for (const path of ["/join-ticket", "/admin/login"]) {
+      const denied = await fetch(url + path, { method: "POST", headers: { ...headers, origin }, body: "{}" });
+      assert.equal(denied.status, 403);
+      assert.equal(denied.headers.has("access-control-allow-origin"), false);
+    }
+  }
+  const ticket = await fetch(url + "/join-ticket", { method: "POST", headers, body: JSON.stringify({ nickname: "Test" }) });
+  assert.equal(ticket.status, 201);
+  assert.equal(ticket.headers.get("access-control-allow-origin"), frontend);
+  const login = await fetch(url + "/admin/login", { method: "POST", headers, body: JSON.stringify({ username: "admin", password: "test" }) });
+  assert.equal(login.status, 200);
+  assert.equal(login.headers.get("access-control-allow-credentials"), "true");
+  const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+  const { csrfToken } = await login.json() as { csrfToken: string };
+  const logout = (token: string) => fetch(url + "/admin/logout", {
+    method: "POST", headers: { ...headers, cookie, "x-csrf-token": token }, body: "{}",
+  });
+  assert.equal((await logout("wrong")).status, 403);
+  assert.equal((await logout(csrfToken)).status, 200);
+});
+
+test("deployment origins reject paths, wildcards, credentials and insecure remote sites", () => {
+  assert.equal(deploymentOrigin(undefined), "");
+  assert.equal(deploymentOrigin("http://localhost:5173/"), "http://localhost:5173");
+  assert.equal(deploymentOrigin("https://VOICE.example:443"), "https://voice.example");
+  for (const invalid of ["*", "null", "https://*.example", "https://user@voice.example", "http://voice.example",
+    "https://voice.example/app", "https://voice.example?x", "https://voice.example#x", "file:///tmp"]) {
+    assert.throws(() => deploymentOrigin(invalid), invalid);
+  }
+});
+
+test("external pages have no credentialed API access by default", async t => {
+  const port = await availablePort();
+  const gateway = createWebServer({ port, logger, adminService: {} as AdminService,
+    voiceBridgeOptions: { joinTickets: new JoinTicketStore() } });
+  await gateway.start();
+  t.after(() => gateway.stop());
+  const denied = await fetch(`http://127.0.0.1:${port}/api/join-ticket`, {
+    method: "POST", headers: { origin: "https://voice.example", "content-type": "application/json" }, body: "{}",
+  });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.has("access-control-allow-origin"), false);
 });

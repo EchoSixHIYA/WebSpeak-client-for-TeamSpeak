@@ -61,7 +61,7 @@
           v-if="soundFor(slot.id)"
           :key="soundFor(slot.id)!.url"
           class="sound-preview"
-          :src="soundFor(slot.id)!.url"
+          :src="gatewayUrl(soundFor(slot.id)!.url)"
           controls
           preload="none"
           :aria-label="`${tr('soundsPreview')} — ${tr(slot.title)}`"
@@ -122,6 +122,7 @@
 </template>
 
 <script setup lang="ts">
+import { gatewayUrl } from "../../services/gateway.js";
 import { ref } from "vue";
 import Icon from "../Icon.vue";
 import type { useAdminSounds } from "../../composables/useAdminSounds.js";

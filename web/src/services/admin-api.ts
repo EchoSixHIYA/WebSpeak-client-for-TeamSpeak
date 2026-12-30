@@ -1,3 +1,4 @@
+import { gatewayCredentials, gatewayUrl } from "./gateway.js";
 import { adminResponses, type AdminResponseReader } from "../../../src/shared/admin-responses.js";
 import type { AdminSettingsInput, ManagedInviteInput, TsAdminSettingsInput, TsAdminActionRequest } from "../../../src/shared/admin-inputs.js";
 import type { SkinStoreInstallInput } from "../../../src/shared/skin-store.js";
@@ -70,7 +71,7 @@ export function createAdminApi(options: AdminApiOptions) {
     }
     let response: Response;
     try {
-      response = await fetcher(`/api/admin${path}`, { ...init, headers, signal: context.signal });
+      response = await fetcher(gatewayUrl(`/api/admin${path}`), { ...init, credentials: gatewayCredentials, headers, signal: context.signal });
     } catch {
       throw new AdminApiError("REQUEST_FAILED");
     }

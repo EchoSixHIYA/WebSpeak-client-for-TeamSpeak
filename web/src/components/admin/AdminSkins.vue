@@ -87,7 +87,7 @@
           :class="`skin-preview--${skin.previewKind || 'custom'}`"
           ><img
             v-if="skin.previewUrl"
-            :src="skin.previewUrl"
+            :src="gatewayUrl(skin.previewUrl)"
             :alt="skinName(skin)"
           /><span v-else class="skin-miniature" aria-hidden="true"><i></i><i></i></span
           ><small>v{{ skin.version }}</small
@@ -116,7 +116,7 @@
           ><div class="skin-library-actions"
             ><a
               v-if="skin.previewUrl"
-              :href="skin.previewUrl"
+              :href="gatewayUrl(skin.previewUrl)"
               target="_blank"
               rel="noreferrer"
               class="text-link"
@@ -161,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+import { gatewayUrl } from "../../services/gateway.js";
 import { ref } from "vue";
 import Icon from "../Icon.vue";
 import AdminSkinStore from "./AdminSkinStore.vue";

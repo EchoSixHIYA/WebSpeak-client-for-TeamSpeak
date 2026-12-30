@@ -1,3 +1,4 @@
+import { gatewayCredentials, gatewayUrl } from "../services/gateway.js";
 import { computed, reactive, ref, type Ref } from "vue";
 import { splitTeamSpeakTarget } from "../services/teamspeak-target.js";
 import { APP_VERSION } from "../services/app-version.js";
@@ -43,7 +44,7 @@ export function useWebClientPublicConfig({
   async function loadPublicConfig(): Promise<void> {
     const query = new URLSearchParams(location.search);
     try {
-      const response = await fetch("/api/public-config", { headers: { accept: "application/json" } });
+      const response = await fetch(gatewayUrl("/api/public-config"), { credentials: gatewayCredentials, headers: { accept: "application/json" } });
       if (!response.ok) return;
       const config = await response.json() as {
         version?: unknown;

@@ -243,7 +243,7 @@
             ><p>{{ tr("diagnosticsLead") }}</p></div
           ><a
             class="text-link"
-            href="/api/admin/diagnostics/report"
+            :href="gatewayUrl('/api/admin/diagnostics/report')"
             >{{ tr("downloadReport") }}</a
           ></header
         ><dl class="diagnostic-list"
@@ -323,6 +323,7 @@
 </template>
 
 <script setup lang="ts">
+import { gatewayUrl } from "../../services/gateway.js";
 import { computed, ref, watch } from "vue";
 import Icon from "../Icon.vue";
 import type { useAdminOperations } from "../../composables/useAdminOperations.js";

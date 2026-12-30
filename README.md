@@ -51,6 +51,8 @@ WebSpeak connects browsers to an existing TeamSpeak server. Voice calls work wit
 
 Follow the [setup guide](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/guide/getting-started) for Docker on Linux or download a [Windows or Linux package](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/latest). Change the initial admin password before publishing your site over HTTPS.
 
+For the [Cloudflare Pages template](./deploy/split-web/README.md#cloudflare-pages) or other static hosts, see [Split web deployment · 前后端分离部署](./deploy/split-web/README.md).
+
 > [!IMPORTANT]
 > TeamSpeak sees users of one gateway under a shared IP. On a trusted private server, disable client Anti-Flood if simultaneous joins trigger blocks. On a public server, keep protection enabled and [adjust the IP threshold](https://echosixhiya.github.io/WebSpeak-client-for-TeamSpeak/en/faq/#connection) as needed.
 

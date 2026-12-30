@@ -1,3 +1,4 @@
+import { gatewayUrl } from "./gateway.js";
 import type { SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
 import { createSkinOperation, type SkinLoadOptions } from "./skin-operation.js";
 export type { SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
@@ -98,7 +99,7 @@ export async function listPublicSkins(options: SkinLoadOptions = {}): Promise<Sk
   const operation = createSkinOperation(options);
   pendingDirectory = operation;
   try {
-    const response = await operation.wait(fetch("/api/skins", { headers: { accept: "application/json" }, cache: "no-cache", signal: operation.signal }));
+    const response = await operation.wait(fetch(gatewayUrl("/api/skins"), { headers: { accept: "application/json" }, cache: "no-cache", signal: operation.signal }));
     if (!response.ok) throw new Error("Skin directory unavailable");
     const payload: unknown = await operation.wait(response.json());
     if (!payload || typeof payload !== "object" || !Array.isArray((payload as { skins?: unknown }).skins)) throw new Error("Invalid skin directory");
@@ -107,7 +108,7 @@ export async function listPublicSkins(options: SkinLoadOptions = {}): Promise<Sk
       const skin = value as Record<string, unknown>;
       if (typeof skin.id !== "string" || !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(skin.id) || skin.id.startsWith("builtin.") || BUILTIN_SKIN_CATALOG.some((entry) => entry.id === skin.id)) return [];
       if ([skin.name, skin.version, skin.author, skin.license, skin.minAppVersion].some((field) => typeof field !== "string")) return [];
-      const previewUrl = typeof skin.previewUrl === "string" && skin.previewUrl === `/api/skins/${skin.id}/preview` ? skin.previewUrl : undefined;
+      const previewUrl = typeof skin.previewUrl === "string" && skin.previewUrl === `/api/skins/${skin.id}/preview` ? gatewayUrl(skin.previewUrl) : undefined;
       return [{
         id: skin.id,
         name: skin.name as string,

@@ -1,3 +1,5 @@
+import { gatewayOrigin, gatewayUrl } from "../services/gateway.js";
+
 export interface ConnectionFailure {
   code: unknown;
   detail?: unknown;
@@ -98,7 +100,7 @@ export function createVoiceConnection(options: ConnectionOptions) {
     try {
       await ready;
       if (!isCurrent(record)) return;
-      const response = await fetch("/api/join-ticket", {
+      const response = await fetch(gatewayUrl("/api/join-ticket"), {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body,
@@ -137,7 +139,7 @@ export function createVoiceConnection(options: ConnectionOptions) {
 
 function buildVoiceSocketUrl(ticket: string, endpoint?: string): string {
   const securePage = location.protocol === "https:";
-  const base = endpoint ? new URL(endpoint) : new URL(`${securePage ? "https:" : "http:"}//${location.host}`);
+  const base = new URL(endpoint || gatewayOrigin || `${securePage ? "https:" : "http:"}//${location.host}`);
   if ((base.protocol !== "https:" && base.protocol !== "http:") || base.username || base.password
     || base.pathname !== "/" || base.search || base.hash || securePage && base.protocol !== "https:") {
     throw new Error("Invalid voice gateway endpoint");
