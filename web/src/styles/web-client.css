@@ -4,7 +4,7 @@
 
 :global(html[data-ws-route="webclient"] body) {
   margin: 0;
-  font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-family: var(--ws-font-sans, system-ui, -apple-system, BlinkMacSystemFont, ui-sans-serif, "Noto Sans SC", "Noto Sans", sans-serif);
 }
 
 :global(html[data-ws-route="webclient"] button),
@@ -525,7 +525,7 @@
   margin-top: 3px;
   overflow: hidden;
   color: currentColor;
-  font-family: ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-family: var(--ws-font-mono, ui-monospace, "Noto Sans Mono", "Liberation Mono", monospace);
   font-size: 10px;
   line-height: 1.35;
   text-overflow: ellipsis;
@@ -3613,7 +3613,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   outline: none;
-  font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 11px/1.55 var(--ws-font-mono, ui-monospace, "Noto Sans Mono", "Liberation Mono", monospace);
   overflow-wrap: anywhere;
 }
 
@@ -8923,7 +8923,7 @@
   --ws-color-text-secondary: var(--welcome-muted);
   --ws-color-border: var(--welcome-border);
   --ws-color-accent: var(--welcome-accent);
-  font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-family: var(--ws-font-sans, system-ui, -apple-system, BlinkMacSystemFont, ui-sans-serif, "Noto Sans SC", "Noto Sans", sans-serif);
 }
 .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-content {
   /* Let the complete welcome body scroll if a notice or the identity form

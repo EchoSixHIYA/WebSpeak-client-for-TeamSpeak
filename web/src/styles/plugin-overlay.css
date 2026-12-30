@@ -1,4 +1,4 @@
-.ws-plugin-overlay{--po-bg:#f5f7f8;--po-surface:#fff;--po-raised:#f1f4f5;--po-line:#e3e8ea;--po-text:#172024;--po-muted:#5e6b70;--po-accent:#0c766e;--po-tint:#e7f4f2;--accent:var(--po-accent);--surface-0:var(--po-bg);--surface-1:var(--po-surface);--surface-2:var(--po-raised);--border:var(--po-line);--text-primary:var(--po-text);--text-muted:var(--po-muted);position:fixed;inset:0;z-index:10000;pointer-events:none;color:var(--po-text);font:14px/1.5 var(--ws-font-sans,system-ui,-apple-system,"Segoe UI",sans-serif);color-scheme:light;text-align:left}
+.ws-plugin-overlay{--po-bg:#f5f7f8;--po-surface:#fff;--po-raised:#f1f4f5;--po-line:#e3e8ea;--po-text:#172024;--po-muted:#5e6b70;--po-accent:#0c766e;--po-tint:#e7f4f2;--accent:var(--po-accent);--surface-0:var(--po-bg);--surface-1:var(--po-surface);--surface-2:var(--po-raised);--border:var(--po-line);--text-primary:var(--po-text);--text-muted:var(--po-muted);position:fixed;inset:0;z-index:10000;pointer-events:none;color:var(--po-text);font:14px/1.5 var(--ws-font-sans,system-ui,-apple-system,BlinkMacSystemFont,ui-sans-serif,"Noto Sans SC","Noto Sans",sans-serif);color-scheme:light;text-align:left}
 .ws-plugin-overlay[data-plugin-theme="dark"]{--po-bg:#161616;--po-surface:#1d1d1f;--po-raised:#242426;--po-line:#313135;--po-text:#f0f0f2;--po-muted:#b9b9be;--po-accent:#62d4c7;--po-tint:rgba(98,212,199,.14);--accent:var(--po-accent);--surface-0:var(--po-bg);--surface-1:var(--po-surface);--surface-2:var(--po-raised);--border:var(--po-line);--text-primary:var(--po-text);--text-muted:var(--po-muted);color-scheme:dark}
 .ws-plugin-overlay *{box-sizing:border-box}
 .ws-plugin-overlay button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;min-width:0;width:auto;height:auto;font:inherit;letter-spacing:normal;text-transform:none;border:1px solid var(--po-line);border-radius:9px;padding:8px 14px;background:var(--po-surface);color:var(--po-text);box-shadow:none;cursor:pointer;white-space:normal}
@@ -187,7 +187,7 @@
   border: 1px solid var(--rail-menu-border);
   border-radius: 16px;
   box-shadow: var(--rail-menu-shadow);
-  font: 13px/1.4 var(--ws-font-sans, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", system-ui, sans-serif);
+  font: 13px/1.4 var(--ws-font-sans, system-ui, -apple-system, BlinkMacSystemFont, ui-sans-serif, "Noto Sans SC", "Noto Sans", sans-serif);
   text-align: left;
   opacity: 0;
   transform: translateY(3px);
@@ -237,7 +237,7 @@ html[data-theme="dark"] .rail-action-menu {
 
 .rail-action-menu-header strong {
   font-size: 13px;
-  font-weight: 680;
+  font-weight: 600;
 }
 
 .rail-action-menu-header small {
@@ -384,7 +384,7 @@ html[data-theme="dark"] .rail-manage-backdrop {
   border: 1px solid var(--border, #e3e7e8);
   border-radius: 18px;
   box-shadow: var(--ws-shadow-overlay, 0 24px 70px rgba(0, 0, 0, .24));
-  font: 13px/1.45 var(--ws-font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font: 13px/1.45 var(--ws-font-sans, system-ui, -apple-system, BlinkMacSystemFont, ui-sans-serif, "Noto Sans SC", "Noto Sans", sans-serif);
   text-align: left;
 }
 

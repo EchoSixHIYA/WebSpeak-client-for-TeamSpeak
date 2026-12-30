@@ -305,7 +305,7 @@ export const PERMISSION_CONTROL_DEFAULTS: HostControlDefaults = {
   border: { r: 219, g: 227, b: 241 },
   radius: 20,
   maxRadius: 64,
-  font: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+  font: 'system-ui, -apple-system, BlinkMacSystemFont, ui-sans-serif, sans-serif',
   hitTarget: 42,
   fontSize: 14,
   sizeMetrics: {

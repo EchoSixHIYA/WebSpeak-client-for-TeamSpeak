@@ -535,7 +535,7 @@ watch(open, async (isOpen) => {
 .skin-plugin-label { display: grid; gap: 5px; color: #475569; font-size: 12px; }
 .skin-plugin-label select { width: 100%; min-height: 44px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 7px; color: #172033; background: #fff; }
 .skin-plugin-json-label small { color: #64748b; }
-.skin-plugin-json-label textarea { width: 100%; min-height: 230px; resize: vertical; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; color: #172033; background: #f8fafc; font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; }
+.skin-plugin-json-label textarea { width: 100%; min-height: 230px; resize: vertical; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; color: #172033; background: #f8fafc; font: 12px/1.45 var(--ws-font-mono, ui-monospace, "Noto Sans Mono", "Liberation Mono", monospace); tab-size: 2; }
 .skin-plugin-file { display: none; }
 .skin-plugin-error, .skin-plugin-status, .skin-plugin-context { margin: 0; overflow-wrap: anywhere; }
 .skin-plugin-error { color: #b91c1c; }

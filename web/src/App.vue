@@ -12,7 +12,7 @@ import SkinLayoutEditor from "./components/SkinLayoutEditor.vue";
 @layer ws-native-fullscreen;
 
 * { box-sizing: border-box; }
-body { margin: 0; font-family: var(--ws-font-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); }
+body { margin: 0; font-family: var(--ws-font-sans, system-ui, -apple-system, BlinkMacSystemFont, ui-sans-serif, "Noto Sans SC", "Noto Sans", sans-serif); }
 button, input { font: inherit; }
 button { border: 0; }
 

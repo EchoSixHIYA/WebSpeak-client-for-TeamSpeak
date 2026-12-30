@@ -193,7 +193,7 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
 
 .language-current-flag,
 .language-option-flag {
-  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-family: emoji, "Noto Color Emoji", system-ui, sans-serif;
   line-height: 1;
 }
 

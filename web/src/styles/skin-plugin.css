@@ -160,7 +160,7 @@
 .ws-permission-group code,
 .ws-permission-diff code {
   color: #8be3d8;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--ws-font-mono, ui-monospace, "Noto Sans Mono", "Liberation Mono", monospace);
   font-size: 11px;
 }
 

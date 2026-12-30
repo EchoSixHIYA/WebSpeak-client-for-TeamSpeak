@@ -26,7 +26,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
   --ws-color-text-primary: #172024;
   --ws-color-text-secondary: #5e6b70;
   --ws-color-text-tertiary: #647178;
-  --ws-color-text-disabled: #647178;
+  --ws-color-text-disabled: color-mix(in srgb, #647178 64%, transparent);
 
   --ws-color-border-subtle: color-mix(in srgb, #e3e8ea 78%, transparent);
   --ws-color-border: #e3e8ea;
@@ -58,8 +58,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
 
   color: var(--ws-color-text-primary);
   background: var(--ws-color-canvas);
-  font-family: "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
-  font-synthesis: none;
+  font-family: var(--ws-font-sans);
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
 }
@@ -77,7 +76,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-
   --ws-color-text-primary: #f0f0f2;
   --ws-color-text-secondary: #b9b9be;
   --ws-color-text-tertiary: #a1a1a6;
-  --ws-color-text-disabled: #a1a1a6;
+  --ws-color-text-disabled: color-mix(in srgb, #a1a1a6 58%, transparent);
 
   --ws-color-border-subtle: color-mix(in srgb, #313135 72%, transparent);
   --ws-color-border: #313135;
@@ -2417,7 +2416,7 @@ html[data-ws-route="admin"] {
   }
   :is(.skin-dropdown, .language-dropdown) .menu-heading.compact strong {
     font-size: 13px;
-    font-weight: 680;
+    font-weight: 600;
     color: var(--ws-menu-text);
   }
   :is(.skin-dropdown, .language-dropdown) .menu-separator.skin-separator {
@@ -2462,7 +2461,7 @@ html[data-ws-route="admin"] {
   }
   .language-option.selected .language-option-copy strong,
   .language-option[aria-selected="true"] .language-option-copy strong {
-    font-weight: 650;
+    font-weight: 600;
   }
   .language-option .language-option-flag,
   .language-option .language-option-copy small,
@@ -2529,7 +2528,7 @@ html[data-ws-route="admin"] {
   .skin-option > svg { flex: none; width: 16px; height: 16px; color: var(--ws-menu-muted); }
   .skin-option.selected > svg { color: var(--ws-menu-accent); }
   .skin-option > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .skin-option > small { flex: none; color: var(--ws-menu-muted); font-size: 10px; }
+  .skin-option > small { flex: none; color: var(--ws-menu-muted); font-size: 11px; }
   .skin-authorization { margin-top: 0; border-top: 0 !important; }
 }
 
@@ -2614,9 +2613,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-brand strong {
   font-size: 18px;
   color: var(--ws-color-text-primary);
-  letter-spacing: -0.6px;
+  letter-spacing: -0.03em;
   line-height: 1;
-  font-weight: 720;
+  font-weight: 700;
   white-space: nowrap;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-brand strong span {
@@ -2714,7 +2713,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-breadcrumbs strong {
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ws-color-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2829,7 +2828,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-serv
   font-size: 16px;
   line-height: 1.3;
   font-weight: 700;
-  letter-spacing: -0.35px;
+  letter-spacing: -0.01em;
   color: var(--ws-color-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2905,7 +2904,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   border: 1px solid transparent;
   background: transparent;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   text-align: left;
   box-shadow: none;
 }
@@ -2920,7 +2919,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   margin-left: auto;
   color: var(--ws-color-text-tertiary);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-arrow-hit {
   display: grid;
@@ -2950,7 +2949,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   color: var(--ws-color-accent);
   border-color: color-mix(in srgb, var(--ws-color-accent) 14%, transparent);
   box-shadow: none;
-  font-weight: 650;
+  font-weight: 600;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-channel.ws-selected :is(.ws-tree-arrow-hit, small) {
   color: var(--ws-color-accent);
@@ -3045,7 +3044,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-tree
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-you-label {
   display: inline-block;
   color: var(--ws-color-accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   margin-left: 4px;
   vertical-align: 1px;
@@ -3075,7 +3074,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   height: 34px;
   border-radius: 50%;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   flex: 0 0 auto;
   overflow: hidden;
   background: var(--ws-color-accent-soft);
@@ -3091,7 +3090,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-audio-profile-copy strong {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ws-color-text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -3321,7 +3320,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   background: var(--ws-color-field);
   color: var(--ws-color-text-secondary);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .chat-tabs button:hover {
@@ -3356,7 +3355,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   margin: 0;
   font-size: 21px;
   font-weight: 700;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.015em;
   line-height: 1.3;
   color: var(--ws-color-text-primary);
 }
@@ -3404,7 +3403,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-meta strong {
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ws-color-text-primary);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-meta time {
@@ -3476,7 +3475,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   background: var(--ws-color-accent);
   color: var(--ws-color-on-accent);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .send-button:disabled {
   background: color-mix(in srgb, var(--ws-color-accent) 23%, var(--ws-color-field));
@@ -3524,7 +3523,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-heading h2 {
   margin: 0;
   font-size: 16px;
-  font-weight: 680;
+  font-weight: 600;
   color: var(--ws-color-text-primary);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-online {
@@ -3608,7 +3607,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
   width: 35px;
   height: 35px;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   border-radius: 50%;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-member .ws-speaking-avatar {
@@ -3625,7 +3624,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-member-copy strong {
   color: var(--ws-color-text-primary);
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3635,7 +3634,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
   padding: 0;
   background: transparent;
   color: var(--ws-color-accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-member-copy > span {
@@ -3789,7 +3788,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.ws-
   border-radius: 6px;
   flex: 0 0 auto;
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
   text-align: center;
   overflow: hidden;
@@ -3887,7 +3886,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-conn
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-connection-copy strong {
   color: var(--ws-color-success);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3912,7 +3911,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-late
   font-size: 12px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-latency small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ws-color-text-secondary);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-connection.disconnected .ws-signal-wrap {
@@ -4000,7 +3999,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-
   height: 25px;
   border-radius: 50%;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   flex: 0 0 auto;
   overflow: hidden;
   background: var(--ws-color-accent-soft);
@@ -4012,7 +4011,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-menu-copy strong {
   display: block;
   font-size: 13px;
-  font-weight: 680;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4059,7 +4058,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .control
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .control-line output {
   color: var(--ws-color-text-primary);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.menu-volume .range, .ws-range, .ws-member-audio input[type="range"]) {
   background: linear-gradient(
@@ -4143,7 +4142,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.mem
   color: var(--ws-color-text-secondary);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.member-context-menu, .member-submenu-panel) .current-tag {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ws-color-text-tertiary);
   justify-self: end;
 }
@@ -4179,7 +4178,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .submenu
   background: transparent;
   color: var(--ws-color-accent);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -4233,7 +4232,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-popo
   font-size: 13px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-popover-heading strong {
-  font-weight: 680;
+  font-weight: 600;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-setting-control {
   display: block;
@@ -4425,7 +4424,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobi
     gap: 3px;
     color: var(--ws-color-text-secondary);
     font-size: 11px;
-    font-weight: 550;
+    font-weight: 500;
     height: 44px;
     flex: 1;
     border: 0;
@@ -4438,6 +4437,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobi
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .send-button span {
     display: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.message-composer, .ws-search) input {
+    font-size: 16px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-bubble {
+    font-size: 15px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-tree-member .ws-more-button {
     opacity: 1;
@@ -4680,7 +4685,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
     font-size: 12px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-audio-profile-copy span {
-    font-size: 10px;
+    font-size: 11px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-connection-host {
     margin-inline: 8px;

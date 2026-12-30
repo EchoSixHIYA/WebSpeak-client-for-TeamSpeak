@@ -7,11 +7,10 @@
  */
 
 :root {
-  --ws-font-sans: "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI",
-    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", ui-sans-serif, -apple-system,
-    BlinkMacSystemFont, sans-serif;
-  --ws-font-mono: "Cascadia Code", "SFMono-Regular", Consolas,
-    "Liberation Mono", monospace;
+  --ws-font-sans: system-ui, -apple-system, BlinkMacSystemFont, ui-sans-serif,
+    "Noto Sans SC", "Noto Sans CJK SC", "Noto Sans", sans-serif;
+  --ws-font-mono: ui-monospace, "Noto Sans Mono", "Liberation Mono",
+    "DejaVu Sans Mono", monospace;
 
   --ws-radius-xs: 6px;
   --ws-radius-sm: 8px;
@@ -111,8 +110,10 @@
 
   color-scheme: light;
   font-family: var(--ws-font-family, var(--ws-font-sans));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  text-rendering: auto;
 }
 
 .ws-skin-root[data-ws-skin="builtin.dark"] {
