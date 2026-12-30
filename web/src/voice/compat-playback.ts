@@ -1,5 +1,6 @@
 import { createRemotePlayback, type FallbackPlaybackStats, type PlaybackTiming } from "./remote-playback.js";
 import { opusPacketDurationUs } from "./opus-packet.js";
+import { SILENCE_RESET_MS } from "./jitter-buffer.js";
 import { DEFAULT_CONCEALMENT_FRAME_SAMPLES, maxConcealmentFrames, synthesizeConcealmentFrames } from "./pcm-concealment.js";
 
 /**
@@ -54,8 +55,8 @@ interface PendingFrame {
 }
 
 /** Per-packet decode metadata kept in FIFO order with the decoder input. */
-interface DecodeMeta {
-  seq?: number;
+interface DecodeMeta extends PlaybackTiming {
+  timestamp: number;
 }
 
 interface WorkletSpeaker {
@@ -63,8 +64,7 @@ interface WorkletSpeaker {
   channels: 1 | 2;
   decoder: AudioDecoder | null;
   wasm: WasmOpusDecoderLike | null;
-  wasmQueue: Uint8Array[];
-  wasmMetaQueue: DecodeMeta[];
+  wasmQueue: { data: Uint8Array; timing: PlaybackTiming }[];
   wasmPumping: boolean;
   switchingToWasm: boolean;
   timestamp: number;
@@ -75,6 +75,7 @@ interface WorkletSpeaker {
   metaQueue: DecodeMeta[];
   /** Last sequence number emitted for this speaker; null until (re)baselined. */
   lastSeq: number | null;
+  lastSenderMs?: number;
   /** Consecutive out-of-window forward jumps (delta > 128) seen since the last forward frame. */
   lateStreak: number;
   /** Last real decoded frame per channel, retained for pitch extrapolation. */
@@ -458,15 +459,15 @@ class WorkletEngine {
       this.updateVolume(clientId, this.options.getVolume(clientId));
     }
     speaker.lastPacketAt = performance.now();
-    const seq = normalizeSeq(timing?.seq);
+    const meta = { seq: normalizeSeq(timing?.seq), audioStartMs: timing?.audioStartMs };
     if (speaker.switchingToWasm || speaker.wasm) {
-      this.queueWasm(speaker, opusData, seq);
+      this.queueWasm(speaker, opusData, meta);
       return;
     }
     const decoder = speaker.decoder;
     if (!decoder) return;
     const decodeQueueSize = typeof decoder.decodeQueueSize === "number" ? decoder.decodeQueueSize : 0;
-    if (decodeQueueSize > DECODE_QUEUE_HIGH_WATER) {
+    if (decodeQueueSize > DECODE_QUEUE_HIGH_WATER || speaker.metaQueue.length > DECODE_QUEUE_HIGH_WATER) {
       speaker.decodeQueueStrikes += 1;
       this.noteDrop();
       if (speaker.decodeQueueStrikes >= DECODE_QUEUE_HIGH_WATER_STRIKES) {
@@ -487,8 +488,8 @@ class WorkletEngine {
         duration,
         data: opusData,
       }));
+      speaker.metaQueue.push({ ...meta, timestamp: speaker.timestamp });
       speaker.timestamp += duration;
-      speaker.metaQueue.push({ seq });
     } catch {
       this.options.onDecodeError();
       void this.switchToWasm(speaker);
@@ -502,7 +503,6 @@ class WorkletEngine {
       decoder: null,
       wasm: null,
       wasmQueue: [],
-      wasmMetaQueue: [],
       wasmPumping: false,
       switchingToWasm: false,
       timestamp: 0,
@@ -543,10 +543,15 @@ class WorkletEngine {
     try {
       const node = this.node;
       if (!node || this.disposed || !speakerStillOwned(this.speakers, speaker)) return;
-      // One AudioData per submitted input chunk, in order. An empty queue means
-      // this callback was already in flight when a clear/switch emptied the
-      // metadata (e.g. switchToWasm), so the PCM has no owner: drop it and
-      // release the chunk below.
+      // A decoder may skip an input. Match the timestamp so the following
+      // output never inherits its sequence, even after a delayed callback.
+      if (Number.isFinite(chunk.timestamp)) {
+        while (speaker.metaQueue.length && speaker.metaQueue[0]!.timestamp < chunk.timestamp) {
+          speaker.metaQueue.shift();
+          this.noteDrop();
+        }
+        if (speaker.metaQueue[0]?.timestamp !== chunk.timestamp) return;
+      }
       const meta = speaker.metaQueue.shift();
       if (meta === undefined) return;
       const frames = chunk.numberOfFrames;
@@ -580,7 +585,7 @@ class WorkletEngine {
       }
       const clientId = clientIdFor(this.speakers, speaker);
       if (clientId < 0) return;
-      this.emitDecodedPcm(clientId, speaker, left, right, meta.seq);
+      this.emitDecodedPcm(clientId, speaker, left, right, meta);
     } catch {
       this.options.onDecodeError();
       if (speakerStillOwned(this.speakers, speaker)) void this.switchToWasm(speaker);
@@ -600,11 +605,18 @@ class WorkletEngine {
     speaker: WorkletSpeaker,
     left: Float32Array,
     right: Float32Array | null,
-    seq: number | undefined,
+    { seq, audioStartMs }: PlaybackTiming,
   ): void {
     const node = this.node;
     if (!node || this.disposed) return;
     const frames = left.length;
+    // Do not synthesize the previous utterance after a pause, even if
+    // congestion dropped a frame just before or just after the silence.
+    if (audioStartMs !== undefined && speaker.lastSenderMs !== undefined
+      && audioStartMs - speaker.lastSenderMs >= SILENCE_RESET_MS) {
+      speaker.lastSeq = null;
+      speaker.lateStreak = 0;
+    }
     if (typeof seq === "number" && Number.isInteger(seq) && seq >= 0 && seq <= 255) {
       if (speaker.lastSeq === null) {
         speaker.lastSeq = seq;
@@ -650,6 +662,7 @@ class WorkletEngine {
       speaker.lastSeq = null;
       speaker.lateStreak = 0;
     }
+    speaker.lastSenderMs = audioStartMs;
     // Retain a private copy for PLC: transferring the originals detaches them.
     const historyLeft = new Float32Array(left);
     const historyRight = right ? new Float32Array(right) : null;
@@ -757,14 +770,12 @@ class WorkletEngine {
     }
   }
 
-  private queueWasm(speaker: WorkletSpeaker, opusData: Uint8Array, seq: number | undefined): void {
+  private queueWasm(speaker: WorkletSpeaker, opusData: Uint8Array, timing: PlaybackTiming): void {
     if (speaker.wasmQueue.length >= MAX_WASM_QUEUE) {
       speaker.wasmQueue.shift();
-      speaker.wasmMetaQueue.shift();
       this.noteDrop();
     }
-    speaker.wasmQueue.push(new Uint8Array(opusData));
-    speaker.wasmMetaQueue.push({ seq });
+    speaker.wasmQueue.push({ data: new Uint8Array(opusData), timing });
     if (speaker.wasm) this.pumpWasm(clientIdFor(this.speakers, speaker), speaker);
   }
 
@@ -774,8 +785,7 @@ class WorkletEngine {
     void (async () => {
       try {
         while (speaker.wasmQueue.length && speaker.wasm && !this.disposed && speakerStillOwned(this.speakers, speaker)) {
-          const data = speaker.wasmQueue.shift()!;
-          const meta = speaker.wasmMetaQueue.shift();
+          const { data, timing } = speaker.wasmQueue.shift()!;
           const result = await speaker.wasm.decodeFrame(data);
           if (this.disposed || !speakerStillOwned(this.speakers, speaker)) break;
           if (result?.error || (Array.isArray(result?.errors) && result.errors.length > 0)) {
@@ -792,7 +802,7 @@ class WorkletEngine {
             right.set(channelData[1].subarray(0, frames));
           }
           if (!this.node) break;
-          this.emitDecodedPcm(clientId, speaker, left, right, meta?.seq);
+          this.emitDecodedPcm(clientId, speaker, left, right, timing);
           // Initialization alone does not prove that this decoder can play packets.
           this.wasmFailures.delete(clientId);
         }
@@ -833,7 +843,6 @@ class WorkletEngine {
     if (!speaker) return;
     this.speakers.delete(clientId);
     speaker.metaQueue.length = 0;
-    speaker.wasmMetaQueue.length = 0;
     speaker.plcHistoryLeft = null;
     speaker.plcHistoryRight = null;
     try { speaker.decoder?.close(); } catch { /* already closed */ }

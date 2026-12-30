@@ -80,6 +80,7 @@ export interface WebRtcAudioSessionOptions {
   microphoneMuted?: boolean;
   accompanimentActive?: boolean;
   onVoiceFrame: (data: Buffer, codec: 4 | 5) => void;
+  onMediaRouteChange?: (connected: boolean) => void;
   onVoiceActivity: (clientIds: number[]) => void;
 }
 
@@ -262,6 +263,7 @@ export class WebRtcAudioSession {
     this.activityTimer = setInterval(() => this.flushSpeakerActivity(), SPEAKER_ACTIVITY_INTERVAL_MS);
     this.activityTimer.unref?.();
     this.peer.onconnectionstatechange = () => {
+      options.onMediaRouteChange?.(this.isConnected);
       this.logger.info({ state: this.peer.connectionState }, "WebRTC connection state changed");
     };
   }

@@ -1,6 +1,6 @@
 import { opusPacketDurationUs } from "./opus-packet.js";
 import { maxConcealmentFrames, synthesizeConcealmentFrames } from "./pcm-concealment.js";
-import { JitterEstimator, shouldResetSchedule } from "./jitter-buffer.js";
+import { JitterEstimator, shouldResetSchedule, SILENCE_RESET_MS } from "./jitter-buffer.js";
 
 type RemotePlaybackMode = "legacy" | "adaptive";
 
@@ -42,6 +42,7 @@ interface SpeakerPlayback {
   baseAudioMs: number;
   pendingStarts: Map<number, number>;
   lastSeq: number | null;
+  lastSenderMs?: number;
   lastPcm: Float32Array[] | null;
   lastFrameSamples: number;
   lastPacketAt: number;
@@ -69,8 +70,6 @@ const LEGACY_MAX_DECODE_QUEUE_FRAMES = 3;
 // of tearing down the decoder. Only a deeply stalled queue drops the newest frame.
 const MAX_DECODE_QUEUE_FRAMES_HARD = 12;
 const TARGET_CORRECTION_COOLDOWN_MS = 200;
-const MAX_INSERT_FRAMES = 3;
-const MAX_SEQ_GAP = 8;
 
 export function createRemotePlayback(options: RemotePlaybackOptions) {
   const speakers = new Map<number, SpeakerPlayback>();
@@ -277,7 +276,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
   ): { startTime: number; targetMs: number } | null {
     const context = stream.context;
     const now = performance.now();
-    if (stream.lastPacketAt > 0 && now - stream.lastPacketAt >= 200) {
+    if (stream.lastPacketAt > 0 && now - stream.lastPacketAt >= SILENCE_RESET_MS) {
       stream.jitter.noteSilence(now - stream.lastPacketAt);
     }
     stream.lastPacketAt = now;
@@ -285,10 +284,15 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
     // A raw control-socket or v4 packet uses the local decoder clock.
     // Reset the jitter estimator and anchor when the clock domain changes.
     const usesSenderClock = timing?.audioStartMs !== undefined;
-    if (stream.usesSenderClock !== usesSenderClock) {
+    const newTalkspurt = timing?.audioStartMs !== undefined && stream.lastSenderMs !== undefined
+      && timing.audioStartMs - stream.lastSenderMs >= SILENCE_RESET_MS;
+    stream.lastSenderMs = timing?.audioStartMs;
+    if (stream.usesSenderClock !== usesSenderClock || newTalkspurt) {
       stream.usesSenderClock = usesSenderClock;
       stream.anchorSet = false;
       stream.jitter.reset();
+      stream.lastSeq = null;
+      stream.lastPcm = null;
     }
     const audioStartMs = timing?.audioStartMs ?? stream.timestamp / 1_000;
     const targetMs = stream.jitter.observe(audioStartMs, now, maxBufferAheadMs());
@@ -313,19 +317,23 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
       desired = Math.max(stream.playTime, context.currentTime + 0.005);
     }
 
+    let filledGap = false;
     if (timing?.seq !== undefined) {
       if (stream.lastSeq !== null) {
         const gap = (timing.seq - stream.lastSeq + 256) % 256;
         if (gap === 0) return null;
-        if (gap > MAX_SEQ_GAP) {
+        const missing = gap - 1;
+        if (missing > maxConcealmentFrames(stream.lastFrameSamples)) {
           // Too much missing audio to conceal; re-anchor rather than replay stale frames.
           stream.playTime = Math.max(desired, context.currentTime + target);
           stream.anchorSet = false;
           stream.pendingStarts.clear();
-        } else if (gap > 1) {
-          const fillStart = Math.max(stream.playTime, desired, context.currentTime + 0.005);
-          const filled = insertConcealment(stream, fillStart, Math.min(gap - 1, MAX_INSERT_FRAMES));
-          stream.playTime = Math.max(stream.playTime, filled);
+        } else if (missing > 0) {
+          // The sender clock already includes the missing slots. Fill *before*
+          // the returning packet and don't skip that packet to correct the lead.
+          const fillStart = Math.max(stream.playTime, desired - missing * stream.lastFrameSamples / 48_000, context.currentTime + 0.005);
+          stream.playTime = insertConcealment(stream, fillStart, missing);
+          filledGap = true;
         }
       }
       stream.lastSeq = timing.seq;
@@ -338,7 +346,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
     if (shouldResetSchedule(ahead * 1_000, targetMs)) {
       resetSchedule(stream, target);
       playTime = stream.playTime;
-    } else if (ahead > target + 0.06) {
+    } else if (!filledGap && ahead > target + 0.06) {
       // This speaker is well ahead of the rest of the mix; skip one frame to
       // drain the lead instead of adding more latency.
       if (now - stream.lastCorrectionAt >= TARGET_CORRECTION_COOLDOWN_MS) {
@@ -346,7 +354,7 @@ export function createRemotePlayback(options: RemotePlaybackOptions) {
         stream.lastCorrectionAt = now;
         return null;
       }
-    } else if (ahead < target - 0.02 && stream.lastPcm) {
+    } else if (!filledGap && ahead < target - 0.02 && stream.lastPcm) {
       // The target just grew (or a burst drained the queue); stretch with a
       // concealed frame rather than waiting for the next arrival.
       if (now - stream.lastCorrectionAt >= TARGET_CORRECTION_COOLDOWN_MS) {

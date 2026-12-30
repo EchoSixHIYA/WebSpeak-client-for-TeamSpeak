@@ -9,7 +9,7 @@ import type { ServerMessage } from "../shared/server-messages.js";
 import type { TSVoiceData } from "./ts-client.js";
 
 function fixture(pacing = false) {
-  const state = { current: true, ready: true, now: 0, version: 2 as 2 | 3 | 4 | 5, targets: null as number[] | null, disposed: 0,
+  const state = { current: true, ready: true, channelId: 1n, now: 0, version: 2 as 2 | 3 | 4 | 5, targets: null as number[] | null, disposed: 0,
     peer: null as { isConnected: boolean; pushTeamSpeakVoice(data: TSVoiceData): void } | null };
   const audio = createAudioFlowStats();
   const packets: Buffer[] = [];
@@ -26,6 +26,7 @@ function fixture(pacing = false) {
   };
   const socket = { readyState: 1 as 0 | 1 | 2 | 3, bufferedAmount: 0, send: (packet: Buffer) => { packets.push(packet); } };
   const client = {
+    getChannelId: () => state.channelId,
     sendVoice: (data: Buffer, codec: number) => { forwarded.push({ data, codec }); },
     sendWhisper: (data: Buffer, targets: number[], codec: number) => { forwarded.push({ data, codec, targets }); },
   };
@@ -547,7 +548,7 @@ test("a v4 compat downlink keeps the raw v2 packet bytes without a tag", t => {
   assert.equal(f.audio.egressFrames, 2);
 });
 
-test("v5 compat frames share the backpressure guard and drop invalid codecs without consuming sequence numbers", t => {
+test("v5 signals congestion drops but never counts invalid codecs or silence as lost audio", t => {
   const f = fixture();
   t.after(() => f.transport.close());
   f.state.version = 5;
@@ -566,15 +567,15 @@ test("v5 compat frames share the backpressure guard and drop invalid codecs with
   assert.equal(sent.length, 1, "a congested compat socket drops instead of queueing");
   assert.equal(f.audio.egressDroppedFrames, 1);
   buffered = 0;
-  f.state.now = 30;
+  f.state.now = 50;
   f.transport.receiveTeamSpeak({ clientId: 2, codec: 3, data: Buffer.from([3]) });
   assert.equal(f.audio.egressDroppedFrames, 2, "a codec v5 cannot represent is dropped, not thrown");
-  f.transport.receiveTeamSpeak({ clientId: 2, codec: 5, data: Buffer.from([4]) });
+  f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([4]) });
+  f.state.now = 2_050;
+  f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([5]) });
   const decoded = sent.map(frame => decodeVoiceV5Frame(frame)!);
-  assert.equal(decoded.length, 2);
-  assert.equal(decoded[1]!.seq, 1, "dropped frames do not consume a sequence number");
-  assert.equal(decoded[1]!.audioMs, 30);
-  assert.equal(decoded[1]!.codec, 5);
+  assert.deepEqual(decoded.map(frame => frame.seq), [0, 2, 3]);
+  assert.deepEqual(decoded.map(frame => frame.audioMs), [10, 50, 2_050]);
   assert.deepEqual([...decoded[1]!.payload], [4]);
 });
 
@@ -628,6 +629,47 @@ test("v5 sequencing survives a compat socket reconnect and is released on close"
   assert.equal(f.transport.attachCompatDownlink(v5CompatFixture()), false, "a closed transport refuses the v5 socket");
 });
 
+for (const route of ["WebSocket", "WebRTC"]) {
+  test(`${route} queued voice cannot follow a change of whisper recipients or channel`, t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = fixture(true);
+    t.after(() => f.transport.close());
+    if (route === "WebRTC") f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
+    const send = (id: number) => route === "WebRTC"
+      ? f.transport.receiveWebRtc(Buffer.from([0x08, id]), 4)
+      : f.transport.receivePcm(Buffer.from([2, 0x08, id]));
+    f.state.targets = [12];
+    send(1);
+    f.state.targets = null;
+    t.mock.timers.tick(1);
+    assert.equal(f.forwarded.length, 0, "a queued whisper must never be broadcast");
+    send(2);
+    f.state.channelId = 2n;
+    t.mock.timers.tick(20);
+    assert.equal(f.forwarded.length, 0, "old audio must not reach the new channel");
+    f.state.targets = [12];
+    send(3);
+    f.state.targets = [13];
+    send(4);
+    t.mock.timers.tick(1);
+    assert.deepEqual(f.forwarded, [{ data: Buffer.from([0x08, 4]), codec: 4, targets: [13] }]);
+  });
+}
+
+test("a short WebRTC takeover cannot replay a queued WebSocket burst on fallback", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(true);
+  t.after(() => f.transport.close());
+  f.transport.receivePcm(Buffer.from([2, 0x08, 1]));
+  f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
+  f.transport.receiveWebRtc(Buffer.from([0x08, 2]), 4);
+  f.state.peer = null;
+  f.transport.onMediaRouteChange(false);
+  f.transport.receivePcm(Buffer.from([2, 0x08, 3]));
+  t.mock.timers.tick(1);
+  assert.deepEqual(f.forwarded, [{ data: Buffer.from([0x08, 3]), codec: 4 }]);
+});
+
 test("WebRTC uplink is paced on its own pacer while a media peer is connected and keeps the codec", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = fixture(true);
@@ -677,7 +719,7 @@ test("WebRTC ingress ignores empty frames and codecs outside 4/5", t => {
   assert.equal(f.forwarded.length, 0);
 });
 
-test("resetWebRtcUplink discards queued WebRTC frames when the media peer is torn down", t => {
+test("tearing down the media peer discards queued WebRTC frames", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const f = fixture(true);
   t.after(() => f.transport.close());
@@ -687,13 +729,13 @@ test("resetWebRtcUplink discards queued WebRTC frames when the media peer is tor
   assert.equal(f.audio.uplinkQueueCurrentFrames, 2);
   // stopWebRtc clears entry.webrtc and then resets the WebRTC uplink pacer.
   f.state.peer = null;
-  f.transport.resetWebRtcUplink();
+  f.transport.onMediaRouteChange(false);
   assert.equal(f.audio.uplinkQueueCurrentFrames, 0, "clear reports an empty queue at once");
   t.mock.timers.tick(1);
   assert.equal(f.forwarded.length, 0, "stale WebRTC frames never reach TeamSpeak after the peer is gone");
   // Even without the reset, the route guard stops a delayed tick from sending.
   f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
-  f.transport.receiveWebRtc(Buffer.from([3]), 4);
+  f.transport.receiveWebRtc(Buffer.from([0x08, 3]), 4);
   f.state.peer = null;
   t.mock.timers.tick(1);
   assert.equal(f.forwarded.length, 0, "the WebRTC pacer callback is muted once the media peer disappears");
@@ -711,14 +753,14 @@ test("uplink queue counters aggregate both pacers so a route switch never resets
   // Switch to the WebRTC pacer while the WS queue is still untouched.
   f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
   f.transport.receiveWebRtc(Buffer.from([0x08, 100]), 4);
-  assert.equal(f.audio.uplinkQueueDroppedFrames, 2, "WebRTC stats must not reset the shared dropped counter to zero");
-  assert.equal(f.audio.uplinkQueueCurrentFrames, 27, "current frames sum both queues");
+  assert.equal(f.audio.uplinkQueueDroppedFrames, 28, "the old queue is discarded on takeover");
+  assert.equal(f.audio.uplinkQueueCurrentFrames, 1, "only active audio is still queued");
   for (let index = 0; index < 7; index++) f.transport.receiveWebRtc(Buffer.from([0x08, index]), 4);
-  assert.equal(f.audio.uplinkQueueDroppedFrames, 4, "both pacers' drops add up monotonically");
-  assert.equal(f.audio.uplinkQueuePeakFrames, 32, "the peak also reflects both queues");
+  assert.equal(f.audio.uplinkQueueDroppedFrames, 30, "both pacers' drops add up monotonically");
+  assert.equal(f.audio.uplinkQueuePeakFrames, 26, "the previous peak survives the switch");
 });
 
-test("a synchronous compat send failure does not consume a v5 sequence number or advance the audio clock", t => {
+test("a synchronous compat write failure leaves one v5 media gap", t => {
   const f = fixture();
   t.after(() => f.transport.close());
   f.state.version = 5;
@@ -745,7 +787,7 @@ test("a synchronous compat send failure does not consume a v5 sequence number or
   const decoded = sent.map(frame => decodeVoiceV5Frame(frame)!);
   assert.deepEqual(decoded.map(({ seq, audioMs, payload }) => ({ seq, audioMs, payload: [...payload] })), [
     { seq: 0, audioMs: 10, payload: [1] },
-    { seq: 1, audioMs: 50, payload: [3] },
+    { seq: 2, audioMs: 50, payload: [3] },
   ]);
   assert.ok(decoded[1]!.audioMs > decoded[0]!.audioMs, "audioMs stays strictly increasing across the failed write");
 });
@@ -933,14 +975,14 @@ test("20 ms and TOC-boundary WebRTC packets still wait for the WebRTC pacer", t 
 
   const malformedCode3 = Buffer.from([3]);
   f.transport.receiveWebRtc(malformedCode3, 4);
-  assert.equal(f.forwarded.length, 3, "a code-3 packet without its frame-count byte stays on the pacer path");
+  f.transport.receiveWebRtc(Buffer.alloc(1_276), 4);
+  assert.equal(f.audio.ingressDroppedFrames, 2, "reject invalid frame counts and oversized payloads");
   t.mock.timers.tick(1);
-  assert.equal(f.forwarded.length, 4);
-  assert.deepEqual(f.forwarded[3], { data: malformedCode3, codec: 4 });
+  assert.equal(f.forwarded.length, 3);
 
   const code3One = Buffer.from([3, 1, 99]);
   f.transport.receiveWebRtc(code3One, 4);
-  assert.equal(f.forwarded.length, 5, "a single-frame code-3 10 ms packet bypasses the pacer");
-  assert.deepEqual(f.forwarded[4], { data: code3One, codec: 4 });
+  assert.equal(f.forwarded.length, 4, "a single-frame code-3 10 ms packet bypasses the pacer");
+  assert.deepEqual(f.forwarded[3], { data: code3One, codec: 4 });
   assert.equal(f.audio.uplinkQueueCurrentFrames, 0);
 });

@@ -33,7 +33,7 @@ test("raw compatibility packets keep the three-byte header and bypass the batch 
   const transport = new SessionAudioTransport({
     audio,
     socket,
-    client: { sendVoice: () => {}, sendWhisper: () => {} },
+    client: { getChannelId: () => 1n, sendVoice: () => {}, sendWhisper: () => {} },
     isCurrent: () => true,
     isReady: () => true,
     selfId: () => 1,
@@ -102,7 +102,7 @@ test("active WebRTC detaches the compat socket and oversized Opus frames are dro
   const transport = new SessionAudioTransport({
     audio,
     socket: { readyState: 1 as const, bufferedAmount: 0, send: () => {} },
-    client: { sendVoice: () => {}, sendWhisper: () => {} },
+    client: { getChannelId: () => 1n, sendVoice: () => {}, sendWhisper: () => {} },
     isCurrent: () => true,
     isReady: () => true,
     selfId: () => 1,

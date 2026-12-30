@@ -1284,7 +1284,7 @@ export class VoiceBridge {
     entry.webrtc = null;
     // Drop WebRTC uplink frames still queued in the transport pacer so they
     // cannot interleave with WebSocket audio after the fallback.
-    entry.audioTransport?.resetWebRtcUplink();
+    entry.audioTransport?.onMediaRouteChange(false);
     // Enqueue the reset even while an offer is still preparing its first peer.
     // A later offer's input changes are then ordered after this restoration.
     const restoreInput = this.entries.get(entry.id) === entry && entry.tsClient.isConnected()
@@ -1359,6 +1359,9 @@ export class VoiceBridge {
         onVoiceFrame: (data, codec) => {
           if (isCurrentPeer()) entry.audioTransport?.receiveWebRtc(data, codec);
         },
+        onMediaRouteChange: connected => {
+          if (isCurrentPeer()) entry.audioTransport?.onMediaRouteChange(connected);
+        },
         onVoiceActivity: (clientIds) => {
           if (isCurrentPeer()) sendJson({ type: "voiceActivity", clientIds });
         },
@@ -1374,7 +1377,7 @@ export class VoiceBridge {
     } catch (error: unknown) {
       if (entry.webrtc === peer) {
         entry.webrtc = null;
-        entry.audioTransport?.resetWebRtcUplink();
+        entry.audioTransport?.onMediaRouteChange(false);
       }
       try { await peer?.close(); } catch { /* best effort */ }
       if (isCurrent()) {

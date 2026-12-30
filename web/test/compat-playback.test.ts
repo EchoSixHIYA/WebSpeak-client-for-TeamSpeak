@@ -410,6 +410,46 @@ test("compat worklet conceals small seq gaps with pitch PLC frames before the cu
   playback.dispose();
 });
 
+test("compat worklet matches output timestamps when WebCodecs skips a packet", async t => {
+  installGlobals(t);
+  let drops = 0;
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(), getVolume: () => 1,
+    onDecodeError() {}, onDrop() { drops++; },
+  });
+  t.after(() => playback.dispose());
+  for (let seq = 0; seq < 4; seq++) playback.play(21, 4, opusFrame, { seq, audioStartMs: seq * 20 });
+  await flush();
+  const decoder = FakeDecoder.instances.at(-1)!;
+  for (const timestamp of [0, 40_000, 60_000]) {
+    const chunk = { ...pcmChunk(960, 220), timestamp };
+    assert.ok(emitDecoded(decoder, chunk)());
+  }
+  assert.equal(drops, 1);
+  assert.equal(playback.getStats().concealedFrames, 1);
+  const pcm = FakeWorkletNode.instances[0]!.port.messages.filter(({ message }) => message.type === "pcm");
+  assert.deepEqual(pcm.map(({ message }) => !!message.concealed), [false, true, false, false]);
+});
+
+for (const audioDecoder of [true, false]) {
+  test(`compat worklet never extrapolates stale voice across silence on ${audioDecoder ? "WebCodecs" : "WASM"}`, async t => {
+    installGlobals(t, { audioDecoder });
+    const playback = createCompatPlayback({
+      getContext: () => fakeContext(), getVolume: () => 1, onDecodeError() {}, onDrop() {},
+      createWasmDecoder: async () => ({
+        ready: Promise.resolve(), decodeFrame: async () => ({ channelData: [new Float32Array(960)] }), free() {},
+      }),
+    });
+    for (const [seq, audioStartMs] of [[1, 0], [3, 2_000], [5, 2_040]]) {
+      playback.play(21, 4, opusFrame, { seq, audioStartMs });
+      await flush();
+      if (audioDecoder) emitDecoded(FakeDecoder.instances.at(-1)!, pcmChunk(960, 220));
+    }
+    assert.equal(playback.getStats().concealedFrames, 1, "only the short gap within the second utterance is filled");
+    playback.dispose();
+  });
+}
+
 test("compat worklet bounds concealment by duration for long Opus packets", async t => {
   installGlobals(t);
   const playback = createCompatPlayback({

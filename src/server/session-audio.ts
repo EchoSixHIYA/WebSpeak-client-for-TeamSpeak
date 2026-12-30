@@ -48,7 +48,7 @@ export type CompatDownlinkSocket = Pick<WebSocket, "readyState" | "bufferedAmoun
 export interface SessionAudioOptions {
   audio: AudioFlowStats;
   socket: Pick<WebSocket, "readyState" | "bufferedAmount"> & { send(packet: Buffer): void };
-  client: Pick<TSClient, "sendVoice" | "sendWhisper">;
+  client: Pick<TSClient, "sendVoice" | "sendWhisper" | "getChannelId">;
   /** Optional: audio faults are also surfaced here so operators can see them. */
   logger?: LoggerType;
   isCurrent(): boolean;
@@ -76,6 +76,7 @@ export class SessionAudioTransport {
   private readonly logger: LoggerType | null;
   private readonly pacer: AudioPacer | null;
   private readonly webRtcPacer: AudioPacer | null;
+  private queuedAudience: bigint | string | null = null;
   /** Latest stats snapshot from each uplink pacer; flow counters aggregate both. */
   private wsQueueStats: AudioPacerStats | null = null;
   private rtcQueueStats: AudioPacerStats | null = null;
@@ -94,9 +95,7 @@ export class SessionAudioTransport {
     this.logger = options.logger ?? null;
     this.compatAudioAnchorMs = this.rateClock();
     this.pacer = options.pacing === false ? null : new AudioPacer(
-      (data, codec) => {
-        if (!this.mediaPeer()) this.sendVoice(data, codec);
-      },
+      (data, codec) => this.sendPacedVoice(data, codec, false),
       {
         now: this.rateClock,
         // VOX opens with a synchronous pre-roll burst (~13 frames) before
@@ -114,12 +113,7 @@ export class SessionAudioTransport {
     // while a media peer is connected, and receiveWebRtc only runs while that
     // peer is the active audio route.
     this.webRtcPacer = options.pacing === false ? null : new AudioPacer(
-      (data, codec) => {
-        // Symmetric route guard: a frame queued while WebRTC was active must
-        // not reach TeamSpeak once stopWebRtc has cleared the media peer.
-        if (!this.isCurrent() || !this.options.isReady() || !this.mediaPeer()) return;
-        this.sendVoice(data, codec);
-      },
+      (data, codec) => this.sendPacedVoice(data, codec, true),
       {
         now: this.rateClock,
         frameMs: 20,
@@ -142,6 +136,32 @@ export class SessionAudioTransport {
     return peer?.isConnected ? peer : null;
   }
 
+  // Never retarget queued audio, even if a whisper ends before the first tick.
+  // Channel IDs are bigint; the snapshot of whisper recipients is a string.
+  private currentAudience(): bigint | string {
+    const targets = this.options.whisperTargets();
+    return targets?.length ? targets.join(",") : this.options.client.getChannelId();
+  }
+
+  private prepareUplink(webRtc: boolean): void {
+    this.onMediaRouteChange(webRtc);
+    const audience = this.currentAudience();
+    if (this.queuedAudience !== audience) {
+      (webRtc ? this.webRtcPacer : this.pacer)?.clear();
+      this.queuedAudience = audience;
+    }
+  }
+
+  private sendPacedVoice(data: Buffer, codec: number, webRtc: boolean): void {
+    if (!this.isCurrent() || !this.options.isReady() || Boolean(this.mediaPeer()) !== webRtc
+      || this.queuedAudience !== this.currentAudience()) {
+      this.options.audio.ingressDroppedFrames++;
+      (webRtc ? this.webRtcPacer : this.pacer)?.clear();
+      return;
+    }
+    this.sendVoice(data, codec);
+  }
+
   /**
    * Both uplink pacers share one set of flow counters, so every callback
    * publishes a combined snapshot: current frames sum the real backlog on
@@ -158,14 +178,9 @@ export class SessionAudioTransport {
     audio.uplinkPacerLateTicks = (ws?.lateTicks ?? 0) + (rtc?.lateTicks ?? 0);
   }
 
-  /**
-   * Drop queued WebRTC uplink frames when the media peer is torn down
-   * (stopWebRtc). The route guard alone only stops them from being sent;
-   * clearing the queue keeps stale frames from lingering across the switch
-   * back to the WebSocket uplink.
-   */
-  resetWebRtcUplink(): void {
-    this.webRtcPacer?.clear();
+  /** A brief takeover can begin and end between two pacer ticks, even when muted. */
+  onMediaRouteChange(webRtc: boolean): void {
+    (webRtc ? this.pacer : this.webRtcPacer)?.clear();
   }
 
   /**
@@ -267,17 +282,15 @@ export class SessionAudioTransport {
     }
     const bufferedBytes = socket.bufferedAmount;
     stats.egressPeakBufferedBytes = Math.max(stats.egressPeakBufferedBytes, bufferedBytes);
-    if (bufferedBytes > COMPAT_DOWNLINK_MAX_BUFFERED_BYTES) {
-      stats.egressDroppedFrames++;
-      return;
-    }
     try {
-      const pending = this.buildCompatDownlinkFrame(data);
-      socket.send(pending.frame);
-      // Commit the sequence number and audio clock only after the write
-      // succeeded: a synchronous send failure leaves both untouched, so the
-      // next frame keeps the same seq and audioMs never jumps backwards.
-      pending.commit();
+      const timing = this.options.compatProtocolVersion?.() === 5 ? this.nextCompatTiming(data) : null;
+      if (bufferedBytes > COMPAT_DOWNLINK_MAX_BUFFERED_BYTES) {
+        stats.egressDroppedFrames++;
+        return;
+      }
+      socket.send(timing
+        ? encodeVoiceV5Frame(data.codec, data.clientId, timing.seq, timing.audioMs, data.data)
+        : encodeCompatDownlinkPacket(data.codec, data.clientId, data.data));
       stats.egressFrames++;
       const sentAt = this.clock();
       if (stats.egressSentLastAt !== null) stats.egressSentMaxGapMs = Math.max(stats.egressSentMaxGapMs, sentAt - stats.egressSentLastAt);
@@ -289,23 +302,12 @@ export class SessionAudioTransport {
   }
 
   /**
-   * v4 keeps the raw v2 packet (`[codec][clientId:u16be][payload]`). v5 wraps
-   * the same codec byte and payload in a 0xF4 frame with a per-speaker 8-bit
-   * sequence (starting at 0, wrapping after 255) and a per-speaker monotonic
-   * audio clock (uint32 ms since transport start) that advances by each
-   * successfully sent packet's own Opus duration, including 2.5 ms packets. Frames dropped by the compat socket backpressure
-   * guard above, or whose synchronous send threw, never consume a sequence
-   * number, so a sequence gap always means a frame was actually written and
-   * then lost in transit. Encoding only computes the candidate seq/audioMs; the
-   * caller commits them through `commit()` once `socket.send` returned. The
-   * per-speaker state lives for the transport's lifetime: it survives a compat
-   * socket reconnect (the client never sees seq/audioMs move backwards) and is
-   * cleared in close().
+   * V5 numbers each speaker's media frames before the socket guard. WebSocket
+   * preserves message order, so numbering only successful writes would hide
+   * gateway drops from the browser's loss concealment. Silence produces no
+   * frame and advances only the clock, never the sequence.
    */
-  private buildCompatDownlinkFrame(data: TSVoiceData): { frame: Buffer; commit: () => void } {
-    if ((this.options.compatProtocolVersion?.() ?? 2) !== 5) {
-      return { frame: encodeCompatDownlinkPacket(data.codec, data.clientId, data.data), commit: () => {} };
-    }
+  private nextCompatTiming(data: TSVoiceData): { seq: number; audioMs: number } {
     // The v2 encoder would emit any codec byte and let the browser drop it;
     // v5 is strict, so refuse it here and count it as a dropped egress frame.
     if (data.codec !== 4 && data.codec !== 5) throw new RangeError("Invalid voice codec");
@@ -317,13 +319,8 @@ export class SessionAudioTransport {
     const audioUs = Math.max(elapsedUs, previous?.nextAudioUs ?? 0);
     const audioMs = Math.min(0xffff_ffff, Math.round(audioUs / 1_000));
     const durationUs = opusPacketDurationUs(data.data) ?? 20_000;
-    const frame = encodeVoiceV5Frame(data.codec, data.clientId, seq, audioMs, data.data);
-    return {
-      frame,
-      commit: () => {
-        this.compatClockByClient.set(data.clientId, { nextSeq: (seq + 1) & 0xff, nextAudioUs: audioUs + durationUs });
-      },
-    };
+    this.compatClockByClient.set(data.clientId, { nextSeq: (seq + 1) & 0xff, nextAudioUs: audioUs + durationUs });
+    return { seq, audioMs };
   }
 
   private recordIngress(): void {
@@ -427,6 +424,7 @@ export class SessionAudioTransport {
       return;
     }
     this.pcmTokens -= frameCount;
+    if (this.pacer) this.prepareUplink(false);
     this.recordIngress();
     if (opus) {
       stats.ingressOpusFrames++;
@@ -461,16 +459,17 @@ export class SessionAudioTransport {
   receiveWebRtc(data: Buffer, codec: number): void {
     if (!this.isCurrent() || !this.options.isReady()) return;
     if (this.webRtcPacer) {
-      if (!data.length || (codec !== 4 && codec !== 5)) {
+      const durationUs = opusPacketDurationUs(data);
+      if (!this.mediaPeer() || durationUs === null || data.length > MAX_OPUS_FRAME_BYTES || (codec !== 4 && codec !== 5)) {
         this.options.audio.ingressDroppedFrames++;
         return;
       }
+      this.prepareUplink(true);
       this.recordIngress();
       // A fixed 20 ms pacer cannot time other Opus packet durations correctly.
       // Forward those packets directly, draining any earlier queued packets
       // first so a packetization change cannot reorder the audio.
-      const durationUs = opusPacketDurationUs(data);
-      if (durationUs !== null && durationUs !== 20_000) {
+      if (durationUs !== 20_000) {
         if (!this.isCurrent() || !this.options.isReady() || !this.mediaPeer()) return;
         this.webRtcPacer.flush();
         this.sendVoice(data, codec);

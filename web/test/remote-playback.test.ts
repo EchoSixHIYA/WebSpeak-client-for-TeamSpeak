@@ -214,19 +214,37 @@ test("remote fallback uses pitch-based concealment for seq gaps and counts conce
   decoder.callbacks.output(voicedChunk(20_000, 150));
 
   assert.equal(playback.getStats().concealedFrames, 2);
-  // The two concealed frames bridge the gap. (The follow-up real frame is
-  // skipped by the adaptive lead correction because the retransmitted burst
-  // now sits further ahead than the target.)
-  assert.equal(FakeSource.instances.length - sourcesBeforeGap, 2, "two concealed frames bridge the lost seq gap");
+  assert.equal(playback.getStats().skippedFrames, 0);
+  assert.equal(FakeSource.instances.length - sourcesBeforeGap, 3, "the real frame follows the two missing slots");
+  const starts = FakeSource.instances.map(source => Math.round(source.startedAt * 1_000));
+  assert.deepEqual(starts.map(start => start - starts[0]!), [0, 20, 40, 60]);
   const copied = context.copied;
-  const concealedFirst = copied.at(-2)!;
-  const concealedSecond = copied.at(-1)!;
+  const concealedFirst = copied.at(-3)!;
+  const concealedSecond = copied.at(-2)!;
   assert.equal(concealedFirst.length, 960);
   assert.equal(concealedSecond.length, 960);
   const firstRms = rmsOf(concealedFirst);
   const secondRms = rmsOf(concealedSecond);
   assert.ok(firstRms > 0.05, `concealed audio should carry the voiced tail energy, got ${firstRms}`);
   assert.ok(firstRms > secondRms && secondRms > 0, `concealment envelope must decay: ${firstRms}, ${secondRms}`);
+  playback.clearAll();
+});
+
+test("remote fallback does not fill an old sequence gap after a long pause", t => {
+  installFakes(t);
+  const context = new FakeContext();
+  const playback = createRemotePlayback({
+    getContext: () => context as unknown as AudioContext,
+    getVolume: () => 1, onDecodeError() {}, onDrop() {}, mode: "adaptive",
+  });
+  playback.play(7, 4, opusFrame, { audioStartMs: 0, seq: 1 });
+  const decoder = FakeDecoder.instances.at(-1)!;
+  decoder.callbacks.output(decodedChunk());
+  context.currentTime = 2;
+  playback.play(7, 4, opusFrame, { audioStartMs: 2_000, seq: 3 });
+  decoder.callbacks.output(decodedChunk(20_000));
+  assert.equal(playback.getStats().concealedFrames, 0);
+  assert.equal(FakeSource.instances.length, 2);
   playback.clearAll();
 });
 

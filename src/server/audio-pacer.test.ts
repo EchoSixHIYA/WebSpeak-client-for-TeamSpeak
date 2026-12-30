@@ -44,6 +44,22 @@ test("pacer emits one frame every 20 ms and preserves order", () => {
   assert.equal(clock.hasTask(), false);
 });
 
+test("an empty pacer preserves spacing between adjacent turns without delaying a new utterance", () => {
+  const clock = fakeClock();
+  const sent: number[] = [];
+  const pacer = new AudioPacer(() => sent.push(clock.now()), {
+    now: clock.now, schedule: clock.schedule, cancel: clock.cancel,
+  });
+  for (const at of [0, 2, 23, 1_000]) {
+    clock.setNow(at);
+    pacer.push(Buffer.from([1]), 4);
+    clock.runNext();
+    assert.equal(clock.hasTask(), false);
+  }
+  assert.deepEqual(sent, [0, 20, 40, 1_000]);
+  pacer.close();
+});
+
 test("pacer drops the oldest frame when the queue is full and records peak", () => {
   const clock = fakeClock();
   const pacer = new AudioPacer(() => {}, { now: clock.now, schedule: clock.schedule, cancel: clock.cancel, maxFrames: 2 });
@@ -72,7 +88,7 @@ test("a late event-loop turn resets the deadline instead of bursting", () => {
   pacer.close();
 });
 
-test("clear drops queued frames but keeps the timer alive and the pacer open", () => {
+test("clear cancels the old deadline and keeps the pacer open", () => {
   const clock = fakeClock();
   const sent: number[] = [];
   const samples: number[] = [];
@@ -85,10 +101,8 @@ test("clear drops queued frames but keeps the timer alive and the pacer open", (
   pacer.clear();
   assert.equal(pacer.getStats().currentFrames, 0);
   assert.equal(samples.at(-1), 0, "clear emits one current-depth stats sample");
-  assert.equal(clock.hasTask(), true, "the armed timer is left alive");
-  clock.runNext();
-  assert.deepEqual(sent, []);
-  assert.equal(clock.hasTask(), false, "a cleared pacer goes idle instead of firing frames");
+  assert.equal(clock.hasTask(), false);
+  assert.equal(pacer.getStats().droppedFrames, 2);
   pacer.push(Buffer.from([3]), 3);
   assert.equal(clock.hasTask(), true, "the pacer accepts frames again after clear");
   clock.runNext();

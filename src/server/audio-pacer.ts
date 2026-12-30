@@ -68,11 +68,14 @@ export class AudioPacer {
       this.queue.shift();
       this.droppedFrames++;
     }
-    this.queue.push({ data, codec, enqueuedAt: this.now() });
+    const now = this.now();
+    this.queue.push({ data, codec, enqueuedAt: now });
     this.peakFrames = Math.max(this.peakFrames, this.queue.length);
     if (!this.timer) {
-      this.nextAt = this.now();
-      this.arm(0);
+      // A short inter-packet gap can leave the queue empty for just one
+      // event-loop turn. Preserve the previous deadline without an idle timer.
+      this.nextAt = Math.max(now, this.nextAt ?? now);
+      this.arm(this.nextAt - now);
     }
     this.emitStats();
     return true;
@@ -98,14 +101,10 @@ export class AudioPacer {
       this.lateTicks++;
       this.nextAt = now;
     }
+    this.nextAt = (this.nextAt ?? now) + this.frameMs;
+    if (this.nextAt < now + 1) this.nextAt = now + this.frameMs;
     this.sendFrame(this.queue.shift()!);
-    if (this.queue.length) {
-      this.nextAt = this.nextAt === null ? now + this.frameMs : this.nextAt + this.frameMs;
-      if (this.nextAt < now + 1) this.nextAt = now + this.frameMs;
-      this.arm(this.nextAt - now);
-    } else {
-      this.nextAt = null;
-    }
+    if (this.queue.length && !this.timer) this.arm(this.nextAt - now);
     this.emitStats();
   }
 
@@ -118,23 +117,23 @@ export class AudioPacer {
     this.onStats?.(this.getStats());
   }
 
-  /**
-   * Discard everything still queued without closing the pacer or cancelling
-   * its timer. Used when the WebRTC route is torn down: frames captured on the
-   * old route must not drain into the other uplink afterwards.
-   */
+  /** Discard the old route's backlog and deadline. The next frame starts fresh. */
   clear(): void {
-    if (this.closed) return;
+    this.nextAt = null;
+    if (this.closed || !this.queue.length) return;
+    if (this.timer) this.cancel(this.timer);
+    this.timer = null;
+    this.droppedFrames += this.queue.length;
     this.queue.length = 0;
     this.emitStats();
   }
 
   /** Drain already queued frames in order before switching to direct sending. */
   flush(): void {
+    this.nextAt = null;
     if (this.closed || !this.queue.length) return;
     if (this.timer) this.cancel(this.timer);
     this.timer = null;
-    this.nextAt = null;
     for (const frame of this.queue.splice(0)) {
       if (this.closed) break;
       this.sendFrame(frame);

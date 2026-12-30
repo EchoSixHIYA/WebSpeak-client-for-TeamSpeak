@@ -38,7 +38,7 @@ function fixture(webRtc = { enabled: true } as import("./webrtc-audio.js").WebRt
   const entry = {
     id: "session", session: { state: "connected" }, ws: { readyState: 1 as 0 | 1 | 2 | 3, bufferedAmount: 0, send() {} },
     webrtc: null as PeerStub | null, webrtcGeneration: 0,
-    tsClient: { isConnected: () => true, setInputMuted: async (_muted: boolean) => {}, setAccompanimentActive: async (_active: boolean) => {}, sendVoice: () => { forwarded++; }, sendWhisper: () => { forwarded++; } },
+    tsClient: { isConnected: () => true, getChannelId: () => 1n, setInputMuted: async (_muted: boolean) => {}, setAccompanimentActive: async (_active: boolean) => {}, sendVoice: () => { forwarded++; }, sendWhisper: () => { forwarded++; } },
     whisperActive: false, whisperTargetIds: new Set<number>(), audio: createAudioFlowStats(),
     audioTransport: null as SessionAudioTransport | null,
     voiceIceServers: [], voiceIceTransportPolicy: "all" as const, voiceIceGatewayTransportPolicy: "all" as const,
@@ -148,6 +148,11 @@ test("a replaced peer cannot forward late audio or activity into the current ses
   await f.offer("old");
   const old = f.peers[0]!;
   await f.offer("new");
+  const routes: boolean[] = [];
+  f.entry.audioTransport!.onMediaRouteChange = connected => { routes.push(connected); };
+  old.options.onMediaRouteChange?.(false);
+  f.peers[1]!.options.onMediaRouteChange?.(true);
+  assert.deepEqual(routes, [true], "stale connection events must not clear the current queue");
   old.options.onVoiceFrame(Buffer.from([1, 2, 3]), 4);
   old.options.onVoiceActivity([7]);
   assert.equal(f.forwarded(), 0);

@@ -32,8 +32,9 @@ export interface DecodedVoiceBatch {
 
 /**
  * Downlink v5 single-frame tag. Frames carry their own sequence and audio
- * clock so a browser can detect loss/reordering and size its jitter buffer
- * without a Node-side batch timer. Layout (big-endian):
+ * clock. Sequence counts media frames before gateway congestion drops,
+ * separately for each speaker. Silence alone never creates a gap.
+ * Layout (big-endian):
  *   0xF4 | codec:u8 | clientId:u16be | seq:u8 | audioMs:u32be | payload
  * The codec byte matches the v2 compatibility packet (`4` = Opus voice,
  * `5` = Opus music/accompaniment), so one parser can share it.

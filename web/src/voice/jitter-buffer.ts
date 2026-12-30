@@ -20,7 +20,7 @@ const MAX_OBSERVED_JITTER_MS = 500;
 const TARGET_RISE_PER_UPDATE_MS = 40;
 const TARGET_FALL_PER_STEP_MS = 2;
 const TARGET_FALL_INTERVAL_MS = 2_000;
-const SILENCE_RESET_MS = 200;
+export const SILENCE_RESET_MS = 200;
 
 /** Target play-ahead for a measured p95 jitter; 0 ms maps to the 80 ms floor. */
 export function computeTargetAheadMs(jitterMs: number, maxMs = MAX_TARGET_AHEAD_MS): number {
