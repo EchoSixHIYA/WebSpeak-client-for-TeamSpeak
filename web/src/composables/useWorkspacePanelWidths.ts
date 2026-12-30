@@ -4,6 +4,7 @@ export type WorkspaceSide = "left" | "right";
 export interface WorkspacePaneState {
   preferred: { left?: number; right?: number };
   rightCollapsed: boolean;
+  voiceCenter?: boolean;
 }
 
 export const WORKSPACE_WIDTHS_KEY = "webspeak:workspace-panel-widths";
@@ -97,6 +98,13 @@ export function setRightCollapsed(state: WorkspacePaneState, collapsed: boolean)
   return state.rightCollapsed === collapsed ? state : { ...state, rightCollapsed: collapsed };
 }
 
+export function setVoiceCenter(state: WorkspacePaneState, enabled: boolean): WorkspacePaneState {
+  const current = Boolean(state.voiceCenter);
+  if (current === enabled) return state;
+  if (enabled) return { ...state, voiceCenter: true };
+  return { preferred: state.preferred, rightCollapsed: state.rightCollapsed };
+}
+
 export function resetPaneWidth(state: WorkspacePaneState, side: WorkspaceSide): WorkspacePaneState {
   if (state.preferred[side] === undefined) return state;
   const preferred = { ...state.preferred };
@@ -110,12 +118,15 @@ export function defaultWorkspacePaneState(): WorkspacePaneState {
 
 export function parseWorkspacePaneState(raw: unknown): WorkspacePaneState {
   if (!raw || typeof raw !== "object") return defaultWorkspacePaneState();
-  const candidate = raw as { left?: unknown; right?: unknown; rightCollapsed?: unknown };
+  const candidate = raw as { left?: unknown; right?: unknown; rightCollapsed?: unknown; voiceCenter?: unknown };
   // Safely ignore legacy { chat, stacked, collapsed } shapes without throwing.
   const state: WorkspacePaneState = {
     preferred: {},
     rightCollapsed: candidate.rightCollapsed === true,
   };
+  if (candidate.voiceCenter === true) {
+    state.voiceCenter = true;
+  }
   if (typeof candidate.left === "number" && Number.isFinite(candidate.left)) {
     state.preferred.left = Math.round(clamp(candidate.left, LEFT_MIN, LEFT_MAX));
   }
@@ -126,10 +137,11 @@ export function parseWorkspacePaneState(raw: unknown): WorkspacePaneState {
 }
 
 export function serializeWorkspacePaneState(state: WorkspacePaneState): string {
-  const payload: { left?: number; right?: number; rightCollapsed?: boolean } = {};
+  const payload: { left?: number; right?: number; rightCollapsed?: boolean; voiceCenter?: boolean } = {};
   if (state.preferred.left !== undefined) payload.left = state.preferred.left;
   if (state.preferred.right !== undefined) payload.right = state.preferred.right;
   if (state.rightCollapsed) payload.rightCollapsed = true;
+  if (state.voiceCenter) payload.voiceCenter = true;
   return JSON.stringify(payload);
 }
 
@@ -152,6 +164,7 @@ export function useWorkspacePanelWidths(
   const leftWidth = computed(() => fitted.value.left);
   const rightWidth = computed(() => fitted.value.right);
   const rightCollapsed = computed(() => state.value.rightCollapsed);
+  const voiceCenter = computed(() => Boolean(state.value.voiceCenter));
   const leftLimits = computed(() =>
     paneLimits("left", available.value, fitted.value.left, fitted.value.right, state.value.rightCollapsed),
   );
@@ -207,6 +220,18 @@ export function useWorkspacePanelWidths(
     setCollapsed(!state.value.rightCollapsed);
   }
 
+  function setVoiceCenterEnabled(nextValue: boolean): void {
+    if (!enabled.value) return;
+    const next = setVoiceCenter(state.value, nextValue);
+    if (next === state.value) return;
+    state.value = next;
+    persist();
+  }
+
+  function toggleVoiceCenter(): void {
+    setVoiceCenterEnabled(!state.value.voiceCenter);
+  }
+
   function reset(side?: WorkspaceSide): void {
     if (!enabled.value) return;
     if (side) {
@@ -249,11 +274,14 @@ export function useWorkspacePanelWidths(
     leftLimits,
     rightLimits,
     rightCollapsed,
+    voiceCenter,
     dragging,
     style,
     resize,
     setRightCollapsed: setCollapsed,
     toggleRightCollapsed,
+    setVoiceCenter: setVoiceCenterEnabled,
+    toggleVoiceCenter,
     persist,
     reset,
     clear,

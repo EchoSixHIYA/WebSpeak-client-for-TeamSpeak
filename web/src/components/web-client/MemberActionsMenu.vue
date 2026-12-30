@@ -17,6 +17,7 @@
     @click.stop
     @keydown="onRootKeyDown"
   >
+    <div class="ws-sheet-grabber" v-if="isMobileViewport" aria-hidden="true"></div>
     <div
       class="member-menu-header"
       data-ws-part="voice.context-menu.header"
@@ -128,6 +129,7 @@
     @pointerleave="onMoveAreaLeave"
     @keydown="onSubmenuKeyDown"
   >
+    <div class="ws-sheet-grabber" v-if="isMobileViewport" aria-hidden="true"></div>
     <button
       v-if="isMobileViewport"
       type="button"

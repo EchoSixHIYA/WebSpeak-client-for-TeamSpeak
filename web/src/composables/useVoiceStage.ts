@@ -9,13 +9,14 @@ interface VoiceStageOptions {
   screenShareViewingStreamId: Readonly<Ref<string>>;
   pluginPanelRef: Readonly<Ref<PluginWindow | null>>;
   chatFirst?: Readonly<Ref<boolean>>;
+  pluginIcon?: () => string;
   t: (key: string) => string;
   pluginLabel: () => string;
   showVoicePage: () => void;
 }
 
 export function useVoiceStage({
-  screenSharePreview, screenShareViewingStreamId, pluginPanelRef, chatFirst, t, pluginLabel, showVoicePage,
+  screenSharePreview, screenShareViewingStreamId, pluginPanelRef, chatFirst, pluginIcon, t, pluginLabel, showVoicePage,
 }: VoiceStageOptions) {
   const primaryId = (): StageWindowId => (chatFirst?.value ? "chat" : "voice");
   const activeStage = ref<StageWindowId>(primaryId());
@@ -27,7 +28,7 @@ export function useVoiceStage({
     const tabs: VoiceStageTab[] = [primary];
     if (screenSharePreview.value) tabs.push({ id: "preview", label: t("sharingScreen"), icon: "monitor" });
     if (screenShareViewingStreamId.value) tabs.push({ id: "screen", label: t("screenShare"), icon: "monitor" });
-    if (pluginStage.value.open) tabs.push({ id: "plugin", label: pluginStage.value.title || pluginLabel(), icon: chatFirst?.value ? "folder" : "grid" });
+    if (pluginStage.value.open) tabs.push({ id: "plugin", label: pluginStage.value.title || pluginLabel(), icon: pluginIcon ? pluginIcon() : (chatFirst?.value ? "folder" : "grid") });
     return tabs;
   });
   function selectStage(id: StageWindowId) {

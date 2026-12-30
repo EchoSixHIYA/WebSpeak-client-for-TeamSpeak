@@ -71,6 +71,8 @@
     <div
       class="section-heading chat-heading"
       data-ws-part="voice.chat.heading"
+      :title="headingTitle"
+      @dblclick="emit('headingDblclick')"
       ><div
         ><span class="section-kicker">{{ chatTabLabel }}</span
         ><h2
@@ -244,6 +246,7 @@ const props = defineProps<{
   collapsible?: boolean;
   restorable?: boolean;
   macosLayout?: boolean;
+  headingTitle?: string;
   selfName?: string;
   serverEvents: readonly ServerEvent[];
   avatarStyle: (name: string, isSelf?: boolean, avatar?: string) => CSSProperties;
@@ -251,7 +254,7 @@ const props = defineProps<{
   messageAvatar: (message: ChatMessage) => string;
   formatTime: (timestamp: number) => string;
 }>();
-const emit = defineEmits<{ collapse: []; restore: [] }>();
+const emit = defineEmits<{ collapse: []; restore: []; headingDblclick: [] }>();
 
 // The page owns one stable controller across room and mobile view changes.
 // Keep its list ref attached to the rendered scroller, including unmount cleanup.

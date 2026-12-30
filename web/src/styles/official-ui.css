@@ -2798,7 +2798,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   grid-area: nav;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
   padding: 0;
@@ -3056,17 +3056,26 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-you-
   vertical-align: 1px;
 }
 
-/* Left footer cards */
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-dock {
+/* Left footer unified self & control card */
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card {
   grid-column: 1;
   grid-row: 2;
   min-width: 0;
-  padding: 12px;
-  margin: 5px 10px 8px;
+  margin: 6px 10px 10px;
   background: var(--ws-color-surface-raised);
   border: 1px solid var(--ws-color-border);
-  border-radius: 17px;
+  border-radius: 16px;
   box-shadow: var(--ws-shadow-card);
+  overflow: visible;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card .ws-voice-dock {
+  min-width: 0;
+  margin: 0;
+  padding: 11px 11px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-audio-profile {
   display: flex;
@@ -3130,20 +3139,19 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-meter i.ws-meter-trail {
   background: color-mix(in srgb, var(--ws-color-accent) 52%, var(--ws-color-field-hover));
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-control-card {
-  grid-column: 1 / -1;
-  grid-row: 3;
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card .ws-control-card {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 64px;
+  min-height: 0;
   min-width: 0;
-  padding: 9px 8px;
-  margin: 0 10px 12px;
-  background: var(--ws-color-surface-raised);
-  border: 1px solid var(--ws-color-border);
-  border-radius: 16px;
-  box-shadow: var(--ws-shadow-card);
+  margin: 0;
+  padding: 8px 9px 9px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ws-color-border-subtle);
+  border-radius: 0;
+  box-shadow: none;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-control-card-dock {
   display: flex;
@@ -3581,12 +3589,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
   padding: 4px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-member.voice-card {
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) auto;
   align-items: center;
   text-align: left;
-  gap: 9px;
-  padding: 9px 7px;
+  column-gap: 9px;
+  row-gap: 7px;
+  padding: 9px 8px;
   border-radius: 12px;
   border: 1px solid transparent;
   min-height: 60px;
@@ -3673,47 +3682,57 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-equa
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-equalizer i:nth-child(2) { height: 16px; }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-equalizer i:nth-child(3) { height: 11px; }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-equalizer i:nth-child(4) { height: 5px; }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-audio-group {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-row-actions {
   display: flex;
   align-items: center;
   gap: 3px;
-  flex: 0 0 auto;
+  justify-self: end;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-audio {
-  width: 58px;
+  grid-column: 1 / -1;
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 7px;
+  padding: 2px 2px 0;
   color: var(--ws-color-text-tertiary);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-audio input[type="range"] {
   appearance: none;
-  flex: 1 1 0;
-  width: 0;
-  min-width: 28px;
-  height: 4px;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 64px;
+  height: 5px;
   margin: 0;
   border-radius: 9px;
   cursor: pointer;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-audio input[type="range"]::-webkit-slider-thumb {
   appearance: none;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--ws-color-accent);
   box-shadow: 0 0 0 2px var(--ws-sidebar);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-audio input[type="range"]::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border: 0;
   border-radius: 50%;
   background: var(--ws-color-accent);
   box-shadow: 0 0 0 2px var(--ws-sidebar);
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-audio-group .ws-more-button {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-volume-value {
+  flex: 0 0 auto;
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ws-color-text-secondary);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-row-actions .ws-more-button {
   position: static;
   opacity: 0.72;
 }
@@ -4330,116 +4349,454 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-popo
   background: var(--ws-color-field-hover);
 }
 
-/* Mobile shell (<= 740px) */
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-audio-host {
+/* Mobile shell (<= 740px) — redesigned native mobile workspace */
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-audio-host,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-diag-host {
   display: none;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-audio-host {
   grid-area: mobile-audio;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-grabber {
+  display: none;
 }
 @media (max-width: 740px) {
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 92px minmax(0, 1fr) auto 56px;
+    grid-template-rows: 52px minmax(0, 1fr) auto auto;
     grid-template-areas: "header" "workspace" "mobile-audio" "mobile";
-    gap: 8px;
-    padding: 8px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 0;
+    padding: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    background: var(--ws-color-canvas);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell.mobile-view-chat {
+    background: var(--ws-color-surface);
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-header {
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
-    grid-template-rows: 41px 43px;
-    grid-template-areas: "brand brand tools" "servers context context";
-    gap: 8px 12px;
-    height: auto;
-    padding-inline: 6px;
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    height: 52px;
+    min-height: 52px;
+    padding: 0 14px;
+    gap: 10px;
+    background: var(--ws-color-canvas);
+    border: 0;
+    border-bottom: 1px solid transparent;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-leading {
-    display: contents;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell.mobile-view-chat .ws-macos-header {
+    background: var(--ws-color-surface);
+    border-bottom-color: var(--ws-color-border-subtle);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-brand {
-    grid-area: brand;
-    justify-self: start;
-    gap: 8px;
-  }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-brand .rail-brand {
-    width: 29px;
-    height: 29px;
-    border-radius: 8px;
-  }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-brand-divider,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-extra,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tool-divider,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-toggle,
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter {
     display: none !important;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-server-strip {
-    grid-area: servers;
-    justify-self: start;
+
+  /* Single-row contextual topbar */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-topbar {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-breadcrumbs {
-    grid-area: context;
-    justify-self: start;
-    justify-content: flex-start;
-    border-left: 1px solid var(--ws-color-border);
-    padding-left: 12px;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-server-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    max-width: calc(100% - 88px);
+    padding: 4px 12px 4px 5px;
+    border-radius: 999px;
+    border: 1px solid var(--ws-color-border);
+    background: var(--ws-color-surface);
+    box-shadow: var(--ws-shadow-card);
+    color: var(--ws-color-text-primary);
+    min-width: 0;
+    cursor: pointer;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-actions {
-    grid-area: tools;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-server-pill:active {
+    background: var(--ws-color-field);
   }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-srv-avatar {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ws-color-accent);
+    background: var(--ws-color-accent-soft);
+    border: 1px solid color-mix(in srgb, var(--ws-color-accent) 22%, transparent);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-srv-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-srv-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ws-color-success);
+    border: 2px solid var(--ws-color-surface);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-server-pill-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-server-pill-copy strong {
+    font-size: 14px;
+    font-weight: 650;
+    max-width: 165px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-server-pill-copy small {
+    font-size: 11px;
+    color: var(--ws-color-text-secondary);
+    white-space: nowrap;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-srv-chev {
+    color: var(--ws-color-text-tertiary);
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-presence-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--ws-color-border);
+    background: var(--ws-color-surface);
+    color: var(--ws-color-text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-presence-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ws-color-success);
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-presence-pill.is-away {
+    color: var(--ws-color-warning);
+    background: var(--ws-color-warning-soft);
+    border-color: color-mix(in srgb, var(--ws-color-warning) 34%, var(--ws-color-border));
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-presence-pill.is-away .ws-mobile-presence-dot {
+    background: var(--ws-color-warning);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-hdr-title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-hdr-title strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ws-color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-hdr-title strong .ui-icon {
+    color: var(--ws-color-accent);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-hdr-title small {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--ws-color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-hdr-title small .ws-dot.warn {
+    background: var(--ws-color-warning);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-hdr-title small .ws-dot.disconnected {
+    background: var(--ws-color-danger);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-hdr-icon-btn {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: var(--ws-color-field);
+    color: var(--ws-color-text-secondary);
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-btn-live-badge {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ws-color-success);
+    border: 2px solid var(--ws-color-field);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-latency-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--ws-color-success) 24%, transparent);
+    background: var(--ws-color-success-soft);
+    color: var(--ws-color-success);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-latency-pill.warn {
+    color: var(--ws-color-warning);
+    background: var(--ws-color-warning-soft);
+    border-color: color-mix(in srgb, var(--ws-color-warning) 28%, transparent);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-large-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--ws-color-text-primary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-brand-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 5px;
+    border-radius: 999px;
+    background: var(--ws-color-surface);
+    border: 1px solid var(--ws-color-border);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ws-color-text-secondary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-brand-tag img {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* Edge-to-edge workspace panes */
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.member-panel.ws-macos-nav, .ws-macos-workspace, .ws-voice-panel, .mobile-more-panel) {
     grid-area: workspace;
-    border: 1px solid var(--ws-color-border);
-    border-radius: 20px;
-    box-shadow: var(--ws-shadow-card);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    min-height: 0;
   }
+
+  /* Channels tab: inset grouped tree */
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-panel.ws-macos-nav {
     display: flex;
     flex-direction: column;
+    background: var(--ws-color-canvas);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-dock {
-    margin: 0 10px 10px;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-panel.ws-macos-nav :is(.ws-server-heading, .ws-self-card) {
+    display: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-audio-host {
-    display: flex;
-    min-width: 0;
-    min-height: 0;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-scroll {
+    padding: 6px 14px 14px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-audio-host .ws-control-card {
-    width: 100%;
-    min-height: 56px;
-    padding: 7px 9px;
-    margin: 0;
-  }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-nav {
-    grid-area: mobile;
-    display: flex;
-    align-items: center;
-    justify-content: space-evenly;
-    gap: 5px;
-    border: 1px solid var(--ws-color-border);
-    padding: 4px;
-    border-radius: 17px;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-search {
+    min-height: 40px;
+    height: 40px;
+    margin: 0 0 12px;
+    padding: 0 12px;
+    border-radius: 12px;
     background: var(--ws-color-surface);
-    min-height: 52px;
+    border: 1px solid var(--ws-color-border-subtle);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-nav button {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-channel-caption {
+    padding: 2px 6px 0;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ws-color-text-secondary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-channel-tree {
+    gap: 0;
+    background: var(--ws-color-surface);
+    border: 1px solid var(--ws-color-border-subtle);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-channel-group {
+    margin-left: 0 !important;
+    border-top: 1px solid var(--ws-color-border-subtle);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-channel-group:first-child {
+    border-top: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-channel {
+    min-height: 46px;
+    height: auto;
+    padding: 8px 12px;
+    border-radius: 0;
+    border: 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ws-color-text-primary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-channel-group.current .ws-channel,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-channel.ws-selected {
+    background: var(--ws-color-accent-soft);
+    color: var(--ws-color-accent);
+    border: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-members {
+    margin: 0;
+    padding: 2px 8px 8px 34px;
+    border-left: 0;
+    gap: 2px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-member {
+    min-height: 44px;
+    padding: 4px 6px;
+    gap: 9px;
+    border-radius: 11px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-member .member-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 12.5px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-member .member-copy strong {
+    font-size: 14px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-tree-member .ws-more-button {
+    opacity: 1;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  /* Workspace / Chat tab: full-bleed surface + pill tabs + bubbles */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-workspace {
+    background: var(--ws-color-surface);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-workspace-bar {
+    min-height: 48px;
+    padding: 6px 12px;
+    background: var(--ws-color-surface);
+    border-bottom: 1px solid var(--ws-color-border-subtle);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-workspace-bar:has(.stage-tabs > .stage-tab:only-child) {
+    display: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .chat-heading {
+    display: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .chat-tabs {
+    padding: 8px 12px 10px;
+    gap: 6px;
+    border-bottom: 1px solid var(--ws-color-border-subtle);
+    background: var(--ws-color-surface);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .chat-tabs button {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-list {
+    padding: 14px 14px 12px;
+    background: var(--ws-color-surface);
+    border-bottom: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-row {
+    gap: 10px;
+    margin-bottom: 14px;
+    max-width: 92%;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-row.mine {
+    margin-left: auto;
+    flex-direction: row-reverse;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 12.5px;
+    margin-top: 2px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-row.mine .message-body {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    color: var(--ws-color-text-secondary);
-    font-size: 11px;
-    font-weight: 500;
-    height: 44px;
-    flex: 1;
-    border: 0;
-    border-radius: 13px;
-    background: transparent;
+    align-items: flex-end;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-nav button.active {
-    color: var(--ws-color-accent);
-    background: var(--ws-color-accent-soft);
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-bubble {
+    display: inline-block;
+    padding: 9px 13px;
+    border-radius: 16px;
+    border-top-left-radius: 6px;
+    background: var(--ws-color-field);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-row.mine .message-bubble {
+    background: var(--ws-color-accent);
+    color: var(--ws-color-on-accent);
+    border-top-left-radius: 16px;
+    border-top-right-radius: 6px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-composer {
+    margin: 0;
+    padding: 8px 12px 10px;
+    min-height: 58px;
+    gap: 8px;
+    border: 0;
+    border-top: 1px solid var(--ws-color-border-subtle);
+    border-radius: 0;
+    background: var(--ws-color-surface);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-composer input {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--ws-color-field) !important;
+    border: 1px solid var(--ws-color-border-subtle) !important;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .send-button {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 50%;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .send-button span {
     display: none;
@@ -4447,40 +4804,727 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobi
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.message-composer, .ws-search) input {
     font-size: 16px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-bubble {
-    font-size: 15px;
+
+  /* Voice tab: spacious cards + quick tools grid */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-panel {
+    background: var(--ws-color-canvas);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-tree-member .ws-more-button {
-    opacity: 1;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-panel :is(.ws-voice-heading, .ws-voice-connection-host) {
+    display: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .mobile-skin-switcher .skin-dropdown {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-content {
+    padding: 6px 14px 14px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-members-caption {
+    padding: 2px 6px 0;
+    margin: 0 0 10px;
+    font-size: 12px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-members {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-member.voice-card {
+    padding: 11px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--ws-color-border-subtle);
+    background: var(--ws-color-surface);
+    gap: 12px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-member.ws-speaking {
+    border-color: color-mix(in srgb, var(--ws-color-success) 48%, var(--ws-color-border));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ws-color-success) 20%, transparent);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-member :is(.voice-avatar-wrap, .voice-avatar) {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-member .ws-member-audio {
+    display: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-member .ws-more-button {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-member .screen-share-card-button {
+    min-height: 32px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--ws-color-accent);
+    color: var(--ws-color-on-accent);
+    border: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-tools-section {
+    margin-top: 16px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tools-caption {
+    display: block;
+    padding: 0 6px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ws-color-text-secondary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-tools :is(.ws-screen-share, .ws-add-pin) {
+    min-height: 52px;
+    border-radius: 14px;
+    border: 1px solid var(--ws-color-border-subtle);
+    background: var(--ws-color-surface);
+  }
+
+  /* More tab: iOS inset grouped cards */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell.mobile-view-more .mobile-more-panel {
+    background: var(--ws-color-canvas);
+    padding: 6px 14px 16px;
+    gap: 10px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-more-sr-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-group-title {
+    padding: 4px 10px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ws-color-text-secondary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group {
+    background: var(--ws-color-surface);
+    border: 1px solid var(--ws-color-border-subtle);
+    border-radius: 16px;
+    overflow: hidden;
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row {
     width: 100%;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    border: 0;
+    border-top: 1px solid var(--ws-color-border-subtle);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ws-color-text-primary);
+    font-size: 14.5px;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-connection-perf {
-    z-index: 45;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row:first-child {
+    border-top: 0;
   }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row:active:not(:disabled) {
+    background: var(--ws-color-field);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row-ico {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: var(--ws-color-field);
+    color: var(--ws-color-accent);
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row-label {
+    flex: 1;
+    min-width: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row-val {
+    font-size: 13px;
+    color: var(--ws-color-text-tertiary);
+    white-space: nowrap;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-row-chev {
+    color: var(--ws-color-text-tertiary);
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group .ws-mobile-row.danger {
+    color: var(--ws-color-danger);
+    justify-content: center;
+    font-weight: 650;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group .mobile-skin-switcher .skin-trigger {
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 14px;
+    gap: 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ws-color-text-primary);
+    box-shadow: none;
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group .mobile-skin-switcher .skin-dropdown {
+    position: static;
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--ws-color-border-subtle);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-inset-group .language-menu-row {
+    min-height: 48px;
+    padding: 8px 14px;
+    gap: 12px;
+    border: 0;
+    border-top: 1px solid var(--ws-color-border-subtle);
+    border-radius: 0;
+    background: transparent;
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+
+  /* Diagnostics host & Unified Floating Voice Mini-Bar / Call Dock */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-diag-host {
+    display: contents;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-diag-host .performance-trigger {
+    display: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-audio-host {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    padding: 6px 10px 8px;
+    background: var(--ws-color-canvas);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell.mobile-view-chat .ws-mobile-audio-host {
+    background: var(--ws-color-surface);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-audio-host .ws-control-card {
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-mini-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 58px;
+    padding: 6px 6px 6px 10px;
+    border-radius: 18px;
+    background: var(--ws-color-surface-raised);
+    border: 1px solid var(--ws-color-border);
+    box-shadow: var(--ws-shadow-raised);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-left {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 0 4px 0 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ws-color-text-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq-wrap {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: var(--ws-color-success-soft);
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq-wrap.is-muted {
+    background: var(--ws-color-danger-soft);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq i {
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--ws-color-success);
+    height: 7px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq i:nth-child(2) { height: 12px; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq i:nth-child(3) { height: 9px; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq i:nth-child(4) { height: 11px; }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-eq.is-paused i {
+    height: 3px;
+    opacity: 0.55;
+    background: var(--ws-color-danger);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.22;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-copy strong {
+    font-size: 13.5px;
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-copy small {
+    font-size: 11px;
+    color: var(--ws-color-success);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-copy small.is-muted {
+    color: var(--ws-color-danger);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border: 0;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--ws-color-text-primary);
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mini-btn:is(.ws-muted, .ws-leave) {
+    background: var(--ws-color-danger-soft);
+    color: var(--ws-color-danger);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-call-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    padding: 10px 10px 12px;
+    border-radius: 20px;
+    background: var(--ws-color-surface);
+    border: 1px solid var(--ws-color-border);
+    box-shadow: var(--ws-shadow-raised);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-call-dock-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 58px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ws-color-text-primary);
+    font-size: 11px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-call-dock-circle {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: var(--ws-color-field);
+    color: var(--ws-color-text-primary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-call-dock-btn.is-active .ws-call-dock-circle {
+    background: var(--ws-color-accent-soft);
+    color: var(--ws-color-accent);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-call-dock-btn.is-muted .ws-call-dock-circle {
+    background: var(--ws-color-danger-soft);
+    color: var(--ws-color-danger);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-call-dock-btn.is-danger {
+    color: var(--ws-color-danger);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-call-dock-btn.is-danger .ws-call-dock-circle {
+    background: var(--ws-color-danger);
+    color: var(--ws-color-on-accent);
+  }
+
+  /* Frosted full-width bottom tab bar */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-nav {
+    grid-area: mobile;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+    border: 0;
+    border-top: 1px solid var(--ws-color-border-subtle);
+    border-radius: 0;
+    padding: 6px 8px calc(6px + var(--mobile-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    background: color-mix(in srgb, var(--ws-color-surface) 90%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    min-height: 58px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-nav button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--ws-color-text-secondary);
+    font-size: 11px;
+    font-weight: 550;
+    min-height: 48px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-mobile-nav button.active {
+    color: var(--ws-color-accent);
+    background: var(--ws-color-accent-soft);
+    font-weight: 650;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-nav-live-dot {
+    position: absolute;
+    top: 7px;
+    right: calc(50% - 15px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ws-color-success);
+    border: 1.5px solid var(--ws-color-surface);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."].keyboard-open .ws-macos-shell :is(.ws-mobile-audio-host, .ws-mobile-nav) {
+    display: none !important;
+  }
+
+  /* Unified Bottom Sheet styling (all 4 sheets) */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-grabber {
+    display: block;
+    width: 38px;
+    height: 4.5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ws-color-text-tertiary) 42%, transparent);
+    margin: 4px auto 8px;
+    flex: 0 0 auto;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: var(--ws-color-overlay);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1010;
+    max-height: 82dvh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 24px 24px 0 0;
+    border-top: 1px solid var(--ws-color-border);
+    background: var(--ws-color-surface-raised);
+    box-shadow: var(--ws-shadow-overlay);
+    padding: 4px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 16px 12px;
+    border-bottom: 1px solid var(--ws-color-border-subtle);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: var(--ws-color-field);
+    color: var(--ws-color-text-secondary);
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-body {
+    overflow-y: auto;
+    padding: 12px 14px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-caption {
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ws-color-text-secondary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-group {
+    background: var(--ws-color-field);
+    border: 1px solid var(--ws-color-border-subtle);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-row {
+    width: 100%;
+    min-height: 54px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 12px;
+    border: 0;
+    border-top: 1px solid var(--ws-color-border-subtle);
+    background: transparent;
+    color: var(--ws-color-text-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-row:first-child {
+    border-top: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-row-label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-row-label strong {
+    font-size: 14.5px;
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-row-label small {
+    font-size: 11.5px;
+    color: var(--ws-color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-check {
+    color: var(--ws-color-accent);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-star {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--ws-color-text-tertiary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-star.is-fav {
+    color: var(--ws-color-warning);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-empty {
+    padding: 14px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--ws-color-text-tertiary);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--ws-color-border);
+    background: var(--ws-color-field);
+    color: var(--ws-color-text-primary);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobile-sheet-btn.primary {
+    border-color: transparent;
+    background: var(--ws-color-accent);
+    color: var(--ws-color-on-accent);
+  }
+
+  /* Quick Audio Sheet extras */
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-meter-box,
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-card {
+    background: var(--ws-color-field);
+    border: 1px solid var(--ws-color-border-subtle);
+    border-radius: 14px;
+    padding: 11px 12px;
+    margin-bottom: 10px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-meter-bars {
+    display: grid;
+    grid-template-columns: repeat(22, 1fr);
+    gap: 3px;
+    height: 10px;
+    margin-top: 8px;
+    align-items: center;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-meter-bars i {
+    height: 6px;
+    border-radius: 2px;
+    background: var(--ws-color-border-strong);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-meter-bars i.is-on {
+    height: 10px;
+    background: var(--ws-color-success);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-meter-bars i.is-warn {
+    height: 10px;
+    background: var(--ws-color-warning);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-ns-seg {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    padding: 3px;
+    margin-top: 8px;
+    border-radius: 11px;
+    background: var(--ws-color-surface);
+    border: 1px solid var(--ws-color-border-subtle);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-ns-seg button {
+    min-height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ws-color-text-secondary);
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-ns-seg button[aria-pressed="true"] {
+    background: var(--ws-color-accent-soft);
+    color: var(--ws-color-accent);
+    font-weight: 650;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-group {
+    background: var(--ws-color-field);
+    border: 1px solid var(--ws-color-border-subtle);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-switch-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 500;
+    border-bottom: 1px solid var(--ws-color-border-subtle);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-switch-row > span {
+    flex: 1;
+    min-width: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-switch {
+    position: relative;
+    width: 46px;
+    height: 27px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ws-color-text-tertiary) 32%, transparent);
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-switch::after {
+    content: "";
+    position: absolute;
+    top: 2.5px;
+    left: 2.5px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+    transition: transform 180ms ease;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-switch[aria-checked="true"] {
+    background: var(--ws-color-accent);
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-sheet-switch[aria-checked="true"]::after {
+    transform: translateX(19px);
+  }
+
+  /* Member, Audio, and Diagnostics sheets unified edge-to-edge drawer */
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-connection-perf .performance-panel {
     position: fixed;
     top: auto;
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-height: calc(100dvh - 120px);
-    z-index: 45;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 82dvh;
+    border-radius: 24px 24px 0 0;
+    padding: 8px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 1010;
+    overflow-y: auto;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.member-context-menu, .member-submenu-panel) {
     position: fixed !important;
     top: auto !important;
-    left: 8px !important;
-    right: 8px !important;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-    width: calc(100vw - 16px) !important;
-    max-height: calc(100dvh - 24px) !important;
-    border-radius: 20px !important;
-    padding: 9px !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-height: 82dvh !important;
+    border-radius: 24px 24px 0 0 !important;
+    padding: 8px 12px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
     overflow-y: auto !important;
-    z-index: 42 !important;
+    z-index: 1010 !important;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.member-context-menu, .member-submenu-panel) .member-menu-row {
     min-height: 44px;
@@ -4489,20 +5533,28 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobi
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-popover.is-sheet {
     position: fixed !important;
     top: auto !important;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
-    left: 8px !important;
-    right: 8px !important;
-    width: calc(100vw - 16px) !important;
-    border-radius: 20px !important;
-    padding: 12px !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-height: 84dvh !important;
+    overflow-y: auto !important;
+    border-radius: 24px 24px 0 0 !important;
+    padding: 8px 14px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
     z-index: 1010 !important;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-popover.is-sheet::before {
     display: none;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-popover-action-row {
-    min-height: 44px;
+    min-height: 48px;
+    padding: 0 12px;
     font-size: 14px;
+    justify-content: space-between;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-popover-action-row > span {
+    flex: 1;
+    text-align: left;
   }
 }
 
@@ -4567,13 +5619,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-composer {
     margin-inline: 16px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-dock {
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card {
     margin-inline: 8px;
-    padding: 10px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-control-card {
-    margin-inline: 8px;
-    padding-inline: 6px;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card .ws-voice-dock {
+    padding: 10px 9px 9px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card .ws-control-card {
+    padding: 7px 6px 8px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-audio-profile {
     gap: 6px;
@@ -4677,13 +5730,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
     width: 30px;
     height: 30px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-dock {
-    padding: 8px;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card {
     margin-inline: 7px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-control-card {
-    margin-inline: 7px;
-    padding-inline: 5px;
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card .ws-voice-dock {
+    padding: 8px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card .ws-control-card {
+    padding: 6px 5px 7px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-dock-avatar {
     width: 25px;
@@ -4707,4 +5761,219 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-control-card-dock .ws-dock-actions {
     gap: 3px;
   }
+}
+
+/* Swappable Center ↔ Right Workspace (double-click Voice or Chat) */
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.ws-voice-pane-inner, .ws-center-voice-host, .ws-side-chat-host) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.ws-voice-heading, .chat-heading) {
+  user-select: none;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-tools-caption {
+  display: none;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-tools > :is(.ws-screen-share, .ws-pinned-app, .ws-add-pin) {
+  margin-top: 0;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-workspace-bar {
+  justify-content: space-between;
+  gap: 12px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-workspace-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-heading {
+  display: none;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-content {
+  padding: 20px 24px 24px;
+  background: color-mix(in srgb, var(--ws-color-field) 34%, var(--ws-color-surface));
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-members-caption {
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr));
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-member.voice-card {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ws-color-border);
+  border-radius: 16px;
+  background: var(--ws-color-surface-raised);
+  box-shadow: var(--ws-shadow-card);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-member :is(.voice-avatar-wrap, .voice-avatar) {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-member-copy strong {
+  font-size: 14px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-member-audio {
+  padding-top: 10px;
+  border-top: 1px solid var(--ws-color-border-subtle);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-member-audio input[type="range"]::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--ws-color-surface-raised);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-member-audio input[type="range"]::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--ws-color-surface-raised);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-tools-section {
+  margin-top: 22px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-tools-caption {
+  display: block;
+  margin: 0 0 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ws-color-text-secondary);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 208px), 1fr));
+  gap: 10px;
+  margin-top: 0;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-tools .ws-screen-share {
+  min-height: 54px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  background: var(--ws-color-surface-raised);
+  box-shadow: var(--ws-shadow-card);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-tools .ws-screen-share > button:first-child {
+  gap: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-tools :is(.ws-pinned-app-mark, .ws-screen-share > button:first-child > .ui-icon) {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-tools .ws-screen-share > button:first-child > .ui-icon {
+  padding: 5px;
+  background: var(--ws-color-accent-soft);
+  color: var(--ws-color-accent);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-tools .ws-add-pin {
+  min-height: 54px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-connection-host {
+  margin: 0;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--ws-color-border-subtle);
+  background: var(--ws-color-surface);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-connection {
+  min-height: 54px;
+  padding: 10px 14px;
+  border-radius: 14px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-connection-perf .performance-panel {
+  right: 0;
+  bottom: calc(100% + 10px);
+  max-height: calc(100dvh - 180px);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .chat-heading {
+  order: -1;
+  min-height: 63px;
+  padding: 0 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--ws-color-border-subtle);
+  background: transparent;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .chat-heading > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .chat-heading h2 {
+  font-size: 15px;
+  font-weight: 600;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .chat-heading h2 svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .chat-tabs {
+  padding: 10px 12px;
+  gap: 5px;
+  border-bottom: 1px solid var(--ws-color-border-subtle);
+  background: transparent;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .chat-tabs button {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .message-list {
+  padding: 12px;
+  background: transparent;
+  border-bottom: 1px solid var(--ws-color-border-subtle);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .message-row {
+  gap: 9px;
+  margin-bottom: 14px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .message-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .message-meta strong {
+  font-size: 13px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .message-bubble {
+  font-size: 13px;
+  line-height: 1.55;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .message-composer {
+  min-height: 42px;
+  margin: 10px 12px 12px;
+  padding: 4px 5px 4px 12px;
+  gap: 6px;
+  background: var(--ws-color-surface);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .send-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .send-button span {
+  display: none;
 }

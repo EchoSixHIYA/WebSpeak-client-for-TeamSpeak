@@ -7,6 +7,123 @@
     role="toolbar"
     :aria-label="t('desktopAudioControls')"
   >
+    <div v-if="macosLayout && isMobileViewport && mobileMode === 'mini'" class="ws-mobile-mini-bar">
+      <button
+        type="button"
+        class="ws-mini-left"
+        :aria-label="t('mobileJumpVoice')"
+        @click="emit('openVoice')"
+      >
+        <span class="ws-mini-eq-wrap" :class="{ 'is-muted': microphoneMuted || microphoneUnavailable || !connected }" aria-hidden="true">
+          <span class="ws-mini-eq" :class="{ 'is-paused': microphoneMuted || microphoneUnavailable || !connected, 'is-speaking': speaking && !microphoneMuted && !microphoneUnavailable && connected }">
+            <i></i><i></i><i></i><i></i>
+          </span>
+        </span>
+        <span class="ws-mini-copy">
+          <strong>{{ channelName }}</strong>
+          <small :class="{ 'is-muted': microphoneMuted || microphoneUnavailable || !connected }">{{ statusText }}</small>
+        </span>
+      </button>
+      <div class="ws-mini-actions">
+        <button
+          type="button"
+          class="dock-audio-button ws-mini-btn microphone-header-toggle"
+          :class="{ muted: microphoneMuted || microphoneUnavailable, 'ws-muted': microphoneMuted || microphoneUnavailable }"
+          :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('unmuteMic') : t('muteMic')"
+          :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
+          :aria-pressed="microphoneUnavailable ? undefined : !microphoneMuted"
+          @click="toggleMicrophone"
+        ><Icon :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'" :size="18" /></button>
+        <button
+          type="button"
+          class="dock-audio-button ws-mini-btn"
+          :class="{ muted: outputMuted, 'ws-muted': outputMuted }"
+          :title="outputMuted ? t('unmuteOutput') : t('muteOutput')"
+          :aria-label="outputMuted ? t('unmuteOutput') : t('muteOutput')"
+          :aria-pressed="!outputMuted"
+          @click="emit('outputMute')"
+        ><Icon :name="outputMuted ? 'volume-off' : 'volume'" :size="18" /></button>
+        <button
+          ref="settingsTrigger"
+          type="button"
+          class="dock-audio-button ws-mini-btn"
+          :title="t('audioSettings')"
+          :aria-label="t('audioSettings')"
+          aria-haspopup="dialog"
+          :aria-expanded="quickSettingsOpen"
+          @click.stop="onSettingsClick"
+        ><Icon name="sliders" :size="18" /></button>
+        <button
+          type="button"
+          class="dock-audio-button ws-mini-btn ws-leave"
+          :title="t('exitVoice')"
+          :aria-label="t('exitVoice')"
+          @click="emit('leave')"
+        ><Icon name="door" :size="18" /></button>
+      </div>
+    </div>
+    <div v-else-if="macosLayout && isMobileViewport && mobileMode === 'dock'" class="ws-mobile-call-dock">
+      <button
+        type="button"
+        class="ws-call-dock-btn microphone-header-toggle"
+        :class="{ muted: microphoneMuted || microphoneUnavailable, 'is-muted': microphoneMuted || microphoneUnavailable }"
+        :title="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('unmuteMic') : t('muteMic')"
+        :aria-label="microphoneUnavailable ? t('microphonePermissionRetryHint') : microphoneMuted ? t('microphoneMuted') : t('microphoneActive')"
+        :aria-pressed="microphoneUnavailable ? undefined : !microphoneMuted"
+        @click="toggleMicrophone"
+      >
+        <span class="ws-call-dock-circle"><Icon :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'mic'" :size="18" /></span>
+        <span>{{ microphoneMuted || microphoneUnavailable ? t("mobileDockMuted") : t("mobileDockMute") }}</span>
+      </button>
+      <button
+        type="button"
+        class="ws-call-dock-btn"
+        :class="{ muted: outputMuted, 'is-muted': outputMuted }"
+        :title="outputMuted ? t('unmuteOutput') : t('muteOutput')"
+        :aria-label="outputMuted ? t('unmuteOutput') : t('muteOutput')"
+        :aria-pressed="!outputMuted"
+        @click="emit('outputMute')"
+      >
+        <span class="ws-call-dock-circle"><Icon :name="outputMuted ? 'volume-off' : 'volume'" :size="18" /></span>
+        <span>{{ outputMuted ? t("mobileDockMuted") : t("mobileDockSpeaker") }}</span>
+      </button>
+      <button
+        type="button"
+        class="ws-call-dock-btn accompaniment-toggle"
+        :class="{ active: accompanimentActive, 'is-active': accompanimentActive }"
+        :title="accompanimentActive ? t('stopAccompaniment') : t('startAccompaniment')"
+        :aria-label="accompanimentActive ? t('stopAccompaniment') : t('startAccompaniment')"
+        :aria-pressed="accompanimentActive"
+        @click="toggleAccompaniment"
+      >
+        <span class="ws-call-dock-circle"><Icon name="music" :size="18" /></span>
+        <span>{{ t("mobileDockMusic") }}</span>
+      </button>
+      <button
+        ref="settingsTrigger"
+        type="button"
+        class="ws-call-dock-btn"
+        :title="t('audioSettings')"
+        :aria-label="t('audioSettings')"
+        aria-haspopup="dialog"
+        :aria-expanded="quickSettingsOpen"
+        @click.stop="onSettingsClick"
+      >
+        <span class="ws-call-dock-circle"><Icon name="sliders" :size="18" /></span>
+        <span>{{ t("mobileDockAudio") }}</span>
+      </button>
+      <button
+        type="button"
+        class="ws-call-dock-btn ws-leave is-danger"
+        :title="t('exitVoice')"
+        :aria-label="t('exitVoice')"
+        @click="emit('leave')"
+      >
+        <span class="ws-call-dock-circle"><Icon name="door" :size="18" /></span>
+        <span>{{ t("mobileDockLeave") }}</span>
+      </button>
+    </div>
+    <template v-else>
     <div v-if="!macosLayout" class="desktop-audio-dock-copy">
       <strong>{{ t("desktopAudioControls") }}</strong>
       <span>{{ accompanimentActive ? t("accompanimentActive") : t("desktopAudioHint") }}</span>
@@ -126,6 +243,7 @@
         @click="emit('leave')"
       ><Icon name="door" :size="16" /></button>
     </div>
+    </template>
 
     <div
       v-if="macosLayout && quickSettingsOpen && isMobileViewport"
@@ -144,6 +262,7 @@
       @click.stop
       @keydown.esc.stop.prevent="closeQuickSettings(true)"
     >
+      <div v-if="isMobileViewport" class="ws-sheet-grabber" aria-hidden="true"></div>
       <div class="ws-popover-heading">
         <strong>{{ t("audioSettings") }}</strong>
         <button
@@ -153,6 +272,103 @@
           @click="closeQuickSettings(true)"
         ><Icon name="close" :size="14" /></button>
       </div>
+      <template v-if="isMobileViewport">
+        <div class="ws-sheet-meter-box">
+          <div class="control-line">
+            <span>{{ t("mobileMicLevel") }}</span>
+            <output>{{ microphoneMuted || microphoneUnavailable ? t("mobileDockMuted") : t("available") }}</output>
+          </div>
+          <div class="ws-sheet-meter-bars" aria-hidden="true">
+            <i v-for="bar in 22" :key="bar" :class="sheetMeterClass(bar)"></i>
+          </div>
+        </div>
+        <div class="ws-sheet-card">
+          <label class="ws-setting-control">
+            <span class="control-line">
+              <span>{{ t("inputVolume") }}</span>
+              <output>{{ Math.round(inputVolume * 100) }}%</output>
+            </span>
+            <input
+              class="ws-range"
+              type="range"
+              min="0"
+              max="100"
+              :value="inputVolume * 100"
+              :style="rangeStyle(inputVolume, 1)"
+              :aria-label="t('inputVolume')"
+              :disabled="backgroundCallActive"
+              @input="onInputVolume"
+            />
+          </label>
+          <label class="ws-setting-control">
+            <span class="control-line">
+              <span>{{ t("overallVolume") }}</span>
+              <output>{{ Math.round(outputVolume * 100) }}%</output>
+            </span>
+            <input
+              class="ws-range"
+              type="range"
+              min="0"
+              max="100"
+              :value="outputVolume * 100"
+              :style="rangeStyle(outputVolume, 1)"
+              :aria-label="t('overallVolume')"
+              @input="onOutputVolume"
+            />
+          </label>
+        </div>
+        <div class="ws-sheet-card">
+          <div class="control-line"><span>{{ t("noiseSuppression") }}</span></div>
+          <div class="ws-ns-seg" role="group" :aria-label="t('noiseSuppression')">
+            <button
+              type="button"
+              :aria-pressed="effectiveNoiseMode === 'off'"
+              @click="selectNoiseMode('off')"
+            >{{ t("noiseSuppressionOff") }}</button>
+            <button
+              type="button"
+              :aria-pressed="effectiveNoiseMode === 'browser'"
+              @click="selectNoiseMode('browser')"
+            >{{ t("noiseSuppressionStandardShort") }}</button>
+            <button
+              type="button"
+              :disabled="backgroundCallActive"
+              :aria-pressed="effectiveNoiseMode === 'rnnoise'"
+              @click="selectNoiseMode('rnnoise')"
+            >{{ t("noiseSuppressionLightShort") }}</button>
+            <button
+              type="button"
+              :disabled="backgroundCallActive"
+              :aria-pressed="effectiveNoiseMode === 'gtcrn'"
+              @click="selectNoiseMode('gtcrn')"
+            >{{ t("noiseSuppressionStrongShort") }}</button>
+          </div>
+        </div>
+        <div class="ws-sheet-group">
+          <div class="ws-sheet-switch-row">
+            <Icon name="music" :size="18" />
+            <span>{{ accompanimentActive ? t("stopAccompaniment") : t("startAccompaniment") }}</span>
+            <button
+              type="button"
+              class="ws-sheet-switch"
+              role="switch"
+              :aria-checked="accompanimentActive"
+              :aria-label="accompanimentActive ? t('stopAccompaniment') : t('startAccompaniment')"
+              @click="toggleAccompaniment"
+            ></button>
+          </div>
+          <button
+            type="button"
+            class="ws-popover-action-row"
+            @click="openFullSettings"
+          >
+            <Icon name="sliders" :size="16" />
+            <span>{{ t("moreAudioSettings") }}</span>
+            <Icon name="chevron-right" :size="15" />
+          </button>
+        </div>
+      </template>
+      <template v-else>
       <label class="ws-setting-control">
         <span class="control-line">
           <span>{{ t("inputVolume") }}</span>
@@ -210,12 +426,13 @@
         <Icon name="sliders" :size="15" />
         <span>{{ t("moreAudioSettings") }}</span>
       </button>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties } from "vue";
 import Icon from "../Icon.vue";
 import type { useVoiceWebSocket } from "../../composables/useVoiceWebSocket.js";
 import type { useWebClientAudioControls } from "../../composables/useWebClientAudioControls.js";
@@ -227,11 +444,34 @@ const props = defineProps<{
   rangeStyle: (value: number, max: number) => Record<string, string>;
   macosLayout?: boolean;
   isMobileViewport?: boolean;
+  mobileMode?: "mini" | "dock";
+  channelName?: string;
+  statusText?: string;
+  speaking?: boolean;
+  connected?: boolean;
+  micLevel?: number;
 }>();
 
 const { microphoneMuted, microphoneUnavailable, inputVolume, outputVolume, outputMuted, noiseSuppressionMode, accompanimentActive, backgroundCallActive } = props.model;
 const { toggleMicrophone, onInputVolume, onOutputVolume, onNoiseSuppressionChange, toggleAccompaniment } = props.controls;
-const emit = defineEmits<{ settings: []; outputMute: []; leave: [] }>();
+const emit = defineEmits<{ settings: []; outputMute: []; leave: []; openVoice: [] }>();
+
+const effectiveNoiseMode = computed(() =>
+  backgroundCallActive.value && noiseSuppressionMode.value !== "off" ? "browser" : noiseSuppressionMode.value,
+);
+
+function selectNoiseMode(mode: "off" | "browser" | "rnnoise" | "gtcrn"): void {
+  if (backgroundCallActive.value && (mode === "rnnoise" || mode === "gtcrn")) return;
+  onNoiseSuppressionChange({ target: { value: mode } } as unknown as Event);
+}
+
+function sheetMeterClass(bar: number): string {
+  if (microphoneMuted.value || microphoneUnavailable.value) return "";
+  const level = Math.max(0, Math.min(1, props.micLevel ?? 0));
+  const active = Math.round(level * 22);
+  if (bar > active) return "";
+  return bar > 17 ? "is-warn" : "is-on";
+}
 
 const rootEl = ref<HTMLElement | null>(null);
 const settingsTrigger = ref<HTMLButtonElement | null>(null);

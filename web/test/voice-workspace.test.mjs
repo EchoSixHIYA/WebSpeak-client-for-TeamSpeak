@@ -259,6 +259,10 @@ test("desktop splitters and secondary menu spec are opt-in to the built-in macOS
   const langSwitcher = await readFile(new URL("../src/components/LanguageSwitcher.vue", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8");
   assert.match(source, /ws-macos-shell/);
+  assert.match(source, /ws-self-card/);
+  assert.match(source, /data-ws-voice-center/);
+  assert.match(source, /@dblclick-tab="onStageTabDblClick"/);
+  assert.match(source, /@heading-dblclick="toggleVoiceCenterMode"/);
   assert.match(source, /workspaceSizingEnabled = computed\(\(\) => builtinWorkspace\.value && wideWorkspace\.value\)/);
   assert.match(source, /<WorkspaceSplitter[\s\S]*?side="left"/);
   assert.match(source, /<WorkspaceSplitter[\s\S]*?side="right"/);
@@ -289,12 +293,15 @@ test("desktop splitters and secondary menu spec are opt-in to the built-in macOS
 });
 
 test("pane preferences survive reloads, ignore legacy shapes, and clear resets storage", async t => {
-  const { parseWorkspacePaneState, serializeWorkspacePaneState, useWorkspacePanelWidths, WORKSPACE_WIDTHS_KEY } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
+  const { parseWorkspacePaneState, serializeWorkspacePaneState, setVoiceCenter, useWorkspacePanelWidths, WORKSPACE_WIDTHS_KEY } = await vite.ssrLoadModule("/src/composables/useWorkspacePanelWidths.ts");
   assert.deepEqual(parseWorkspacePaneState(null), { preferred: {}, rightCollapsed: false });
   assert.deepEqual(parseWorkspacePaneState({ chat: 374, stacked: true, collapsed: true }), { preferred: {}, rightCollapsed: false });
   assert.deepEqual(parseWorkspacePaneState({ left: 100, right: 999, rightCollapsed: true }), { preferred: { left: 184, right: 400 }, rightCollapsed: true });
-  const roundTripped = parseWorkspacePaneState(JSON.parse(serializeWorkspacePaneState({ preferred: { left: 260, right: 280 }, rightCollapsed: true })));
-  assert.deepEqual(roundTripped, { preferred: { left: 260, right: 280 }, rightCollapsed: true });
+  assert.deepEqual(parseWorkspacePaneState({ voiceCenter: true }), { preferred: {}, rightCollapsed: false, voiceCenter: true });
+  assert.deepEqual(setVoiceCenter({ preferred: {}, rightCollapsed: false }, true), { preferred: {}, rightCollapsed: false, voiceCenter: true });
+  assert.deepEqual(setVoiceCenter({ preferred: {}, rightCollapsed: false, voiceCenter: true }, false), { preferred: {}, rightCollapsed: false });
+  const roundTripped = parseWorkspacePaneState(JSON.parse(serializeWorkspacePaneState({ preferred: { left: 260, right: 280 }, rightCollapsed: true, voiceCenter: true })));
+  assert.deepEqual(roundTripped, { preferred: { left: 260, right: 280 }, rightCollapsed: true, voiceCenter: true });
 
   const store = new Map();
   const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -455,4 +462,33 @@ test("connection failures and status notices float without pushing page content 
   assert.equal(declaration(css, ".workspace-notices-anchor", "height"), "0");
   assert.equal(declaration(css, ".workspace-banners", "top"), "8px");
   assert.equal(declaration(css, ".workspace-notifications", "position"), undefined);
+});
+
+test("redesigned built-in mobile shell uses contextual header, mini-bar/call dock, server sheet, and keyboard clearance", async () => {
+  const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
+  const audioDock = await readFile(new URL("../src/components/web-client/AudioDock.vue", import.meta.url), "utf8");
+  const serverSheet = await readFile(new URL("../src/components/web-client/MobileServerSheet.vue", import.meta.url), "utf8");
+  const perfPanel = await readFile(new URL("../src/components/web-client/VoicePerformancePanel.vue", import.meta.url), "utf8");
+  const memberMenu = await readFile(new URL("../src/components/web-client/MemberActionsMenu.vue", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/styles/official-ui.css", import.meta.url), "utf8");
+
+  assert.match(source, /<MobileServerSheet/);
+  assert.match(source, /class="ws-mobile-topbar"/);
+  assert.match(source, /class="ws-mobile-diag-host"/);
+  assert.match(source, /:mobile-mode="mobileSection === 'voice' \? 'dock' : 'mini'"/);
+  assert.match(source, /class="ws-mobile-inset-group"/);
+  assert.match(source, /class="ws-nav-live-dot"/);
+  assert.match(audioDock, /class="ws-mobile-mini-bar"/);
+  assert.match(audioDock, /class="ws-mobile-call-dock"/);
+  assert.match(audioDock, /class="ws-ns-seg"/);
+  assert.match(serverSheet, /data-ws-part="voice\.mobile-server-sheet"/);
+  assert.match(serverSheet, /mobileFavoriteServers/);
+  assert.match(serverSheet, /mobileRecentServers/);
+  assert.match(perfPanel, /ws-perf-backdrop/);
+  assert.match(memberMenu, /ws-sheet-grabber/);
+  assert.match(css, /\.ws-mobile-topbar/);
+  assert.match(css, /\.ws-mobile-mini-bar/);
+  assert.match(css, /\.ws-mobile-call-dock/);
+  assert.match(css, /\.ws-mobile-sheet/);
+  assert.match(css, /keyboard-open \.ws-macos-shell :is\(\.ws-mobile-audio-host, \.ws-mobile-nav\)/);
 });

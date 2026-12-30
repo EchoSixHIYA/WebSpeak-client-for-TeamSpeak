@@ -49,16 +49,27 @@
         </div>
         <span v-if="member.isSelf && isSpeaking(member)" class="ws-equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span v-else-if="member.isSelf && member.inputMuted" class="ws-muted-icon" role="img" :aria-label="t('inputMuted')" :title="t('inputMuted')" data-ws-part="voice.member.mic-status" data-ws-state="muted"><Icon name="mic-off" :size="14" /></span>
-        <div v-else-if="!member.isSelf" class="ws-member-audio-group">
-          <button
-            v-if="screenShareStreamForMember(member)"
-            type="button"
-            :class="['screen-share-card-button', { viewing: screenShareViewingStreamId === screenShareStreamForMember(member)?.streamId }]"
-            :aria-label="screenShareViewingStreamId === screenShareStreamForMember(member)?.streamId ? t('watching') : t('watchScreenShare')"
-            :title="screenShareViewingStreamId === screenShareStreamForMember(member)?.streamId ? t('watching') : t('watchScreenShare')"
-            @click.stop="toggleScreenShareForMember(member)"
-          ><Icon name="monitor" :size="13" /></button>
-          <span class="ws-member-audio" @click.stop>
+        <template v-else-if="!member.isSelf">
+          <div class="ws-member-row-actions">
+            <button
+              v-if="screenShareStreamForMember(member)"
+              type="button"
+              :class="['screen-share-card-button', { viewing: screenShareViewingStreamId === screenShareStreamForMember(member)?.streamId }]"
+              :aria-label="screenShareViewingStreamId === screenShareStreamForMember(member)?.streamId ? t('watching') : t('watchScreenShare')"
+              :title="screenShareViewingStreamId === screenShareStreamForMember(member)?.streamId ? t('watching') : t('watchScreenShare')"
+              @click.stop="toggleScreenShareForMember(member)"
+            ><Icon name="monitor" :size="13" /></button>
+            <button
+              type="button"
+              class="voice-member-action ws-more-button"
+              data-ws-part="voice.member.action-trigger"
+              data-ws-member-actions="enabled"
+              :aria-label="t('moreMemberOptions')"
+              :title="t('moreMemberOptions')"
+              @click.stop="emit('memberActions', member, $event)"
+            ><Icon name="more" :size="14" /></button>
+          </div>
+          <div class="ws-member-audio" @click.stop>
             <Icon
               :name="member.inputMuted ? 'mic-off' : (volumes?.[member.id] ?? 1) === 0 ? 'volume-off' : 'volume'"
               :size="13"
@@ -73,17 +84,9 @@
               :aria-label="`${member.nickname} ${t('memberVolume')}`"
               @input="emit('volumeInput', member.id, $event)"
             />
-          </span>
-          <button
-            type="button"
-            class="voice-member-action ws-more-button"
-            data-ws-part="voice.member.action-trigger"
-            data-ws-member-actions="enabled"
-            :aria-label="t('moreMemberOptions')"
-            :title="t('moreMemberOptions')"
-            @click.stop="emit('memberActions', member, $event)"
-          ><Icon name="more" :size="14" /></button>
-        </div>
+            <output class="ws-member-volume-value">{{ Math.round((volumes?.[member.id] ?? 1) * 100) }}%</output>
+          </div>
+        </template>
       </template>
       <template v-else>
         <button
