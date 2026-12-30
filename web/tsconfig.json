@@ -12,6 +12,9 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
+      "postcss": ["./node_modules/postcss"],
+      "postcss-selector-parser": ["./node_modules/postcss-selector-parser"],
+      "postcss-value-parser": ["./node_modules/postcss-value-parser"],
       "@/*": ["./src/*"]
     }
   },
