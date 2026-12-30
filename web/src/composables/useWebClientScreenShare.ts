@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../services/preference-storage.js";
 import { computed, onMounted, onBeforeUnmount, ref, watch, type Ref } from "vue";
 import type { ChannelMember, ScreenShareOutputSettings, ScreenShareStream, useVoiceWebSocket } from "./useVoiceWebSocket.js";
 
@@ -75,20 +76,20 @@ export function useWebClientScreenShare({
     { value: "8", bitrate: 8_000_000, label: "screenShareBitrate8M" },
     { value: "12", bitrate: 12_000_000, label: "screenShareBitrate12M" },
   ];
-  const storedResolution = localStorage.getItem("webspeak:screen-share-resolution") as ScreenShareResolutionPreset | null;
+  const storedResolution = preferenceStorage.getItem("webspeak:screen-share-resolution") as ScreenShareResolutionPreset | null;
   const resolutionPreset = ref<ScreenShareResolutionPreset>(resolutionOptions.some((option) => option.value === storedResolution) ? storedResolution! : "1080p");
-  const storedFrameRate = Number(localStorage.getItem("webspeak:screen-share-framerate"));
+  const storedFrameRate = Number(preferenceStorage.getItem("webspeak:screen-share-framerate"));
   const frameRate = ref(frameRateOptions.includes(storedFrameRate) ? storedFrameRate : 60);
-  const storedBitrate = localStorage.getItem("webspeak:screen-share-bitrate") as ScreenShareBitratePreset | null;
+  const storedBitrate = preferenceStorage.getItem("webspeak:screen-share-bitrate") as ScreenShareBitratePreset | null;
   const bitratePreset = ref<ScreenShareBitratePreset>(bitrateOptions.some((option) => option.value === storedBitrate) ? storedBitrate! : "auto");
   const codecOptions = ["auto", "h264", "av1", "vp8"] as const;
-  const storedCodec = localStorage.getItem("webspeak:screen-share-codec");
+  const storedCodec = preferenceStorage.getItem("webspeak:screen-share-codec");
   const codec = ref(codecOptions.find(c => c === storedCodec) ?? "auto");
-  const preference = ref<"detail" | "motion">(localStorage.getItem("webspeak:screen-share-preference") === "detail" ? "detail" : "motion");
+  const preference = ref<"detail" | "motion">(preferenceStorage.getItem("webspeak:screen-share-preference") === "detail" ? "detail" : "motion");
   const audioOptions = [0, 64, 128, 192, 256];
-  const storedAudio = localStorage.getItem("webspeak:screen-share-audio");
+  const storedAudio = preferenceStorage.getItem("webspeak:screen-share-audio");
   const audioKbps = ref(storedAudio && audioOptions.includes(+storedAudio) ? +storedAudio : 128);
-  const autoDowngrade = ref(localStorage.getItem("webspeak:screen-share-adaptive") !== "false");
+  const autoDowngrade = ref(preferenceStorage.getItem("webspeak:screen-share-adaptive") !== "false");
   const routeLabel = computed(() => {
     const route = delivery.screenShareRoute.value;
     const inbound = delivery.screenShareWebRtcStats.peers.find(p => p.direction === "inbound");
@@ -192,13 +193,13 @@ export function useWebClientScreenShare({
       ...(audioKbps.value ? { audioBitrate: audioKbps.value * 1000 } : {}),
       ...(bitrateOption?.bitrate ? { maxBitrate: bitrateOption.bitrate } : {}),
     };
-    localStorage.setItem("webspeak:screen-share-resolution", resolutionPreset.value);
-    localStorage.setItem("webspeak:screen-share-framerate", String(frameRate.value));
-    localStorage.setItem("webspeak:screen-share-bitrate", bitratePreset.value);
-    localStorage.setItem("webspeak:screen-share-codec", codec.value);
-    localStorage.setItem("webspeak:screen-share-preference", preference.value);
-    localStorage.setItem("webspeak:screen-share-audio", String(audioKbps.value));
-    localStorage.setItem("webspeak:screen-share-adaptive", String(autoDowngrade.value));
+    preferenceStorage.setItem("webspeak:screen-share-resolution", resolutionPreset.value);
+    preferenceStorage.setItem("webspeak:screen-share-framerate", String(frameRate.value));
+    preferenceStorage.setItem("webspeak:screen-share-bitrate", bitratePreset.value);
+    preferenceStorage.setItem("webspeak:screen-share-codec", codec.value);
+    preferenceStorage.setItem("webspeak:screen-share-preference", preference.value);
+    preferenceStorage.setItem("webspeak:screen-share-audio", String(audioKbps.value));
+    preferenceStorage.setItem("webspeak:screen-share-adaptive", String(autoDowngrade.value));
     settingsOpen.value = false;
     await startScreenShare(audioKbps.value > 0, settings);
   }

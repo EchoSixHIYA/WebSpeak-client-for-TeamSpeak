@@ -356,6 +356,7 @@
 </template>
 
 <script setup lang="ts">
+import { preferenceStorage } from "../services/preference-storage.js";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { gatewayOrigin } from "../services/gateway.js";
 import { createAdminApi, isAdminRequestCancelled, type AdminApiError as ApiError } from "../services/admin-api.js";
@@ -385,7 +386,7 @@ type Screen = "login" | "change-password" | "admin";
 
 const route = useRoute();
 const router = useRouter();
-const storedLanguage = localStorage.getItem("webspeak:language");
+const storedLanguage = preferenceStorage.getItem("webspeak:language");
 const language = ref<SiteLanguage>(storedLanguage === "en" || storedLanguage === "de" || storedLanguage === "ru" || storedLanguage === "ja" ? storedLanguage : typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ru") ? "ru" : typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ja") ? "ja" : "zh");
 const i18n = useAdminI18n(language);
 const { tr, formatDate, formatUptime, eventName, errorText } = i18n;
@@ -585,7 +586,7 @@ async function dismissLegacyNotice() {
   } catch (error) { if (request.isCurrent()) report(error); }
   finally { request.finish(); }
 }
-function persistLanguage() { localStorage.setItem("webspeak:language", language.value); }
+function persistLanguage() { preferenceStorage.setItem("webspeak:language", language.value); }
 function cycleTheme() { themeMode.value = nextTheme(themeMode.value); saveTheme(themeMode.value); }
 </script>
 

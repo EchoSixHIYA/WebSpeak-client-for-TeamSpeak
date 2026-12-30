@@ -1249,6 +1249,7 @@
 </template>
 
 <script setup lang="ts">
+import { preferenceStorage } from "../services/preference-storage.js";
 import { observeMobileViewport } from "../services/mobile-viewport.js";
 import { resolvePluginRailTarget } from "../services/plugin-rail-target.js";
 import { computed, h, nextTick, onMounted, onUnmounted, provide, reactive, ref, shallowRef, watch } from "vue";
@@ -1463,12 +1464,12 @@ const query = new URLSearchParams(location.search);
 const initialChannel = query.get("channel") ?? "";
 const inviteToken = ref(query.get("invite") ?? "");
 const initialTarget = initialServerTarget();
-const nickname = ref(localStorage.getItem("webspeak:nickname") ?? "");
+const nickname = ref(preferenceStorage.getItem("webspeak:nickname") ?? "");
 const channel = ref(initialChannel);
 const serverHost = ref(initialTarget.address);
 const serverPort = ref(initialTarget.port);
 const serverPassword = ref("");
-const rememberIdentity = ref(localStorage.getItem("webspeak:remember-identity") !== "0");
+const rememberIdentity = ref(preferenceStorage.getItem("webspeak:remember-identity") !== "0");
 const accelerationRelayId = ref("");
 const browserError = ref("");
 const memberQuery = ref("");
@@ -1774,7 +1775,7 @@ function initialServerTarget() {
 }
 
 function persistLanguage() {
-  localStorage.setItem("webspeak:language", language.value);
+  preferenceStorage.setItem("webspeak:language", language.value);
   void saveLocalPreferences({ schemaVersion: 1, language: language.value });
 }
 
@@ -1900,7 +1901,7 @@ const {
   switchChannel,
   clearError,
   saveNickname: (value) => {
-    localStorage.setItem("webspeak:nickname", value);
+    preferenceStorage.setItem("webspeak:nickname", value);
     void saveLocalPreferences({ schemaVersion: 1, lastNickname: value });
   },
   showToast,
@@ -2813,7 +2814,7 @@ watch(() => channelActivity[channelActivity.length - 1], (latest, previous) => {
   playNotification(latest.kind, latest.cause);
 });
 watch(rememberIdentity, (remember) => {
-  localStorage.setItem("webspeak:remember-identity", remember ? "1" : "0");
+  preferenceStorage.setItem("webspeak:remember-identity", remember ? "1" : "0");
   if (!remember) {
     identityMaterial.value = "";
     void removeStoredIdentity();
@@ -2889,7 +2890,7 @@ onMounted(() => {
     return { preferences, recent: [...recentServers.value] };
   }, (snapshot) => {
     const { preferences, recent } = snapshot;
-    if (!localStorage.getItem("webspeak:language") && (preferences.language === "zh" || preferences.language === "en" || preferences.language === "de" || preferences.language === "ru" || preferences.language === "ja")) language.value = preferences.language;
+    if (!preferenceStorage.getItem("webspeak:language") && (preferences.language === "zh" || preferences.language === "en" || preferences.language === "de" || preferences.language === "ru" || preferences.language === "ja")) language.value = preferences.language;
     if (!nickname.value.trim()) nickname.value = preferences.lastNickname || recent[0]?.nickname || "";
     const hasInvite = ["invite", "server", "target", "tsHost", "tsPort", "channel"].some(key => query.has(key));
     if (voiceWorkspace.active.value && !hasInvite && accessMode.value === "open"
@@ -2901,7 +2902,7 @@ onMounted(() => {
   });
   void restoreIdentity(async () => {
     const stored = await loadStoredIdentity();
-    return stored && localStorage.getItem("webspeak:remember-identity") === "1" ? stored.privateMaterial : null;
+    return stored && preferenceStorage.getItem("webspeak:remember-identity") === "1" ? stored.privateMaterial : null;
   }).finally(() => {
     identityReady.value = true;
   });
@@ -2957,7 +2958,7 @@ async function clearBrowserData(): Promise<void> {
   railPluginApps.value = [];
   railManageOpen.value = false;
   serverRailMenu.value = null;
-  for (const key of ["webspeak:nickname", "webspeak:language", "webspeak:theme", "webspeak:active-skin", "webspeak:skin-choice", "webspeak:input-device", "webspeak:output-device", "webspeak:remember-identity"]) localStorage.removeItem(key);
+  for (const key of ["webspeak:nickname", "webspeak:language", "webspeak:theme", "webspeak:active-skin", "webspeak:skin-choice", "webspeak:input-device", "webspeak:output-device", "webspeak:remember-identity"]) preferenceStorage.removeItem(key);
   await publicSkin.reset();
   identityMaterial.value = "";
   rememberIdentity.value = false;

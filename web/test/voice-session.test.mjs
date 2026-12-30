@@ -5184,6 +5184,11 @@ test("split frontend reuses its visitor number, including when no third-party co
   sameSite = false;
   replaceGlobal("localStorage", { getItem: () => null, setItem() { throw Error("denied"); } });
   assert.equal((await fetchPublicConfig()).visitorNumber, undefined);
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new DOMException("denied", "SecurityError"); } });
+  const { preferenceStorage } = await split.ssrLoadModule("/src/services/preference-storage.ts");
+  assert.equal(preferenceStorage.getItem("webspeak:language"), null);
+  preferenceStorage.setItem("webspeak:language", "en");
+  assert.equal((await fetchPublicConfig()).visitorNumber, undefined);
   assert.equal(count, 1);
 });
 

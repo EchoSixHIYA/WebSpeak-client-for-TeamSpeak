@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../services/preference-storage.js";
 import { createCompatPlayback } from "../voice/compat-playback.js";
 import { createMicrophoneTest } from "../voice/microphone-test.js";
 import { createMicrophoneCaptureFactory, type MicrophoneCapture, type MicrophoneProcessingSettings } from "../voice/microphone-capture.js";
@@ -439,8 +440,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   });
   const inputDevices = reactive<AudioInputDevice[]>([]);
   const outputDevices = reactive<AudioOutputDevice[]>([]);
-  const selectedInputDeviceId = ref(typeof localStorage !== "undefined" ? localStorage.getItem("webspeak:input-device") ?? "" : "");
-  const selectedOutputDeviceId = ref(typeof localStorage !== "undefined" ? localStorage.getItem("webspeak:output-device") ?? "" : "");
+  const selectedInputDeviceId = ref(preferenceStorage.getItem("webspeak:input-device") ?? "");
+  const selectedOutputDeviceId = ref(preferenceStorage.getItem("webspeak:output-device") ?? "");
   let committedInputDeviceId = selectedInputDeviceId.value;
   let committedOutputDeviceId = selectedOutputDeviceId.value;
   let inputDeviceTouched = false;
@@ -1831,13 +1832,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       if (!isCurrent()) return;
       committedInputDeviceId = selectedInputDeviceId.value;
       committedNoiseSuppressionMode = noiseSuppressionMode.value;
-      localStorage.setItem("webspeak:input-device", committedInputDeviceId);
+      preferenceStorage.setItem("webspeak:input-device", committedInputDeviceId);
       await saveAudioPreferences();
     } catch (error) {
       if (!isCurrent() || error instanceof CancelledMediaOperation) return;
       selectedInputDeviceId.value = committedInputDeviceId;
       noiseSuppressionMode.value = committedNoiseSuppressionMode;
-      localStorage.setItem("webspeak:input-device", committedInputDeviceId);
+      preferenceStorage.setItem("webspeak:input-device", committedInputDeviceId);
       throw error;
     }
   }
@@ -1868,13 +1869,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       if (audioCtx || deviceId) await setAudioSink(audioCtx ?? getAudioCtx(), deviceId);
       if (!isCurrent()) return;
       committedOutputDeviceId = deviceId;
-      localStorage.setItem("webspeak:output-device", deviceId);
+      preferenceStorage.setItem("webspeak:output-device", deviceId);
       clearAudioNotice("OUTPUT_DEVICE_UNAVAILABLE");
       await saveAudioPreferences();
     } catch (error) {
       if (!isCurrent()) return;
       selectedOutputDeviceId.value = previousDeviceId;
-      localStorage.setItem("webspeak:output-device", previousDeviceId);
+      preferenceStorage.setItem("webspeak:output-device", previousDeviceId);
       // One endpoint may have changed before the other rejected the request.
       if (audioCtx) await setAudioSink(audioCtx, previousDeviceId).catch(() => undefined);
       if (!isCurrent()) return;

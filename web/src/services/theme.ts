@@ -1,3 +1,4 @@
+import { preferenceStorage } from "./preference-storage.js";
 export type ThemeMode = "system" | "light" | "dark";
 
 import lightManifest from "../skins/builtin/light/manifest.json";
@@ -67,7 +68,7 @@ export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: bo
 }
 
 export function saveTheme(theme: ThemeMode, options: { preserveCustomSkins?: boolean } = {}): void {
-  if (typeof localStorage !== "undefined") localStorage.setItem(THEME_KEY, theme);
+  preferenceStorage.setItem(THEME_KEY, theme);
   applyTheme(theme, options);
 }
 

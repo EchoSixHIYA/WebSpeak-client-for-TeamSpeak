@@ -1,3 +1,4 @@
+import { preferenceStorage } from "../services/preference-storage.js";
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from "vue";
 import { canUseSkin, thirdPartyAllowed } from '../services/instance-authorization.js';
 import { listInstalledSkins, loadLocalPreferences, saveLocalPreferences } from "../services/local-persistence.js";
@@ -85,7 +86,7 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
       ]));
       installedSkins.value = installed;
       catalogSkins.value = available;
-      if (options.themeMode && !localStorage.getItem("webspeak:theme")) {
+      if (options.themeMode && !preferenceStorage.getItem("webspeak:theme")) {
         if (preferences.theme) options.themeMode.value = preferences.theme;
         saveTheme(options.themeMode.value);
       }
