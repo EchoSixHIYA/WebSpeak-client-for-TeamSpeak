@@ -439,30 +439,34 @@ onBeforeUnmount(() => {
 }
 
 .bound-server-pill {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 14px;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  height: 28px;
+  margin: -4px auto 2px;
+  padding: 0 12px;
+  gap: 7px;
+  border-radius: 999px;
   background: var(--ws-color-field, var(--surface-2, #f1f4f5));
   border: 1px solid var(--ws-color-border-subtle, var(--border, #e3e8ea));
 }
 
 .bound-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex: 0 0 auto;
   background: var(--ws-color-success, var(--success, #13733e));
-  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--ws-color-success, var(--success, #13733e)) 16%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-color-success, var(--success, #13733e)) 16%, transparent);
 }
 
 .bound-copy {
   min-width: 0;
-  flex: 1;
   display: flex;
   align-items: baseline;
-  gap: 7px;
+  gap: 6px;
   overflow: hidden;
 }
 
@@ -473,8 +477,8 @@ onBeforeUnmount(() => {
 }
 
 .bound-copy strong {
-  font-family: var(--ws-font-mono, ui-monospace, "Noto Sans Mono", "Liberation Mono", monospace);
-  font-size: 12.5px;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ws-color-text-primary, var(--text-primary, #172024));
   overflow: hidden;
@@ -486,9 +490,9 @@ onBeforeUnmount(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid var(--ws-color-border-strong, var(--border, #d2dadd));
-  background: var(--ws-color-surface, var(--surface-1, #ffffff));
+  border-radius: 12px;
+  border: 1px solid var(--ws-color-border, var(--border, #e3e8ea));
+  background: color-mix(in srgb, var(--ws-color-field, var(--surface-2, #f1f4f5)) 58%, var(--ws-color-surface, var(--surface-1, #ffffff)));
 }
 
 .apple-field {
@@ -496,18 +500,24 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 58px;
-  padding: 9px 12px 8px 16px;
-  border-radius: 13px;
-  transition: background-color 140ms ease;
+  min-height: 54px;
+  margin: -1px;
+  padding: 7px 12px 7px 15px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.apple-field + .apple-field {
+  margin-top: 0;
 }
 
 .apple-field + .apple-field::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 16px;
-  right: 16px;
+  left: 14px;
+  right: 14px;
   height: 1px;
   background: var(--ws-color-border, var(--border, #e3e8ea));
   pointer-events: none;
@@ -526,14 +536,14 @@ onBeforeUnmount(() => {
 
 .apple-field-group.is-open-mode .apple-field:first-child:focus-within,
 .apple-field-group.is-open-mode .apple-field:last-child:focus-within {
-  border-radius: 13px;
+  border-radius: 12px;
 }
 
 .apple-field:focus-within {
   z-index: 2;
-  box-shadow:
-    0 0 0 1px var(--ws-color-accent, var(--accent, #0c766e)),
-    0 0 0 3.5px color-mix(in srgb, var(--ws-color-accent, var(--accent, #0c766e)) 22%, transparent);
+  background: var(--ws-color-surface, var(--surface-1, #ffffff));
+  border-color: var(--ws-color-accent, var(--accent, #0c766e));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-color-accent, var(--accent, #0c766e)) 16%, transparent);
 }
 
 .apple-field:focus-within::before,
@@ -613,11 +623,21 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 0;
   outline: none;
+  outline-offset: 0;
+  box-shadow: none;
   background: transparent;
   font-size: 15px;
   line-height: 1.35;
   color: var(--ws-color-text-primary, var(--text-primary, #172024));
   letter-spacing: -0.005em;
+}
+
+.apple-input-wrap input:is(:focus, :focus-visible),
+.inset-input:is(:focus, :focus-visible),
+.mac-select:is(:focus, :focus-visible) {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 .apple-input-wrap input::placeholder {
@@ -759,12 +779,12 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 36px;
+  min-height: 34px;
   padding: 4px 6px;
   margin: 0 -6px;
   width: calc(100% + 12px);
   border: 0;
-  border-radius: 10px;
+  border-radius: 9px;
   background: transparent;
   color: var(--ws-color-text-secondary, var(--text-muted, #5e6b70));
   font-size: 13px;
@@ -871,6 +891,11 @@ onBeforeUnmount(() => {
   gap: 12px;
   min-height: 42px;
   padding: 0 14px;
+  transition: background-color 140ms ease;
+}
+
+.inset-row:focus-within {
+  background: color-mix(in srgb, var(--ws-color-accent, var(--accent, #0c766e)) 5%, transparent);
 }
 
 .inset-row + .inset-row::before {
@@ -1105,14 +1130,14 @@ onBeforeUnmount(() => {
 
 .apple-primary-btn {
   width: 100%;
-  height: 48px;
+  height: 46px;
   margin: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ws-color-accent, var(--accent, #0c766e));
   color: var(--ws-color-on-accent, #ffffff);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
   display: inline-flex;

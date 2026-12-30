@@ -383,11 +383,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-la
 /* Built-in Apple Design Language connection card (scoped strictly to .join-card). */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 420px;
   justify-self: end;
-  padding: 36px 34px 28px;
+  padding: 30px 28px 24px;
   border: 1px solid var(--ws-color-border);
-  border-radius: 26px;
+  border-radius: 22px;
   background: var(--ws-color-surface);
   color: var(--ws-color-text-primary);
   box-shadow:
@@ -412,14 +412,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .join-card-logo {
   display: block;
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 18px;
-  border-radius: 15px;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 13px;
   overflow: hidden;
   box-shadow:
-    0 8px 22px -6px color-mix(in srgb, var(--ws-color-accent) 34%, transparent),
-    0 2px 6px rgba(0, 0, 0, 0.08);
+    0 6px 18px -6px color-mix(in srgb, var(--ws-color-accent) 28%, transparent),
+    0 2px 5px rgba(0, 0, 0, 0.07);
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .join-card-logo img {
@@ -433,25 +433,26 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card h2 {
   margin: 0;
   text-align: center;
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 600;
-  letter-spacing: -0.028em;
-  line-height: 1.24;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
   color: var(--ws-color-text-primary);
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .card-lead {
   max-width: 320px;
-  margin: 7px auto 24px;
+  margin: 6px auto 18px;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.48;
   color: var(--ws-color-text-secondary);
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .apple-field-group {
-  background: var(--ws-color-surface);
-  border-color: var(--ws-color-border-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ws-color-field) 58%, var(--ws-color-surface));
+  border-color: var(--ws-color-border);
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card .apple-field-group {
@@ -460,13 +461,18 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .apple-field:focus-within {
   background: var(--ws-color-surface);
-  box-shadow:
-    0 0 0 1px var(--ws-color-accent),
-    0 0 0 3.5px color-mix(in srgb, var(--ws-color-accent) 22%, transparent);
+  border-color: var(--ws-color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-color-accent) 16%, transparent);
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-ws-page="home"] .join-card .apple-field:focus-within {
   background: var(--ws-color-surface-raised);
+}
+
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card :is(.apple-field input, .inset-input, .mac-select):is(:focus, :focus-visible) {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-label {
@@ -605,13 +611,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-
 
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .connect-button {
   width: 100%;
-  height: 48px;
-  min-height: 48px;
+  height: 46px;
+  min-height: 46px;
   margin-top: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ws-color-accent);
   color: var(--ws-color-on-accent);
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
@@ -649,7 +655,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin-top: 20px;
+  margin-top: 16px;
   font-size: 12px;
   color: var(--ws-color-text-tertiary);
 }
@@ -662,8 +668,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
 
 @media (max-width: 740px) {
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card {
-    padding: 28px 20px 22px;
-    border-radius: 24px;
+    padding: 24px 18px 20px;
+    border-radius: 20px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .field-wrap input,
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-card .inset-input,
