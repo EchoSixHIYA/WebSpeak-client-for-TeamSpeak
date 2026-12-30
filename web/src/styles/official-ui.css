@@ -2862,6 +2862,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   min-width: 0;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-brand {
+  justify-content: center;
   gap: 9px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-brand .rail-brand {
