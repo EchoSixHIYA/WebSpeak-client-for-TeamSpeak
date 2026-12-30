@@ -1,6 +1,6 @@
 import { createRemotePlayback, type FallbackPlaybackStats, type PlaybackTiming } from "./remote-playback.js";
 import { opusPacketDurationUs } from "./opus-packet.js";
-import { synthesizeConcealmentFrames } from "./pcm-concealment.js";
+import { DEFAULT_CONCEALMENT_FRAME_SAMPLES, maxConcealmentFrames, synthesizeConcealmentFrames } from "./pcm-concealment.js";
 
 /**
  * Compatibility-mode playback built around an AudioWorklet render thread.
@@ -99,7 +99,6 @@ const WASM_FAILURE_WINDOW_MS = 30_000;
 // jumps within delta [1, 128] (80 ms .. ~2.5 s missing) re-anchor the worklet
 // queue (clear); out-of-window deltas (> 128) are dropped as late until this
 // many in a row prove the sender re-synced its seq baseline and re-anchor too.
-const MAX_CONCEAL_FRAMES = 3;
 const LATE_REANCHOR_STREAK = 4;
 // Dynamic `configure` updates: ignore noise below 16 ms and throttle to 500 ms.
 const CONFIGURE_DELTA_MS = 16;
@@ -635,7 +634,8 @@ class WorkletEngine {
           speaker.lateStreak = 0;
           const lost = delta - 1;
           if (lost > 0) {
-            if (lost <= MAX_CONCEAL_FRAMES) {
+            const frameSamples = speaker.plcHistoryLeft?.length ?? DEFAULT_CONCEALMENT_FRAME_SAMPLES;
+            if (lost <= maxConcealmentFrames(frameSamples)) {
               this.insertConcealment(node, clientId, speaker, lost);
             } else {
               this.flushWorkletSpeaker(node, clientId, speaker);
@@ -644,6 +644,11 @@ class WorkletEngine {
           speaker.lastSeq = seq;
         }
       }
+    } else {
+      // Raw packets may arrive on the control socket during a compat socket
+      // reconnect or a v4/v5 switch. Their sequence is unknown.
+      speaker.lastSeq = null;
+      speaker.lateStreak = 0;
     }
     // Retain a private copy for PLC: transferring the originals detaches them.
     const historyLeft = new Float32Array(left);

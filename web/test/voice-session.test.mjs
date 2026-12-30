@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { createServer, resolveConfig } from "vite";
 import { computed, effectScope, nextTick, ref } from "vue";
-import { encodeVoiceBatch } from "../../src/shared/voice-audio.ts";
+import { encodeVoiceBatch, encodeVoiceV5Frame } from "../../src/shared/voice-audio.ts";
 import { channelSoundUrl, channelSoundUrlFor, CHANNEL_SOUND_URLS, loadChannelSoundManifest } from "../src/voice/notification-sounds.ts";
 import { existsSync } from "node:fs";
 
@@ -3795,6 +3795,53 @@ test("v4 compat audio socket opens from a ticket, backs off on 4009 and closes w
   assert.equal(socket.messages.filter(message => message?.type === "compatDownlinkTicket").length, 3);
   socket.receive({ type: "compatDownlinkTicket", ticket: "restored", expiresAt: Date.now() + 30_000 });
   assert.equal(TestSocket.instances.at(-1).url, "wss://gateway.example/ws/compat-audio?ticket=restored");
+});
+
+test("v5 negotiation plays sequenced audio and restores its dedicated socket after WebRTC", async () => {
+  const socket = await connect();
+  socket.receive({
+    type: "connected", tsClientId: 1, voiceProfile: "adaptive", webrtcAvailable: true,
+    audioDownlinkVersions: [2, 3, 4], audioMaxDownlinkVersion: 5,
+    audioUplinkCodecs: ["pcm"], audioJitterMaxMs: 300,
+  });
+  await nextTurn();
+  const caps = socket.messages.find(message => message?.type === "audioCaps");
+  assert.deepEqual(caps?.payload, { downlinkVersion: 5, maxFrameMs: 20, codecs: ["pcm"] });
+  const config = downlinkVersion => ({ type: "audioConfig", downlinkVersion, frameMs: 20, uplinkCodecs: ["pcm"], jitterMaxMs: 300 });
+  socket.receive(config(5));
+  assert.equal(socket.messages.filter(message => message.type === "compatDownlinkTicket").length, 1);
+  socket.receive({ type: "compatDownlinkTicket", ticket: "v5", expiresAt: Date.now() + 30_000 });
+  const compat = TestSocket.instances.at(-1);
+  assert.match(compat.url, /\/ws\/compat-audio\?ticket=v5$/);
+  compat.onopen?.();
+
+  const decodersBefore = AudioDecoderStub.instances.length;
+  const opus = new Uint8Array([0x08, 1, 2]);
+  compat.onmessage({ data: encodeVoiceV5Frame(4, 7, 254, 1_000, opus) });
+  const decoder = AudioDecoderStub.instances.at(-1);
+  assert.equal(AudioDecoderStub.instances.length, decodersBefore + 1);
+  assert.deepEqual(decoder.lastChunk.data, opus);
+  compat.onmessage({ data: encodeVoiceV5Frame(4, 1, 0, 1_000, opus) });
+  compat.onmessage({ data: Uint8Array.from([0xf4, 4, 0, 8, 0, 0, 0, 0, 0]) });
+  assert.equal(AudioDecoderStub.instances.length, decodersBefore + 1);
+  const sample = await audioSample(socket);
+  assert.equal(sample.fallbackPlayback.framesReceived, 1);
+  assert.equal(sample.fallbackPlayback.framesDropped, 1);
+
+  socket.receive({ type: "webrtcAnswer", payload: { sdp: { type: "answer", sdp: "compat-v5-answer" } } });
+  await nextTurn();
+  assert.equal(compat.readyState, TestSocket.CLOSED);
+  voice.voiceTransport.setPreference("websocket");
+  assert.equal(socket.messages.filter(message => message.type === "compatDownlinkTicket").length, 2);
+  socket.receive({ type: "compatDownlinkTicket", ticket: "v5-restored", expiresAt: Date.now() + 30_000 });
+  const restored = TestSocket.instances.at(-1);
+  assert.match(restored.url, /ticket=v5-restored$/);
+  socket.receive(config(4));
+  assert.equal(restored.readyState, TestSocket.OPEN, "v4 reuses the dedicated v5 socket");
+  socket.receive(config(5));
+  assert.equal(restored.readyState, TestSocket.OPEN, "v5 reuses the dedicated v4 socket");
+  socket.receive(config(3));
+  assert.equal(restored.readyState, TestSocket.CLOSED, "v3 returns to the control socket");
 });
 
 for (const renegotiate of [false, true]) {

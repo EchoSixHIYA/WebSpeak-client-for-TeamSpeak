@@ -12,6 +12,14 @@
 export const DEFAULT_CONCEALMENT_FRAME_SAMPLES = 960;
 export const MAX_CONCEALMENT_FRAMES = 3;
 
+/** Keep the concealment budget at 60 ms even when Opus packets vary in duration. */
+export function maxConcealmentFrames(frameSamples: number): number {
+  if (!Number.isFinite(frameSamples) || frameSamples <= 0) return 0;
+  return Math.min(MAX_CONCEALMENT_FRAMES, Math.floor(
+    MAX_CONCEALMENT_FRAMES * DEFAULT_CONCEALMENT_FRAME_SAMPLES / frameSamples,
+  ));
+}
+
 // Pitch search range at 48 kHz: 600 samples = 80 Hz (low male voice),
 // 50 samples = 960 Hz (high female/child voice).
 const MIN_PITCH_LAG = 50;

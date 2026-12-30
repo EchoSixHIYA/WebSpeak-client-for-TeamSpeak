@@ -411,6 +411,38 @@ test("batch drops accumulate across enqueue congestion, flush congestion and soc
   assert.equal(f.audio.downlinkBatchEntries, 0);
 });
 
+test("batch diagnostics stay cumulative when switching from v3 to v5 and back", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture();
+  t.after(() => f.transport.close());
+  f.state.version = 3;
+  f.transport.setDownlinkBatch(20);
+  f.transport.receiveTeamSpeak(f.remote());
+  f.state.now = 20;
+  t.mock.timers.tick(20);
+  assert.equal(f.audio.downlinkBatchMessages, 1);
+  assert.equal(f.audio.downlinkBatchEntries, 1);
+
+  f.socket.bufferedAmount = 64 * 1_024;
+  f.transport.receiveTeamSpeak(f.remote());
+  f.socket.bufferedAmount = 0;
+  f.transport.receiveTeamSpeak(f.remote()); // Queued when v3 is retired.
+  f.state.version = 5;
+  f.transport.stopDownlinkBatch();
+  assert.equal(f.audio.downlinkBatchDroppedFrames, 2);
+  assert.equal(f.audio.egressDroppedFrames, 2);
+
+  f.state.version = 3;
+  f.transport.setDownlinkBatch(20);
+  f.transport.receiveTeamSpeak(f.remote());
+  f.state.now = 40;
+  t.mock.timers.tick(20);
+  assert.equal(f.audio.downlinkBatchMessages, 2);
+  assert.equal(f.audio.downlinkBatchEntries, 2);
+  assert.equal(f.audio.downlinkBatchDroppedFrames, 2);
+  assert.equal(f.audio.egressDroppedFrames, 2);
+});
+
 test("renegotiating v3 detaches the v4 socket and restores control socket audio", t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const f = fixture();
@@ -448,21 +480,21 @@ test("a v5 compat downlink emits 0xF4 frames with per-speaker seq and a monotoni
   const compat = v5CompatFixture();
   assert.equal(f.transport.attachCompatDownlink(compat), true);
   f.state.now = 100;
-  f.transport.receiveTeamSpeak({ clientId: 513, codec: 4, data: Buffer.from([10, 20]) });
+  f.transport.receiveTeamSpeak({ clientId: 513, codec: 4, data: Buffer.from([8, 20]) });
   f.state.now = 120;
-  f.transport.receiveTeamSpeak({ clientId: 513, codec: 5, data: Buffer.from([30]) });
+  f.transport.receiveTeamSpeak({ clientId: 513, codec: 5, data: Buffer.from([8, 30]) });
   f.state.now = 118; // a clock that stalls or steps back still yields 20 ms steps per speaker
-  f.transport.receiveTeamSpeak({ clientId: 513, codec: 4, data: Buffer.from([31]) });
-  f.transport.receiveTeamSpeak({ clientId: 900, codec: 4, data: Buffer.from([40]) });
+  f.transport.receiveTeamSpeak({ clientId: 513, codec: 4, data: Buffer.from([8, 31]) });
+  f.transport.receiveTeamSpeak({ clientId: 900, codec: 4, data: Buffer.from([8, 40]) });
   assert.equal(f.packets.length, 0, "v5 frames only use the compat socket");
   assert.equal(compat.sent.length, 4);
   for (const frame of compat.sent) assert.equal(frame[0], VOICE_V5_FRAME_TAG);
   const decoded = compat.sent.map(frame => decodeVoiceV5Frame(frame)!);
   assert.deepEqual(decoded.map(({ codec, clientId, seq, audioMs, payload }) => ({ codec, clientId, seq, audioMs, payload: [...payload] })), [
-    { codec: 4, clientId: 513, seq: 0, audioMs: 100, payload: [10, 20] },
-    { codec: 5, clientId: 513, seq: 1, audioMs: 120, payload: [30] },
-    { codec: 4, clientId: 513, seq: 2, audioMs: 140, payload: [31] },
-    { codec: 4, clientId: 900, seq: 0, audioMs: 118, payload: [40] },
+    { codec: 4, clientId: 513, seq: 0, audioMs: 100, payload: [8, 20] },
+    { codec: 5, clientId: 513, seq: 1, audioMs: 120, payload: [8, 30] },
+    { codec: 4, clientId: 513, seq: 2, audioMs: 140, payload: [8, 31] },
+    { codec: 4, clientId: 900, seq: 0, audioMs: 118, payload: [8, 40] },
   ]);
   assert.equal(f.audio.egressFrames, 4);
 });
@@ -475,15 +507,31 @@ test("v5 sequence numbers wrap at 255 while audioMs stays strictly increasing", 
   assert.equal(f.transport.attachCompatDownlink(compat), true);
   for (let index = 0; index < 258; index++) {
     f.state.now = index * 5; // below the 20 ms cadence floor
-    f.transport.receiveTeamSpeak({ clientId: 7, codec: 4, data: Buffer.from([index & 0xff]) });
+    f.transport.receiveTeamSpeak({ clientId: 7, codec: 4, data: Buffer.from([0x08, index & 0xff]) });
   }
   const decoded = compat.sent.map(frame => decodeVoiceV5Frame(frame)!);
   assert.equal(decoded.length, 258);
   decoded.forEach((frame, index) => {
     assert.equal(frame.seq, index & 0xff);
     assert.equal(frame.audioMs, index * 20);
-    assert.deepEqual([...frame.payload], [index & 0xff]);
+    assert.deepEqual([...frame.payload], [0x08, index & 0xff]);
   });
+});
+
+test("v5 audio clock follows variable Opus packet durations without accumulating drift", t => {
+  const f = fixture();
+  t.after(() => f.transport.close());
+  f.state.version = 5;
+  const compat = v5CompatFixture();
+  assert.equal(f.transport.attachCompatDownlink(compat), true);
+  // Simulate a whole burst arriving on the same gateway turn. The audio
+  // clock must still reflect 10, 40 and fractional 2.5 ms packet durations.
+  const tocs = [0x00, 0x10, 0x80, 0x80, 0x80, 0x80, 0x08];
+  for (const toc of tocs) {
+    f.transport.receiveTeamSpeak({ clientId: 2, codec: 4, data: Buffer.from([toc, 1, 2]) });
+  }
+  assert.deepEqual(compat.sent.map(frame => decodeVoiceV5Frame(frame)!.audioMs), [0, 10, 50, 53, 55, 58, 60]);
+  assert.deepEqual(compat.sent.map(frame => decodeVoiceV5Frame(frame)!.seq), [0, 1, 2, 3, 4, 5, 6]);
 });
 
 test("a v4 compat downlink keeps the raw v2 packet bytes without a tag", t => {
@@ -586,7 +634,7 @@ test("WebRTC uplink is paced on its own pacer while a media peer is connected an
   t.after(() => f.transport.close());
   f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
   const opus = Buffer.from([3, 2, 1]);
-  const music = Buffer.from([9, 9]);
+  const music = Buffer.from([0x08, 9]);
   f.transport.receiveWebRtc(opus, 5);
   f.transport.receiveWebRtc(music, 4);
   assert.equal(f.forwarded.length, 0, "frames wait for the pacer instead of hitting TeamSpeak synchronously");
@@ -667,7 +715,7 @@ test("uplink queue counters aggregate both pacers so a route switch never resets
   assert.equal(f.audio.uplinkQueueCurrentFrames, 27, "current frames sum both queues");
   for (let index = 0; index < 7; index++) f.transport.receiveWebRtc(Buffer.from([0x08, index]), 4);
   assert.equal(f.audio.uplinkQueueDroppedFrames, 4, "both pacers' drops add up monotonically");
-  assert.equal(f.audio.uplinkQueuePeakFrames, 26);
+  assert.equal(f.audio.uplinkQueuePeakFrames, 32, "the peak also reflects both queues");
 });
 
 test("a synchronous compat send failure does not consume a v5 sequence number or advance the audio clock", t => {
@@ -840,6 +888,25 @@ test("sub-20ms WebRTC Opus packets bypass the 20ms pacer and arrive in full orde
   t.mock.timers.tick(100);
   assert.deepEqual(celt.forwarded, celtFrames.map(data => ({ data, codec: 5 })), "2.5 ms CELT packets bypass the pacer too");
   assert.equal(celt.audio.uplinkQueueDroppedFrames, 0);
+});
+
+test("WebRTC packetization changes preserve queued audio order and cancel the old tick", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = fixture(true);
+  t.after(() => f.transport.close());
+  f.state.peer = { isConnected: true, pushTeamSpeakVoice() {} };
+  const packets = [
+    Buffer.from([0x08, 1]),
+    Buffer.from([0x08, 2]),
+    Buffer.from([0x00, 3]),
+    Buffer.from([0x08, 4]),
+    Buffer.from([0x10, 5]),
+  ];
+  for (const packet of packets) f.transport.receiveWebRtc(packet, 4);
+  assert.deepEqual(f.forwarded, packets.map(data => ({ data, codec: 4 })));
+  assert.equal(f.audio.uplinkQueueCurrentFrames, 0);
+  t.mock.timers.tick(100);
+  assert.equal(f.forwarded.length, packets.length, "the previous timer cannot replay frames");
 });
 
 test("20 ms and TOC-boundary WebRTC packets still wait for the WebRTC pacer", t => {

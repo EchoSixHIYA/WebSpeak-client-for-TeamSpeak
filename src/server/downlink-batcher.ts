@@ -198,6 +198,7 @@ export class DownlinkBatcher {
     this.closed = true;
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.droppedFrames += this.queue.length;
     this.queue.length = 0;
     this.emitStats();
   }

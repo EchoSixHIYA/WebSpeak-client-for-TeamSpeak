@@ -230,6 +230,38 @@ test("remote fallback uses pitch-based concealment for seq gaps and counts conce
   playback.clearAll();
 });
 
+test("remote fallback re-anchors sequence and sender clock after an unsequenced packet", t => {
+  installFakes(t);
+  let now = 1_000;
+  t.mock.method(performance, "now", () => now);
+  const context = new FakeContext();
+  const playback = createRemotePlayback({
+    getContext: () => context as unknown as AudioContext,
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+    mode: "adaptive",
+    maxBufferAheadMs: 80,
+  });
+  playback.play(7, 4, opusFrame, { audioStartMs: 5_000, seq: 1 });
+  const decoder = FakeDecoder.instances.at(-1)!;
+  decoder.callbacks.output(decodedChunk());
+  now += 20;
+  context.currentTime = 0.02;
+  playback.play(7, 4, opusFrame);
+  decoder.callbacks.output(decodedChunk(20_000));
+  now += 20;
+  context.currentTime = 0.04;
+  playback.play(7, 4, opusFrame, { audioStartMs: 5_040, seq: 4 });
+  decoder.callbacks.output(decodedChunk(40_000));
+
+  assert.equal(decoder.chunks.length, 3);
+  assert.equal(playback.getStats().concealedFrames, 0);
+  assert.equal(playback.getStats().bufferResets, 0);
+  assert.equal(decoder.closed, 0);
+  playback.clearAll();
+});
+
 test("buildConcealmentFrame from plc.ts keeps the baseline loop-and-fade helper", async () => {
   const { buildConcealmentFrame } = await import("../src/voice/plc.js");
   const lastFrame = new Float32Array([1, 0.5, -0.25, 0.125]);

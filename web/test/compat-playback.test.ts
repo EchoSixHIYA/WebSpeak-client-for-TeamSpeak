@@ -410,6 +410,29 @@ test("compat worklet conceals small seq gaps with pitch PLC frames before the cu
   playback.dispose();
 });
 
+test("compat worklet bounds concealment by duration for long Opus packets", async t => {
+  installGlobals(t);
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(),
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+  });
+  const fortyMs = new Uint8Array([0x10, 1, 2]);
+  playback.play(21, 4, fortyMs, { seq: 10 });
+  await flush();
+  const node = FakeWorkletNode.instances[0]!;
+  const decoder = FakeDecoder.instances.at(-1)!;
+  emitDecoded(decoder, pcmChunk(1920, 220));
+  playback.play(21, 4, fortyMs, { seq: 13 });
+  emitDecoded(decoder, pcmChunk(1920, 220));
+  const messages = node.port.messages.map(entry => entry.message);
+  assert.equal(messages.filter(message => message.type === "pcm").length, 2);
+  assert.equal(messages.filter(message => message.type === "clear").length, 1);
+  assert.equal(playback.getStats().concealedFrames, 0, "80 ms of loss exceeds the 60 ms PLC budget");
+  playback.dispose();
+});
+
 test("compat worklet drops duplicate and out-of-order packets as late frames without replaying PCM", async t => {
   installGlobals(t);
   const playback = createCompatPlayback({
@@ -577,6 +600,34 @@ test("legacy calls without timing keep playback unchanged without phantom concea
   assert.equal(stats.lateFrames, 0);
   assert.equal(stats.bufferResets, 0);
   assert.equal(drops, 0);
+  playback.dispose();
+});
+
+test("raw compatibility packets reset v5 sequence tracking without clearing the speaker", async t => {
+  installGlobals(t);
+  const playback = createCompatPlayback({
+    getContext: () => fakeContext(),
+    getVolume: () => 1,
+    onDecodeError() {},
+    onDrop() {},
+  });
+  playback.play(24, 4, opusFrame, { seq: 10 });
+  await flush();
+  const node = FakeWorkletNode.instances[0]!;
+  const decoder = FakeDecoder.instances.at(-1)!;
+  emitDecoded(decoder, pcmChunk(960, 180));
+  playback.play(24, 4, opusFrame);
+  emitDecoded(decoder, pcmChunk(960, 180));
+  playback.play(24, 4, opusFrame, { seq: 13 });
+  emitDecoded(decoder, pcmChunk(960, 180));
+  playback.play(24, 4, opusFrame, { seq: 14 });
+  emitDecoded(decoder, pcmChunk(960, 180));
+
+  const messages = node.port.messages.map(entry => entry.message);
+  assert.equal(messages.filter(message => message.type === "pcm").length, 4);
+  assert.equal(messages.filter(message => message.type === "clear").length, 0);
+  assert.equal(playback.getStats().concealedFrames, 0);
+  assert.equal(playback.getStats().lateFrames, 0);
   playback.dispose();
 });
 

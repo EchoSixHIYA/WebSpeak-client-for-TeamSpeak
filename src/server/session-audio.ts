@@ -6,7 +6,8 @@ import type { AudioFlowStats } from "./audio-stats.js";
 import type { TSClient, TSVoiceData } from "./ts-client.js";
 import type { WebRtcAudioSession } from "./webrtc-audio.js";
 import { AudioPacer, type AudioPacerStats } from "./audio-pacer.js";
-import { DownlinkBatcher } from "./downlink-batcher.js";
+import { DownlinkBatcher, type DownlinkBatchStats } from "./downlink-batcher.js";
+import { opusPacketDurationUs } from "../shared/opus-packet.js";
 import { COMPAT_DOWNLINK_MAX_BUFFERED_BYTES, encodeCompatDownlinkPacket } from "./compat-downlink.js";
 import {
   encodeVoiceV5Frame,
@@ -33,33 +34,6 @@ const BATCH_BUFFERED_BYTES = 32 * 1_024;
 const AUDIO_ISSUE_REPORT_MS = 5_000;
 const PCM_BURST_FRAMES = 50; // One second of buffered 20 ms capture after a stall.
 const PCM_FRAMES_PER_MS = 60 / 1_000; // 50 fps capture plus 20% scheduling headroom.
-
-/**
- * RFC 6716 TOC duration in milliseconds for an Opus packet, or null when the
- * payload is too short or malformed to time. Used to decide whether a WebRTC
- * uplink packet fits the pacer's fixed 20 ms cadence.
- */
-function opusPacketDurationMs(data: Buffer): number | null {
-  if (data.length < 1) return null;
-  const toc = data[0]!;
-  const config = toc >>> 3;
-  const code = toc & 3;
-  const frameMs = config < 12 ? [10, 20, 40, 60][config & 3]!
-    : config < 16 ? [10, 20][config & 1]!
-    : [2.5, 5, 10, 20][config & 3]!;
-  let frameCount: number;
-  if (code === 0) frameCount = 1;
-  else if (code === 1 || code === 2) frameCount = 2;
-  else {
-    if (data.length < 2) return null;
-    const count = data[1]! & 0x3f;
-    if (count < 1 || count > 48) return null;
-    frameCount = count;
-  }
-  const durationMs = frameMs * frameCount;
-  if (!(durationMs > 0 && durationMs <= 120)) return null;
-  return durationMs;
-}
 
 export interface VoiceEncoder {
   encode(frame: Buffer): Buffer;
@@ -106,13 +80,11 @@ export class SessionAudioTransport {
   private wsQueueStats: AudioPacerStats | null = null;
   private rtcQueueStats: AudioPacerStats | null = null;
   private readonly compatAudioAnchorMs: number;
-  private readonly compatSeqByClient = new Map<number, number>();
-  private readonly compatAudioMsByClient = new Map<number, number>();
+  private readonly compatClockByClient = new Map<number, { nextSeq: number; nextAudioUs: number }>();
   private downlinkBatcher: DownlinkBatcher | null = null;
   private compatSocket: CompatDownlinkSocket | null = null;
   private downlinkBufferedBytes = MAX_BUFFERED_BYTES;
-  private downlinkRejectedFrames = 0;
-  private downlinkBatchDroppedFrames = 0;
+  private downlinkBatchStats: DownlinkBatchStats | null = null;
   private pcmTokens = PCM_BURST_FRAMES;
   private pcmRefilledAt: number | null = null;
 
@@ -181,7 +153,7 @@ export class SessionAudioTransport {
     const rtc = this.rtcQueueStats;
     const audio = this.options.audio;
     audio.uplinkQueueCurrentFrames = (ws?.currentFrames ?? 0) + (rtc?.currentFrames ?? 0);
-    audio.uplinkQueuePeakFrames = Math.max(audio.uplinkQueuePeakFrames, ws?.peakFrames ?? 0, rtc?.peakFrames ?? 0);
+    audio.uplinkQueuePeakFrames = Math.max(audio.uplinkQueuePeakFrames, audio.uplinkQueueCurrentFrames);
     audio.uplinkQueueDroppedFrames = (ws?.droppedFrames ?? 0) + (rtc?.droppedFrames ?? 0);
     audio.uplinkPacerLateTicks = (ws?.lateTicks ?? 0) + (rtc?.lateTicks ?? 0);
   }
@@ -209,6 +181,7 @@ export class SessionAudioTransport {
       this.downlinkBatcher.setFrameMs(frameMs);
       return;
     }
+    this.downlinkBatchStats = null;
     this.downlinkBatcher = new DownlinkBatcher({
       frameMs,
       now: () => this.rateClock(),
@@ -233,14 +206,18 @@ export class SessionAudioTransport {
       },
       onStats: stats => {
         const audio = this.options.audio;
-        audio.downlinkBatchMessages = stats.messages;
-        audio.downlinkBatchEntries = stats.entries;
+        // Each batcher starts at zero. Apply deltas to the session's
+        // cumulative metrics so re-negotiating v3 cannot reset them.
+        const previous = this.downlinkBatchStats;
+        const dropped = stats.droppedFrames - (previous?.droppedFrames ?? 0);
+        audio.downlinkBatchMessages += stats.messages - (previous?.messages ?? 0);
+        audio.downlinkBatchEntries += stats.entries - (previous?.entries ?? 0);
         audio.downlinkBatchMaxEntries = Math.max(audio.downlinkBatchMaxEntries, stats.maxEntries);
-        audio.egressDroppedFrames += stats.droppedFrames - this.downlinkBatchDroppedFrames;
-        this.downlinkBatchDroppedFrames = stats.droppedFrames;
-        audio.downlinkBatchDroppedFrames = this.downlinkRejectedFrames + stats.droppedFrames;
+        audio.egressDroppedFrames += dropped;
+        audio.downlinkBatchDroppedFrames += dropped;
         audio.downlinkBatchPeakQueueMs = Math.max(audio.downlinkBatchPeakQueueMs, stats.peakQueuedMs);
-        audio.downlinkBatchLateTicks = Math.max(audio.downlinkBatchLateTicks, stats.lateTicks);
+        audio.downlinkBatchLateTicks += stats.lateTicks - (previous?.lateTicks ?? 0);
+        this.downlinkBatchStats = stats;
       },
     });
   }
@@ -315,8 +292,8 @@ export class SessionAudioTransport {
    * v4 keeps the raw v2 packet (`[codec][clientId:u16be][payload]`). v5 wraps
    * the same codec byte and payload in a 0xF4 frame with a per-speaker 8-bit
    * sequence (starting at 0, wrapping after 255) and a per-speaker monotonic
-   * audio clock (uint32 ms since transport start) that advances at least one
-   * 20 ms frame per packet. Frames dropped by the compat socket backpressure
+   * audio clock (uint32 ms since transport start) that advances by each
+   * successfully sent packet's own Opus duration, including 2.5 ms packets. Frames dropped by the compat socket backpressure
    * guard above, or whose synchronous send threw, never consume a sequence
    * number, so a sequence gap always means a frame was actually written and
    * then lost in transit. Encoding only computes the candidate seq/audioMs; the
@@ -332,16 +309,19 @@ export class SessionAudioTransport {
     // The v2 encoder would emit any codec byte and let the browser drop it;
     // v5 is strict, so refuse it here and count it as a dropped egress frame.
     if (data.codec !== 4 && data.codec !== 5) throw new RangeError("Invalid voice codec");
-    const seq = this.compatSeqByClient.get(data.clientId) ?? 0;
-    const prevAudioMs = this.compatAudioMsByClient.get(data.clientId);
-    const elapsedMs = Math.max(0, Math.round(this.rateClock() - this.compatAudioAnchorMs));
-    const audioMs = Math.min(0xffff_ffff, Math.max(elapsedMs, (prevAudioMs ?? -20) + 20));
+    const previous = this.compatClockByClient.get(data.clientId);
+    const seq = previous?.nextSeq ?? 0;
+    const elapsedUs = Math.max(0, Math.round((this.rateClock() - this.compatAudioAnchorMs) * 1_000));
+    // Use the previous packet's duration floor, keeping sub-millisecond
+    // precision internally so non-20 ms Opus never drifts from the audio.
+    const audioUs = Math.max(elapsedUs, previous?.nextAudioUs ?? 0);
+    const audioMs = Math.min(0xffff_ffff, Math.round(audioUs / 1_000));
+    const durationUs = opusPacketDurationUs(data.data) ?? 20_000;
     const frame = encodeVoiceV5Frame(data.codec, data.clientId, seq, audioMs, data.data);
     return {
       frame,
       commit: () => {
-        this.compatSeqByClient.set(data.clientId, (seq + 1) & 0xff);
-        this.compatAudioMsByClient.set(data.clientId, audioMs);
+        this.compatClockByClient.set(data.clientId, { nextSeq: (seq + 1) & 0xff, nextAudioUs: audioUs + durationUs });
       },
     };
   }
@@ -486,13 +466,13 @@ export class SessionAudioTransport {
         return;
       }
       this.recordIngress();
-      // Packets shorter than the pacer's 20 ms cadence (10 ms frames, 5 ms /
-      // 2.5 ms CELT) arrive faster than one frame per tick, so the bounded
-      // pacer queue would only hold the last few and drop the rest. Forward
-      // them straight to TeamSpeak with the pacer callback's route guard.
-      const durationMs = opusPacketDurationMs(data);
-      if (durationMs !== null && durationMs < 20) {
+      // A fixed 20 ms pacer cannot time other Opus packet durations correctly.
+      // Forward those packets directly, draining any earlier queued packets
+      // first so a packetization change cannot reorder the audio.
+      const durationUs = opusPacketDurationUs(data);
+      if (durationUs !== null && durationUs !== 20_000) {
         if (!this.isCurrent() || !this.options.isReady() || !this.mediaPeer()) return;
+        this.webRtcPacer.flush();
         this.sendVoice(data, codec);
         return;
       }
@@ -552,7 +532,6 @@ export class SessionAudioTransport {
     stats.egressPeakBufferedBytes = Math.max(stats.egressPeakBufferedBytes, bufferedBytes);
     if (this.downlinkBatcher) {
       if (bufferedBytes > this.downlinkBufferedBytes) {
-        this.downlinkRejectedFrames++;
         stats.downlinkBatchDroppedFrames++;
         stats.egressDroppedFrames++;
         return;
@@ -584,8 +563,7 @@ export class SessionAudioTransport {
     // Both close() calls emit final stats; write one combined snapshot so the
     // shared counters stay consistent after the transport is gone.
     this.writeUplinkQueueStats();
-    this.compatSeqByClient.clear();
-    this.compatAudioMsByClient.clear();
+    this.compatClockByClient.clear();
     this.downlinkBatcher?.close();
     this.downlinkBatcher = null;
     this.closeCompatDownlink(1001, "session closed");

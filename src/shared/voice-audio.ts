@@ -43,14 +43,14 @@ export const VOICE_V5_HEADER_BYTES = 9;
 const VOICE_V5_MAX_PAYLOAD_BYTES = VOICE_MAX_OPUS_FRAME_BYTES;
 
 export interface DecodedVoiceV5Frame {
-  codec: number;
+  codec: 4 | 5;
   clientId: number;
   seq: number;
   audioMs: number;
   payload: Uint8Array;
 }
 
-const isVoiceV5Codec = (codec: number): boolean => codec === 4 || codec === 5;
+const isVoiceV5Codec = (codec: number): codec is 4 | 5 => codec === 4 || codec === 5;
 
 /** Encodes one v5 downlink frame; throws RangeError on input it cannot represent. */
 export function encodeVoiceV5Frame(codec: number, clientId: number, seq: number, audioMs: number, payload: Uint8Array): Buffer {
