@@ -364,6 +364,7 @@ const mobileRecoveryMenuReachable = ref(false);
 const showRecovery = computed(() => shouldShowRecovery({
   connected: props.connected && Boolean(props.pluginLibraryAvailable),
   thirdPartyAllowed: thirdPartyAllowed.value,
+  builtInSkin: hostChromeActiveSkinId.value?.startsWith("builtin.") ?? false,
   skinNeedsRecovery: props.skinSurfaceActive || !skinSwitcherReachable.value || Boolean(slotConfig.value || builtInSlotConfig.value || librarySlotConfig.value),
   launcherHiddenByConfig: isHostPartHidden("host.plugins.launcher"),
   launcherReachable: launcherReachable.value,

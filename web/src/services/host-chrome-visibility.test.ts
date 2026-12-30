@@ -71,6 +71,19 @@ test("replacement layouts and declared slots keep a visible recovery entry", () 
   assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, launcherHiddenByConfig: true }), false);
 });
 
+test("built-in skins never automatically show the floating recovery entry", () => {
+  const builtIn = {
+    connected: true,
+    thirdPartyAllowed: true,
+    builtInSkin: true,
+    skinNeedsRecovery: true,
+    launcherHiddenByConfig: true,
+    launcherReachable: false,
+  };
+  assert.equal(shouldShowRecovery(builtIn), false);
+  assert.equal(shouldShowRecovery({ ...builtIn, skinNeedsRecovery: false, launcherHiddenByConfig: false }), false);
+});
+
 test("normal mobile More menu replaces the floating recovery box, without removing fallback", () => {
   const mobile = { connected: true, thirdPartyAllowed: true, skinNeedsRecovery: true,
     launcherHiddenByConfig: true, launcherReachable: false, mobileRecoveryMenuReachable: true };

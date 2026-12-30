@@ -2842,11 +2842,15 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   box-shadow: var(--ws-shadow-card);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-control-card-dock {
+  display: flex;
   position: relative;
+  inset: auto;
+  z-index: auto;
   width: 100%;
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
@@ -2918,9 +2922,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   border-bottom: 1px solid var(--ws-color-border-subtle);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .stage-tabs {
+  --stage-tab-gap: 2px;
+  --stage-close-size: 24px;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--stage-tab-gap);
   padding: 3px;
   background: var(--ws-color-field);
   border: 1px solid var(--ws-color-border-subtle);
@@ -2942,6 +2948,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   color: var(--ws-color-text-secondary);
   background: transparent;
 }
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .stage-tab.stage-tab-closable {
+  padding-inline-end: calc(var(--stage-close-size, 24px) + 12px);
+}
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .stage-tab:hover {
   color: var(--ws-color-text-primary);
   background: var(--ws-color-field-hover);
@@ -2952,10 +2961,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   box-shadow: 0 1px 5px rgba(0, 0, 0, 0.12);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .stage-tabs > .stage-close {
-  width: 23px;
-  height: 24px;
-  min-height: 24px;
+  width: var(--stage-close-size, 24px);
+  height: var(--stage-close-size, 24px);
+  min-height: var(--stage-close-size, 24px);
   border-radius: 50%;
+  margin-inline-start: calc(0px - var(--stage-close-size, 24px) - var(--stage-tab-gap, 2px) - 5px);
+  margin-inline-end: 5px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-workspace-body {
   display: flex;
@@ -2991,11 +3002,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .chat-tabs {
   display: flex;
   align-items: center;
+  order: 0;
   flex: 0 0 auto;
   gap: 7px;
-  padding: 19px 24px 0;
+  padding: 16px 24px 0;
   border: 0;
-  background: transparent;
+  background: var(--ws-color-surface);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -3027,11 +3039,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  order: 0;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 22px 24px 14px;
+  padding: 16px 24px 14px;
   border: 0;
-  background: transparent;
+  border-bottom: 1px solid var(--ws-color-border-subtle);
+  background: var(--ws-color-surface);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .chat-heading .section-kicker {
   display: none;
@@ -3061,7 +3075,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   flex: 1 1 0;
   min-height: 0;
   max-height: none;
-  padding: 0 24px 22px;
+  padding: 16px 24px 20px;
+  background: color-mix(in srgb, var(--ws-color-field) 38%, var(--ws-color-surface));
+  border-bottom: 1px solid var(--ws-color-border-subtle);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -3118,11 +3134,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-composer {
   display: flex;
+  position: relative;
+  inset: auto;
   align-items: center;
   flex: 0 0 auto;
   gap: 10px;
   min-height: 52px;
-  margin: 0 24px 19px;
+  margin: 14px 24px 16px;
   padding: 6px 7px 6px 17px;
   border-radius: 999px;
   background: var(--ws-color-field);
@@ -3137,6 +3155,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .message-composer input {
   font-size: 13px;
   color: var(--ws-color-text-primary);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.message-composer, .ws-search) input,
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.message-composer, .ws-search) input:is(:focus, :focus-visible) {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel .send-button {
   display: inline-flex;
@@ -3161,6 +3186,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 
 /* Right pane: voice status */
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.voice-section, .chat-panel) {
+  view-transition-name: none;
+}
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-panel {
   grid-area: voice;
   display: flex;
@@ -3417,6 +3445,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-scre
   white-space: nowrap;
   cursor: pointer;
 }
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-screen-share > button:first-child > .ui-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-screen-share > button:first-child span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3446,12 +3482,30 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pin-
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pinned-app {
   margin-top: 8px;
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pinned-app-mark {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.ws-pinned-app-mark, .ws-pin-app-icon) {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   flex: 0 0 auto;
   font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  text-align: center;
+  overflow: hidden;
+  background: var(--ws-color-field);
+  color: var(--ws-color-text-secondary);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] :is(.ws-pinned-app-mark, .ws-pin-app-icon) img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pinned-app .ws-app-open[aria-pressed="true"] .ws-pinned-app-mark {
+  background: var(--ws-color-accent-soft);
+  color: var(--ws-color-accent);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-add-pin {
   display: flex;
@@ -3479,6 +3533,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
   position: relative;
   flex: 0 0 auto;
   margin: auto 12px 12px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-connection-perf {
+  z-index: 40;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-connection-perf .performance-trigger {
   display: none;
@@ -3913,18 +3970,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pin-
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pin-choice:hover {
   background: var(--ws-color-field);
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pin-choice > span {
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pin-choice > span:not(.ws-pin-app-icon) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pin-app-icon {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  flex: 0 0 auto;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-pin-switch {
   appearance: none;
@@ -4094,6 +4145,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-mobi
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .mobile-skin-switcher .skin-dropdown {
     width: 100%;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-connection-perf {
+    z-index: 45;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-connection-perf .performance-panel {
     position: fixed;
@@ -4277,7 +4331,10 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
     padding-inline: 9px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .stage-tab {
-    padding-inline: 8px;
+    padding-inline-start: 8px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .stage-tab:not(.stage-tab-closable) {
+    padding-inline-end: 8px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .chat-panel :is(.chat-tabs, .chat-heading, .message-list) {
     padding-inline: 12px;
