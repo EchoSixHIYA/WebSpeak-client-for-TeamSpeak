@@ -6,6 +6,8 @@ services:
     # WebSpeak needs to reach a TeamSpeak server running on the same host.
     # Host networking also exposes the configured WebRTC UDP range directly.
     network_mode: host
+    environment:
+      WEBSPEAK_FRONTEND_ORIGIN: ${WEBSPEAK_FRONTEND_ORIGIN:-}
     volumes:
       - webspeak-data:/data
 

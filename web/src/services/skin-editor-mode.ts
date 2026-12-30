@@ -1,3 +1,4 @@
+import { gatewayCredentials, gatewayUrl } from "./gateway.js";
 import { readonly, ref } from "vue";
 import { adminResponses } from "../../../src/shared/admin-responses.js";
 
@@ -10,10 +11,10 @@ export function createSkinEditorModeController(fetcher: typeof fetch = (...args)
     if (pendingCheck) return pendingCheck;
     pendingCheck = (async () => {
       try {
-        const response = await fetcher("/api/admin/session", {
+        const response = await fetcher(gatewayUrl("/api/admin/session"), {
           method: "GET",
           headers: { accept: "application/json" },
-          credentials: "same-origin",
+          credentials: gatewayCredentials,
           cache: "no-store",
         });
         if (!response.ok) throw new Error("Admin session unavailable");

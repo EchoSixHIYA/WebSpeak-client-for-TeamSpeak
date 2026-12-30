@@ -1,9 +1,18 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { deploymentOrigin } from "../src/shared/deployment-origin.js";
 import vue from "@vitejs/plugin-vue";
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    {
+      name: "validate-gateway-origin",
+      configResolved(config) {
+        deploymentOrigin(config.env.VITE_WEBSPEAK_GATEWAY_ORIGIN);
+      },
+    },
+  ],
   // Android's generated asset copies and Gradle reports are not web entries.
   optimizeDeps: { entries: ["index.html"] },
   build: {

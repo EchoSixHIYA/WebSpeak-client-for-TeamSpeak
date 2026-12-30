@@ -5127,3 +5127,33 @@ test("a v4 ticket response cancels the timeout, rejects duplicates and respects 
   assert.equal(compat.readyState, TestSocket.CLOSED);
   assert.equal(browserTimers.size, count);
 });
+
+test("a split web build routes tickets and sockets to the gateway and leaves bundled assets local", async t => {
+  const gateway = "https://api.example.com:9443";
+  const split = await createServer({
+    configFile: false, root: fileURLToPath(new URL("../", import.meta.url)),
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom",
+  });
+  t.after(() => split.close());
+  split.config.env.VITE_WEBSPEAK_GATEWAY_ORIGIN = gateway;
+  const { gatewayUrl, gatewayCredentials } = await split.ssrLoadModule("/src/services/gateway.ts");
+  assert.equal(gatewayCredentials, "include");
+  assert.equal(gatewayUrl("/api/skins/a/package"), gateway + "/api/skins/a/package");
+  assert.equal(gatewayUrl("/sounds/default.wav"), "/sounds/default.wav");
+  const { createVoiceConnection } = await split.ssrLoadModule("/src/voice/connection.ts");
+  const connection = createVoiceConnection({ onSocket() {}, onFailure: assert.fail });
+  t.after(() => connection.stop());
+  for (const voiceEndpoint of [undefined, "https://relay.example.com"]) {
+    let requested;
+    globalThis.fetch = async url => {
+      requested = url;
+      return { ok: true, json: async () => ({ ticket: "test-ticket", voiceEndpoint }) };
+    };
+    connection.start("{}", Promise.resolve());
+    await nextTurn();
+    assert.equal(requested, gateway + "/api/join-ticket");
+    const host = new URL(voiceEndpoint ?? gateway).host;
+    assert.equal(TestSocket.instances.at(-1)?.url, `wss://${host}/ws/voice?ticket=test-ticket`);
+  }
+});

@@ -1,3 +1,4 @@
+import { acceptsOrigin } from "../server/frontend-origin.js";
 import { Router, raw as expressRaw, type NextFunction, type Request, type Response } from "express";
 import { existsSync, readFileSync } from "node:fs";
 import type { Logger } from "../logger.js";
@@ -35,6 +36,7 @@ export interface AdminConnectionRecord {
 }
 
 export interface AdminRouterOptions {
+  frontendOrigin?: string;
   service: AdminService;
   sessions: AdminSessionStore;
   logger: Logger;
@@ -60,6 +62,8 @@ export interface AdminRouterOptions {
 
 export function createAdminRouter(options: AdminRouterOptions): Router {
   const router = Router();
+  const requireSameOrigin = requireOrigin(options.frontendOrigin);
+  const requireSameOriginBinary = requireOrigin(options.frontendOrigin, true);
   const limiter = new AdminLoginRateLimiter();
   const logger = options.logger.child({ component: "admin-api" });
   const skinStore = options.skinStore ?? new SkinStore(options.version ?? "0.0.0");
@@ -597,36 +601,18 @@ function requireCsrf(sessions: AdminSessionStore) {
   };
 }
 
-function requireSameOrigin(request: Request, response: Response, next: NextFunction): void {
-  if (!request.is("application/json")) {
-    response.status(415).json({ ok: false, code: "JSON_REQUIRED" });
-    return;
-  }
-  const origin = request.header("origin");
-  const host = request.header("host");
-  try {
-    if (!origin || !host || new URL(origin).host !== host) throw new Error("origin mismatch");
-  } catch {
-    response.status(403).json({ ok: false, code: "ORIGIN_REJECTED" });
-    return;
-  }
-  next();
-}
-
-function requireSameOriginBinary(request: Request, response: Response, next: NextFunction): void {
-  if (!request.is("application/octet-stream")) {
-    response.status(415).json({ ok: false, code: "BINARY_REQUIRED" });
-    return;
-  }
-  const origin = request.header("origin");
-  const host = request.header("host");
-  try {
-    if (!origin || !host || new URL(origin).host !== host) throw new Error("origin mismatch");
-  } catch {
-    response.status(403).json({ ok: false, code: "ORIGIN_REJECTED" });
-    return;
-  }
-  next();
+function requireOrigin(frontendOrigin: string | undefined, binary = false) {
+  return (request: Request, response: Response, next: NextFunction): void => {
+    if (!request.is(binary ? "application/octet-stream" : "application/json")) {
+      response.status(415).json({ ok: false, code: binary ? "BINARY_REQUIRED" : "JSON_REQUIRED" });
+      return;
+    }
+    if (!acceptsOrigin(request, frontendOrigin)) {
+      response.status(403).json({ ok: false, code: "ORIGIN_REJECTED" });
+      return;
+    }
+    next();
+  };
 }
 
 async function runProbe(

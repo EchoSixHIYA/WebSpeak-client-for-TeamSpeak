@@ -1,4 +1,6 @@
 import express from "express";
+import { acceptsOrigin, frontendCors } from "./frontend-origin.js";
+import { deploymentOrigin } from "../shared/deployment-origin.js";
 import { createServer as createHttpsServer } from "node:https";
 import { createServer as createHttpServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -34,6 +36,7 @@ export interface WebServerOptions {
   version?: string;
   logFile?: string;
   staticDir?: string;
+  frontendOrigin?: string;
   certDir?: string; // path to cert.pem + key.pem for HTTPS
   voiceBridgeOptions: VoiceBridgeOptions;
   adminService: AdminService;
@@ -57,6 +60,7 @@ const VISITOR_NUMBER_COOKIE = "webspeak_visitor_number";
 
 export function createWebServer(options: WebServerOptions): WebServer {
   const app = express();
+  const frontendOrigin = deploymentOrigin(options.frontendOrigin);
   const logger = options.logger.child({ component: "web" });
 
   let server: ReturnType<typeof createHttpsServer> | ReturnType<typeof createHttpServer>;
@@ -70,6 +74,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
     server = createHttpServer(app);
   }
 
+  if (frontendOrigin) app.use("/api", frontendCors(frontendOrigin));
   const json = express.json({ limit: "100kb" });
   app.use((request, response, next) => request.path.startsWith("/api/admin/plugins") ? next() : json(request, response, next));
 
@@ -221,7 +226,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
 
   app.post("/api/join-ticket", async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
-    if (!request.is("application/json") || !isSameOrigin(request)) {
+    if (!request.is("application/json") || !acceptsOrigin(request, frontendOrigin)) {
       response.status(403).json({ ok: false, code: "ORIGIN_REJECTED" });
       return;
     }
@@ -346,6 +351,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
   app.use("/api/admin", createAdminRouter({
     service: options.adminService,
     sessions: adminSessions,
+    frontendOrigin,
     logger,
     getActiveSessions: () => voiceBridge.getActiveCount(),
     getPeakSessions: () => voiceBridge.getPeakCount(),
@@ -457,16 +463,6 @@ function readVisitorNumberCookie(header: string | undefined): number | null {
     return Number.isSafeInteger(number) && number > 0 ? number : null;
   }
   return null;
-}
-
-function isSameOrigin(request: express.Request): boolean {
-  const origin = request.header("origin");
-  const host = request.header("host");
-  try {
-    return Boolean(origin && host && new URL(origin).host === host);
-  } catch {
-    return false;
-  }
 }
 
 /** Small audio files are served whole unless the player asks for one byte range. */

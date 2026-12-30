@@ -74,6 +74,7 @@ async function main() {
     version: APP_VERSION,
     logFile: path.join(LOG_DIR, "webspeak.log"),
     staticDir: STATIC_DIR,
+    frontendOrigin: process.env.WEBSPEAK_FRONTEND_ORIGIN,
     certDir: hasCert ? CERT_DIR : undefined,
     updateService,
     restartAfterUpdate: () => {

@@ -1,3 +1,4 @@
+import { gatewayUrl } from "../services/gateway.js";
 import type { ChannelEventCause } from "../../../src/shared/voice-models.js";
 import {
   CHANNEL_SOUND_DEFAULT_URLS,
@@ -22,12 +23,12 @@ export interface ChannelSoundManifest {
 export const DEFAULT_CHANNEL_SOUND_MANIFEST: ChannelSoundManifest = { defaultLanguage: "zh", sounds: {} };
 
 /**
- * Load the instance manifest. Every URL must match the exact same-origin shape
+ * Load the instance manifest. Every URL must match the exact relative path
  * produced by the gateway; unexpected slots or hosts are ignored, never fetched.
  */
 export async function loadChannelSoundManifest(fetcher: typeof fetch = fetch): Promise<ChannelSoundManifest> {
   try {
-    const response = await fetcher("/api/channel-sounds", {
+    const response = await fetcher(gatewayUrl("/api/channel-sounds"), {
       headers: { accept: "application/json" },
       cache: "no-store",
       credentials: "same-origin",
@@ -45,7 +46,7 @@ export async function loadChannelSoundManifest(fetcher: typeof fetch = fetch): P
       const entry = (sounds as Record<string, unknown>)[slot];
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
       const url = (entry as { url?: unknown }).url;
-      if (typeof url === "string" && url === channelSoundUrlFromManifest(slot, url)) manifest.sounds[slot] = url;
+      if (typeof url === "string" && url === channelSoundUrlFromManifest(slot, url)) manifest.sounds[slot] = gatewayUrl(url);
     }
     return manifest;
   } catch {
