@@ -52,6 +52,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-
   --ws-menu-danger-hover: color-mix(in srgb, var(--ws-color-danger) 3%, var(--ws-color-surface));
 
   --ws-shadow-card: 0 2px 9px rgba(23, 32, 36, 0.035);
+  --ws-shadow-elevated-card: 0 2px 12px rgba(23, 32, 36, 0.05), 0 1px 2px rgba(23, 32, 36, 0.04);
   --ws-shadow-raised: 0 12px 32px rgba(23, 32, 36, 0.13), 0 2px 8px rgba(23, 32, 36, 0.06);
   --ws-shadow-overlay: 0 12px 32px rgba(23, 32, 36, 0.13), 0 2px 8px rgba(23, 32, 36, 0.06);
   --ws-focus-ring: 0 0 0 2px var(--ws-color-accent);
@@ -102,6 +103,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-
   --ws-menu-danger-hover: color-mix(in srgb, var(--ws-color-danger) 12%, var(--ws-color-surface));
 
   --ws-shadow-card: 0 2px 9px rgba(0, 0, 0, 0.06);
+  --ws-shadow-elevated-card: 0 4px 18px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.18);
   --ws-shadow-raised: 0 12px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.12);
   --ws-shadow-overlay: 0 12px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.12);
   --ws-focus-ring: 0 0 0 2px var(--ws-color-accent);
@@ -2550,10 +2552,10 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-she
   position: relative;
   display: grid;
   grid-template-columns: var(--ws-left-size, var(--ws-left-default)) minmax(0, 1fr) var(--ws-right-effective);
-  grid-template-rows: 49px minmax(0, 1fr);
-  grid-template-areas: "header header header" "nav workspace voice";
+  grid-template-rows: 52px minmax(0, 1fr);
+  grid-template-areas: "nav header header" "nav workspace voice";
   column-gap: 0;
-  row-gap: 10px;
+  row-gap: 0;
   width: 100%;
   height: 100dvh;
   min-height: 0;
@@ -2563,6 +2565,18 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-she
   overflow: clip;
   box-sizing: border-box;
 }
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell::before {
+  content: "";
+  grid-column: 2 / 4;
+  grid-row: 1 / 3;
+  border-radius: 18px;
+  background: var(--ws-color-surface);
+  border: 1px solid var(--ws-color-border);
+  box-shadow: var(--ws-shadow-elevated-card);
+  pointer-events: none;
+  position: relative;
+  z-index: 0;
+}
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell[data-right-collapsed="true"] {
   --ws-right-effective: 0px;
 }
@@ -2570,31 +2584,45 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-she
   display: none;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell[data-right-collapsed="true"] .ws-macos-workspace {
-  border-right: 1px solid var(--ws-color-border);
-  border-top-right-radius: 20px;
-  border-bottom-right-radius: 20px;
+  margin-right: 1px;
+  border-bottom-right-radius: 17px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell[data-ws-resizing="true"] * {
   user-select: none;
   cursor: col-resize;
 }
 
-/* Header */
+/* Header (top bar of Layer 1 elevated card on desktop) */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-header {
   grid-area: header;
   position: relative;
   z-index: 35;
-  display: grid;
-  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  display: flex;
   align-items: center;
-  column-gap: 14px;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 12px;
   min-width: 0;
   min-height: 0;
-  height: 49px;
-  padding: 0 9px;
+  height: auto;
+  margin: 1px 1px 0 1px;
+  padding: 0 14px 0 16px;
   border: 0;
-  background: transparent;
+  border-bottom: 1px solid var(--ws-color-border-subtle);
+  border-radius: 17px 17px 0 0;
+  background: var(--ws-color-surface);
   box-shadow: none;
+  overflow: visible;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-card-header-leading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-card-header-leading .stage-tabs {
+  flex: 0 0 auto;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-leading {
   display: flex;
@@ -2710,15 +2738,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-breadcrumbs {
   display: flex;
   align-items: center;
-  justify-content: center;
-  justify-self: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
+  overflow: hidden;
   color: var(--ws-color-text-secondary);
   white-space: nowrap;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-breadcrumbs strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ws-color-text-primary);
   overflow: hidden;
@@ -2782,10 +2809,10 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-toggle {
   flex: 0 0 auto;
-  width: 36px !important;
-  height: 36px !important;
+  width: 32px !important;
+  height: 32px !important;
   border: 1px solid var(--ws-color-border) !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-toggle[aria-expanded="false"] {
   color: var(--ws-color-accent) !important;
@@ -2793,26 +2820,80 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   border-color: color-mix(in srgb, var(--ws-color-accent) 32%, var(--ws-color-border)) !important;
 }
 
-/* Left pane: channels & self dock */
+/* Left pane (Layer 0): seamless navigation directly on canvas */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-panel.ws-macos-nav {
   grid-area: nav;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
-  padding: 0;
+  padding: 0 10px 0 0;
   margin: 0;
-  background: var(--ws-sidebar);
-  border: 1px solid var(--ws-color-border);
-  border-radius: 20px 0 0 20px;
-  box-shadow: var(--ws-shadow-card);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   overflow: visible;
+  box-sizing: border-box;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top {
+  grid-row: 1;
+  justify-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 4px 8px 10px;
+  margin: 0 4px;
+  border-bottom: 1px solid var(--ws-color-border-subtle);
+  min-width: 0;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-brand {
+  gap: 9px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-brand .rail-brand {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-brand strong {
+  font-size: 16px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-server-strip {
+  max-width: 100%;
+  gap: 5px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-server-current {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--ws-color-surface);
+  border: 1px solid var(--ws-color-border);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-server-current.active {
+  border-color: color-mix(in srgb, var(--ws-color-accent) 32%, var(--ws-color-border));
+  background: var(--ws-color-accent-soft);
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-server-avatar-top {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-server-shortcut {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-top .ws-server-shortcut:hover {
+  background: color-mix(in srgb, var(--ws-color-text-primary) 6%, transparent);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-nav-scroll {
+  grid-row: 2;
   min-width: 0;
   min-height: 0;
-  padding: 21px 17px 16px;
+  padding: 12px 8px 12px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -2859,23 +2940,23 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-serv
   background: var(--ws-color-surface);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-search {
-  height: 35px;
-  min-height: 35px;
+  height: 34px;
+  min-height: 34px;
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 0 11px;
-  margin: 18px 0 23px;
-  background: var(--ws-color-field);
-  border: 1px solid transparent;
-  border-radius: 13px;
+  margin: 12px 0 14px;
+  background: color-mix(in srgb, var(--ws-color-surface) 82%, var(--ws-color-field));
+  border: 1px solid var(--ws-color-border);
+  border-radius: 11px;
   color: var(--ws-color-text-tertiary);
   min-width: 0;
   box-shadow: none;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-search:focus-within {
   border-color: var(--ws-color-accent);
-  background: var(--ws-color-field);
+  background: var(--ws-color-surface);
   box-shadow: none;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-search input {
@@ -2947,7 +3028,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   flex: 0 0 auto;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-channel:hover {
-  background: var(--ws-color-field);
+  background: color-mix(in srgb, var(--ws-color-text-primary) 5%, transparent);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-channel-group.current .ws-channel,
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-channel.ws-selected {
@@ -2977,6 +3058,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   color: var(--ws-color-text-secondary);
   min-height: 31px;
   border-radius: 8px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-member:hover {
+  background: color-mix(in srgb, var(--ws-color-text-primary) 5%, transparent);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-tree-member .member-avatar {
   width: 24px;
@@ -3059,9 +3143,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-you-
 /* Left footer unified self & control card */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-self-card {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
   min-width: 0;
-  margin: 6px 10px 10px;
+  margin: 6px 4px 0;
   background: var(--ws-color-surface-raised);
   border: 1px solid var(--ws-color-border);
   border-radius: 16px;
@@ -3211,16 +3295,19 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-cont
   color: var(--ws-color-surface);
 }
 
-/* Center workspace */
+/* Center workspace (Layer 1 left pane) */
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-workspace {
   grid-area: workspace;
   position: relative;
+  z-index: auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  margin: 0 0 1px 1px;
   background: var(--ws-color-surface);
-  border-block: 1px solid var(--ws-color-border);
+  border: 0;
+  border-radius: 0 0 0 17px;
   overflow: hidden;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-workspace-bar {
@@ -3317,7 +3404,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   order: 0;
   flex: 0 0 auto;
   gap: 7px;
-  padding: 16px 24px 0;
+  padding: 12px 24px 0;
   border: 0;
   background: var(--ws-color-surface);
   overflow-x: auto;
@@ -3354,7 +3441,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   order: 0;
   flex: 0 0 auto;
   gap: 12px;
-  padding: 16px 24px 14px;
+  padding: 12px 24px 12px;
   border: 0;
   border-bottom: 1px solid var(--ws-color-border-subtle);
   background: var(--ws-color-surface);
@@ -3388,7 +3475,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   min-height: 0;
   max-height: none;
   padding: 16px 24px 20px;
-  background: color-mix(in srgb, var(--ws-color-field) 38%, var(--ws-color-surface));
+  background: var(--ws-color-surface);
   border-bottom: 1px solid var(--ws-color-border-subtle);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3503,16 +3590,19 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-panel {
   grid-area: voice;
+  position: relative;
+  z-index: auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   padding: 0;
-  margin: 0;
-  background: var(--ws-sidebar);
-  border: 1px solid var(--ws-color-border);
-  border-radius: 0 20px 20px 0;
-  box-shadow: var(--ws-shadow-card);
+  margin: 0 1px 1px 0;
+  background: var(--ws-color-surface);
+  border: 0;
+  border-left: 1px solid var(--ws-color-border-subtle);
+  border-radius: 0 0 17px 0;
+  box-shadow: none;
   overflow: visible;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-voice-heading {
@@ -3521,8 +3611,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   justify-content: space-between;
   flex: 0 0 auto;
   gap: 6px;
-  min-height: 63px;
-  padding: 0 17px;
+  min-height: 46px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--ws-color-border-subtle);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-heading-title {
@@ -3536,7 +3626,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-heading h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ws-color-text-primary);
 }
@@ -3555,7 +3645,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-onli
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-content {
   flex: 1 1 0;
   min-height: 0;
-  padding: 20px 13px;
+  padding: 14px 13px 16px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -3584,8 +3674,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
   flex-direction: column;
   gap: 3px;
   background: var(--ws-color-surface);
-  border: 1px solid var(--ws-color-border-subtle);
-  border-radius: 16px;
+  border: 1px solid var(--ws-color-border);
+  border-radius: 14px;
   padding: 4px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-member.voice-card {
@@ -3714,7 +3804,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-memb
   height: 12px;
   border-radius: 50%;
   background: var(--ws-color-accent);
-  box-shadow: 0 0 0 2px var(--ws-sidebar);
+  box-shadow: 0 0 0 2px var(--ws-color-surface);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-audio input[type="range"]::-moz-range-thumb {
   width: 12px;
@@ -3722,7 +3812,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-memb
   border: 0;
   border-radius: 50%;
   background: var(--ws-color-accent);
-  box-shadow: 0 0 0 2px var(--ws-sidebar);
+  box-shadow: 0 0 0 2px var(--ws-color-surface);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-member-volume-value {
   flex: 0 0 auto;
@@ -3877,13 +3967,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voic
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 64px;
-  padding: 13px;
+  min-height: 60px;
+  padding: 12px;
   text-align: left;
-  background: var(--ws-color-surface-raised);
+  background: var(--ws-color-field);
   border: 1px solid var(--ws-color-border);
-  border-radius: 16px;
-  box-shadow: var(--ws-shadow-card);
+  border-radius: 14px;
+  box-shadow: none;
   cursor: pointer;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-voice-connection:hover {
@@ -3959,20 +4049,32 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   touch-action: none;
   transform: none;
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter-left { grid-column: 2; justify-self: start; }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter-right { grid-column: 3; justify-self: start; }
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter-left {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  justify-self: start;
+  left: -10px;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter-right {
+  grid-column: 3;
+  justify-self: start;
+}
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter::before { display: none; }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter::after {
   content: "";
   position: absolute;
-  top: 8px;
-  bottom: 8px;
+  top: 0;
+  bottom: 14px;
   left: 5px;
   width: 2px;
   height: auto;
   border-radius: 3px;
   background: transparent;
   transform: none;
+}
+html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter-left::after {
+  top: 18px;
+  bottom: 18px;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter:is(:hover, :focus-visible, .ws-active)::after {
   background: var(--ws-color-accent);
@@ -4372,6 +4474,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
     padding-right: env(safe-area-inset-right, 0px);
     background: var(--ws-color-canvas);
   }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell::before {
+    display: none;
+  }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell.mobile-view-chat {
     background: var(--ws-color-surface);
   }
@@ -4381,10 +4486,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
     align-items: center;
     height: 52px;
     min-height: 52px;
+    margin: 0;
     padding: 0 14px;
     gap: 10px;
     background: var(--ws-color-canvas);
     border: 0;
+    border-radius: 0;
     border-bottom: 1px solid transparent;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell.ws-macos-shell.mobile-view-chat .ws-macos-header {
@@ -4617,6 +4724,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-shee
   /* Edge-to-edge workspace panes */
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell :is(.member-panel.ws-macos-nav, .ws-macos-workspace, .ws-voice-panel, .mobile-more-panel) {
     grid-area: workspace;
+    margin: 0;
+    padding: 0;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -5643,7 +5752,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   pointer-events: none;
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell > .workspace-notices-anchor .workspace-banners {
-  top: 68px;
+  top: 10px;
 }
 @media (max-width: 740px) {
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell > .workspace-notices-anchor .workspace-banners {
@@ -5657,13 +5766,23 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
     --ws-left-default: clamp(216px, 27%, 244px);
     --ws-right-default: clamp(200px, 24%, 226px);
     --ws-shell-padding: 8px;
-    row-gap: 8px;
+    row-gap: 0;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .member-panel.ws-macos-nav {
+    padding-right: 8px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-header {
-    column-gap: 10px;
+    padding: 0 10px 0 12px;
+    gap: 8px;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-breadcrumbs .ws-connected {
+    display: none;
+  }
+  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-pane-splitter-left {
+    left: -8px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-leading {
-    gap: 10px;
+    gap: 8px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-server-shortcut {
     width: 28px;
@@ -5746,10 +5865,10 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
     font-size: 12px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-breadcrumbs {
-    gap: 6px;
+    display: none;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-macos-header {
-    column-gap: 8px;
+    gap: 6px;
   }
   html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell .ws-header-actions {
     gap: 1px;
@@ -5865,7 +5984,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-voice-content {
   padding: 20px 24px 24px;
-  background: color-mix(in srgb, var(--ws-color-field) 34%, var(--ws-color-surface));
+  background: var(--ws-color-surface);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-center-voice-host .ws-members-caption {
   margin: 0 0 12px;
@@ -5971,7 +6090,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .chat-heading {
   order: -1;
-  min-height: 63px;
+  min-height: 46px;
   padding: 0 14px;
   align-items: center;
   border-bottom: 1px solid var(--ws-color-border-subtle);
@@ -6031,7 +6150,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-maco
   margin: 10px 12px 12px;
   padding: 4px 5px 4px 12px;
   gap: 6px;
-  background: var(--ws-color-surface);
+  background: var(--ws-color-field);
 }
 html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-macos-shell[data-ws-voice-center="true"] .ws-side-chat-host .chat-panel .send-button {
   width: 32px;

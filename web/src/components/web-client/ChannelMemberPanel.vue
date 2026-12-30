@@ -3,6 +3,7 @@
     :class="['member-panel', { 'mobile-section-visible': mobileVisible, 'ws-macos-nav': macosLayout }]"
     data-ws-part="voice.member-panel"
   >
+    <slot v-if="macosLayout" name="top" />
     <div v-if="macosLayout" class="ws-nav-scroll">
       <div
         class="member-panel-heading ws-server-heading"
@@ -139,7 +140,7 @@
                 class="member-copy"
                 data-ws-part="voice.member-row.copy"
               >
-                <strong>{{ memberDisplayName(member) }}<small v-if="member.isSelf" class="ws-you-label">{{ t("you") }}</small></strong>
+                <strong>{{ member.nickname }}<small v-if="member.isSelf" class="ws-you-label">{{ t("you") }}</small></strong>
               </div>
               <div
                 class="member-flags"

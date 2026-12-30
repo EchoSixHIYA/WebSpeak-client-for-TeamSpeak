@@ -434,65 +434,22 @@
           </template>
         </div>
         <template v-else>
-        <div class="ws-header-leading">
-          <div class="ws-brand">
-            <img class="rail-brand" src="/webspeak-icon.jpg" alt="WebSpeak" />
-            <strong><span>Web</span>Speak</strong>
+        <div class="ws-card-header-leading">
+          <VoiceStageTabs
+            v-bind="stageTabProps"
+            :tab-title="stageTabTitle"
+            @select="selectStage"
+            @dblclick-tab="onStageTabDblClick"
+            @close="closeStagePlugin"
+          />
+          <div class="ws-breadcrumbs breadcrumbs" data-ws-part="voice.breadcrumbs">
+            <Icon name="volume" :size="15" class="ws-header-channel-icon" />
+            <strong>{{ currentChannelName }}</strong>
+            <span v-if="voiceState.connected" class="ws-connected"><i class="ws-dot"></i>{{ t("connected") }}</span>
           </div>
-          <span class="ws-brand-divider" aria-hidden="true"></span>
-          <div
-            ref="serverRailListRef"
-            class="ws-server-strip"
-            role="group"
-            :aria-label="t('quickServers')"
-            data-ws-part="voice.favorite-servers.rail"
-            @pointerdown="serverRailSort.onPointerDown"
-          >
-            <button
-              v-for="server in macosHeaderServers"
-              :key="server.id"
-              type="button"
-              :class="['ws-server-current', { active: isQuickServerTarget(server) }]"
-              data-ws-part="voice.favorite-servers.server"
-              :data-ws-state="isQuickServerTarget(server) ? 'current' : 'idle'"
-              :data-ws-server-kind="server.isFavorite ? 'favorite' : 'recent'"
-              :data-rail-drag-id="server.id"
-              :aria-label="t('switchToServer', { server: server.label })"
-              :aria-pressed="isQuickServerTarget(server)"
-              :disabled="voiceState.connecting && isQuickServerTarget(server)"
-              :aria-disabled="!serverCanSwitch(server)"
-              :title="serverCanSwitch(server) ? server.label + '\n' + server.address : t('serverSwitchRestricted')"
-              @contextmenu.prevent="openServerRailMenu($event, server)"
-              @click.stop="connectQuickServer(server)"
-            >
-              <span class="ws-server-avatar-top" :style="isQuickServerTarget(server) ? undefined : avatarStyle(server.label)">
-                <img v-if="server.serverIcon" :src="server.serverIcon" alt="" aria-hidden="true" />
-                <template v-else>{{ avatarInitial(server.serverName || server.label) }}</template>
-                <i v-if="isQuickServerTarget(server) && voiceState.connected"></i>
-              </span>
-            </button>
-            <button
-              type="button"
-              class="ws-server-shortcut"
-              data-ws-part="voice.favorite-servers.add"
-              :aria-label="t('addFavoriteServer')"
-              :title="t('addFavoriteServer')"
-              @click.stop="openFavoriteServerDialog"
-            ><Icon name="plus" :size="15" /></button>
-            <button
-              type="button"
-              class="ws-server-shortcut"
-              data-ws-part="voice.favorite-servers.manage"
-              :aria-label="t('railManageTitle')"
-              :title="t('railManageTitle')"
-              @click.stop="railManageOpen = true"
-            ><Icon name="sliders" :size="15" /></button>
+          <div v-if="isVoiceCenterDesktop && activeStage === 'voice'" class="ws-workspace-bar-meta">
+            <span class="ws-online"><i class="ws-dot"></i>{{ t("onlineShort", { count: currentMembers.length }) }}</span>
           </div>
-        </div>
-        <div class="ws-breadcrumbs breadcrumbs" data-ws-part="voice.breadcrumbs">
-          <Icon name="volume" :size="16" class="ws-header-channel-icon" />
-          <strong>{{ currentChannelName }}</strong>
-          <span v-if="voiceState.connected" class="ws-connected"><i class="ws-dot"></i>{{ t("connected") }}</span>
         </div>
         <div class="ws-header-actions workspace-actions" data-ws-part="voice.header-actions">
           <button
@@ -661,6 +618,62 @@
         @select-channel="selectChannel"
         @volume-input="onVolInput"
       >
+        <template #top>
+          <div v-if="!isMobileViewport" class="ws-nav-top ws-header-leading">
+            <div class="ws-brand">
+              <img class="rail-brand" src="/webspeak-icon.jpg" alt="WebSpeak" />
+              <strong><span>Web</span>Speak</strong>
+            </div>
+            <div
+              ref="serverRailListRef"
+              class="ws-server-strip"
+              role="group"
+              :aria-label="t('quickServers')"
+              data-ws-part="voice.favorite-servers.rail"
+              @pointerdown="serverRailSort.onPointerDown"
+            >
+              <button
+                v-for="server in macosHeaderServers"
+                :key="server.id"
+                type="button"
+                :class="['ws-server-current', { active: isQuickServerTarget(server) }]"
+                data-ws-part="voice.favorite-servers.server"
+                :data-ws-state="isQuickServerTarget(server) ? 'current' : 'idle'"
+                :data-ws-server-kind="server.isFavorite ? 'favorite' : 'recent'"
+                :data-rail-drag-id="server.id"
+                :aria-label="t('switchToServer', { server: server.label })"
+                :aria-pressed="isQuickServerTarget(server)"
+                :disabled="voiceState.connecting && isQuickServerTarget(server)"
+                :aria-disabled="!serverCanSwitch(server)"
+                :title="serverCanSwitch(server) ? server.label + '\n' + server.address : t('serverSwitchRestricted')"
+                @contextmenu.prevent="openServerRailMenu($event, server)"
+                @click.stop="connectQuickServer(server)"
+              >
+                <span class="ws-server-avatar-top" :style="isQuickServerTarget(server) ? undefined : avatarStyle(server.label)">
+                  <img v-if="server.serverIcon" :src="server.serverIcon" alt="" aria-hidden="true" />
+                  <template v-else>{{ avatarInitial(server.serverName || server.label) }}</template>
+                  <i v-if="isQuickServerTarget(server) && voiceState.connected"></i>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="ws-server-shortcut"
+                data-ws-part="voice.favorite-servers.add"
+                :aria-label="t('addFavoriteServer')"
+                :title="t('addFavoriteServer')"
+                @click.stop="openFavoriteServerDialog"
+              ><Icon name="plus" :size="15" /></button>
+              <button
+                type="button"
+                class="ws-server-shortcut"
+                data-ws-part="voice.favorite-servers.manage"
+                :aria-label="t('railManageTitle')"
+                :title="t('railManageTitle')"
+                @click.stop="railManageOpen = true"
+              ><Icon name="sliders" :size="15" /></button>
+            </div>
+          </div>
+        </template>
         <div class="ws-self-card">
           <div
             class="ws-voice-dock"
@@ -718,7 +731,7 @@
         :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'chat' ? 'true' : undefined"
         data-ws-part="voice.workspace"
       >
-        <div class="ws-workspace-bar">
+        <div v-if="isMobileViewport" class="ws-workspace-bar">
           <VoiceStageTabs
             v-bind="stageTabProps"
             :tab-title="stageTabTitle"
@@ -726,9 +739,6 @@
             @dblclick-tab="onStageTabDblClick"
             @close="closeStagePlugin"
           />
-          <div v-if="isVoiceCenterDesktop && activeStage === 'voice'" class="ws-workspace-bar-meta">
-            <span class="ws-online"><i class="ws-dot"></i>{{ t("onlineShort", { count: currentMembers.length }) }}</span>
-          </div>
         </div>
 
         <div class="ws-macos-workspace-body">
