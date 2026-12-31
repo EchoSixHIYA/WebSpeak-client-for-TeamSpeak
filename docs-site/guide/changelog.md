@@ -2,9 +2,10 @@
 
 ## 尚未发布 {#unreleased}
 
-以下改动已进入 [主分支](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)，不包含在 0.3.9 正式版中。已发布的安装包和校验文件见 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases)。
+以下改动已进入 [主分支](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master)，不包含在 0.3.9 正式版中。已发布的安装包和校验文件见 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases)。
 
-- [两款 Pro 皮肤](/extensions/skins)更新到 1.0.2，排在选择器最上方。保留原皮肤 ID、个人选择和实例默认值。
+- [两款 Pro 皮肤](/extensions/skins)更新到 1.0.3，排在选择器最上方。保留原皮肤 ID、个人选择和实例默认值。
+- Pro 频道树中，自己和其他成员的状态图标在桌面和手机上保持对齐。侧栏过窄时，图标移到昵称下方，避免挤掉名字。 ([#98](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/98))
 - 构建时直接从 `.wskin` 生成[按需加载文件](/reference/skin-development#startup)。修复刷新时先闪现基础配色的问题。
 - 修正皮肤和语言菜单、成员标识、发言指示器及插件窗口的圆角。调整英文和德文首页的字号与间距。
 - 右栏收起时，可从顶栏进入[应用库](/extensions/skins#apps)。语音状态面板暂时挡住按钮时，不再弹出重复入口。

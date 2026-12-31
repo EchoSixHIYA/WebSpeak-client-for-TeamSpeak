@@ -2,9 +2,10 @@
 
 ## 未リリース {#unreleased}
 
-以下は[メインブランチ](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)の変更で、正式版 0.3.9 には含まれません。リリース済みのファイルとチェックサムは [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) から入手できます。
+以下は[メインブランチ](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master)の変更で、正式版 0.3.9 には含まれません。リリース済みのファイルとチェックサムは [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) から入手できます。
 
-- [2 種類の Pro スキン](/ja/extensions/skins)を 1.0.2 に更新し、メニューの先頭に移動しました。スキン ID、利用者の選択、インスタンスの既定値は変わりません。
+- [2 種類の Pro スキン](/ja/extensions/skins)を 1.0.3 に更新し、メニューの先頭に移動しました。スキン ID、利用者の選択、インスタンスの既定値は変わりません。
+- 両方の Pro スキンで、PC とスマートフォンのチャンネル一覧に表示する自分と他のメンバーの状態アイコンの位置を揃えました。表示幅が狭い場合は、名前が隠れないようにアイコンをその下に移します。 ([#98](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/98))
 - ビルド時に `.wskin` から[必要なときだけ読み込むファイル](/ja/reference/skin-development#startup)を生成します。再読み込み時に標準の配色が一瞬表示される問題を修正しました。
 - スキン・言語メニュー、メンバーのラベル、発話表示、ドッキングしたアプリの角丸を修正しました。英語とドイツ語のホームでは文字サイズと間隔も調整しました。
 - 右パネルを閉じると、上部のツールバーから[アプリライブラリ](/ja/extensions/skins#apps)を開けます。音声ステータスの表示中にボタンが重複する問題も修正しました。

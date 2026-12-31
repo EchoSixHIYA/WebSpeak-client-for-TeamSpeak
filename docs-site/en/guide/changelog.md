@@ -2,9 +2,10 @@
 
 ## Unreleased {#unreleased}
 
-The changes below are on the [main branch](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c) and are not part of release 0.3.9. Download published builds and checksums from [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
+The changes below are on the [main branch](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master) and are not part of release 0.3.9. Download published builds and checksums from [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
 
-- [Both Pro skins](/en/extensions/skins) are now at 1.0.2 and appear first in the selector. Skin IDs, personal choices and instance defaults stay the same.
+- [Both Pro skins](/en/extensions/skins) are now at 1.0.3 and appear first in the selector. Skin IDs, personal choices and instance defaults stay the same.
+- In both Pro skins, your status icons now line up with other members’ icons on desktop and mobile. In narrow channel trees the icons move below the name to keep it readable. ([#98](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/98))
 - The build generates [on-demand files](/en/reference/skin-development#startup) from the `.wskin` archives. This fixes a flash of the base colors on reload.
 - Restored rounded corners on the skin and language menus, member badges, speaking indicators and docked apps. Corrected text size and spacing on the English and German home pages.
 - The top toolbar now opens the [app library](/en/extensions/skins#apps) when the right pane is collapsed. Opening the voice status panel no longer adds a duplicate button.

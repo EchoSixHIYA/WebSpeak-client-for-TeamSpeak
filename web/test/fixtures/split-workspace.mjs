@@ -28,10 +28,15 @@ export async function checkSplitWorkspace(f, { nextTick, until, visible, expect,
   await nextTick();
   expect(selector("#join-more-options").inert, "disclosure did not close");
 
-  const people = [{ id: 2, nickname: "A very long member display name" }, { id: 1, nickname: "Lin", isSelf: true }];
+  const states = { away: true, inputMuted: true, outputMuted: true };
+  const people = [{ id: 2, nickname: "A very long member display name", ...states }, { id: 1, nickname: "Lin", isSelf: true, ...states }];
   f.nickname.value = "Lin";
   f.members.push(...people);
-  f.channels.push({ id: "1", parentID: "0", name: "Lobby", members: people });
+  f.channels.push(
+    { id: "3", parentID: "0", name: "Server", members: [] },
+    { id: "2", parentID: "3", name: "Group", members: [] },
+    { id: "1", parentID: "2", name: "Lobby", members: people },
+  );
   f.voiceState.tsClientId = 1;
   f.pluginSession.value = "a".repeat(43);
   f.pluginVoiceSocket.value = { url: location.origin };
@@ -40,6 +45,41 @@ export async function checkSplitWorkspace(f, { nextTick, until, visible, expect,
   await until(() => visible(selector(".ws-split-shell")), "split layout");
   expect(f.activeStage.value === "chat", "unexpected initial stage");
   expect(selector(".ws-voice-member")?.dataset.wsMemberId === "1", "self not first in split panel");
+  // Exercise the shipped Pro package and the host's touch target minimum together.
+  const checkTreeRows = () => {
+    const self = selector(".ws-tree-member.ws-tree-self");
+    const peer = selector(".ws-tree-member:not(.ws-tree-self)");
+    const actions = peer.querySelector(".ws-more-button").getBoundingClientRect();
+    if (mobile) expect(actions.width >= 44 && actions.height >= 44, "member actions lost their touch target");
+    const positions = row => {
+      const box = row.getBoundingClientRect();
+      const name = row.querySelector(".member-copy strong").getBoundingClientRect();
+      const flags = [...row.querySelectorAll(".member-flags svg")].map(icon => icon.getBoundingClientRect());
+      expect(name.width >= 32, `nickname squeezed to ${name.width}px in a ${box.width}px row`);
+      expect(flags.length === 3, "missing away or mute indicators");
+      for (const flag of flags) {
+        expect(flag.width > 0 && flag.bottom <= box.bottom + 1 && flag.right <= actions.left + 1, "clipped member flag");
+        expect(flag.left >= name.right - 1 || flag.top >= name.bottom - 1, "member flag overlaps nickname");
+      }
+      return flags;
+    };
+    const own = positions(self);
+    const other = positions(peer);
+    own.forEach((flag, index) => {
+      const offset = flag.left - other[index].left;
+      expect(Math.abs(offset) <= 1, `self and peer flags differ by ${offset}px`);
+    });
+  };
+  checkTreeRows();
+  if (!mobile) {
+    const divider = selector(".ws-pane-splitter-left");
+    divider.dispatchEvent(new KeyboardEvent("keydown", { key: "Home" }));
+    await nextTick();
+    expect(divider.getAttribute("aria-valuenow") === divider.getAttribute("aria-valuemin"), "left pane did not shrink");
+    checkTreeRows();
+    divider.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await nextTick();
+  }
   f.screenShareError.value = "Screen capture denied";
   await nextTick();
   const notice = '.workspace-banners [data-ws-part="voice.screen-share-error"]';
