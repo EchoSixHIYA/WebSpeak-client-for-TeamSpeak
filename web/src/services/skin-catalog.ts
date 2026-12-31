@@ -1,5 +1,5 @@
 import { gatewayUrl } from "./gateway.js";
-import type { SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
+import { FIRST_PARTY_SKIN_PACKAGES, type SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
 import { createSkinOperation, type SkinLoadOptions } from "./skin-operation.js";
 export type { SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
 
@@ -67,6 +67,7 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
     installedAt: 0,
     builtIn: true,
   },
+  ...FIRST_PARTY_SKIN_PACKAGES.map(({ file, ...entry }) => ({ ...entry, builtIn: true, installedAt: 0 })),
 ];
 
 const BUILTIN_ILLUSIA_PACKAGE_URL = "/skins/illusia-voice.wskin";
@@ -87,6 +88,8 @@ export function isPublicSkinEnabled(id: string): boolean {
 }
 
 export function getBundledSkinPackageUrl(id: string): string | null {
+  const bundled = FIRST_PARTY_SKIN_PACKAGES.find(entry => entry.id === id);
+  if (bundled) return "/skins/" + bundled.file;
   if (id === BUILTIN_ILLUSIA_SKIN_ID) return BUILTIN_ILLUSIA_PACKAGE_URL;
   if (id === BUILTIN_KAAK_SKIN_ID) return BUILTIN_KAAK_PACKAGE_URL;
   if (id === BUILTIN_CLASSIC_SKIN_ID) return BUILTIN_CLASSIC_PACKAGE_URL;

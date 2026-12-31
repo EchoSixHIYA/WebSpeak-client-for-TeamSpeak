@@ -24,9 +24,17 @@ plugins/<id>/assets/            # v4 plugin-private images / fonts
 - Paths use `/`, are case-sensitive and relative to the archive root; external URLs, symlinks and undeclared files (`README.md`) are rejected.
 - **Workspace API v1**: v3/v4 skins can declare `"workspace": { "apiVersion": 1, "mode": "persistent" }` (keeps visitors in the workspace after disconnect/reload using `voice.connection-status` + `voice.connect`) and `"stage": "tabs"` for shared window tabs.
 
+### Split workspace and compact form
+
+Use this manifest fragment with v3/v4. The split layout requires `stage` set to `tabs`. You can opt into the compact form independently. Omit both options to keep the existing layout. Verify support in the target client.
+
+```json
+{ "workspace": { "apiVersion": 1, "stage": "tabs", "layout": "split", "joinForm": "compact" } }
+```
+
 ### `manifest.json` Rules
 
-- `id`: max 80 chars (lowercase letters, digits, `.`, `-`), cannot start with `builtin.` or collide with protected IDs (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`).
+- `id`: max 80 chars (lowercase letters, digits, `.`, `-`), cannot start with `builtin.` or collide with protected IDs (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`, `official.modern-light`, `official.modern-dark`).
 - Required fields: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` is `"layout-skin"` for v2 and `"open-skin"` for v3/v4.
 - Minimum runtime milestones: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` & `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` & `voice.stage*` (`≥ 0.3.6`).
 
@@ -123,6 +131,7 @@ v4 Wasm KV ABI: synchronous `storage_get` / `storage_set` / `storage_delete` exe
 
 | Example Skin | Schema & Min Version | What It Demonstrates | Build Command |
 | --- | --- | --- | --- |
+| **Modern Light / Modern Dark** | v3 (`dev`) | Adjust both panes, swap chat and voice, switch servers on mobile | `npm run skin:modern:build` |
 | **Classic (`ts3-classic-console`)** | v3 / built-in official | Light classic style, header `mode: "toolbar"` recovery, `drawer-below` library & `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / built-in official | Translucent glass artwork, local mascot assets, channel status card & letterboxed screen player | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / built-in sample | 86px server rail + 290px channel tree + wide participant stage + collapsible chat + green palette | `npm run skin:kaak:build` |

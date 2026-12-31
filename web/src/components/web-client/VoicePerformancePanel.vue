@@ -21,6 +21,11 @@
         name="chevron-down"
         :size="13"
     /></button>
+    <div
+      v-if="isMobileViewport && performancePanelOpen"
+      class="ws-popover-backdrop ws-perf-backdrop"
+      @click.stop="togglePerformancePanel"
+    ></div>
     <Transition name="voice-performance-panel">
       <section
         v-if="performancePanelOpen"
@@ -30,6 +35,7 @@
         :aria-label="t('voiceStatus')"
         @click.stop
       >
+      <div v-if="isMobileViewport" class="ws-sheet-grabber" aria-hidden="true"></div>
       <header
         ><div
           ><strong>{{ t("voiceStatus") }}</strong
@@ -48,7 +54,14 @@
           :aria-label="t('measureNow')"
           :disabled="performanceRunning"
           @click="refreshPerformanceProbe"
-          ><Icon name="refresh" :size="15" /></button></div
+          ><Icon name="refresh" :size="15" /></button><button
+          v-if="isMobileViewport"
+          type="button"
+          class="performance-refresh"
+          :title="t('close')"
+          :aria-label="t('close')"
+          @click="togglePerformancePanel"
+          ><Icon name="close" :size="15" /></button></div
       ></header>
       <nav
         class="performance-tabs"
@@ -317,6 +330,7 @@ const props = defineProps<{
   model: ReturnType<typeof useWebClientPerformance> & { transport: ReturnType<typeof useVoiceWebSocket>["voiceTransport"] };
   screenShareWebRtcStats: ScreenShareWebRtcStats;
   showScreenShare?: boolean;
+  isMobileViewport?: boolean;
   t: (key: string) => string;
 }>();
 const showScreenShare = props.showScreenShare !== false;

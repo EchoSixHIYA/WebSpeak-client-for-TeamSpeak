@@ -267,7 +267,11 @@ try {
   const router=createRouter({history:createMemoryHistory(),routes:[{path:"/",component:WebClient}]});
   const app=createApp(WebClient);app.use(createPinia());app.use(router);await router.push("/");app.mount("#app");
   const f=await until(()=>window.__voiceStageFixture?.skinReady.value&&window.__voiceStageFixture,"built-in skin");
-  if (query.get("channelTouch")==="1") {
+  if (query.has("split")) {
+    const { checkSplitWorkspace } = await import("./split-workspace.mjs");
+    await checkSplitWorkspace(f, { nextTick, until, visible, expect, selector, query });
+    await publish({ok:true});
+  } else if (query.get("channelTouch")==="1") {
     await runMobileChannelFixture(f);
   } else if (query.get("layout")==="1") {
     const content=await until(()=>{const el=selector('.join-content');return visible(el)?el:null;}, "join page");

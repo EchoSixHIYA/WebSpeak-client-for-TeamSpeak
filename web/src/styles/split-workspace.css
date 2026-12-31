@@ -1,0 +1,51 @@
+/* Geometry for the opt-in workspace API. Appearance belongs to the package.
+   Keep selectors low-specificity so a package can override these defaults. */
+.ws-skin-root[data-ws-form="compact"] .disclosure-body[aria-hidden="true"] {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.ws-skin-root[data-ws-form="compact"] .disclosure-inner { overflow: hidden; }
+.ws-skin-root[data-ws-form="compact"] .join-card-logo img { max-width: 52px; }
+.ws-skin-root[data-ws-layout="split"] .ws-split-shell {
+  display: grid;
+  position: relative;
+  grid-template-areas: "nav header header" "nav workspace voice";
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: var(--ws-left-size, 24%) minmax(0, 1fr) var(--ws-right-size, 24%);
+  height: var(--ws-viewport-height, 100dvh);
+  overflow: clip;
+}
+.ws-split-shell .ws-split-nav { grid-area: nav; min-width: 0; min-height: 0; }
+.ws-split-shell .ws-split-header { grid-area: header; min-width: 0; }
+.ws-split-shell .ws-split-workspace { grid-area: workspace; min-width: 0; min-height: 0; }
+.ws-split-shell .ws-voice-panel { grid-area: voice; min-width: 0; min-height: 0; overflow: auto; }
+.ws-split-shell .ws-nav-scroll, .ws-split-shell .ws-voice-content { min-height: 0; overflow: auto; }
+.ws-split-shell > .workspace-notices-anchor { grid-area: workspace; align-self: start; height: 0; position: relative; z-index: 30; }
+.ws-split-shell .ws-mobile-audio-host { grid-area: mobile-audio; }
+.ws-split-shell .ws-pane-splitter {
+  position: absolute;
+  grid-column: 3;
+  grid-row: 2;
+  inset: 0 auto 0 -6px;
+  width: 12px;
+  z-index: 16;
+  touch-action: none;
+  cursor: col-resize;
+}
+.ws-split-shell .ws-pane-splitter-left { grid-column: 2; grid-row: 1 / 3; }
+.ws-split-shell .ws-pane-splitter:focus-visible { outline: 2px solid var(--ws-color-accent); }
+@media (min-width: 741px) {
+  .ws-skin-root[data-ws-layout="split"] .ws-split-shell[data-right-collapsed="true"] {
+    grid-template-columns: var(--ws-left-size, 24%) minmax(0, 1fr) 0;
+  }
+  .ws-split-shell[data-right-collapsed="true"] .ws-voice-panel { display: none; }
+}
+@media (max-width: 740px) {
+  .ws-skin-root[data-ws-layout="split"] .ws-split-shell {
+    grid-template-areas: "header" "workspace" "mobile-audio" "mobile";
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-split-shell > :is(.ws-split-nav, .ws-split-workspace, .ws-voice-panel, .mobile-more-panel) { grid-area: workspace; }
+  .ws-split-shell .mobile-nav { grid-area: mobile; }
+}

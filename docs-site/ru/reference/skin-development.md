@@ -24,9 +24,17 @@ plugins/<id>/assets/            # Приватные изображения / ш
 - Пути используют `/`, чувствительны к регистру и задаются относительно корня архива; внешние URL, символические ссылки и необъявленные файлы (`README.md`) отклоняются.
 - **Workspace API v1**: скины v3/v4 могут объявлять `"workspace": { "apiVersion": 1, "mode": "persistent" }` (удерживает посетителей в рабочей области после отключения/перезагрузки с помощью `voice.connection-status` + `voice.connect`) и `"stage": "tabs"` для общих вкладок окон.
 
+### Раздельные панели и компактная форма
+
+В манифестах v3/v4 можно использовать следующий фрагмент. Для раздельных панелей задайте `stage` значение `tabs`. Компактную форму можно включить отдельно. Без этих параметров сохраняется прежняя компоновка. Проверьте поддержку в целевой версии клиента.
+
+```json
+{ "workspace": { "apiVersion": 1, "stage": "tabs", "layout": "split", "joinForm": "compact" } }
+```
+
 ### Правила `manifest.json`
 
-- `id`: максимум 80 символов (строчные латинские буквы, цифры, `.`, `-`), не может начинаться с `builtin.` или совпадать с защищёнными ID (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`).
+- `id`: максимум 80 символов (строчные латинские буквы, цифры, `.`, `-`), не может начинаться с `builtin.` или совпадать с защищёнными ID (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`, `official.modern-light`, `official.modern-dark`).
 - Обязательные поля: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` равен `"layout-skin"` для v2 и `"open-skin"` для v3/v4.
 - Минимальные вехи среды выполнения: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` и `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` и `voice.stage*` (`≥ 0.3.6`).
 
@@ -123,6 +131,7 @@ Wasm KV ABI v4: синхронные `storage_get` / `storage_set` / `storage_de
 
 | Пример скина | Схема и мин. версия | Что демонстрирует | Команда сборки |
 | --- | --- | --- | --- |
+| **Modern Light / Modern Dark** | v3 (`dev`) | Настройка ширины панелей, перестановка чата и голосовой панели, смена сервера на телефоне | `npm run skin:modern:build` |
 | **Classic (`ts3-classic-console`)** | v3 / встроенный официальный | Светлый классический стиль, восстановление `mode: "toolbar"` в шапке, каталог `drawer-below` и `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / встроенный официальный | Полупрозрачное стекло, локальная графика маскота, карточка статуса канала и плеер экрана с полями | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / встроенный образец | Левая панель серверов 86px + дерево каналов 290px + широкая сцена участников + сворачиваемый чат + зелёная палитра | `npm run skin:kaak:build` |

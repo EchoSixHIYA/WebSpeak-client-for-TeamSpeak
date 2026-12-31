@@ -241,6 +241,30 @@ test("the channel tree width is fixed and the chat dock collapses or stacks past
   assert.equal(setChatStacked(collapsed, true).stacked, true);
 });
 
+test("split workspace keeps both dividers under the pointer when narrowing a wide session", async () => {
+  const { fitPaneWidths, resizePane, paneLimits, setRightCollapsed, parseWorkspacePaneState,
+    serializeWorkspacePaneState } = await vite.ssrLoadModule("/src/composables/useSplitWorkspace.ts");
+  const initial = parseWorkspacePaneState({ left: 318, right: 322, voiceCenter: true });
+  for (const available of [725, 810, 1140]) {
+    const fitted = fitPaneWidths(available, initial);
+    for (const side of ["left", "right"]) {
+      const opposite = side === "left" ? "right" : "left";
+      const limits = paneLimits(side, available, fitted.left, fitted.right, false);
+      for (const requested of [fitted[side] - 12, fitted[side] + 22, 999]) {
+        const next = resizePane(available, initial, side, requested);
+        const sizes = fitPaneWidths(available, next);
+        assert.equal(sizes[side], Math.min(requested, limits.max));
+        assert.equal(sizes[opposite], fitted[opposite]);
+        assert.ok(available - sizes.left - sizes.right >= 300);
+        assert.deepEqual(parseWorkspacePaneState(JSON.parse(serializeWorkspacePaneState(next))), next);
+      }
+    }
+  }
+  const collapsed = setRightCollapsed(initial, true);
+  assert.equal(resizePane(725, collapsed, "right", 400), collapsed);
+  assert.equal(fitPaneWidths(725, collapsed).left, 318);
+});
+
 test("desktop splitters are opt-in to the built-in workspace and preserve skin hooks", async () => {
   const source = await readFile(new URL("../src/views/WebClient.vue", import.meta.url), "utf8");
   const splitter = await readFile(new URL("../src/components/web-client/WorkspaceSplitter.vue", import.meta.url), "utf8");
@@ -250,7 +274,10 @@ test("desktop splitters are opt-in to the built-in workspace and preserve skin h
   assert.match(source, /workspaceSizingEnabled = computed\(\(\) => builtinWorkspace\.value && wideWorkspace\.value\)/);
   assert.match(source, /<WorkspaceSplitter v-if="workspaceSizingEnabled" side="chat"/);
   assert.doesNotMatch(source, /WorkspaceSplitter[^>]*side="channels"/);
-  assert.doesNotMatch(source, /resizeChannelPanel|chat-collapsed-rail/);
+  const original = source.slice(source.indexOf("<!-- Connected application shell -->"));
+  assert.doesNotMatch(original, /resizeChannelPanel|chat-collapsed-rail/);
+  assert.match(source, /activeSkin\.value\?\.workspace\?\.layout === "split"/);
+  assert.match(source, /<SplitWorkspaceDivider\s+v-if="splitDesktop"\s+side="left"/);
   assert.match(source, /data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed \? 'true' : undefined"/);
   assert.match(source, /data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed \? 'true' : undefined"/);
   assert.match(source, /data-ws-stage-full="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed && stageFillsWorkspace \? 'true' : undefined"/);
@@ -515,7 +542,7 @@ test("connection failures and status notices float without pushing page content 
   assert.match(joinForm, /v-if="openTargetPrefillBlocked"/);
   assert.match(source, /openTargetPrefillBlocked: openTargetPrefillBlocked\.value/);
   assert.doesNotMatch(source, /:open-target-prefill-blocked=/);
-  const joinCard = source.slice(source.indexOf('class="join-card"'), source.indexOf("<JoinForm", source.indexOf('class="join-card"')));
+  const joinCard = source.slice(source.indexOf('class="join-card"'), source.indexOf('<component :is="compactForm'));
   assert.doesNotMatch(joinCard, /home\.notice|class="notice/);
 
   // Workspace: reconnect, audio and favorite-switch banners share one out-of-flow layer.
@@ -530,11 +557,15 @@ test("connection failures and status notices float without pushing page content 
   assert.match(workspaceBanners, /@click="reconnectWebRtc"/);
   assert.match(workspaceBanners, /:disabled="voiceState\.webrtcReconnecting"/);
   // One copy of the controls follows the visible tab even if .workspace is hidden.
-  assert.equal((source.match(/data-ws-part="voice\.favorite-servers\.switch-status"/g) || []).length, 1);
+  const originalShell = source.indexOf("<!-- Connected application shell -->");
+  for (const shell of [source.slice(0, originalShell), source.slice(originalShell)]) {
+    assert.equal((shell.match(/data-ws-part="voice\.favorite-servers\.switch-status"/g) || []).length, 1);
+  }
   assert.ok(source.indexOf('ref="mobileNoticeAnchor"') > 0);
   assert.ok(source.indexOf('ref="mobileNoticeAnchor"') < source.indexOf('class="workspace"'));
   assert.match(source, /:to="mobileNoticeAnchor/);
-  assert.ok(source.indexOf('class="workspace-notifications"') < source.indexOf("</Teleport>", layerStart));
+  const originalBanners = source.indexOf('class="workspace-banners"', originalShell);
+  assert.ok(source.indexOf('class="workspace-notifications"', originalBanners) < source.indexOf("</Teleport>", originalBanners));
 
   // CSS: both layers are positioned out of flow and never take space in the page flow.
   assert.equal(declaration(css, ".join-notices-anchor", "position"), "sticky");

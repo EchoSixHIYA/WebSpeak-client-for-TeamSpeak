@@ -24,9 +24,17 @@ plugins/<id>/assets/            # v4 プラグイン専用の画像／フォン�
 - パス区切りは `/`、大文字小文字を区別し、アーカイブのルートからの相対パスで記述します。外部 URL、シンボリックリンク、未宣言ファイル（`README.md` など）は拒否されます。
 - **Workspace API v1**：v3/v4 スキンでは `"workspace": { "apiVersion": 1, "mode": "persistent" }`（切断や再読み込み後も `voice.connection-status` + `voice.connect` を使ってワークスペースに留める）および共有ウィンドウタブ向けの `"stage": "tabs"` を宣言できます。
 
+### 分割ワークスペースとコンパクトな接続フォーム
+
+v3/v4 では次の設定をマニフェストに追加できます。分割表示には `stage` を `tabs` に設定します。`joinForm` は単独でも利用できます。両方を省略すると従来のレイアウトが維持されます。対象クライアントの対応状況を確認してください。
+
+```json
+{ "workspace": { "apiVersion": 1, "stage": "tabs", "layout": "split", "joinForm": "compact" } }
+```
+
 ### `manifest.json` の規則
 
-- `id`：最大 80 文字（小文字英数字、`.`、`-`）。`builtin.` で始めることや、保護 ID（`builtin.light`、`builtin.dark`、`community.illusia-voice`、`community.kaak-voice`、`community.ts3-classic-console`）との衝突は禁止です。
+- `id`：最大 80 文字（小文字英数字、`.`、`-`）。`builtin.` で始めることや、保護 ID（`builtin.light`、`builtin.dark`、`community.illusia-voice`、`community.kaak-voice`、`community.ts3-classic-console`、`official.modern-light`、`official.modern-dark`）との衝突は禁止です。
 - 必須フィールド：`schemaVersion`（`1` / `2` / `3` / `4`）、`id`、`name`、`author`、`license`、`version`、`minAppVersion`、`entry`。`packageType` は v2 で `"layout-skin"`、v3/v4 で `"open-skin"` とします。
 - 最低ランタイム要件のマイルストーン：`voice.plugin-launcher`（`≥ 0.3.2`）、`chrome.json` `mode: "toolbar"` および `voice.plugin-rail`（`≥ 0.3.4-dev`）、`theme.json` および `voice.stage*`（`≥ 0.3.6`）。
 
@@ -123,6 +131,7 @@ v4 Wasm KV ABI：同期型の `storage_get` / `storage_set` / `storage_delete` �
 
 | サンプルスキン | スキーマと最低バージョン | デモしている機能 | ビルドコマンド |
 | --- | --- | --- | --- |
+| **Modern Light / Modern Dark** | v3 (`dev`) | 左右の幅調整、チャットと通話の入れ替え、モバイルでのサーバー切り替え | `npm run skin:modern:build` |
 | **Classic（`ts3-classic-console`）** | v3 / 公式内蔵 | 明るいクラシック調、ヘッダー `mode: "toolbar"` 復元、`drawer-below` ライブラリ、`voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / 公式内蔵 | 半透明ガラス表現、ローカルマスコット素材、チャンネル状態カード、レターボックス付き画面プレーヤー | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / 公式サンプル内蔵 | 86px サーバーレール＋290px チャンネルツリー＋ワイド参加者ステージ＋折りたたみチャット＋グリーン配色 | `npm run skin:kaak:build` |

@@ -5,11 +5,11 @@
         <button type="button" role="tab"
           :id="prefix + '-tab-' + tab.id"
           :aria-controls="prefix + '-' + tab.id"
-          :title="tab.label" :tabindex="active === tab.id ? 0 : -1"
+          :title="tabTitle ? tabTitle(tab) : tab.label" :tabindex="active === tab.id ? 0 : -1"
           :aria-selected="active === tab.id"
           :class="['stage-tab', { active: active === tab.id, 'stage-tab-closable': tab.id === 'plugin' && pluginOpen }]"
           data-ws-part="voice.stage-tab" :data-ws-state="active === tab.id ? 'active' : 'idle'"
-          :data-ws-stage="tab.id" @click="emit('select', tab.id)">
+          :data-ws-stage="tab.id" @click="emit('select', tab.id)" @dblclick="emit('dblclickTab', tab.id)">
           <Icon :name="tab.icon" :size="15" /><span>{{ tab.label }}</span>
         </button>
         <button v-if="tab.id === 'plugin' && pluginOpen" type="button"
@@ -34,8 +34,9 @@ const props = withDefaults(defineProps<{
   label: string;
   closeLabel: string;
   prefix?: string;
+  tabTitle?: (tab: VoiceStageTab) => string;
 }>(), { prefix: "stage" });
-const emit = defineEmits<{ select: [id: StageWindowId]; close: [] }>();
+const emit = defineEmits<{ select: [id: StageWindowId]; close: []; dblclickTab: [id: StageWindowId] }>();
 const tabList = ref<HTMLElement | null>(null);
 function selectedTab() { return tabList.value?.querySelector<HTMLElement>('[data-ws-stage="' + props.active + '"]'); }
 function revealTab() {

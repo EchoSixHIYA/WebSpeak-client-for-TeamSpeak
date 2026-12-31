@@ -24,9 +24,17 @@ plugins/<id>/assets/            # Private Bilder / Schriften des v4-Plugins
 - Pfade verwenden `/`, unterscheiden Groß-/Kleinschreibung und sind relativ zum Archiv-Wurzelverzeichnis; externe URLs, Symlinks und nicht deklarierte Dateien (`README.md`) werden abgelehnt.
 - **Workspace-API v1**: v3/v4-Skins können `"workspace": { "apiVersion": 1, "mode": "persistent" }` (hält Besucher nach Trennung/Neuladen mittels `voice.connection-status` + `voice.connect` im Arbeitsbereich) sowie `"stage": "tabs"` für gemeinsame Fenster-Tabs deklarieren.
 
+### Geteilter Arbeitsbereich und kompaktes Formular
+
+Dieser Ausschnitt gilt für v3/v4. Für `layout` muss `stage` auf `tabs` stehen. Das kompakte Formular lässt sich separat aktivieren. Ohne beide Optionen bleibt das bisherige Layout erhalten. Prüfe die Unterstützung im Zielclient.
+
+```json
+{ "workspace": { "apiVersion": 1, "stage": "tabs", "layout": "split", "joinForm": "compact" } }
+```
+
 ### Regeln für `manifest.json`
 
-- `id`: max. 80 Zeichen (Kleinbuchstaben, Ziffern, `.`, `-`), darf nicht mit `builtin.` beginnen und nicht mit geschützten IDs kollidieren (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`).
+- `id`: max. 80 Zeichen (Kleinbuchstaben, Ziffern, `.`, `-`), darf nicht mit `builtin.` beginnen und nicht mit geschützten IDs kollidieren (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`, `official.modern-light`, `official.modern-dark`).
 - Pflichtfelder: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` ist `"layout-skin"` für v2 und `"open-skin"` für v3/v4.
 - Mindest-Laufzeitversionen: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` & `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` & `voice.stage*` (`≥ 0.3.6`).
 
@@ -123,6 +131,7 @@ v4-Wasm-KV-ABI: Synchrones `storage_get` / `storage_set` / `storage_delete` arbe
 
 | Beispiel-Skin | Schema & Mindestversion | Demonstrierte Funktionen | Build-Befehl |
 | --- | --- | --- | --- |
+| **Modern Light / Modern Dark** | v3 (`dev`) | Seitenbreiten anpassen, Chat und Sprache tauschen, mobil den Server wechseln | `npm run skin:modern:build` |
 | **Classic (`ts3-classic-console`)** | v3 / integriert offiziell | Heller klassischer Stil, Header-Wiederherstellung `mode: "toolbar"`, `drawer-below`-Bibliothek & `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / integriert offiziell | Transluzentes Glas-Design, lokale Maskottchen-Assets, Kanalstatus-Karte & Letterbox-Bildschirmplayer | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / integriertes Beispiel | 86-px-Serverleiste + 290-px-Kanalbaum + breite Teilnehmerbühne + einklappbarer Chat + grüne Palette | `npm run skin:kaak:build` |

@@ -1,0 +1,53 @@
+:root {
+  --skin-color-field-hover: #353537;
+  --skin-color-overlay: rgba(0, 0, 0, 0.30);
+  --skin-color-text-disabled: color-mix(in srgb, #a1a1a6 58%, transparent);
+
+  --skin-color-border-subtle: color-mix(in srgb, #313135 72%, transparent);
+  --skin-color-accent-pressed: #4fc4b7;
+
+  --skin-sidebar: color-mix(in srgb, var(--ws-color-field) 36%, var(--ws-color-surface));
+  --skin-segment-active: var(--skin-color-field-hover);
+  --skin-channel-selection: var(--skin-color-field-hover);
+  --skin-speaking-surface: color-mix(in srgb, var(--ws-color-success) 9%, var(--ws-color-surface));
+  --skin-speaking-border: color-mix(in srgb, var(--ws-color-success) 34%, var(--ws-color-border));
+  --skin-knob: #1d1d1f;
+  --skin-menu-danger-hover: color-mix(in srgb, var(--ws-color-danger) 12%, var(--ws-color-surface));
+
+  --skin-shadow-card: 0 2px 9px rgba(0, 0, 0, 0.06);
+  --skin-shadow-elevated-card: 0 4px 18px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.18);
+  --skin-shadow-raised: 0 12px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.12);
+  --skin-shadow-overlay: 0 12px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.12);
+  --skin-focus-ring: 0 0 0 2px var(--ws-color-accent);
+  --skin-color-success-soft: color-mix(in srgb, var(--ws-color-success) 12%, transparent);
+  --skin-color-warning-soft: color-mix(in srgb, var(--ws-color-warning) 12%, transparent);
+  --skin-color-danger-soft: color-mix(in srgb, var(--ws-color-danger) 12%, transparent);
+  color-scheme: dark;
+  background-color: var(--ws-color-canvas);
+  color: var(--ws-color-text-primary);
+  font-family: system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif
+}
+
+:root[data-ws-page="home"] .join-card {
+  background: var(--ws-color-surface);
+  border-color: var(--ws-color-border);
+  box-shadow:
+    0 20px 48px -18px rgba(0, 0, 0, 0.56),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.07);
+}
+:root[data-ws-page="home"] .join-card .compact-field-group {
+  background: var(--ws-color-field);
+}
+:root[data-ws-page="home"] .join-card .compact-field:focus-within {
+  background: var(--ws-color-surface-raised);
+}
+:root[data-ws-page="home"] .join-card .inset-group {
+  background: var(--ws-color-surface-raised);
+}
+:root[data-ws-page="home"] .join-card .compact-switch-track {
+  background: rgba(255, 255, 255, 0.18);
+}
+:root[data-ws-page="home"] .join-card .compact-switch-track::after {
+  background: #f5f5f7;
+}

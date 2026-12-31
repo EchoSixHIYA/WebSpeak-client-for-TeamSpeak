@@ -88,7 +88,7 @@ test("open skins mount stage tabs and content, preserving a plugin between autho
           return code.replace("  function handleMessage(raw: unknown): void {", "  if (new URLSearchParams(location.search).get('channelTouch') === '1') (window as any).__voiceChannelFixtureReceive = handleMessage;\n  function handleMessage(raw: unknown): void {");
         }
         if (!normalized.endsWith("/src/views/WebClient.vue")) return;
-        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,openTargetPrefillBlocked,skinPluginWidgets,favoriteSwitchFailed,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,activeStage,screenShareStreams,screenShareViewingStreamId};");
+        return code.replace("onMounted(() => {", "onMounted(() => {\n(window as any).__voiceStageFixture={skinReady,openTargetPrefillBlocked,skinPluginWidgets,favoriteSwitchFailed,activeSkinId,onSkinChange,nickname,members,channels,voiceState,pluginSession,pluginVoiceSocket,speakingIds,mobileSection,activeStage,screenShareStreams,screenShareViewingStreamId,screenShareError,screenShareActive,screenShareReduced,screenShareMissingAudio};");
       },
       configureServer(server) {
         server.middlewares.use("/__skin_stage_package",(request,response)=>{
@@ -108,7 +108,10 @@ test("open skins mount stage tabs and content, preserving a plugin between autho
   });
   t.after(()=>server.close());await server.listen();
   const appOrigin=encodeURIComponent(`http://127.0.0.1:${apps.address().port}`);
-  for(const [id,width,params] of [["home-wide",1440,"&layout=1"],["home-dark",1920,"&layout=1&dark=1"],["home-tablet",1024,"&layout=1"],["home-mobile",480,"&layout=1&dark=1"],["console-light",1280,"&expanded=1"],["console-dark-mobile",480,"&expanded=1&dark=1"],["1280",1280,"&pointerDrag=1"],["1024-dark",1024,"&dark=1&pointerDrag=1"],["900",900,""],["480",480,""],["mobile-channels",390,"&channelTouch=1"],["rail-light",1280,"&rail=1"],["rail-dark",1280,"&rail=1&dark=1"],["rail-mobile",480,"&rail=1&dark=1"]]){
+  for(const [id,width,params] of [
+    ["split-desktop",1280,"&split=official.modern-light"],
+    ["split-mobile",390,"&split=official.modern-dark"],
+    ["home-wide",1440,"&layout=1"],["home-dark",1920,"&layout=1&dark=1"],["home-tablet",1024,"&layout=1"],["home-mobile",480,"&layout=1&dark=1"],["console-light",1280,"&expanded=1"],["console-dark-mobile",480,"&expanded=1&dark=1"],["1280",1280,"&pointerDrag=1"],["1024-dark",1024,"&dark=1&pointerDrag=1"],["900",900,""],["480",480,""],["mobile-channels",390,"&channelTouch=1"],["rail-light",1280,"&rail=1"],["rail-dark",1280,"&rail=1&dark=1"],["rail-mobile",480,"&rail=1&dark=1"]]){
     const reported=new Promise(resolve=>reports.set(id,resolve));
     const payload=await waitForPluginReport(t,`http://127.0.0.1:${server.httpServer.address().port}/test/fixtures/${params.includes("expanded=1")?"official-expanded":"skin-stage"}.html?appOrigin=${appOrigin}&report=${id}${params}`,width,reported);
     reports.delete(id);assert.equal(payload.error,undefined,`${width}px: ${payload.error}`);assert.equal(payload.ok,true);

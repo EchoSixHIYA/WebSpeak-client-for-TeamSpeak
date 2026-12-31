@@ -1,3 +1,4 @@
+import { FIRST_PARTY_SKIN_PACKAGES } from "../shared/skin-catalog.js";
 import { parseSkinWorkspacePolicy, type SkinWorkspacePolicy } from "../shared/skin-workspace.js";
 import type { SkinCatalogEntry as SharedSkinCatalogEntry } from "../shared/skin-catalog.js";
 import { compileSkinCss, SkinCssValidationError, type SkinCssSchemaVersion } from "../shared/skin-css.js";
@@ -32,7 +33,7 @@ const MAX_IMAGE_BYTES = 16 * 1024 * 1024;
 const MAX_FONT_BYTES = 4 * 1024 * 1024;
 const MAX_SKINS = 50;
 const MAX_TOTAL_ARCHIVES = 200 * 1024 * 1024;
-export const BUILTIN_SKIN_IDS = ["builtin.light", "builtin.dark", "community.illusia-voice", "community.kaak-voice", "community.ts3-classic-console"] as const;
+export const BUILTIN_SKIN_IDS = ["builtin.light", "builtin.dark", "community.illusia-voice", "community.kaak-voice", "community.ts3-classic-console", ...FIRST_PARTY_SKIN_PACKAGES.map(skin => skin.id)] as const;
 const BUILTIN_SKIN_ID_SET = new Set<string>(BUILTIN_SKIN_IDS);
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;

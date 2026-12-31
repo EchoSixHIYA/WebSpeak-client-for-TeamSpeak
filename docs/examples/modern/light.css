@@ -1,0 +1,29 @@
+:root {
+  --skin-color-field-hover: #e8edef;
+  --skin-color-overlay: rgba(0, 0, 0, 0.30);
+  --skin-color-text-disabled: color-mix(in srgb, #647178 64%, transparent);
+
+  --skin-color-border-subtle: color-mix(in srgb, #e3e8ea 78%, transparent);
+  --skin-color-accent-pressed: #095c55;
+
+  --skin-sidebar: color-mix(in srgb, var(--ws-color-field) 48%, var(--ws-color-surface));
+  --skin-segment-active: var(--ws-color-surface);
+  --skin-channel-selection: var(--ws-color-accent-soft);
+  --skin-speaking-surface: color-mix(in srgb, var(--ws-color-success) 12%, var(--skin-sidebar));
+  --skin-speaking-border: color-mix(in srgb, var(--ws-color-success) 19%, var(--skin-sidebar));
+  --skin-knob: #ffffff;
+  --skin-menu-danger-hover: color-mix(in srgb, var(--ws-color-danger) 3%, var(--ws-color-surface));
+
+  --skin-shadow-card: 0 2px 9px rgba(23, 32, 36, 0.035);
+  --skin-shadow-elevated-card: 0 2px 12px rgba(23, 32, 36, 0.05), 0 1px 2px rgba(23, 32, 36, 0.04);
+  --skin-shadow-raised: 0 12px 32px rgba(23, 32, 36, 0.13), 0 2px 8px rgba(23, 32, 36, 0.06);
+  --skin-shadow-overlay: 0 12px 32px rgba(23, 32, 36, 0.13), 0 2px 8px rgba(23, 32, 36, 0.06);
+  --skin-focus-ring: 0 0 0 2px var(--ws-color-accent);
+  --skin-color-success-soft: color-mix(in srgb, var(--ws-color-success) 12%, transparent);
+  --skin-color-warning-soft: color-mix(in srgb, var(--ws-color-warning) 12%, transparent);
+  --skin-color-danger-soft: color-mix(in srgb, var(--ws-color-danger) 12%, transparent);
+  color-scheme: light;
+  background-color: var(--ws-color-canvas);
+  color: var(--ws-color-text-primary);
+  font-family: system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif
+}

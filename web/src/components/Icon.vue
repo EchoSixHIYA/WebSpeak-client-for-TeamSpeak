@@ -62,6 +62,10 @@
     </template>
     <path v-else-if="name === 'star'" d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z" />
     <path v-else-if="name === 'chevron-down'" d="m6 9 6 6 6-6" />
+    <path v-else-if="name === 'chevron-left'" d="m15 6-6 6 6 6" />
+    <path v-else-if="name === 'move'" d="M4 12h15M14 6l6 6-6 6M5 6v12" />
+    <path v-else-if="name === 'signal'" d="M5 19v-4m5 4v-7m5 7V8m5 11V4" stroke-width="2.4" />
+    <path v-else-if="name === 'folder'" d="M3 7V5a1.5 1.5 0 0 1 1.5-1.5H9l2.5 3H20A1.5 1.5 0 0 1 21.5 8v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7z" />
     <path v-else-if="name === 'chevron-right'" d="m9 6 6 6-6 6" />
     <template v-else-if="name === 'panel-right'">
       <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" />

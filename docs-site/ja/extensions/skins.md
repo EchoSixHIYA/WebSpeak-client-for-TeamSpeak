@@ -6,7 +6,7 @@ WebSpeak のポータブルスキンパッケージシステム（`.wskin`）を
 
 スキンは `/admin/skins` で管理します：
 
-- **5 種類の保護された内蔵スキン**：**昼（Day）**、**夜（Night）**、**ILLUSIA**、**KAAK**、**Classic（4.1.22）**。保護されたスキンは上書き・無効化・削除ができないため、利用者はいつでも安全なフォールバックへ戻せます。
+- 昼、夜、ILLUSIA、Classic、Modern Light、Modern Dark、KAAK は保護された内蔵スキンです。置き換え、無効化、削除はできません。KAAK にはサードパーティの利用許可が必要です。
 - **GitHub スキンストア**：公式インデックス [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins)（[Discord Voice](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice) など）からコミュニティパッケージを閲覧・導入できます。ストアは最初に GitHub Raw を読み込み、切断やレート制限時は GitHub Contents API へフォールバックし、導入前に `SHA-256` ダイジェストとマニフェストを検証します。
 - **デフォルトスキンと利用者の選択**：管理者は初回訪問者向けのデフォルトスキンを設定できます。利用者が明示的に選んだスキンはローカルに保存され、後からデフォルトを変更しても上書きされません。
 - **インスタンス単位の同意**：初回訪問者はオリジンごとにサードパーティ製のスキンとプラグインを一括承認します（接続用の認証情報は一切渡しません）。同意しない場合は保護された公式スキンのみ表示され、スキンメニューの**許可**からいつでも設定を変更できます。

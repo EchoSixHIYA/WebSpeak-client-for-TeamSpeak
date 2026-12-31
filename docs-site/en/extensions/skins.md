@@ -6,7 +6,7 @@ WebSpeak's portable skin package system (`.wskin`) lets you customize appearance
 
 Manage skins under `/admin/skins`:
 
-- **Five protected built-in skins**: **Day**, **Night**, **ILLUSIA**, **KAAK** and **Classic (4.1.22)**. Protected skins cannot be overwritten, disabled or deleted so users always have a safe fallback.
+- Day, Night, ILLUSIA, Classic, Modern Light, Modern Dark and KAAK are protected built-in skins. They cannot be replaced, disabled or removed. KAAK requires third-party consent.
 - **GitHub Skin Store**: browse and install community packages from the official index [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) (such as [Discord Voice](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice)). The store reads GitHub Raw first, falls back to the GitHub Contents API on disconnects or rate limits, and verifies `SHA-256` digests and package manifests before installing.
 - **Default skin vs. visitor choice**: administrators choose the default skin for first-time visitors; explicit user choices persist locally and are not overwritten by later default changes.
 - **Instance-level consent**: first-time visitors approve third-party skins and plugins once per origin (never exposing connection credentials). Declining shows only the protected official skins, and consent can be changed at any time via **Authorization** in the skin menu.

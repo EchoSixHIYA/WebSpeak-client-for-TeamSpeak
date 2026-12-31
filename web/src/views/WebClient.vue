@@ -9,6 +9,8 @@
     :style="{ '--ws-viewport-height': `${mobileViewport.height}px`, '--ws-viewport-top': `${mobileViewport.top}px` }"
     :lang="language"
     data-ws-part="app"
+    :data-ws-layout="splitWorkspace ? 'split' : undefined"
+    :data-ws-form="compactForm ? 'compact' : undefined"
     :data-ws-page="showVoiceShell ? 'voice' : 'home'"
   >
     <SkinPluginOutlet
@@ -221,6 +223,7 @@
               ></i
             ></span>
           </div>
+          <div v-if="compactForm" class="join-card-logo" aria-hidden="true"><img src="/webspeak-icon.jpg" alt="" /></div>
           <h2 data-ws-part="home.join-title">{{
             skinHomeCopy.welcomeTitle || t("welcomeBack")
           }}</h2>
@@ -230,7 +233,7 @@
             >{{ skinHomeCopy.welcomeDescription || t("joinLead") }}</p
           >
 
-          <JoinForm
+          <component :is="compactForm ? CompactJoinForm : JoinForm"
             v-if="initialized"
             :autofocus-nickname="!isMobileViewport"
             v-model:server-host="serverHost"
@@ -241,6 +244,7 @@
             v-model:remember-identity="rememberIdentity"
             v-model:acceleration-relay-id="accelerationRelayId"
             :access-mode="accessMode"
+            v-bind="compactForm ? { serverLabel: skinHomeCopy.brandName || siteName } : {}"
             :acceleration-relays="accelerationRelays"
             :quick-servers="quickServers"
             :is-favorite="isFavorite"
@@ -333,6 +337,804 @@
         </section>
       </div>
     </section>
+
+    <!-- Connected application shell (opt-in split layout) -->
+    <div
+      v-else-if="showVoiceShell && splitWorkspace"
+      ref="workspaceShell"
+      :class="['app-shell', 'ws-split-shell', `mobile-view-${mobileSection}`]"
+      :style="splitSizingStyle"
+      data-ws-layout="split"
+      :data-ws-voice-center="isVoiceCenterDesktop ? 'true' : 'false'"
+      :data-right-collapsed="splitDesktop && splitRightCollapsed ? 'true' : 'false'"
+      :data-ws-resizing="splitResizing ? 'true' : undefined"
+      :data-performance-open="performancePanelOpen ? 'true' : 'false'"
+      data-ws-part="voice.shell"
+      @click="memberMenu = null"
+    >
+      <header class="ws-split-header workspace-header" data-ws-part="voice.header">
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.before"></div>
+        <div v-if="isMobileViewport" class="ws-mobile-topbar" :data-mobile-section="mobileSection">
+          <template v-if="mobileSection === 'channels'">
+            <button
+              type="button"
+              class="ws-mobile-server-pill"
+              data-ws-part="voice.mobile-server-trigger"
+              :aria-label="t('mobileSwitchServer')"
+              aria-haspopup="dialog"
+              :aria-expanded="mobileServerSheetOpen"
+              @click.stop="mobileServerSheetOpen = true"
+            >
+              <span class="ws-mobile-srv-avatar" :style="mobileCurrentServer ? undefined : avatarStyle(currentServerDisplayName)">
+                <img v-if="mobileCurrentServer?.serverIcon" :src="mobileCurrentServer.serverIcon" alt="" aria-hidden="true" />
+                <template v-else>{{ avatarInitial(currentServerDisplayName) }}</template>
+                <i v-if="voiceState.connected" class="ws-mobile-srv-dot" aria-hidden="true"></i>
+              </span>
+              <span class="ws-mobile-server-pill-copy">
+                <strong>{{ currentServerDisplayName }}</strong>
+                <small>{{ t("membersOnlineCount", { count: members.length }) }}</small>
+              </span>
+              <Icon name="chevron-down" :size="15" class="ws-mobile-srv-chev" />
+            </button>
+            <button
+              type="button"
+              class="ws-mobile-presence-pill"
+              :class="{ 'is-away': away }"
+              :aria-pressed="away"
+              @click="memberControls.toggleAway()"
+            >
+              <span class="ws-mobile-presence-dot" aria-hidden="true"></span>
+              <span>{{ away ? t("away") : t("available") }}</span>
+            </button>
+          </template>
+          <template v-else-if="mobileSection === 'chat'">
+            <div class="ws-mobile-hdr-title">
+              <strong>
+                <Icon :name="mobileChatHeader.icon" :size="16" />
+                <span>{{ mobileChatHeader.title }}</span>
+              </strong>
+              <small>{{ mobileChatHeader.subtitle }}</small>
+            </div>
+            <button
+              type="button"
+              class="ws-mobile-hdr-icon-btn"
+              :aria-label="t('mobileJumpVoice')"
+              :title="t('mobileJumpVoice')"
+              @click="selectMobileSection('voice')"
+            >
+              <Icon name="activity" :size="18" />
+              <span v-if="voiceState.connected" class="ws-btn-live-badge" aria-hidden="true"></span>
+            </button>
+          </template>
+          <template v-else-if="mobileSection === 'voice'">
+            <div class="ws-mobile-hdr-title">
+              <strong>{{ currentChannelName }}</strong>
+              <small>
+                <i class="ws-dot" :class="{ warn: voiceState.reconnecting, disconnected: !voiceState.connected && !voiceState.reconnecting }"></i>
+                <span>{{ voiceState.connected ? t("membersOnlineCount", { count: currentMembers.length }) : voiceState.reconnecting ? t("connectionInterrupted") : t("connecting") }}</span>
+              </small>
+            </div>
+            <button
+              type="button"
+              class="ws-mobile-latency-pill"
+              :class="{ warn: voiceState.reconnecting || !voiceState.connected }"
+              :aria-label="t('mobileDiagnostics')"
+              :aria-expanded="performancePanelOpen"
+              @click.stop="performance.togglePanel()"
+            >
+              <Icon name="signal" :size="14" />
+              <span>{{ mobileLatencyLabel }}</span>
+            </button>
+          </template>
+          <template v-else>
+            <span class="ws-mobile-large-title">{{ t("mobileMore") }}</span>
+            <span class="ws-mobile-brand-tag">
+              <img src="/webspeak-icon.jpg" alt="WebSpeak" />
+              <span>{{ appVersion ? `v${appVersion}` : "WebSpeak" }}</span>
+            </span>
+          </template>
+        </div>
+        <template v-else>
+        <div class="ws-card-header-leading">
+          <VoiceStageTabs
+            v-bind="stageTabProps"
+            :tab-title="stageTabTitle"
+            @select="selectStage"
+            @dblclick-tab="onStageTabDblClick"
+            @close="closeStagePlugin"
+          />
+          <div class="ws-breadcrumbs breadcrumbs" data-ws-part="voice.breadcrumbs">
+            <Icon name="volume" :size="15" class="ws-header-channel-icon" />
+            <strong>{{ currentChannelName }}</strong>
+            <span v-if="voiceState.connected" class="ws-connected"><i class="ws-dot"></i>{{ t("connected") }}</span>
+          </div>
+          <div v-if="isVoiceCenterDesktop && activeStage === 'voice'" class="ws-workspace-bar-meta">
+            <span class="ws-online"><i class="ws-dot"></i>{{ t("onlineShort", { count: currentMembers.length }) }}</span>
+          </div>
+        </div>
+        <div class="ws-header-actions workspace-actions" data-ws-part="voice.header-actions">
+          <button
+            v-if="!mobileMode"
+            type="button"
+            class="header-action ws-header-extra"
+            :title="t('copyInvite')"
+            :aria-label="t('copyInvite')"
+            @click="doShare"
+          ><Icon name="share" :size="17" /></button>
+          <button
+            v-if="accessMode === 'open'"
+            type="button"
+            :class="['header-action', 'favorite-current-toggle', 'ws-header-extra', { active: isFavorite }]"
+            data-ws-part="voice.favorite-servers.current-toggle"
+            :data-ws-state="isFavorite ? 'saved' : 'unsaved'"
+            :title="t(isFavorite ? 'removeFavorite' : 'saveFavorite')"
+            :aria-label="t(isFavorite ? 'removeFavorite' : 'saveFavorite')"
+            :aria-pressed="isFavorite"
+            @click="toggleFavorite"
+          ><Icon name="star" :size="17" /></button>
+          <a
+            v-if="!mobileMode && !isMobileViewport"
+            class="header-action voice-admin-console ws-header-extra"
+            data-ws-part="voice.admin-console"
+            href="/admin"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="t('adminConsoleNewTab')"
+            :aria-label="t('adminConsoleNewTab')"
+          ><Icon name="settings" :size="17" /></a>
+          <span class="ws-tool-divider" aria-hidden="true"></span>
+          <SkinSwitcher
+            v-model="activeSkinId"
+            class="workspace-skin-switcher"
+            :menu-label="t('skinSelector')"
+            :options="skinOptions"
+            :plugin-library-available="pluginLibraryAvailable"
+            @change="onSkinChange"
+          />
+          <LanguageSwitcher
+            skin-icon
+            v-model="language"
+            class="workspace-language"
+            :menu-label="t('languageMenu')"
+            @change="persistLanguage"
+          />
+          <span class="ws-tool-divider ws-pane-toggle-divider" aria-hidden="true"></span>
+          <div ref="pluginToolbarTarget" class="webspeak-plugin-toolbar-host" data-ws-part="voice.plugin-toolbar"></div>
+          <button
+            type="button"
+            class="header-action ws-pane-toggle"
+            :title="isVoiceCenterDesktop ? (splitRightCollapsed ? t('expandChatPanel') : t('collapseChatPanel')) : (splitRightCollapsed ? t('expandVoicePanel') : t('collapseVoicePanel'))"
+            :aria-label="isVoiceCenterDesktop ? (splitRightCollapsed ? t('expandChatPanel') : t('collapseChatPanel')) : (splitRightCollapsed ? t('expandVoicePanel') : t('collapseVoicePanel'))"
+            aria-controls="ws-voice-panel"
+            :aria-expanded="!splitRightCollapsed"
+            @click="splitSizing.toggleRightCollapsed()"
+          ><Icon name="panel-right" :size="17" /></button>
+        </div>
+        </template>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.header.after"></div>
+      </header>
+
+      <div class="workspace-notices-anchor">
+        <div class="workspace-banners">
+          <div v-if="screenShareError" class="screen-share-inline-error" data-ws-part="voice.screen-share-error" role="alert">
+            <Icon name="info" :size="15" />{{ screenShareErrorText }}
+          </div>
+          <div v-if="screenShareActive && (screenShareReduced || screenShareMissingAudio)"
+            class="screen-share-status" data-ws-part="voice.screen-share-status" role="status">
+            <span v-if="screenShareReduced">{{ t("screenShareReduced") }}</span>
+            <span v-if="screenShareMissingAudio">{{ t("screenShareMissingAudio") }}</span>
+          </div>
+          <div
+            v-if="favoriteSwitchPending || favoriteSwitchFailed"
+            :class="['favorite-switch-banner', { failed: favoriteSwitchFailed }]"
+            data-ws-part="voice.favorite-servers.switch-status"
+            :data-ws-state="favoriteSwitchFailed ? 'failed' : 'connecting'"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="favorite-switch-indicator"><Icon :name="favoriteSwitchFailed ? 'info' : 'server'" :size="17" /></span>
+            <span class="favorite-switch-copy">
+              <strong>{{ favoriteSwitchFailed ? t('favoriteConnectionFailed', { server: favoriteSwitchLabel }) : t('favoriteSwitching', { server: favoriteSwitchLabel }) }}</strong>
+              <small v-if="favoriteSwitchPending">{{ t('connecting') }}</small>
+              <small v-else>{{ favoriteSwitchError || t('quickConnectFailed') }}</small>
+            </span>
+            <button v-if="favoriteSwitchFailed" type="button" @click="leaveVoiceWorkspace">{{ t('back') }}</button>
+          </div>
+          <div
+            v-if="voiceState.reconnecting || voiceState.reconnectFailed"
+            :class="['reconnect-banner', { failed: voiceState.reconnectFailed }]"
+            data-ws-part="voice.connection-status"
+            role="status"
+          >
+            <div class="reconnect-copy">
+              <strong>{{ voiceState.reconnectFailed ? t("reconnectFailed") : t("connectionInterrupted") }}</strong>
+              <span v-if="voiceState.reconnecting">{{ t("reconnectingAttempt", { attempt: voiceState.reconnectAttempt }) }}</span>
+              <span v-else>{{ localizedMessage(voiceState.error) }}</span>
+            </div>
+            <div class="reconnect-actions">
+              <button v-if="voiceState.reconnectFailed" type="button" class="secondary-button" @click="reconnectMobile">{{ t("reconnectNow") }}</button>
+              <button type="button" class="text-button" @click="leaveVoiceWorkspace">{{ t("back") }}</button>
+            </div>
+          </div>
+          <DismissibleNotice
+            v-if="voiceState.audioNotice"
+            :key="voiceState.audioNoticeCode + voiceState.audioNotice"
+            :close-label="t('close')"
+            class="reconnect-banner degraded"
+            data-ws-part="voice.audio-status"
+            role="status"
+          >
+            <div class="reconnect-copy">
+              <strong>{{ t("audioStatus") }}</strong>
+              <span>{{ localizedAudioNotice(voiceState.audioNoticeCode, voiceState.audioNotice) }}</span>
+            </div>
+            <div v-if="voiceState.audioNoticeCode === 'WEBRTC_FAILED'" class="reconnect-actions">
+              <button
+                type="button"
+                class="secondary-button"
+                data-action="reconnect-webrtc"
+                :disabled="voiceState.webrtcReconnecting"
+                @click="reconnectWebRtc"
+              >{{ voiceState.webrtcReconnecting ? t("reconnectingWebRtc") : t("reconnectWebRtc") }}</button>
+            </div>
+          </DismissibleNotice>
+          <div v-if="(microphoneUnavailable && !microphoneNoticeDismissed) || visiblePokes.length" class="workspace-notifications">
+            <MicrophonePermissionNotice
+              v-if="microphoneUnavailable && !microphoneNoticeDismissed"
+              :failure="microphonePermissionFailure"
+              :target="microphoneGuidanceTarget"
+              :retrying="microphonePermissionRetryPending"
+              :error-message="voiceState.microphoneError ? localizedMessage(voiceState.microphoneError) : ''"
+              :t="t"
+              floating
+              dismissible
+              @retry="handleMicrophoneRetry"
+              @dismiss="microphoneNoticeDismissed = true"
+            />
+            <div
+              v-for="poke in visiblePokes"
+              :key="poke.id"
+              class="poke-banner"
+              data-ws-part="voice.poke"
+              role="status"
+            >
+              <Icon name="bell" :size="17" />
+              <span><strong>{{ poke.invokerName }}</strong> {{ t("pokedYou") }}<small v-if="poke.message">：{{ poke.message }}</small></span>
+              <button type="button" @click="dismissPoke(poke.id)"><Icon name="close" :size="15" /></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.channel-panel.before"></div>
+      <ChannelMemberPanel
+        id="ws-channel-panel"
+        v-model:query="memberQuery"
+        :model="memberControls"
+        :filtered-member-channels="filteredMemberChannels"
+        :current-channel-id="currentChannel?.id"
+        :switching-channel-id="switchingChannelId"
+        :mobile-visible="mobileSection === 'channels'"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'channels' ? 'true' : undefined"
+        :is-mobile-viewport="isMobileViewport"
+        :volumes="volumes"
+        :avatar-style="avatarStyle"
+        :avatar-initial="avatarInitial"
+        :range-style="rangeStyle"
+        :split-layout="true"
+        :server-name="currentServerDisplayName"
+        :online-count="members.length"
+        :t="t"
+        @select-channel="selectChannel"
+        @volume-input="onVolInput"
+      >
+        <template #top>
+          <div v-if="!isMobileViewport" class="ws-nav-top ws-header-leading">
+            <div class="ws-brand">
+              <img class="rail-brand" src="/webspeak-icon.jpg" alt="WebSpeak" />
+              <strong><span>Web</span>Speak</strong>
+            </div>
+            <div
+              ref="serverRailListRef"
+              class="ws-server-strip"
+              role="group"
+              :aria-label="t('quickServers')"
+              data-ws-part="voice.favorite-servers.rail"
+              @pointerdown="serverRailSort.onPointerDown"
+            >
+              <button
+                v-for="server in splitHeaderServers"
+                :key="server.id"
+                type="button"
+                :class="['ws-server-current', { active: isQuickServerTarget(server) }]"
+                data-ws-part="voice.favorite-servers.server"
+                :data-ws-state="isQuickServerTarget(server) ? 'current' : 'idle'"
+                :data-ws-server-kind="server.isFavorite ? 'favorite' : 'recent'"
+                :data-rail-drag-id="server.id"
+                :aria-label="t('switchToServer', { server: server.label })"
+                :aria-pressed="isQuickServerTarget(server)"
+                :disabled="voiceState.connecting && isQuickServerTarget(server)"
+                :aria-disabled="!serverCanSwitch(server)"
+                :title="serverCanSwitch(server) ? server.label + '\n' + server.address : t('serverSwitchRestricted')"
+                @contextmenu.prevent="openServerRailMenu($event, server)"
+                @click.stop="connectQuickServer(server)"
+              >
+                <span class="ws-server-avatar-top" :style="isQuickServerTarget(server) ? undefined : avatarStyle(server.label)">
+                  <img v-if="server.serverIcon" :src="server.serverIcon" alt="" aria-hidden="true" />
+                  <template v-else>{{ avatarInitial(server.serverName || server.label) }}</template>
+                  <i v-if="isQuickServerTarget(server) && voiceState.connected"></i>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="ws-server-shortcut"
+                data-ws-part="voice.favorite-servers.add"
+                :aria-label="t('addFavoriteServer')"
+                :title="t('addFavoriteServer')"
+                @click.stop="openFavoriteServerDialog"
+              ><Icon name="plus" :size="15" /></button>
+              <button
+                type="button"
+                class="ws-server-shortcut"
+                data-ws-part="voice.favorite-servers.manage"
+                :aria-label="t('railManageTitle')"
+                :title="t('railManageTitle')"
+                @click.stop="railManageOpen = true"
+              ><Icon name="sliders" :size="15" /></button>
+            </div>
+          </div>
+        </template>
+        <div class="ws-self-card">
+          <div
+            class="ws-voice-dock"
+            :class="{ 'ws-mic-muted': microphoneMuted || microphoneUnavailable }"
+          >
+            <div class="ws-audio-profile">
+              <span class="ws-dock-avatar" :style="selfMember ? avatarStyle(selfMember.nickname, true, selfMember.avatar) : undefined">
+                <MemberAvatarContent v-if="selfMember" :avatar="selfMember.avatar" :initial="avatarInitial(selfMember.nickname)" />
+                <template v-else>{{ avatarInitial(nickname || "?") }}</template>
+              </span>
+              <div class="ws-audio-profile-copy">
+                <strong>{{ selfMember?.nickname || nickname }} <span class="ws-you-label">{{ t("you") }}</span></strong>
+                <span>{{ selfMicCaption }}</span>
+              </div>
+              <Icon
+                :name="microphoneMuted || microphoneUnavailable ? 'mic-off' : 'activity'"
+                :size="16"
+                :class="['ws-local-mic-status', { 'ws-muted-icon': microphoneMuted || microphoneUnavailable }]"
+              />
+            </div>
+            <div class="ws-meter" aria-hidden="true">
+              <i v-for="bar in 24" :key="bar" :class="meterBarClass(bar)"></i>
+            </div>
+          </div>
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.audio-dock.before"></div>
+          <Teleport :to="mobileAudioHostTarget ?? 'body'" :disabled="!isMobileViewport || !mobileAudioHostTarget">
+            <div class="ws-control-card">
+              <AudioDock
+                :model="audioDockState"
+                :controls="audioControls"
+                :t="t"
+                :range-style="rangeStyle"
+                :split-layout="true"
+                :is-mobile-viewport="isMobileViewport"
+                :mobile-mode="mobileSection === 'voice' ? 'dock' : 'mini'"
+                :channel-name="currentChannelName"
+                :status-text="mobileVoiceMiniStatus"
+                :speaking="Boolean(selfMember && isSpeaking(selfMember))"
+                :connected="voiceState.connected"
+                :mic-level="micLevel"
+                @settings="settingsOpen = true"
+                @output-mute="toggleOutputMute"
+                @leave="leaveVoiceWorkspace"
+                @open-voice="selectMobileSection('voice')"
+              />
+            </div>
+          </Teleport>
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.audio-dock.after"></div>
+        </div>
+      </ChannelMemberPanel>
+      <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.channel-panel.after"></div>
+
+      <main
+        class="workspace ws-split-workspace"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'chat' ? 'true' : undefined"
+        data-ws-part="voice.workspace"
+      >
+        <div v-if="isMobileViewport" class="ws-workspace-bar">
+          <VoiceStageTabs
+            v-bind="stageTabProps"
+            :tab-title="stageTabTitle"
+            @select="selectStage"
+            @dblclick-tab="onStageTabDblClick"
+            @close="closeStagePlugin"
+          />
+        </div>
+
+        <div class="ws-split-workspace-body">
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.chat.before"></div>
+          <Teleport :to="sideChatHost ?? 'body'" :disabled="!isVoiceCenterDesktop || !sideChatHost">
+            <ChatPanel
+              v-show="isVoiceCenterDesktop || activeStage === 'chat'"
+              :model="chat"
+              :t="t"
+              :current-channel-name="currentChannelName"
+              :mobile-hidden="false"
+              :split-layout="true"
+              :heading-title="splitDesktop ? t('doubleClickSwapPanes') : undefined"
+              :self-name="selfMember?.nickname || nickname"
+              :server-events="serverEvents"
+              :avatar-style="avatarStyle"
+              :avatar-initial="avatarInitial"
+              :message-avatar="messageAvatar"
+              :format-time="formatTime"
+              @heading-dblclick="toggleVoiceCenterMode"
+            />
+          </Teleport>
+          <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.chat.after"></div>
+          <div ref="centerVoiceHost" v-show="isVoiceCenterDesktop && activeStage === 'voice'" class="ws-center-voice-host"></div>
+          <div v-show="activeStage !== (isVoiceCenterDesktop ? 'voice' : 'chat')" class="ws-split-stage-wrap">
+            <VoiceStagePanels
+              v-bind="stagePanelProps"
+              :screen-share-error="screenShareViewing ? screenShareError : ''"
+              @plugin-target="stagePluginHost = $event"
+              @stop-share="stopScreenShare"
+            />
+          </div>
+        </div>
+      </main>
+
+      <aside
+        id="ws-voice-panel"
+        class="ws-voice-panel voice-section"
+        :data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' ? 'true' : undefined"
+        data-ws-part="voice.activity"
+      >
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.activity.before"></div>
+        <div ref="sideChatHost" v-show="isVoiceCenterDesktop" class="ws-side-chat-host"></div>
+        <Teleport :to="centerVoiceHost ?? 'body'" :disabled="!isVoiceCenterDesktop || !centerVoiceHost">
+          <div v-show="!isVoiceCenterDesktop || activeStage === 'voice'" class="ws-voice-pane-inner">
+            <div
+              class="ws-voice-heading"
+              data-ws-part="voice.activity-heading"
+              :title="splitDesktop ? t('doubleClickSwapPanes') : undefined"
+              @dblclick="toggleVoiceCenterMode"
+            >
+              <div class="ws-voice-heading-title">
+                <Icon name="activity" :size="17" />
+                <h2>{{ t("stageVoice") }}</h2>
+              </div>
+              <span class="ws-online"><i class="ws-dot"></i>{{ t("onlineShort", { count: currentMembers.length }) }}</span>
+            </div>
+            <div class="ws-voice-content" @scroll.passive="pinPopoverOpen = false">
+              <div class="ws-members-caption">
+                <span>{{ t("channelMembers") }}</span>
+                <strong>{{ currentChannelName }}</strong>
+              </div>
+              <VoiceMemberCards
+                :compact-panel="true"
+                :current-members="splitMembers"
+                :is-mobile-viewport="isMobileViewport"
+                :show-screen-share="true"
+                :volumes="volumes"
+                :range-style="rangeStyle"
+                :sharing="memberSharingState"
+                :controls="screenShareControls"
+                :is-speaking="isSpeaking"
+                :avatar-style="avatarStyle"
+                :avatar-initial="avatarInitial"
+                :t="t"
+                @member-actions="openMemberActions"
+                @show-screen="selectStage('screen')"
+                @stop-share="stopScreenShare"
+                @volume-input="onVolInput"
+              />
+              <WhisperControls
+                v-if="whisperTargetIds.size"
+                :targets="whisperTargets"
+                :active="whisperActive"
+                :enabled="true"
+                :controls="audioControls"
+                :t="t"
+                @clear="clearWhisperTargets"
+              />
+              <div class="ws-voice-tools-section">
+                <div class="ws-tools-caption">{{ t("voiceQuickTools") }}</div>
+                <div class="ws-voice-tools">
+                  <div class="ws-screen-share">
+                    <button
+                      type="button"
+                      :disabled="screenShareStarting"
+                      @click="screenShareActive ? stopScreenShare() : screenShareControls.startWithSettings()"
+                    >
+                      <Icon name="monitor" :size="16" />
+                      <span>{{ screenShareActive ? t("stopScreenShare") : t("startScreenShare") }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="ws-icon-button"
+                      :title="t('screenShareSettings')"
+                      :aria-label="t('screenShareSettings')"
+                      :aria-expanded="screenShareSettingsOpen"
+                      @click="screenShareSettingsOpen = !screenShareSettingsOpen"
+                    ><Icon name="settings" :size="15" /></button>
+                  </div>
+                  <template v-if="thirdPartyAllowed && voiceState.connected && pluginSession">
+                    <div
+                      v-for="app in pinnedVoicePanelApps"
+                      :key="app.id"
+                      class="ws-screen-share ws-pinned-app"
+                    >
+                      <button
+                        type="button"
+                        class="ws-app-open"
+                        :aria-pressed="isPluginAppOpen(app.id)"
+                        :title="app.name"
+                        @click="openVoicePanelApp(app.id)"
+                      >
+                        <PluginAppIcon class="ws-pinned-app-mark" :name="app.name" :src="app.iconDataUrl" />
+                        <span>{{ app.name }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="ws-icon-button ws-pin-control"
+                        :title="t('managePinnedApps')"
+                        :aria-label="t('managePinnedApps')"
+                        :aria-expanded="pinPopoverOpen && pinPopoverAppId === app.id"
+                        @click.stop="togglePinPopover($event.currentTarget as HTMLElement, app.id)"
+                      ><Icon name="pin" :size="15" /></button>
+                    </div>
+                    <button
+                      v-if="!pinnedVoicePanelApps.length"
+                      type="button"
+                      class="ws-add-pin"
+                      :aria-label="t('managePinnedApps')"
+                      :aria-expanded="pinPopoverOpen"
+                      @click.stop="togglePinPopover($event.currentTarget as HTMLElement)"
+                    >
+                      <Icon name="plus" :size="14" />
+                      <span>{{ t("pinnedApps") }}</span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </div>
+            <div class="ws-voice-connection-host">
+              <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.before"></div>
+              <Teleport :to="mobileDiagHostTarget ?? 'body'" :disabled="!isMobileViewport || !mobileDiagHostTarget">
+                <VoicePerformancePanel
+                  class="ws-voice-connection-perf"
+                  :model="performance"
+                  :screen-share-web-rtc-stats="screenShareWebRtcStats"
+                  :is-mobile-viewport="isMobileViewport"
+                  :t="t"
+                />
+              </Teleport>
+              <button
+                type="button"
+                class="ws-voice-connection"
+                :class="{ disconnected: !voiceState.connected }"
+                :aria-expanded="performancePanelOpen"
+                @click.stop="performance.togglePanel()"
+              >
+                <span class="ws-signal-wrap"><Icon name="signal" :size="19" class="ws-signal" /></span>
+                <span class="ws-connection-copy">
+                  <strong>{{ voiceState.connected ? t("voiceConnected") : voiceState.reconnecting ? t("connectionInterrupted") : t("connecting") }}</strong>
+                  <span>{{ currentChannelName }}</span>
+                </span>
+                <span class="ws-latency">
+                  <strong>{{ performance.stats.value.uplinkRttMs != null ? `${Math.round(performance.stats.value.uplinkRttMs)} ms` : "—" }}</strong>
+                  <small>{{ t("voiceLatency") }}</small>
+                </span>
+              </button>
+              <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.diagnostics.after"></div>
+            </div>
+          </div>
+        </Teleport>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.activity.after"></div>
+      </aside>
+
+      <PinnedAppsPopover
+        :open="pinPopoverOpen"
+        :anchor="pinPopoverAnchor"
+        :boundary="workspaceShell"
+        :apps="railPluginApps"
+        :is-pinned="(app) => railPluginOptionEffectivePinned(app, railPluginLayout)"
+        :is-mobile-viewport="isMobileViewport"
+        :t="t"
+        @close="pinPopoverOpen = false"
+        @toggle-pin="setPluginRailPinned"
+        @open-library="openPluginLibraryFromPopover"
+      />
+
+      <SplitWorkspaceDivider
+        v-if="splitDesktop"
+        side="left"
+        :value="splitSizing.leftWidth.value"
+        :min="splitSizing.leftLimits.value.min"
+        :max="splitSizing.leftLimits.value.max"
+        controls="ws-channel-panel"
+        :label="t('resizeChannelPanel')"
+        @resize="(w) => splitSizing.resize('left', w)"
+        @dragging="splitResizing = $event"
+        @change="splitSizing.persist"
+        @reset="splitSizing.reset('left')"
+      />
+      <SplitWorkspaceDivider
+        v-if="splitDesktop && !splitRightCollapsed"
+        side="right"
+        :value="splitSizing.rightWidth.value"
+        :min="splitSizing.rightLimits.value.min"
+        :max="splitSizing.rightLimits.value.max"
+        controls="ws-voice-panel"
+        :label="isVoiceCenterDesktop ? t('resizeChatPanel') : t('resizeVoicePanel')"
+        @resize="(w) => splitSizing.resize('right', w)"
+        @dragging="splitResizing = $event"
+        @change="splitSizing.persist"
+        @reset="splitSizing.reset('right')"
+      />
+
+      <section
+        v-if="isMobileViewport"
+        class="mobile-more-panel"
+        :data-ws-mobile-inactive="mobileSection !== 'more' ? 'true' : undefined"
+        data-ws-part="voice.mobile-more"
+      >
+        <h2 class="ws-mobile-more-sr-heading">{{ t("mobileMore") }}</h2>
+
+        <div class="ws-mobile-group-title">{{ t("mobileAudioGroup") }}</div>
+        <div class="ws-mobile-inset-group">
+          <button
+            type="button"
+            class="ws-mobile-row"
+            @click="settingsOpen = true"
+          >
+            <span class="ws-mobile-row-ico"><Icon name="settings" :size="16" /></span>
+            <span class="ws-mobile-row-label">{{ t("audioSettings") }}</span>
+            <span class="ws-mobile-row-val">{{ mobileNoiseSummary }}</span>
+            <Icon name="chevron-right" :size="16" class="ws-mobile-row-chev" />
+          </button>
+          <button
+            type="button"
+            class="ws-mobile-row"
+            @click.stop="performance.togglePanel()"
+          >
+            <span class="ws-mobile-row-ico"><Icon name="signal" :size="16" /></span>
+            <span class="ws-mobile-row-label">{{ t("mobileDiagnostics") }}</span>
+            <span class="ws-mobile-row-val">{{ mobileLatencyLabel }}</span>
+            <Icon name="chevron-right" :size="16" class="ws-mobile-row-chev" />
+          </button>
+          <button
+            type="button"
+            class="mobile-library-entry ws-mobile-row"
+            data-ws-part="voice.mobile-plugin-library"
+            :disabled="!pluginLibraryAvailable"
+            @click="openMobilePluginLibrary"
+          >
+            <span class="ws-mobile-row-ico"><Icon name="grid" :size="16" /></span>
+            <span class="ws-mobile-row-label">{{ hostChromeCopy[language].library }}</span>
+            <small v-if="!pluginLibraryAvailable">{{ hostChromeCopy[language].libraryUnavailable }}</small>
+            <small v-else-if="!thirdPartyAllowed">{{ hostChromeCopy[language].libraryAuthorizationRequired }}</small>
+            <Icon v-else name="chevron-right" :size="16" class="ws-mobile-row-chev" />
+          </button>
+        </div>
+
+        <div class="ws-mobile-group-title">{{ t("mobileAppearanceGroup") }}</div>
+        <div class="ws-mobile-inset-group">
+          <SkinSwitcher
+            v-model="activeSkinId"
+            class="mobile-skin-switcher"
+            :menu-label="t('skinSelector')"
+            :options="skinOptions"
+            :plugin-library-available="pluginLibraryAvailable"
+            @change="onSkinChange"
+          />
+          <div class="language-menu-row">
+            <span class="ws-mobile-row-ico"><Icon name="translate" :size="16" /></span>
+            <span class="ws-mobile-row-label">{{ t("languageMenu") }}</span>
+            <LanguageSwitcher skin-icon v-model="language" :menu-label="t('languageMenu')" @change="persistLanguage" />
+          </div>
+        </div>
+
+        <div v-if="!mobileMode || accessMode === 'open'" class="ws-mobile-group-title">{{ t("mobileServerGroup") }}</div>
+        <div v-if="!mobileMode || accessMode === 'open'" class="ws-mobile-inset-group">
+          <button v-if="!mobileMode" type="button" class="ws-mobile-row" :disabled="!voiceState.connected" @click="doShare">
+            <span class="ws-mobile-row-ico"><Icon name="share" :size="16" /></span>
+            <span class="ws-mobile-row-label">{{ t('copyInvite') }}</span>
+            <Icon name="chevron-right" :size="16" class="ws-mobile-row-chev" />
+          </button>
+          <button
+            v-if="accessMode === 'open'"
+            type="button"
+            class="ws-mobile-row"
+            :class="{ active: isFavorite }"
+            data-ws-part="voice.favorite-servers.current-toggle"
+            :data-ws-state="isFavorite ? 'saved' : 'unsaved'"
+            :aria-pressed="isFavorite"
+            @click="toggleFavorite"
+          >
+            <span class="ws-mobile-row-ico"><Icon name="star" :size="16" /></span>
+            <span class="ws-mobile-row-label">{{ t(isFavorite ? 'removeFavorite' : 'saveFavorite') }}</span>
+            <Icon name="chevron-right" :size="16" class="ws-mobile-row-chev" />
+          </button>
+          <a
+            v-if="!mobileMode"
+            class="mobile-more-link ws-mobile-row"
+            data-ws-part="voice.mobile-admin-console"
+            href="/admin"
+            target="_blank"
+            rel="noopener noreferrer"
+            :aria-label="t('adminConsoleNewTab')"
+          >
+            <span class="ws-mobile-row-ico"><Icon name="settings" :size="16" /></span>
+            <span class="ws-mobile-row-label">{{ t("adminConsole") }}</span>
+            <Icon name="chevron-right" :size="16" class="ws-mobile-row-chev" />
+          </a>
+        </div>
+
+        <div class="ws-mobile-inset-group ws-mobile-danger-group">
+          <button type="button" class="ws-mobile-row danger" @click="leaveVoiceWorkspace">
+            <Icon name="door" :size="18" />
+            <span>{{ t("exit") }}</span>
+          </button>
+        </div>
+      </section>
+
+      <div ref="mobileDiagHostTarget" class="ws-mobile-diag-host" v-show="isMobileViewport"></div>
+      <div ref="mobileAudioHostTarget" class="ws-mobile-audio-host" v-show="isMobileViewport"></div>
+      <MobileServerSheet
+        v-if="isMobileViewport && mobileServerSheetOpen"
+        :favorites="railServersForDisplay"
+        :recents="mobileSheetRecents"
+        :is-current="isQuickServerTarget"
+        :can-switch="serverCanSwitch"
+        :connecting="voiceState.connecting"
+        :connected="voiceState.connected"
+        :access-mode="accessMode"
+        :avatar-style="avatarStyle"
+        :avatar-initial="avatarInitial"
+        :t="t"
+        @close="mobileServerSheetOpen = false"
+        @select="(server) => { mobileServerSheetOpen = false; connectQuickServer(server); }"
+        @toggle-favorite="onMobileServerFavoriteToggle"
+        @add-server="mobileServerSheetOpen = false; openFavoriteServerDialog()"
+        @manage-rail="mobileServerSheetOpen = false; railManageOpen = true"
+      />
+      <nav
+        class="mobile-nav ws-mobile-nav"
+        data-ws-part="voice.mobile-nav"
+        :aria-label="t('mobileNavigation')"
+      >
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.mobile-nav.before"></div>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'channels' }"
+          :aria-current="mobileSection === 'channels' ? 'page' : undefined"
+          @click="selectMobileSection('channels')"
+        ><Icon name="server" :size="18" /><span>{{ t("mobileChannels") }}</span></button>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'chat' }"
+          :aria-current="mobileSection === 'chat' ? 'page' : undefined"
+          @click="selectMobileSection('chat')"
+        ><Icon name="message" :size="18" /><span>{{ t("mobileWorkspace") }}</span></button>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'voice' }"
+          :aria-current="mobileSection === 'voice' ? 'page' : undefined"
+          @click="selectMobileSection('voice')"
+        ><Icon name="activity" :size="18" /><span v-if="voiceState.connected" class="ws-nav-live-dot" aria-hidden="true"></span><span>{{ t("mobileVoice") }}</span></button>
+        <button
+          type="button"
+          :class="{ active: mobileSection === 'more' }"
+          data-ws-mobile-more
+          :aria-current="mobileSection === 'more' ? 'page' : undefined"
+          @click="selectMobileSection('more')"
+        ><Icon name="more" :size="18" /><span>{{ t("mobileMore") }}</span></button>
+        <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.mobile-nav.after"></div>
+      </nav>
+      <div class="ws-skin-mount-slot" data-ws-skin-mount="voice.workspace.overlay"></div>
+    </div>
 
     <!-- Connected application shell -->
     <div
@@ -1102,10 +1904,11 @@
       :connected="voiceState.connected"
       :language="language"
       :toolbar-target="skinPluginToolbar?.element ?? pluginToolbarTarget"
-      :rail-target="mobileWorkspaceNavigation ? null : resolvedPluginRailTarget"
+      :rail-target="mobileWorkspaceNavigation || splitWorkspace ? null : resolvedPluginRailTarget"
       :grouped-rail="builtinWorkspace"
       :presentation="mobileWorkspaceNavigation ? 'dialog' : skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')"
       :hide-toolbar="mobileWorkspaceNavigation"
+      :external-shortcuts="splitWorkspace"
       :plugin-rail-layout="railPluginLayout"
       :is-mobile-viewport="isMobileViewport"
       :on-host-invoke="invokePluginHostCapability"
@@ -1136,7 +1939,8 @@
       @close="screenShareSettingsOpen = false"
     />
 
-    <MemberActionsMenu
+    <component :is="splitWorkspace ? SplitMemberMenu : MemberActionsMenu"
+      v-bind="splitWorkspace ? { avatarStyle, avatarInitial, memberChannelName } : {}"
       :model="memberControls"
       :is-mobile-viewport="isMobileViewport"
       :volumes="volumes"
@@ -1285,6 +2089,14 @@ import ChannelPasswordDialog from "../components/web-client/ChannelPasswordDialo
 import ServerPasswordDialog from "../components/web-client/ServerPasswordDialog.vue";
 import ChannelMemberPanel from "../components/web-client/ChannelMemberPanel.vue";
 import MemberActionsMenu from "../components/web-client/MemberActionsMenu.vue";
+import PinnedAppsPopover from "../components/web-client/PinnedAppsPopover.vue";
+import MobileServerSheet from "../components/web-client/MobileServerSheet.vue";
+import PluginAppIcon from "../components/web-client/PluginAppIcon.vue";
+import CompactJoinForm from "../components/web-client/CompactJoinForm.vue";
+import SplitMemberMenu from "../components/web-client/SplitMemberMenu.vue";
+import SplitWorkspaceDivider from "../components/web-client/SplitWorkspaceDivider.vue";
+import { useSplitWorkspace } from "../composables/useSplitWorkspace.js";
+import "../styles/split-workspace.css";
 import JoinForm from "../components/web-client/JoinForm.vue";
 import ChatPanel from "../components/web-client/ChatPanel.vue";
 import WebClientHeader from "../components/web-client/WebClientHeader.vue";
@@ -1312,7 +2124,7 @@ import HostChrome from "../components/HostChrome.vue";
 import InstanceAuthorization from '../components/InstanceAuthorization.vue';
 import WorkspaceInviteDialog from "../components/web-client/WorkspaceInviteDialog.vue";
 import { useVoiceWebSocket, type ChannelMember, type ChatMessage } from "../composables/useVoiceWebSocket.js";
-import { useVoiceStage } from "../composables/useVoiceStage.js";
+import { useVoiceStage, type StageWindowId, type VoiceStageTab } from "../composables/useVoiceStage.js";
 import { useWebClientScreenShare } from "../composables/useWebClientScreenShare.js";
 import { useWebClientPerformance } from "../composables/useWebClientPerformance.js";
 import { useWebClientI18n } from "../composables/useWebClientI18n.js";
@@ -1321,7 +2133,7 @@ import { useWebClientServerHistory } from "../composables/useWebClientServerHist
 import { getInitialLanguage, type Language } from "../i18n/web-client.js";
 import { clearLocalData as clearStoredLocalData, isLocalPersistenceAvailable, loadLocalPreferences, loadStoredIdentity, removeStoredIdentity, saveLocalPreferences, saveStoredIdentity, type FavoriteServer } from "../services/local-persistence.js";
 import { isQuickServerAddressLabel, quickServerTargetKey, quickServerTargetsEqual, type QuickServer } from "../services/quick-servers.js";
-import { orderRailServers, type RailPluginOption } from "../services/rail-layout.js";
+import { orderRailPluginOptions, orderRailServers, railPluginOptionEffectivePinned, type RailPluginOption } from "../services/rail-layout.js";
 import { requestIdentityProviderLogin as dispatchIdentityProviderLogin } from "../services/identity-provider.js";
 import type { InstalledSkin, SkinHomeCopy } from "../services/skin-pack.js";
 import { isPublicSkinEnabled } from "../services/skin-catalog.js";
@@ -1603,8 +2415,31 @@ const { activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,
 // Initialize the skin before registering the sizing watcher: watch sources
 // are evaluated synchronously even when their callbacks use flush: "post".
 const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."));
-provide(nativeMemberAvatars, builtinWorkspace);
+const splitWorkspace = computed(() => activeSkin.value?.workspace?.layout === "split"
+  && !skinPluginSurfaceActive.value && !skinRuntimePluginSurfaceActive.value);
+const compactForm = computed(() => activeSkin.value?.workspace?.joinForm === "compact");
+const splitDesktop = computed(() => splitWorkspace.value && !isMobileViewport.value);
+const splitMembers = computed(() => [...currentMembers.value].sort((a, b) => Number(Boolean(b.isSelf)) - Number(Boolean(a.isSelf))));
+provide(nativeMemberAvatars, computed(() => builtinWorkspace.value || splitWorkspace.value));
 const workspaceShell = ref<HTMLElement | null>(null);
+const mobileAudioHostTarget = ref<HTMLElement | null>(null);
+const mobileDiagHostTarget = ref<HTMLElement | null>(null);
+const mobileServerSheetOpen = ref(false);
+const centerVoiceHost = ref<HTMLElement | null>(null);
+const sideChatHost = ref<HTMLElement | null>(null);
+const pinPopoverOpen = ref(false);
+const pinPopoverAnchor = ref<HTMLElement | null>(null);
+const pinPopoverAppId = ref<string | null>(null);
+const splitSizing = useSplitWorkspace(workspaceShell, splitDesktop);
+const { rightCollapsed: splitRightCollapsed, voiceCenter: workspaceVoiceCenter, style: splitSizingStyle, dragging: splitResizing } = splitSizing;
+const isVoiceCenterDesktop = computed(() => splitDesktop.value && workspaceVoiceCenter.value);
+watch([splitWorkspace, isMobileViewport], ([split], [wasSplit]) => {
+  if (!split && !wasSplit) return;
+  mobileServerSheetOpen.value = false;
+  pinPopoverOpen.value = false;
+  pinPopoverAnchor.value = null;
+  memberMenu.value = null;
+});
 const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
 const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
 const { width: workspaceChatWidth, collapsed: workspaceChatCollapsed, stacked: workspaceChatStacked, max: workspaceChatMax, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
@@ -1613,10 +2448,66 @@ const stagePluginTarget = computed(() => skinPluginSurfaceActive.value || skinRu
   ? skinStagePluginHost.value
   : standardStageEnabled.value ? stagePluginHost.value : null);
 const { activeStage, stageTabs, pluginStage, selectStage, onPluginStage } = useVoiceStage({
-  screenSharePreview, screenShareViewingStreamId, pluginPanelRef, t,
+  screenSharePreview, screenShareViewingStreamId, pluginPanelRef,
+  chatFirst: computed(() => splitWorkspace.value && !isVoiceCenterDesktop.value),
+  pluginIcon: () => (splitWorkspace.value ? "folder" : "grid"),
+  t,
   pluginLabel: () => pluginTranslations[language.value].title,
-  showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = "voice"; },
+  showVoicePage: () => { if (isMobileViewport.value) mobileSection.value = splitWorkspace.value ? "chat" : "voice"; },
 });
+function toggleVoiceCenterMode(): void {
+  if (!splitDesktop.value) return;
+  pinPopoverOpen.value = false;
+  pinPopoverAppId.value = null;
+  splitSizing.toggleVoiceCenter();
+}
+function onStageTabDblClick(id: StageWindowId): void {
+  if (id === "chat" || id === "voice") toggleVoiceCenterMode();
+}
+function stageTabTitle(tab: VoiceStageTab): string {
+  return splitDesktop.value && (tab.id === "chat" || tab.id === "voice")
+    ? `${tab.label} · ${t("doubleClickSwapPanes")}`
+    : tab.label;
+}
+const selfMicCaption = computed(() => {
+  if (microphoneUnavailable.value) return t("microphoneUnavailable");
+  if (microphoneMuted.value) return t("microphoneMuted");
+  if (selfMember.value && isSpeaking(selfMember.value)) return t("speaking");
+  return t("autoDetect");
+});
+function meterBarClass(bar: number): string {
+  if (microphoneMuted.value || microphoneUnavailable.value) return "";
+  const level = Math.max(0, Math.min(1, micLevel.value));
+  const active = Math.round(level * 24);
+  if (bar <= active) return "ws-meter-active";
+  if (bar <= active + 3 && active > 0) return "ws-meter-trail";
+  return "";
+}
+function togglePinPopover(anchor: HTMLElement, appId: string | null = null): void {
+  if (pinPopoverOpen.value && pinPopoverAnchor.value === anchor) {
+    pinPopoverOpen.value = false;
+    pinPopoverAppId.value = null;
+    return;
+  }
+  memberMenu.value = null;
+  pinPopoverAnchor.value = anchor;
+  pinPopoverAppId.value = appId;
+  pinPopoverOpen.value = true;
+}
+function openVoicePanelApp(id: string): void {
+  pluginPanelRef.value?.toggleApp(id);
+}
+function isPluginAppOpen(id: string): boolean {
+  return Boolean(pluginPanelRef.value?.isAppOpen(id));
+}
+function openPluginLibraryFromPopover(): void {
+  pinPopoverOpen.value = false;
+  if (mobileWorkspaceNavigation.value) openMobilePluginLibrary();
+  else pluginPanelRef.value?.openLibrary();
+}
+function memberChannelName(clientId: number): string {
+  return memberChannels.value.find((item) => item.members.some((member) => member.id === clientId))?.name ?? currentChannelName.value;
+}
 const stageFillsWorkspace = computed(() => activeStage.value === "plugin" || activeStage.value === "preview" || activeStage.value === "screen");
 // Keep the same audio controls mounted when a plugin takes over the stage or
 // the chat stacks below the stage. Custom skins retain their own placement;
@@ -1856,7 +2747,10 @@ const chat = useWebClientChat({
 watch(() => mobileViewport.height, () => chat.scrollIfFollowing(), { flush: "post" });
 const { tab: chatTab, openPrivateChat: openPrivateConversation } = chat;
 function openPrivateChat(clientId: number): void {
-  workspaceSizing.setCollapsed(false);
+  if (splitWorkspace.value) {
+    if (isVoiceCenterDesktop.value) splitSizing.setRightCollapsed(false);
+    else selectStage("chat");
+  } else workspaceSizing.setCollapsed(false);
   openPrivateConversation(clientId);
 }
 const {
@@ -1972,17 +2866,89 @@ const serverRailSort = useRailSortable({
   itemSelector: "[data-rail-drag-id]",
   onReorder: ids => railCustomization.setServerOrder(ids),
   onContext: (id, point) => {
-    const server = favoriteServersForDisplay.value.find(item => item.id === id);
+    const server = (splitWorkspace.value ? splitHeaderServers.value : favoriteServersForDisplay.value).find(item => item.id === id);
     if (server) openServerRailMenuAt(server, point);
   },
 });
 const railServersForDisplay = computed(() => serverRailSort.applyPreview(
   orderRailServers(favoriteServersForDisplay.value, railCustomization.serverOrder.value),
 ));
-const serverRailMenuItems = computed<RailActionMenuItem[]>(() => serverRailMenu.value ? [
-  { id: "unpin", label: t("railRemoveFromRail"), icon: "star" },
-  { id: "manage", label: t("railManageTitle"), icon: "sliders" },
-] : []);
+const splitHeaderServers = computed<QuickServer[]>(() => {
+  const favorites = railServersForDisplay.value;
+  if (favorites.some(isQuickServerTarget)) return favorites;
+  const current = quickServersForDisplay.value.find(isQuickServerTarget);
+  if (current) return [current, ...favorites];
+  const fallback: QuickServer = {
+    id: currentServerTarget().toLowerCase() || "current",
+    address: currentServerTarget(),
+    label: currentServerDisplayName.value,
+    serverName: currentServerDisplayName.value,
+    isFavorite: false,
+    ...(voiceServerInfo.value?.icon ? { serverIcon: voiceServerInfo.value.icon } : {}),
+  };
+  return [fallback, ...favorites];
+});
+const pinnedVoicePanelApps = computed(() => orderRailPluginOptions(railPluginApps.value, railPluginLayout.value));
+const mobileCurrentServer = computed<QuickServer | undefined>(() =>
+  splitHeaderServers.value.find(isQuickServerTarget) ?? splitHeaderServers.value[0],
+);
+const mobileSheetRecents = computed<QuickServer[]>(() => {
+  const favorites = railServersForDisplay.value;
+  const recents = railRecentServersForDisplay.value;
+  if (favorites.some(isQuickServerTarget) || recents.some(isQuickServerTarget)) return recents;
+  const current = mobileCurrentServer.value;
+  return current ? [current, ...recents] : recents;
+});
+const mobileLatencyLabel = computed(() => {
+  if (voiceState.connected) {
+    const rtt = performance.stats.value.uplinkRttMs;
+    return rtt != null ? `${Math.round(rtt)} ms` : t("voiceConnected");
+  }
+  return voiceState.reconnecting ? t("connectionInterrupted") : t("connecting");
+});
+const mobileVoiceMiniStatus = computed(() => {
+  if (voiceState.reconnecting) return t("connectionInterrupted");
+  if (!voiceState.connected) return t("connecting");
+  if (microphoneUnavailable.value) return t("microphoneUnavailable");
+  if (microphoneMuted.value) return t("microphoneMuted");
+  if (accompanimentActive.value) return t("accompanimentActive");
+  const rtt = performance.stats.value.uplinkRttMs;
+  return rtt != null ? `${t("voiceConnected")} · ${Math.round(rtt)} ms` : t("voiceConnected");
+});
+const mobileNoiseSummary = computed(() => {
+  const mode = backgroundCallActive.value && noiseSuppressionMode.value !== "off" ? "browser" : noiseSuppressionMode.value;
+  if (mode === "off") return t("noiseSuppressionOff");
+  if (mode === "rnnoise") return t("noiseSuppressionLightShort");
+  if (mode === "gtcrn") return t("noiseSuppressionStrongShort");
+  return t("noiseSuppressionStandardShort");
+});
+const mobileChatHeader = computed(() => {
+  if (activeStage.value === "screen") return { icon: "monitor", title: t("watchScreenShare"), subtitle: currentChannelName.value };
+  if (activeStage.value === "preview") return { icon: "monitor", title: t("sharingScreen"), subtitle: currentChannelName.value };
+  if (activeStage.value === "plugin") return { icon: "grid", title: pluginStage.value.title || t("openPluginLibrary"), subtitle: currentServerDisplayName.value };
+  if (chatTab.value === "server") return { icon: "server", title: t("serverChat"), subtitle: currentServerDisplayName.value };
+  if (chatTab.value === "events") return { icon: "bell", title: t("eventLog"), subtitle: t("eventCount", { count: serverEvents.length }) };
+  if (chatTab.value === "private") {
+    const activeConv = chat.conversations.value.find(c => c.key === chat.privateConversationKey.value);
+    return { icon: "message", title: activeConv?.name || t("privateMessage"), subtitle: t("privateMessage") };
+  }
+  return { icon: "hash", title: currentChannelName.value, subtitle: t("membersOnlineCount", { count: currentMembers.value.length }) };
+});
+function onMobileServerFavoriteToggle(server: QuickServer): void {
+  if (server.isFavorite) unpinRailServer(server.id);
+  else toggleQuickFavorite(server);
+}
+const serverRailMenuItems = computed<RailActionMenuItem[]>(() => {
+  if (!serverRailMenu.value) return [];
+  const items: RailActionMenuItem[] = [];
+  if (!splitWorkspace.value || serverRailMenu.value.server.isFavorite) {
+    items.push({ id: "unpin", label: t("railRemoveFromRail"), icon: "star" });
+  } else if (accessMode.value === "open" && isQuickServerTarget(serverRailMenu.value.server)) {
+    items.push({ id: "pin", label: t("saveFavorite"), icon: "star" });
+  }
+  items.push({ id: "manage", label: t("railManageTitle"), icon: "sliders" });
+  return items;
+});
 
 function connectQuickServer(server: QuickServer): void {
   if (serverConfigLoading.value || !identityReady.value) return;
@@ -2109,7 +3075,7 @@ function openMobilePluginLibrary(): void {
 }
 
 function onPluginLibraryOpen(): void {
-  if (mobileWorkspaceNavigation.value && stagePluginTarget.value) selectMobileSection('voice');
+  if (mobileWorkspaceNavigation.value && stagePluginTarget.value) selectMobileSection(splitWorkspace.value ? 'chat' : 'voice');
 }
 
 function openServerRailMenu(event: MouseEvent, server: QuickServer): void {
@@ -2131,6 +3097,7 @@ function onServerRailMenuSelect(action: string): void {
   serverRailMenu.value = null;
   if (!server) return;
   if (action === "unpin") void unpinRailServer(server.id);
+  else if (action === "pin" && isQuickServerTarget(server)) void toggleFavorite();
   else if (action === "manage") railManageOpen.value = true;
 }
 
@@ -2529,7 +3496,8 @@ const skinPluginWidgets = {
       if (voiceState.connected && !screenShareActive.value && !screenShareStarting.value) void screenShareControls.startWithSettings();
     },
   }, [h(Icon, { name: "share", size: 16 }), h("span", null, t("startScreenShare"))]),
-  "home.connection-form": () => h(JoinForm, {
+  "home.connection-form": () => h(compactForm.value ? CompactJoinForm : JoinForm, {
+    ...(compactForm.value ? { serverLabel: skinHomeCopy.value.brandName || siteName.value } : {}),
     autofocusNickname: !isMobileViewport.value,
     serverHost: serverHost.value,
     "onUpdate:serverHost": (value: string) => { serverHost.value = value; },
@@ -2933,6 +3901,7 @@ onUnmounted(() => {
 function selectMobileSection(section: typeof mobileSection.value): void {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   memberMenu.value = null;
+  mobileServerSheetOpen.value = false;
   mobileSection.value = section;
 }
 
@@ -2954,6 +3923,7 @@ async function clearBrowserData(): Promise<void> {
   voiceTransport.setPreference("auto");
   await clearStoredLocalData();
   workspaceSizing.clear();
+  splitSizing.clear();
   railCustomization.clear();
   railPluginApps.value = [];
   railManageOpen.value = false;

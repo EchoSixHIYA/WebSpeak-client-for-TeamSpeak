@@ -89,7 +89,7 @@ test('without instance consent, cached third-party packages are never read or in
   assert.equal(reads, 0);
   assert.equal(view.activeSkinId.value, 'builtin.light');
   assert.equal(view.activeSkin.value, null);
-  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console']);
+  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console', 'official.modern-light', 'official.modern-dark']);
   assert.equal(view.skinLoadError.value, null, 'declining is not a skin loading error');
 });
 
