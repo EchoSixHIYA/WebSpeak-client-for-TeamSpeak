@@ -34,7 +34,7 @@ v3/v4 皮肤可在 `manifest.json` 中使用以下配置。`layout` 需要 `stag
 
 ### `manifest.json` 核心规则
 
-- `id`：最多 80 字符（小写字母、数字、`.`、`-`），禁止 `builtin.` 前缀，禁止占用受保护 ID（`builtin.light`、`builtin.dark`、`community.illusia-voice`、`community.kaak-voice`、`community.ts3-classic-console`、`official.modern-light`、`official.modern-dark`）。
+- `id`：最多 80 字符（小写字母、数字、`.`、`-`），禁止 `builtin.` 前缀，禁止占用受保护 ID（`builtin.light`、`builtin.dark`、`builtin.pro-light`、`builtin.pro-dark`、`community.illusia-voice`、`community.kaak-voice`、`community.ts3-classic-console`）。
 - 必填：`schemaVersion`（`1` / `2` / `3` / `4`）、`id`、`name`、`author`、`license`、`version`、`minAppVersion`、`entry`；v2 固定 `packageType: "layout-skin"`，v3/v4 固定 `packageType: "open-skin"`。
 - 版本要求参考：`voice.plugin-launcher` 需 `≥ 0.3.2`；`chrome.json` 的 `mode: "toolbar"` 与 `voice.plugin-rail` 需 `≥ 0.3.4-dev`；`theme.json` 与 `voice.stage` / `voice.stage-tabs` / `voice.stage-content` 需 `≥ 0.3.6`。
 
@@ -133,7 +133,7 @@ v4 Wasm 本地偏好 KV ABI：同步函数 `storage_get` / `storage_set` / `stor
 
 | 示例皮肤 | 协议与最低版本 | 核心演示能力 | 重建命令 |
 | --- | --- | --- | --- |
-| **日间模式Pro / 夜间模式Pro** | v3 (`≥ 0.3.8`) | 桌面双侧调宽、聊天与语音互换、移动端切服 | `npm run skin:modern:build` |
+| **日间模式Pro / 夜间模式Pro** | 内置（`builtin.pro-light` / `builtin.pro-dark`） | 桌面双侧调宽、聊天与语音互换、移动端切服 | `web/src/styles/pro-ui.css` |
 | **Classic (`ts3-classic-console`)** | v3 / 内置官方皮肤 | 经典浅色风格、顶栏 `mode: "toolbar"` 恢复按钮、`drawer-below` 应用库与 `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / 内置官方皮肤 | 轻透玻璃美术、本地吉祥物素材、频道状态卡与屏幕共享播放器黑边适配 | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / 内置示例皮肤 | 左侧 86px 服务器栏 + 290px 频道树 + 中央宽幅成员舞台 + 右侧可折聊天 + 绿色主题 | `npm run skin:kaak:build` |

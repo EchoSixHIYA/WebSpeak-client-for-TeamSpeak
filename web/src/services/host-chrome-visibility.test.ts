@@ -69,6 +69,9 @@ test("replacement layouts and declared slots keep a visible recovery entry", () 
   // Never show a recovery entry without authorization.
   assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, skinNeedsRecovery: true }), false);
   assert.equal(shouldShowRecovery({ ...base, thirdPartyAllowed: false, launcherHiddenByConfig: true }), false);
+  // Built-in skins own their toolbar and never show the floating recovery chip.
+  assert.equal(shouldShowRecovery({ ...base, builtInSkin: true, launcherReachable: false }), false);
+  assert.equal(shouldShowRecovery({ ...base, builtInSkin: true, launcherHiddenByConfig: true }), false);
 });
 
 test("normal mobile More menu replaces the floating recovery box, without removing fallback", () => {

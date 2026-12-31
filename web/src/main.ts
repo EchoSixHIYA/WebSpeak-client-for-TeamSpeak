@@ -6,6 +6,7 @@ import App from "./App.vue";
 import "./styles/design-tokens.css";
 import "./styles/builtin-polish.css";
 import "./styles/official-ui.css";
+import "./styles/pro-ui.css";
 import "./styles/demo-official.css";
 import "./styles/admin-official.css";
 import "./services/theme.js";

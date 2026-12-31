@@ -318,7 +318,7 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   assert.equal((await api.diagnostics()).gateway.version, "test-version");
   assert.equal((await api.logs()).available, false);
   assert.ok((await api.audit()).events.length > 0);
-  assert.equal((await api.skins()).defaultSkinId, "official.modern-light");
+  assert.equal((await api.skins()).defaultSkinId, "builtin.pro-light");
   await api.setDefaultSkin("builtin.light");
   assert.equal((await api.skins()).defaultSkinId, "builtin.light");
   const backup = Buffer.from(await (await api.backup()).arrayBuffer());

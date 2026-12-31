@@ -76,7 +76,7 @@ import SkinSwitcher, { type SkinOption } from "../components/SkinSwitcher.vue";
 import { saveLocalPreferences } from "../services/local-persistence.js";
 import { resolveSkinMessages } from "../services/skin-content.js";
 import { BUILTIN_ILLUSIA_SKIN_ID, isPublicSkinEnabled } from "../services/skin-catalog.js";
-import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN } from "../services/skin-runtime.js";
+import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN, BUILTIN_PRO_DARK_SKIN, BUILTIN_PRO_LIGHT_SKIN } from "../services/skin-runtime.js";
 import { usePublicSkin } from "../composables/usePublicSkin.js";
 
 type Language = "zh" | "en" | "de" | "ru" | "ja";
@@ -93,7 +93,7 @@ const skinOptions = computed<SkinOption[]>(() => [
   ...catalogSkins.value.map((skin) => ({
     value: skin.id,
     label: skin.id === BUILTIN_LIGHT_SKIN ? copy.value.skinDay : skin.id === BUILTIN_DARK_SKIN ? copy.value.skinNight : skin.id === BUILTIN_ILLUSIA_SKIN_ID ? illusiaSkinLabels[language.value] : bundledSkinLabel(skin.id, language.value) ?? skin.name,
-    icon: skin.id === BUILTIN_LIGHT_SKIN ? "sun" : skin.id === BUILTIN_DARK_SKIN ? "moon" : "compass",
+    icon: skin.id === BUILTIN_LIGHT_SKIN || skin.id === BUILTIN_PRO_LIGHT_SKIN ? "sun" : skin.id === BUILTIN_DARK_SKIN || skin.id === BUILTIN_PRO_DARK_SKIN ? "moon" : "compass",
   })),
   ...installedSkins.value.filter((skin) => !catalogSkins.value.some((item) => item.id === skin.id) && isPublicSkinEnabled(skin.id)).map((skin) => ({ value: skin.id, label: skin.name, icon: "compass" })),
 ]);
@@ -194,11 +194,15 @@ const skinPluginActions = {
    divide the fixed poke banner offsets back to CSS pixels so it stays at the
    intended 82px/25px margin instead of drifting by the zoom factor. */
 @media (min-width: 851px) { .demo-poke { top: calc(82px / var(--ui-scale)); right: calc(25px / var(--ui-scale)); } }
-.demo-page[data-ws-skin="builtin.dark"] { color: #e8f3f0; background: #101918; }
-.demo-page[data-ws-skin="builtin.dark"] .demo-channel-panel, .demo-page[data-ws-skin="builtin.dark"] .demo-actions-panel, .demo-page[data-ws-skin="builtin.dark"] .demo-main, .demo-page[data-ws-skin="builtin.dark"] .demo-voice-card { background: #172321; border-color: #30413d; }
-.demo-page[data-ws-skin="builtin.dark"] .demo-panel-title strong, .demo-page[data-ws-skin="builtin.dark"] .demo-hero h1, .demo-page[data-ws-skin="builtin.dark"] .demo-section-heading strong, .demo-page[data-ws-skin="builtin.dark"] .demo-chat-head strong, .demo-page[data-ws-skin="builtin.dark"] .demo-voice-card strong, .demo-page[data-ws-skin="builtin.dark"] .demo-user strong { color: #e8f3f0; }
-.demo-page[data-ws-skin="builtin.dark"] .demo-hero { background: linear-gradient(112deg, #173e3a, #172321); }
-.demo-page[data-ws-skin="builtin.dark"] .demo-message p, .demo-page[data-ws-skin="builtin.dark"] .demo-composer, .demo-page[data-ws-skin="builtin.dark"] .demo-actions-panel > button { background: #202f2c; color: #d7e7e3; }
-.demo-page[data-ws-skin="builtin.dark"] .demo-chat-head, .demo-page[data-ws-skin="builtin.dark"] .demo-user { border-color: #30413d; }
+.demo-page[data-ws-skin="builtin.dark"], .demo-page[data-ws-skin="builtin.pro-dark"] { color: #e8f3f0; background: #101918; }
+.demo-page[data-ws-skin="builtin.dark"] .demo-channel-panel, .demo-page[data-ws-skin="builtin.dark"] .demo-actions-panel, .demo-page[data-ws-skin="builtin.dark"] .demo-main, .demo-page[data-ws-skin="builtin.dark"] .demo-voice-card,
+.demo-page[data-ws-skin="builtin.pro-dark"] .demo-channel-panel, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-actions-panel, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-main, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-voice-card { background: #172321; border-color: #30413d; }
+.demo-page[data-ws-skin="builtin.dark"] .demo-panel-title strong, .demo-page[data-ws-skin="builtin.dark"] .demo-hero h1, .demo-page[data-ws-skin="builtin.dark"] .demo-section-heading strong, .demo-page[data-ws-skin="builtin.dark"] .demo-chat-head strong, .demo-page[data-ws-skin="builtin.dark"] .demo-voice-card strong, .demo-page[data-ws-skin="builtin.dark"] .demo-user strong,
+.demo-page[data-ws-skin="builtin.pro-dark"] .demo-panel-title strong, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-hero h1, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-section-heading strong, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-chat-head strong, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-voice-card strong, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-user strong { color: #e8f3f0; }
+.demo-page[data-ws-skin="builtin.dark"] .demo-hero, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-hero { background: linear-gradient(112deg, #173e3a, #172321); }
+.demo-page[data-ws-skin="builtin.dark"] .demo-message p, .demo-page[data-ws-skin="builtin.dark"] .demo-composer, .demo-page[data-ws-skin="builtin.dark"] .demo-actions-panel > button,
+.demo-page[data-ws-skin="builtin.pro-dark"] .demo-message p, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-composer, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-actions-panel > button { background: #202f2c; color: #d7e7e3; }
+.demo-page[data-ws-skin="builtin.dark"] .demo-chat-head, .demo-page[data-ws-skin="builtin.dark"] .demo-user,
+.demo-page[data-ws-skin="builtin.pro-dark"] .demo-chat-head, .demo-page[data-ws-skin="builtin.pro-dark"] .demo-user { border-color: #30413d; }
 .demo-page :where(button, a, input, select, [role="button"]):focus-visible { outline: 3px solid #69d2c7; outline-offset: 2px; }
 </style>

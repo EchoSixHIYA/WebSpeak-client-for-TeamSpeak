@@ -13,8 +13,8 @@
 /* 1. Semantic palette for the two official skins                      */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="voice"],
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-header {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="voice"],
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="home"] .join-header {
   --ws-color-canvas: #f5f5f7;
   --ws-color-surface: #ffffff;
   --ws-color-surface-raised: #ffffff;
@@ -92,8 +92,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin="builtin.dark"][data-
 /* 2. Shared typography and controls                                   */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-kicker:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .card-kicker:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .section-kicker:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .card-kicker:where(:not(.join-content *)) {
   color: var(--ws-color-text-secondary);
   font-size: 12.5px;
   font-weight: 600;
@@ -101,11 +101,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .card-ki
   text-transform: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-dialog-submit:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .screen-share-settings-start:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel-password-submit:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .primary-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .connect-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .favorite-server-dialog-submit:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .screen-share-settings-start:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .channel-password-submit:where(:not(.join-content *)) {
   min-height: 44px;
   border-radius: 8px;
   font-size: 15px;
@@ -114,13 +114,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .channel
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .primary-button:hover:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .connect-button:hover:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .primary-button:hover:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .connect-button:hover:where(:not(.join-content *)) {
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .secondary-button:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-connect-button:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .secondary-button:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .cancel-connect-button:where(:not(.join-content *)) {
   min-height: 36px;
   border-radius: 8px;
   font-size: 13px;
@@ -128,9 +128,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .cancel-
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .field-wrap:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .message-composer:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-search:where(:not(.join-content *)) {
   min-height: 40px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -138,31 +138,31 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-wrap:focus-within:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-composer:focus-within:where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-search:focus-within:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .field-wrap:focus-within:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .message-composer:focus-within:where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-search:focus-within:where(:not(.join-content *)) {
   border-color: color-mix(in srgb, var(--ws-color-accent) 52%, var(--ws-color-border));
   background: var(--ws-color-surface);
   box-shadow: var(--ws-focus-ring);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .field-label:where(:not(.join-content *)) {
   color: var(--ws-color-text-secondary);
   font-size: 13.75px;
   font-weight: 600;
   letter-spacing: 0;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label > span:not(.optional):where(:not(.join-content *)),
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .field-label .optional:where(:not(.join-content *)) {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .field-label > span:not(.optional):where(:not(.join-content *)),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .field-label .optional:where(:not(.join-content *)) {
   color: var(--ws-color-text-tertiary);
   font-size: 11px;
   font-weight: 500;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .header-action,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .round-icon,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .icon-button {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .header-action,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .round-icon,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .icon-button {
   width: 34px;
   height: 34px;
   border: 1px solid transparent;
@@ -172,9 +172,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .icon-bu
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .header-action:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .round-icon:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .icon-button:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .header-action:hover,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .round-icon:hover,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .icon-button:hover {
   background: var(--ws-color-field);
   color: var(--ws-color-text-primary);
 }
@@ -183,7 +183,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .icon-bu
 /* 3. Home / join page                                                 */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-header {
   width: 100%;
   max-width: none;
   min-height: 64px;
@@ -198,25 +198,25 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-he
 /* The original welcome body styling lives in web-client.css. Keep only the
  * scroll safety adjustment here; the new header is intentionally independent. */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-content {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="home"] .join-content {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   min-height: 0;
 }
 @media (max-width: 1080px) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-content {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="home"] .join-content {
     align-content: start;
     justify-content: flex-start;
     grid-auto-rows: max-content;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-content > :is(.join-copy, .join-card) {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="home"] .join-content > :is(.join-copy, .join-card) {
     flex-shrink: 0;
     min-width: 0;
   }
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-mark {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .brand-mark {
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -224,23 +224,23 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-m
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-lockup strong {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .brand-lockup strong {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .brand-lockup small {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .brand-lockup small {
   color: var(--ws-color-text-tertiary);
   font-size: 11px;
   letter-spacing: 0;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .header-tools {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .header-tools {
   gap: 4px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .header-note {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .header-note {
   height: 32px;
   padding: 0 11px;
   border: 1px solid var(--ws-color-border-subtle);
@@ -252,18 +252,18 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .header-
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .header-note .tiny-dot {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .header-note .tiny-dot {
   width: 6px;
   height: 6px;
   background: var(--ws-color-success);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-color-success) 16%, transparent);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .github-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .qq-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .bilibili-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .changelog-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .guide-button {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .github-button,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .qq-button,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .bilibili-button,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .changelog-button,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .guide-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -281,26 +281,26 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .guide-b
   font-weight: 500;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .github-button:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .qq-button:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .bilibili-button:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .changelog-button:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .guide-button:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .github-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .qq-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .bilibili-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .changelog-button:hover,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .guide-button:hover {
   background: var(--ws-color-field);
   color: var(--ws-color-text-primary);
   box-shadow: none;
   transform: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .github-button > span,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .qq-button .qq-label,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .bilibili-button .bilibili-label,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .changelog-button > span,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .guide-button > span {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .github-button > span,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .qq-button .qq-label,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .bilibili-button .bilibili-label,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .changelog-button > span,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .guide-button > span {
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .bilibili-button .bilibili-glyph {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .bilibili-button .bilibili-glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -311,7 +311,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .bilibil
   color: inherit;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .version-badge {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .version-badge {
   height: auto;
   padding: 0 4px;
   border: 0;
@@ -323,8 +323,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .version
   letter-spacing: 0;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-skin-switcher .skin-trigger,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-language-switcher .language-trigger {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-skin-switcher .skin-trigger,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-language-switcher .language-trigger {
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -337,21 +337,21 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-la
   color: var(--ws-color-text-secondary);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-skin-switcher .skin-trigger:hover,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-language-switcher .language-trigger:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-skin-switcher .skin-trigger:hover,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-language-switcher .language-trigger:hover {
   background: var(--ws-color-field);
   color: var(--ws-color-text-primary);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-skin-switcher .skin-trigger > span,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-skin-switcher .skin-trigger > svg:last-child,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-language-switcher .language-current-flag,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-language-switcher .language-current-code,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-language-switcher .language-trigger > svg:last-child {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-skin-switcher .skin-trigger > span,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-skin-switcher .skin-trigger > svg:last-child,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-language-switcher .language-current-flag,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-language-switcher .language-current-code,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-language-switcher .language-trigger > svg:last-child {
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-language-switcher .language-current-icon {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-language-switcher .language-current-icon {
   width: 18px !important;
   height: 18px !important;
 }
@@ -360,37 +360,37 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-la
 /* 4. Voice workspace                                                  */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ws-plugin-drawer {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .ws-plugin-drawer {
   --plugin-drawer-bg: var(--ws-color-surface-raised);
   --plugin-drawer-text: var(--ws-color-text-primary);
   --plugin-drawer-border: var(--ws-color-border);
   --plugin-drawer-hover: var(--ws-color-field-hover);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell {
   background: var(--ws-color-canvas);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-rail {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .favorite-server-rail {
   background: var(--ws-color-surface);
   border-right: 1px solid var(--ws-color-border);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-button,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-add {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .favorite-server-button,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .favorite-server-add {
   border-radius: 14px;
   background: var(--ws-color-field);
   border-color: transparent;
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .favorite-server-button.active {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .favorite-server-button.active {
   border-radius: 14px;
   border-color: color-mix(in srgb, var(--ws-color-accent) 42%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ws-color-accent) 18%, transparent);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-panel {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-panel {
   margin: 0;
   border: 0;
   border-right: 1px solid var(--ws-color-border);
@@ -399,11 +399,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace {
   background: var(--ws-color-canvas);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-header {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-header {
   min-height: 56px;
   height: 56px;
   padding: 0 20px;
@@ -411,27 +411,27 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspa
   background: var(--ws-color-surface);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .breadcrumbs {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .breadcrumbs {
   gap: 8px;
   font-size: 15px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .breadcrumbs strong {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .breadcrumbs strong {
   font-size: 15px;
   font-weight: 600;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .breadcrumbs .crumb-muted {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .breadcrumbs .crumb-muted {
   color: var(--ws-color-text-tertiary);
   font-size: 15px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-actions {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-actions {
   gap: 2px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-skin-switcher .skin-trigger,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-language .language-trigger {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-skin-switcher .skin-trigger,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-language .language-trigger {
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -444,20 +444,20 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspa
   color: var(--ws-color-text-secondary);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-skin-switcher .skin-trigger > span,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-skin-switcher .skin-trigger > svg:last-child,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-language .language-current-flag,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-language .language-current-code,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-language .language-trigger > svg:last-child {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-skin-switcher .skin-trigger > span,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-skin-switcher .skin-trigger > svg:last-child,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-language .language-current-flag,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-language .language-current-code,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-language .language-trigger > svg:last-child {
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-language .language-current-icon {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-language .language-current-icon {
   width: 18px !important;
   height: 18px !important;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .disconnect-button {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .disconnect-button {
   min-height: 32px;
   height: 32px;
   padding: 0 10px;
@@ -470,43 +470,43 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .disconn
   font-weight: 500;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .disconnect-button:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .disconnect-button:hover {
   background: var(--ws-color-danger-soft, rgba(192, 57, 43, 0.08));
   color: var(--ws-color-danger);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-section {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-section {
   padding: 24px;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-activity-artwork {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-activity-artwork {
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-heading {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .section-heading {
   margin-bottom: 16px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-heading h2 {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .section-heading h2 {
   margin: 2px 0 0;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .section-counter {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .section-counter {
   color: var(--ws-color-text-tertiary);
   font-size: 12.5px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-grid {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-grid {
   gap: 14px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr));
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-card {
   min-height: 188px;
   padding: 29px 12px 20px;
   border: 1px solid var(--ws-color-border-subtle);
@@ -516,116 +516,116 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-c
   transition: border-color 120ms var(--ws-ease-out), background-color 120ms var(--ws-ease-out);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-card:hover {
   transform: none;
   border-color: var(--ws-color-border-strong);
   background: var(--ws-color-surface);
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card.speaking {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-card.speaking {
   border-color: color-mix(in srgb, var(--ws-color-success) 52%, var(--ws-color-border));
   background: linear-gradient(color-mix(in srgb, var(--ws-color-success) 9%, transparent), transparent 75%), var(--ws-color-surface);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ws-color-success) 12%, transparent), var(--ws-shadow-raised);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-avatar-wrap {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-avatar-wrap {
   width: 64px;
   margin-bottom: 12px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-avatar {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-avatar {
   width: 64px;
   height: 64px;
   font-size: 21px;
   font-weight: 600;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-avatar.speaking {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-avatar.speaking {
   box-shadow: 0 0 0 2px var(--ws-color-surface), 0 0 0 4px var(--ws-color-success);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card > strong {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-card > strong {
   font-size: 15px;
   font-weight: 600;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-card > span {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-card > span {
   color: var(--ws-color-text-tertiary);
   font-size: 12.5px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-meta,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .message-meta time,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .event-row time,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-empty span {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .message-meta,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .message-meta time,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .event-row time,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-empty span {
   font-size: 12px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .hero-wave {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .hero-wave {
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-avatar.speaking {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-avatar.speaking {
   box-shadow: 0 0 0 2px var(--ws-color-accent), 0 0 0 5px color-mix(in srgb, var(--ws-color-accent) 12%, transparent);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-status.speaking {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-status.speaking {
   color: var(--ws-color-accent);
   border-color: color-mix(in srgb, var(--ws-color-accent) 52%, var(--ws-color-border));
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .dock-user span i,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-presence {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .dock-user span i,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-presence {
   background: var(--ws-color-success);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-indicator.active {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .ptt-indicator.active {
   color: var(--ws-color-success);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-indicator.active span {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .ptt-indicator.active span {
   background: var(--ws-color-success);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--ws-color-success) 16%, transparent);
 }
 
 @media (min-width: 981px) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-panel-heading h2 {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-panel-heading h2 {
     font-weight: 650;
     letter-spacing: -0.01em;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-channel-heading {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-channel-heading {
     min-height: 32px;
     font-size: 15px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-channel-heading small {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-channel-heading small {
     font-size: 12.5px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-row {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-row {
     min-height: 36px;
     padding: 2px 8px;
     border-radius: 6px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-row[data-ws-state="speaking"] {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-row[data-ws-state="speaking"] {
     background: var(--ws-color-accent-soft);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-avatar {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-avatar {
     width: 26px;
     height: 26px;
     font-size: 10px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-copy strong {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-copy strong {
     font-size: 12.5px;
     font-weight: 600;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .member-copy span {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .member-copy span {
     font-size: 11.25px;
     color: var(--ws-color-text-tertiary);
   }
@@ -634,17 +634,17 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
 /* Chat becomes a right-side dock on wide screens. The DOM order is unchanged:
    .voice-section is column 1 and .chat-panel is column 2. */
 @media (min-width: 981px) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell {
     grid-template-columns: 300px minmax(0, 1fr);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-favorite-rail="true"] {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-favorite-rail="true"] {
     grid-template-columns: 64px clamp(220px, 20vw, 292px) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
 
   /* Overlay the column boundaries rather than consuming stage space. */
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-splitter {
     position: relative;
     z-index: 16;
     grid-row: 1;
@@ -658,15 +658,15 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     user-select: none;
     outline: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter-chat { justify-self: start; transform: translateX(-50%); }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter::before {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-splitter-chat { justify-self: start; transform: translateX(-50%); }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-splitter::before {
     content: "";
     position: absolute;
     inset: 0 4px;
     pointer-events: none;
     background: transparent;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter::after {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-splitter::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -678,8 +678,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     background: var(--ws-color-border-strong);
     pointer-events: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter:is(:hover, :focus-visible, [data-dragging="true"])::before,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-splitter:is(:hover, :focus-visible, [data-dragging="true"])::after {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-splitter:is(:hover, :focus-visible, [data-dragging="true"])::before,
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-splitter:is(:hover, :focus-visible, [data-dragging="true"])::after {
     background: var(--ws-color-accent);
   }
   html[data-ws-route="webclient"]:has(.app-shell[data-ws-resizing="true"]) {
@@ -692,7 +692,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
   }
 
   /* Keep the viewport fixed: only the two shortcut lists may scroll. */
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) {
     .favorite-server-rail { min-height: 0; height: 100%; gap: 8px; }
     .rail-server-heading, .ws-plugin-rail-heading {
       flex: none; color: var(--ws-color-text-secondary);
@@ -741,12 +741,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     .favorite-server-rail .favorite-server-add { flex: none; margin-top: auto; }
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-scroll {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-scroll {
     overflow: hidden;
     padding-bottom: 0;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-content {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-content {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--ws-chat-width, clamp(286px, 26vw, 420px));
     grid-template-rows: minmax(0, 1fr);
@@ -757,7 +757,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     padding: 0;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-section {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-section {
     grid-column: 1;
     grid-row: 1;
     min-height: 0;
@@ -769,7 +769,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     padding: 22px clamp(12px, 1.6vw, 26px) 16px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel {
     grid-column: 2;
     grid-row: 1;
     display: flex;
@@ -785,19 +785,19 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     box-shadow: none;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-collapsed="true"] .chat-panel { display: none; }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-collapsed="true"] .workspace-content { grid-template-columns: minmax(0, 1fr); }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-collapsed="true"] .workspace-splitter,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .workspace-splitter { display: none; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-collapsed="true"] .chat-panel { display: none; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-collapsed="true"] .workspace-content { grid-template-columns: minmax(0, 1fr); }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-collapsed="true"] .workspace-splitter,
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .workspace-splitter { display: none; }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-tabs {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .chat-tabs {
     flex: 0 0 auto;
     padding: 8px 10px 0;
     border-bottom: 1px solid var(--ws-color-border-subtle);
     background: var(--ws-color-surface);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-heading {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .chat-heading {
     flex: 0 0 auto;
     min-height: 0;
     margin: 0;
@@ -806,22 +806,22 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     background: var(--ws-color-surface);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-heading .section-kicker {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .chat-heading .section-kicker {
     display: none;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-heading h2 {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .chat-heading h2 {
     gap: 6px;
     font-size: 20px;
     font-weight: 600;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-heading h2 svg {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .chat-heading h2 svg {
     width: 16px;
     height: 16px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .chat-heading-side {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .chat-heading-side {
     display: flex;
     flex: none;
     align-items: center;
@@ -830,8 +830,8 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     white-space: nowrap;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-collapse-button,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-restore-button {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-collapse-button,
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-restore-button {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -847,26 +847,26 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     transition: background-color var(--ws-duration-fast, 120ms) var(--ws-ease-out, ease), color var(--ws-duration-fast, 120ms) var(--ws-ease-out, ease);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-collapse-button:hover,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-restore-button:hover {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-collapse-button:hover,
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-restore-button:hover {
     background: var(--ws-color-field-hover);
     color: var(--ws-color-text-primary);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-collapse-button:focus-visible,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-restore-button:focus-visible {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-collapse-button:focus-visible,
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-restore-button:focus-visible {
     outline: 2px solid var(--ws-color-accent);
     outline-offset: -2px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .message-list {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .message-list {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
     padding: 12px 16px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-panel .message-composer {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-panel .message-composer {
     flex: 0 0 auto;
     position: relative;
     inset: auto;
@@ -874,14 +874,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
   }
 
   /* Pulling the chat dock wider than half the workspace reflows it below the stage. */
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .workspace-scroll {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .workspace-scroll {
     overflow-x: hidden;
     overflow-y: auto;
     padding-bottom: 0;
     background: var(--ws-color-surface);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .workspace-content {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .workspace-content {
     display: flex;
     flex-direction: column;
     width: min(1360px, calc(100% - 64px));
@@ -892,7 +892,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     padding: 16px 0 12px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .voice-section {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .voice-section {
     grid-column: auto;
     grid-row: auto;
     flex: 0 0 clamp(280px, 44dvh, 420px);
@@ -901,11 +901,11 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     overflow: hidden;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .voice-section[data-ws-stage="voice"] .stage-panel-voice {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .voice-section[data-ws-stage="voice"] .stage-panel-voice {
     padding: 16px clamp(14px, 1.8vw, 24px);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel {
     grid-column: auto;
     grid-row: auto;
     position: relative;
@@ -921,7 +921,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     box-shadow: none;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs {
     margin: 12px 0 0;
     padding: 0 0 3px;
     border-bottom: 0;
@@ -930,7 +930,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     scrollbar-width: none;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -944,30 +944,30 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     cursor: pointer;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button:hover {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button:hover {
     background: var(--ws-color-accent-soft);
     color: var(--ws-color-accent);
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button.active {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-tabs button.active {
     border-color: color-mix(in srgb, var(--ws-color-accent) 24%, transparent);
     background: var(--ws-color-accent-soft);
     color: var(--ws-color-accent);
     font-weight: 700;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-heading {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-heading {
     order: 0;
     padding: 12px 0 8px;
     border: 0;
     background: transparent;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-heading .section-kicker {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-heading .section-kicker {
     display: block;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .message-list {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .message-list {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
@@ -975,13 +975,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     padding: 16px 8px 10px 3px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-empty[data-ws-state="messages-empty"] {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .chat-empty[data-ws-state="messages-empty"] {
     min-height: 0;
     height: 100%;
     padding: 12px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-chat-stacked="true"] .chat-panel .message-composer {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-chat-stacked="true"] .chat-panel .message-composer {
     position: relative;
     inset: auto;
     flex: 0 0 auto;
@@ -990,13 +990,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
   }
 
   /* Media and plugin stages own the whole workspace while chat is stacked below the voice stage. */
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .workspace-scroll {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-stage-full="true"] .workspace-scroll {
     overflow: hidden;
     padding-bottom: 0;
     background: transparent;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .workspace-content {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-stage-full="true"] .workspace-content {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -1008,7 +1008,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     padding: 0;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .voice-section {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-stage-full="true"] .voice-section {
     grid-column: 1;
     grid-row: 1;
     height: auto;
@@ -1016,13 +1016,13 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .ptt-ind
     overflow: hidden;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .chat-panel { display: none; }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell[data-ws-stage-full="true"] .workspace-splitter { display: none; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-stage-full="true"] .chat-panel { display: none; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell[data-ws-stage-full="true"] .workspace-splitter { display: none; }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .voice-section { view-transition-name: ws-voice-stage; }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .chat-panel { view-transition-name: ws-chat-panel; }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .stage-dock { view-transition-name: ws-audio-dock; }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .chat-header-toggle { view-transition-name: ws-chat-toggle; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell .voice-section { view-transition-name: ws-voice-stage; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell .chat-panel { view-transition-name: ws-chat-panel; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell .stage-dock { view-transition-name: ws-audio-dock; }
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell .chat-header-toggle { view-transition-name: ws-chat-toggle; }
 }
 
 html[data-ws-route="webclient"]::view-transition { pointer-events: none; }
@@ -1076,7 +1076,7 @@ html[data-ws-route="webclient"][data-ws-vt="expand"]::view-transition-old(ws-cha
   100% { opacity: 1; transform: scale(1); }
 }
 @supports not (view-transition-name: none) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .chat-header-toggle {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .chat-header-toggle {
     animation: ws-chat-toggle-in 260ms var(--ws-ease-out, cubic-bezier(0.2, 0, 0, 1)) both;
   }
 }
@@ -1090,7 +1090,7 @@ html[data-ws-route="webclient"][data-ws-vt="expand"]::view-transition-old(ws-cha
 }
 
 /* Audio dock: a clean footer instead of a floating card with helper copy. */
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .desktop-audio-dock {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .desktop-audio-dock {
   margin: 0;
   padding: 10px 12px;
   border: 0;
@@ -1100,18 +1100,18 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .desktop
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .desktop-audio-dock-copy {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .desktop-audio-dock-copy {
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .desktop-audio-dock-actions {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .desktop-audio-dock-actions {
   width: 100%;
   margin-left: 0;
   justify-content: flex-start;
   gap: 4px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .dock-audio-button {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .dock-audio-button {
   width: 36px;
   height: 36px;
   border-radius: 8px;
@@ -1120,12 +1120,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .dock-au
   box-shadow: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .dock-audio-button:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .dock-audio-button:hover {
   background: var(--ws-color-field);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .dock-audio-button.muted,
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .dock-audio-button.is-muted {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .dock-audio-button.muted,
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .dock-audio-button.is-muted {
   color: var(--ws-color-danger);
   background: var(--ws-color-danger-soft, rgba(192, 57, 43, 0.08));
 }
@@ -1134,69 +1134,69 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .dock-au
 /* 5. Overlays and audio settings                                      */
 /* ------------------------------------------------------------------ */
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .modal-backdrop {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .modal-backdrop {
   z-index: 1000;
   background: var(--ws-color-overlay);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-modal {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-modal {
   border: 1px solid var(--ws-color-border);
   border-radius: 16px;
   background: var(--ws-color-surface);
   box-shadow: var(--ws-shadow-overlay);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-header {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-header {
   min-height: 56px;
   padding: 0 24px;
   border-bottom: 1px solid var(--ws-color-border);
   background: var(--ws-color-surface);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-header h2 {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-header h2 {
   color: var(--ws-color-text-primary);
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-content {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-content {
   padding: 24px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-section {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-section {
   max-width: 640px;
   margin: 0 auto;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-section h3 {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-section h3 {
   margin-bottom: 16px;
   color: var(--ws-color-text-primary);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-label {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-label {
   color: var(--ws-color-text-secondary);
   font-size: 12.5px;
   font-weight: 600;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-hint {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-hint {
   color: var(--ws-color-text-tertiary);
   font-size: 12.5px;
   line-height: 1.55;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-footer {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-footer {
   min-height: 64px;
   padding: 0 24px;
   border-top: 1px solid var(--ws-color-border);
   background: var(--ws-color-surface);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .settings-separator {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .settings-separator {
   margin: 20px 0;
   background: var(--ws-color-border-subtle);
 }
@@ -1206,12 +1206,12 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .setting
 /* ------------------------------------------------------------------ */
 
 @media (max-width: 740px) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .join-header {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .join-header {
     padding: 0 16px;
     min-height: 56px;
   }
 
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .voice-section {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .voice-section {
     padding: 16px 12px;
   }
 }
@@ -1219,7 +1219,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .setting
 /* ------------------------------------------------------------------ */
 /* 7. Stage windows: voice activity / screen share / plugin app        */
 /* ------------------------------------------------------------------ */
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tabs {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-tabs {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1233,7 +1233,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-t
   overscroll-behavior-inline: contain;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-header {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-header {
   display: flex;
   align-items: center;
   flex: 0 1 auto;
@@ -1241,23 +1241,23 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-h
   gap: 4px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-header {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-header {
   gap: 12px;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .workspace-header .breadcrumbs {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .workspace-header .breadcrumbs {
   flex: 1 1 auto;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-header-multiple .breadcrumbs {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-header-multiple .breadcrumbs {
   display: none;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-header-multiple .stage-header {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-header-multiple .stage-header {
   flex: 1 1 auto;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-close {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-close {
   display: grid;
   place-items: center;
   width: 32px;
@@ -1270,19 +1270,19 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-c
   color: var(--ws-color-text-secondary);
   cursor: pointer;
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tabs > .stage-close {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-tabs > .stage-close {
   width: 26px;
   height: 26px;
   min-height: 26px;
   border-radius: 5px;
 }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tab.stage-tab-closable { padding-inline-end: calc(var(--stage-close-size, 26px) + 10px); }
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-close:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-tab.stage-tab-closable { padding-inline-end: calc(var(--stage-close-size, 26px) + 10px); }
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-close:hover {
   color: var(--ws-color-danger);
   background: color-mix(in srgb, var(--ws-color-danger) 10%, transparent);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tab {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1300,18 +1300,18 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-t
   transition: background-color 120ms var(--ws-ease-out), color 120ms var(--ws-ease-out);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tab:hover {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-tab:hover {
   color: var(--ws-color-text-primary);
   background: var(--ws-color-surface-raised);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-tab.active {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-tab.active {
   color: var(--ws-color-accent);
   background: var(--ws-color-accent-soft);
   font-weight: 600;
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-panel {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-panel {
   min-height: 0;
 }
 
@@ -1368,7 +1368,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-p
   backdrop-filter: blur(8px);
 }
 
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) {
   .rail-brand {
     display: grid;
     flex: none;
@@ -1711,14 +1711,14 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
 }
 
 /* Keep the administrator's editor entry off the chat composer and mobile navigation. */
-html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."][data-ws-page="voice"]) .skin-layout-editor {
+html[data-ws-route="webclient"] body:has(.ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="voice"]) .skin-layout-editor {
   bottom: calc(78px + env(safe-area-inset-bottom));
 }
 @media (max-width: 740px) {
-  html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."][data-ws-page="voice"]) .skin-layout-editor:has(.skin-editor-mode-trigger[aria-pressed="false"]) {
+  html[data-ws-route="webclient"] body:has(.ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="voice"]) .skin-layout-editor:has(.skin-editor-mode-trigger[aria-pressed="false"]) {
     bottom: calc(154px + env(safe-area-inset-bottom));
   }
-  html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."][data-ws-page="voice"]) .skin-editor-mode-trigger[aria-pressed="false"] {
+  html[data-ws-route="webclient"] body:has(.ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="voice"]) .skin-editor-mode-trigger[aria-pressed="false"] {
     width: 44px;
     justify-content: center;
     margin: 0;
@@ -1731,11 +1731,11 @@ html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."]
 /* Plugin tabs own the entire centre stage; the connected user's audio dock
    becomes the channel tree footer only in the built-in wide workspace. */
 @media (min-width: 981px) {
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .app-shell .member-panel:has(.stage-dock-sidebar) {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .app-shell .member-panel:has(.stage-dock-sidebar) {
     overflow: visible;
     padding-bottom: 0;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-sidebar-dock-host {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-sidebar-dock-host {
     position: relative;
     z-index: 6;
     flex: none;
@@ -1744,7 +1744,7 @@ html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."]
     border-top: 1px solid var(--ws-color-border);
     background: var(--ws-color-surface);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock.stage-dock-sidebar {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock.stage-dock-sidebar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -1756,23 +1756,23 @@ html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."]
     border-radius: 0;
     box-shadow: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .stage-self {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .stage-self {
     display: flex;
     grid-column: 1;
     grid-row: 1;
     color: var(--ws-color-text-primary);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .stage-self small {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .stage-self small {
     color: var(--ws-color-text-secondary);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .stage-self > span {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .stage-self > span {
     width: 34px;
     height: 34px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .stage-self div {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .stage-self div {
     max-width: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .stage-leave {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .stage-leave {
     grid-column: 2;
     grid-row: 1;
     justify-content: center;
@@ -1781,44 +1781,44 @@ html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."]
     padding: 0;
     border-radius: 8px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .stage-leave span {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .stage-leave span {
     display: none;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .desktop-audio-dock {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .desktop-audio-dock {
     grid-column: 1 / -1;
     grid-row: 2;
     width: 100%;
     padding: 0;
     border: 0;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .desktop-audio-dock-actions {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .desktop-audio-dock-actions {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .dock-audio-button {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .dock-audio-button {
     width: 100%;
     border: 1px solid var(--ws-color-border-subtle);
     background: var(--ws-color-field);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .dock-audio-button.muted {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .dock-audio-button.muted {
     color: var(--ws-color-danger);
     background: var(--ws-color-danger-soft);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .dock-audio-button.accompaniment-toggle.active {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .dock-audio-button.accompaniment-toggle.active {
     color: var(--ws-color-accent);
     background: var(--ws-color-accent-soft);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .dock-hover-panel {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .dock-hover-panel {
     left: 0;
     right: auto;
     transform: translateY(6px);
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .dock-hover-panel::after {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .dock-hover-panel::after {
     left: 18px;
   }
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .dock-hover-control:hover .dock-hover-panel,
-  html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-dock-sidebar .dock-hover-control:focus-within .dock-hover-panel {
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .dock-hover-control:hover .dock-hover-panel,
+  html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) .stage-dock-sidebar .dock-hover-control:focus-within .dock-hover-panel {
     transform: none;
   }
 }
@@ -1826,7 +1826,7 @@ html[data-ws-route="webclient"] body:has(.ws-skin-root[data-ws-skin^="builtin."]
 /* 8. Responsive layout and expanded surfaces
    Keep these changes inside the official skins; legacy/community layouts
    continue to use their original spacing and appearance. */
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) {
   .join-page {
     --join-wide: 100%;
     --join-gutter: clamp(16px, 1.6vw, 24px);
@@ -2049,9 +2049,9 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] {
 /* Shared dropdown vocabulary across home, workspace, demo and console.
    The switcher components also serve custom skins, so leave their defaults
    intact and opt in only from these official page roots. */
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."],
-html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."][data-ws-page="home"] .join-header,
-html[data-ws-route="demo"] .demo-page[data-ws-skin^="builtin."] {
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]),
+html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"])[data-ws-page="home"] .join-header,
+html[data-ws-route="demo"] .demo-page:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]) {
   --ws-menu-bg: var(--ws-color-surface-raised, var(--demo-surface));
   --ws-menu-field: var(--ws-color-field, var(--demo-field));
   --ws-menu-text: var(--ws-color-text-primary, var(--demo-text));
@@ -2071,8 +2071,8 @@ html[data-ws-route="admin"] {
   --ws-menu-selected: var(--admin-accent-soft);
   --ws-menu-shadow: var(--admin-shadow-raised);
 }
-:is(html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."],
-    html[data-ws-route="demo"] .demo-page[data-ws-skin^="builtin."],
+:is(html[data-ws-route="webclient"] .ws-skin-root:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]),
+    html[data-ws-route="demo"] .demo-page:is([data-ws-skin="builtin.light"], [data-ws-skin="builtin.dark"]),
     html[data-ws-route="admin"]) {
   :is(.skin-dropdown, .language-dropdown) {
     box-sizing: border-box;

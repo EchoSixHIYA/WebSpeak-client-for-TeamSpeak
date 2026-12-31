@@ -13,6 +13,13 @@ import { HOST_SKIN_ATTRIBUTE } from '../../../src/shared/skin-visual-parts.js';
 export const ACTIVE_SKIN_KEY = "webspeak:active-skin";
 export const BUILTIN_LIGHT_SKIN = "builtin.light";
 export const BUILTIN_DARK_SKIN = "builtin.dark";
+export const BUILTIN_PRO_LIGHT_SKIN = "builtin.pro-light";
+export const BUILTIN_PRO_DARK_SKIN = "builtin.pro-dark";
+
+export function isBuiltInSkinId(id: string): boolean {
+  return id === BUILTIN_LIGHT_SKIN || id === BUILTIN_DARK_SKIN
+    || id === BUILTIN_PRO_LIGHT_SKIN || id === BUILTIN_PRO_DARK_SKIN;
+}
 const CUSTOM_STYLE_ID = "webspeak-active-custom-skin";
 const CUSTOM_BASE_STYLE_ID = "webspeak-active-custom-skin-base";
 
@@ -56,10 +63,10 @@ async function prepareAndActivate(id: string, expectedVersion: string | undefine
   operation: ReturnType<typeof createSkinOperation>): Promise<InstalledSkin | null> {
   operation.check();
   if (!canUseSkin(id)) return fallBackToBuiltin();
-  if (id === BUILTIN_LIGHT_SKIN || id === BUILTIN_DARK_SKIN) {
+  if (isBuiltInSkinId(id)) {
     removeCustomSkinStyle();
     setSkinLayoutPackage(id, null);
-    applyTheme(id === BUILTIN_DARK_SKIN ? "dark" : "light");
+    applyTheme(id === BUILTIN_DARK_SKIN || id === BUILTIN_PRO_DARK_SKIN ? "dark" : "light", { builtinSkinId: id });
     markCoreControls();
     storeSkinId(id);
     return null;
@@ -146,7 +153,7 @@ function fallBackToBuiltin(): null {
   const fallback = isDarkTheme(getStoredTheme()) ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN;
   removeCustomSkinStyle();
   setSkinLayoutPackage(fallback, null);
-  applyTheme(fallback === BUILTIN_DARK_SKIN ? "dark" : "light");
+  applyTheme(fallback === BUILTIN_DARK_SKIN ? "dark" : "light", { builtinSkinId: fallback });
   storeSkinId(fallback);
   return null;
 }

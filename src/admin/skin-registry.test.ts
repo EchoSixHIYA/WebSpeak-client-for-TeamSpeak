@@ -70,21 +70,21 @@ test("custom skins can be enabled, disabled, and selected as the instance defaul
 
   const skin = await registry.save(archive, "sample-skin");
   assert.equal(skin.enabled, true);
-  assert.equal(await registry.getDefaultSkinId(), "official.modern-light");
+  assert.equal(await registry.getDefaultSkinId(), "builtin.pro-light");
   await registry.setDefaultSkin("sample-skin");
   assert.equal(await registry.getDefaultSkinId(), "sample-skin");
 
   const disabled = await registry.setEnabled("sample-skin", false);
   assert.equal(disabled.enabled, false);
   assert.equal(await registry.readArchive("sample-skin"), null);
-  assert.equal(await registry.getDefaultSkinId(), "official.modern-light");
+  assert.equal(await registry.getDefaultSkinId(), "builtin.pro-light");
   await assert.rejects(registry.setDefaultSkin("sample-skin"), (error: unknown) => error instanceof SkinRegistryError && error.code === "SKIN_DEFAULT_INVALID");
 
   await registry.setEnabled("sample-skin", true);
   assert.deepEqual(await registry.readArchive("sample-skin"), archive);
   await registry.setDefaultSkin("sample-skin");
   assert.equal(await registry.remove("sample-skin"), true);
-  assert.equal(await registry.getDefaultSkinId(), "official.modern-light");
+  assert.equal(await registry.getDefaultSkinId(), "builtin.pro-light");
 });
 
 test("the bundled KAAK skin can be selected as the instance default without a custom installation", async (context) => {
@@ -399,7 +399,7 @@ test("bundled skins cannot be replaced or removed through the registry", async (
   const directory = await mkdtemp(path.join(os.tmpdir(), "webspeak-skin-builtins-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const registry = new SkinRegistry(directory);
-  for (const id of ["builtin.light", "builtin.dark", "community.illusia-voice", "community.kaak-voice", "community.ts3-classic-console", "official.modern-light", "official.modern-dark"]) {
+  for (const id of ["builtin.light", "builtin.dark", "builtin.pro-light", "builtin.pro-dark", "community.illusia-voice", "community.kaak-voice", "community.ts3-classic-console"]) {
     await assert.rejects(registry.save(Buffer.alloc(22), id), (error: unknown) => error instanceof SkinRegistryError && error.code === "SKIN_BUILTIN_PROTECTED");
     await assert.rejects(registry.remove(id), (error: unknown) => error instanceof SkinRegistryError && error.code === "SKIN_BUILTIN_PROTECTED");
     await assert.rejects(registry.setEnabled(id, false), (error: unknown) => error instanceof SkinRegistryError && error.code === "SKIN_BUILTIN_PROTECTED");

@@ -34,7 +34,7 @@ Dieser Ausschnitt gilt für v3/v4. Für `layout` muss `stage` auf `tabs` stehen.
 
 ### Regeln für `manifest.json`
 
-- `id`: max. 80 Zeichen (Kleinbuchstaben, Ziffern, `.`, `-`), darf nicht mit `builtin.` beginnen und nicht mit geschützten IDs kollidieren (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`, `official.modern-light`, `official.modern-dark`).
+- `id`: max. 80 Zeichen (Kleinbuchstaben, Ziffern, `.`, `-`), darf nicht mit `builtin.` beginnen und nicht mit geschützten IDs kollidieren (`builtin.light`, `builtin.dark`, `builtin.pro-light`, `builtin.pro-dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`).
 - Pflichtfelder: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` ist `"layout-skin"` für v2 und `"open-skin"` für v3/v4.
 - Mindest-Laufzeitversionen: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` & `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` & `voice.stage*` (`≥ 0.3.6`).
 
@@ -131,7 +131,7 @@ v4-Wasm-KV-ABI: Synchrones `storage_get` / `storage_set` / `storage_delete` arbe
 
 | Beispiel-Skin | Schema & Mindestversion | Demonstrierte Funktionen | Build-Befehl |
 | --- | --- | --- | --- |
-| **Tagesmodus Pro / Nachtmodus Pro** | v3 (`≥ 0.3.8`) | Seitenbreiten anpassen, Chat und Sprache tauschen, mobil den Server wechseln | `npm run skin:modern:build` |
+| **Tagesmodus Pro / Nachtmodus Pro** | Integriert (`builtin.pro-light` / `builtin.pro-dark`) | Seitenbreiten anpassen, Chat und Sprache tauschen, mobil den Server wechseln | `web/src/styles/pro-ui.css` |
 | **Classic (`ts3-classic-console`)** | v3 / integriert offiziell | Heller klassischer Stil, Header-Wiederherstellung `mode: "toolbar"`, `drawer-below`-Bibliothek & `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / integriert offiziell | Transluzentes Glas-Design, lokale Maskottchen-Assets, Kanalstatus-Karte & Letterbox-Bildschirmplayer | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / integriertes Beispiel | 86-px-Serverleiste + 290-px-Kanalbaum + breite Teilnehmerbühne + einklappbarer Chat + grüne Palette | `npm run skin:kaak:build` |

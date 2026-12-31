@@ -157,7 +157,7 @@ test("workspace startup initializes the skin before the synchronous sizing watch
   // reads its sources during registration, before the first render.
   const declarations = [
     /const \{ activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,\s*select: onSkinChange, initialize: initializeSkin, switchToBuiltIn, switchToBuiltInAfterLoadError \} = publicSkin;/,
-    /const builtinWorkspace = computed\(\(\) => activeSkinId\.value\.startsWith\("builtin\."\)\);/,
+    /const builtinWorkspace = computed\(\(\) => activeSkinId\.value === BUILTIN_LIGHT_SKIN \|\| activeSkinId\.value === BUILTIN_DARK_SKIN\);/,
     /const workspaceShell = ref<HTMLElement \| null>\(null\);/,
     /const workspaceSizingEnabled = computed\(\(\) => builtinWorkspace\.value && wideWorkspace\.value\);/,
     /const workspaceSizing = useWorkspacePanelWidths\(workspaceShell, workspaceSizingEnabled\);/,
@@ -166,12 +166,12 @@ test("workspace startup initializes the skin before the synchronous sizing watch
     assert.ok(match, `missing setup declaration: ${pattern}`);
     return match;
   }).sort((a, b) => a.index - b.index);
-  const setup = new Function("computed", "ref", "useWorkspacePanelWidths", "wideWorkspace", "publicSkin",
+  const setup = new Function("computed", "ref", "useWorkspacePanelWidths", "wideWorkspace", "publicSkin", "BUILTIN_LIGHT_SKIN", "BUILTIN_DARK_SKIN",
     declarations.map(match => match[0].replace("ref<HTMLElement | null>", "ref")).join("\n") + "\nreturn workspaceSizing;");
   const scope = effectScope();
   t.after(() => scope.stop());
   const activeSkinId = ref("builtin.light"), wideWorkspace = ref(true);
-  const model = scope.run(() => setup(computed, ref, useWorkspacePanelWidths, wideWorkspace, { activeSkinId }));
+  const model = scope.run(() => setup(computed, ref, useWorkspacePanelWidths, wideWorkspace, { activeSkinId }, "builtin.light", "builtin.dark"));
   assert.equal(model.stacked.value, true, "new workspaces default to the stacked chat layout");
   assert.equal(model.style.value, undefined);
   model.setStacked(false);
@@ -189,6 +189,8 @@ test("workspace startup initializes the skin before the synchronous sizing watch
     model.setStacked(false);
     assert.equal(model.width.value, origin, "crossing a threshold must not save an intermediate width");
   }
+  activeSkinId.value = "builtin.pro-light";
+  assert.equal(model.style.value, undefined);
   activeSkinId.value = "community.example";
   assert.equal(model.style.value, undefined);
   activeSkinId.value = "builtin.light";
@@ -276,7 +278,7 @@ test("desktop splitters are opt-in to the built-in workspace and preserve skin h
   assert.doesNotMatch(source, /WorkspaceSplitter[^>]*side="channels"/);
   const original = source.slice(source.indexOf("<!-- Connected application shell -->"));
   assert.doesNotMatch(original, /resizeChannelPanel|chat-collapsed-rail/);
-  assert.match(source, /activeSkin\.value\?\.workspace\?\.layout === "split"/);
+  assert.match(source, /builtinProWorkspace\.value \|\| activeSkin\.value\?\.workspace\?\.layout === "split"/);
   assert.match(source, /<SplitWorkspaceDivider\s+v-if="splitDesktop"\s+side="left"/);
   assert.match(source, /data-ws-chat-collapsed="workspaceSizingEnabled && workspaceChatCollapsed \? 'true' : undefined"/);
   assert.match(source, /data-ws-chat-stacked="workspaceSizingEnabled && workspaceChatStacked && !workspaceChatCollapsed \? 'true' : undefined"/);
@@ -344,6 +346,16 @@ test("desktop splitters are opt-in to the built-in workspace and preserve skin h
   assert.match(widthsSource, /if \(queued\) \{ queued = next; return; \}/);
   assert.match(css, /\.chat-restore-button\s*\{/);
   assert.match(css, /data-ws-resizing="true"[^\n]*ws-plugin-docked[^\n]*\{\s*pointer-events: none !important/);
+  const proCss = await readFile(new URL("../src/styles/pro-ui.css", import.meta.url), "utf8");
+  assert.doesNotMatch(proCss, /\.ws-dock-avatar\s*\{[^}]*color:\s*white/);
+  assert.doesNotMatch(proCss, /\.ws-split-workspace\s*\{[^}]*border-right:/);
+  assert.doesNotMatch(proCss, /\.ws-voice-member\s+\.voice-avatar-wrap\s*\{[^}]*margin-right:\s*6px/);
+  assert.match(proCss, /\.ws-tree-member\.ws-tree-self::after/);
+  assert.match(proCss, /border-radius:\s*0 0 0 17px/);
+  assert.match(proCss, /border-radius:\s*0 0 17px 17px/);
+  assert.match(proCss, /\.settings-modal[\s\S]*\.performance-panel[\s\S]*\.screen-share-settings-modal/);
+  assert.match(proCss, /\.screen-share-status/);
+  assert.match(proCss, /\.screen-share-inline-error/);
 });
 
 test("chat width preferences survive constrained viewports, reloads, collapse and stacked state", async () => {
@@ -503,7 +515,7 @@ test("mobile shell page selection cannot be overridden by stage display rules", 
   assert.match(source, /class="mobile-library-entry"\s+data-ws-part="voice.mobile-plugin-library"\s+:disabled="!pluginLibraryAvailable"/);
   assert.match(source, /class="mobile-more-panel"\s+:data-ws-mobile-inactive="mobileSection !== 'more'/);
   assert.match(source, /:mount-revision="`\$\{accessMode\}:\$\{isMobileViewport\}`"/);
-  assert.match(source, /:hide-toolbar="mobileWorkspaceNavigation"/);
+  assert.match(source, /:hide-toolbar="mobileWorkspaceNavigation \|\| builtinProWorkspace"/);
   assert.match(source, /:data-ws-mobile-inactive="isMobileViewport && mobileSection !== 'voice' \? 'true' : undefined"\s+data-ws-part="voice.activity"/);
   assert.match(source, /v-if="!isMobileViewport \|\| mobileSection === 'voice'" class="mobile-voice-controls"/);
   assert.match(source, /v-if="isMobileViewport && mobileSection === 'channels'" class="mobile-member-controls"/);

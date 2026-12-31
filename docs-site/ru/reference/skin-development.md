@@ -34,7 +34,7 @@ plugins/<id>/assets/            # Приватные изображения / ш
 
 ### Правила `manifest.json`
 
-- `id`: максимум 80 символов (строчные латинские буквы, цифры, `.`, `-`), не может начинаться с `builtin.` или совпадать с защищёнными ID (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`, `official.modern-light`, `official.modern-dark`).
+- `id`: максимум 80 символов (строчные латинские буквы, цифры, `.`, `-`), не может начинаться с `builtin.` или совпадать с защищёнными ID (`builtin.light`, `builtin.dark`, `builtin.pro-light`, `builtin.pro-dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`).
 - Обязательные поля: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` равен `"layout-skin"` для v2 и `"open-skin"` для v3/v4.
 - Минимальные вехи среды выполнения: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` и `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` и `voice.stage*` (`≥ 0.3.6`).
 
@@ -131,7 +131,7 @@ Wasm KV ABI v4: синхронные `storage_get` / `storage_set` / `storage_de
 
 | Пример скина | Схема и мин. версия | Что демонстрирует | Команда сборки |
 | --- | --- | --- | --- |
-| **Дневной режим Pro / Ночной режим Pro** | v3 (`≥ 0.3.8`) | Настройка ширины панелей, перестановка чата и голосовой панели, смена сервера на телефоне | `npm run skin:modern:build` |
+| **Дневной режим Pro / Ночной режим Pro** | Встроенный (`builtin.pro-light` / `builtin.pro-dark`) | Настройка ширины панелей, перестановка чата и голосовой панели, смена сервера на телефоне | `web/src/styles/pro-ui.css` |
 | **Classic (`ts3-classic-console`)** | v3 / встроенный официальный | Светлый классический стиль, восстановление `mode: "toolbar"` в шапке, каталог `drawer-below` и `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / встроенный официальный | Полупрозрачное стекло, локальная графика маскота, карточка статуса канала и плеер экрана с полями | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / встроенный образец | Левая панель серверов 86px + дерево каналов 290px + широкая сцена участников + сворачиваемый чат + зелёная палитра | `npm run skin:kaak:build` |

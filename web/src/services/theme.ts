@@ -28,7 +28,14 @@ export function getStoredTheme(): ThemeMode {
   return value === "light" || value === "dark" || value === "system" ? value : "system";
 }
 
-export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: boolean } = {}): void {
+const BUILTIN_SKIN_IDS = new Set([
+  builtinSkins.light.manifest.id,
+  builtinSkins.dark.manifest.id,
+  "builtin.pro-light",
+  "builtin.pro-dark",
+]);
+
+export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: boolean; builtinSkinId?: string } = {}): void {
   if (typeof document === "undefined") return;
   activeThemeMode = theme;
   const root = document.documentElement;
@@ -51,9 +58,15 @@ export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: bo
   }
   document.querySelectorAll<HTMLElement>(".ws-skin-root").forEach((clientRoot) => {
     const currentSkin = clientRoot.dataset.wsSkin;
-    const isCustomSkin = currentSkin !== builtinSkins.light.manifest.id && currentSkin !== builtinSkins.dark.manifest.id;
+    const isCustomSkin = !currentSkin || !BUILTIN_SKIN_IDS.has(currentSkin);
     if (options.preserveCustomSkins && currentSkin && isCustomSkin) return;
-    clientRoot.dataset.wsSkin = activeSkin.manifest.id;
+    if (options.builtinSkinId) {
+      clientRoot.dataset.wsSkin = options.builtinSkinId;
+    } else if (currentSkin === "builtin.pro-light" || currentSkin === "builtin.pro-dark") {
+      clientRoot.dataset.wsSkin = dark ? "builtin.pro-dark" : "builtin.pro-light";
+    } else {
+      clientRoot.dataset.wsSkin = activeSkin.manifest.id;
+    }
   });
 
   let style = document.getElementById(SKIN_STYLE_ELEMENT_ID) as HTMLStyleElement | null;
@@ -67,7 +80,7 @@ export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: bo
   style.textContent = activeSkin.css;
 }
 
-export function saveTheme(theme: ThemeMode, options: { preserveCustomSkins?: boolean } = {}): void {
+export function saveTheme(theme: ThemeMode, options: { preserveCustomSkins?: boolean; builtinSkinId?: string } = {}): void {
   preferenceStorage.setItem(THEME_KEY, theme);
   applyTheme(theme, options);
 }

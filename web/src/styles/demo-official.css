@@ -28,7 +28,7 @@ html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."] {
   line-height: 1.5;
 }
 
-html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."][data-ws-skin="builtin.dark"] {
+html[data-ws-route="demo"] .demo-page.demo-page[data-ws-skin^="builtin."]:is([data-ws-skin="builtin.dark"], [data-ws-skin="builtin.pro-dark"]) {
   --demo-canvas: #0d1012;
   --demo-on-accent: #05231f;
   --demo-surface: #161a1d;

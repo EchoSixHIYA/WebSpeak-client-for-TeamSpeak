@@ -62,6 +62,8 @@ export function isHostPartReachable(snapshot: HostPartVisibilitySnapshot): boole
 export interface RecoveryVisibilityInput {
   connected: boolean;
   thirdPartyAllowed: boolean;
+  /** The active skin is a bundled built-in skin whose chrome is host-owned. */
+  builtInSkin?: boolean;
   /** The active layout needs a reset control or declares a recovery slot. */
   skinNeedsRecovery: boolean;
   /** The part is hidden declaratively (chrome.json hiddenParts / instance setting). */
@@ -75,6 +77,7 @@ export interface RecoveryVisibilityInput {
 /** Keep a reset control for replacement layouts and fall back if the launcher is unavailable. */
 export function shouldShowRecovery(input: RecoveryVisibilityInput): boolean {
   if (!input.thirdPartyAllowed) return false;
+  if (input.builtInSkin) return false;
   if (input.mobileRecoveryMenuReachable) return false;
   if (input.skinNeedsRecovery) return true;
   return input.connected && (input.launcherHiddenByConfig || !input.launcherReachable);

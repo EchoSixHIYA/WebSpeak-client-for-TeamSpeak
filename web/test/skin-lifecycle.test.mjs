@@ -89,7 +89,7 @@ test('without instance consent, cached third-party packages are never read or in
   assert.equal(reads, 0);
   assert.equal(view.activeSkinId.value, 'builtin.light');
   assert.equal(view.activeSkin.value, null);
-  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console', 'official.modern-light', 'official.modern-dark']);
+  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console', 'builtin.pro-light', 'builtin.pro-dark']);
   assert.equal(view.skinLoadError.value, null, 'declining is not a skin loading error');
 });
 
@@ -192,7 +192,7 @@ test("the directory deadline includes a hanging JSON body and aborts its request
   await assert.rejects(catalog.listPublicSkins({ timeoutMs: 10 }), { name: "TimeoutError" });
   assert.equal(signal.aborted, true);
   body.resolve({ skins: [], defaultSkinId: "builtin.dark" }); await nextTurn();
-  assert.equal(catalog.getPublicDefaultSkinId(), "official.modern-light");
+  assert.equal(catalog.getPublicDefaultSkinId(), "builtin.pro-light");
 });
 test("the package deadline includes a hanging archive body", async () => {
   const body = deferred(); let signal;
@@ -316,7 +316,7 @@ test("reset prevents outstanding choices from restoring cleared state", async ()
   handler = async () => json({ skins: [] });
   await view.reset(); read.resolve(skin("sample.a")); await old;
   assert.equal(view.activeSkin.value, null);
-  assert.equal(view.activeSkinId.value, "builtin.light");
+  assert.equal(view.activeSkinId.value, "builtin.pro-light");
   assert.equal(elements.has("webspeak-active-custom-skin"), false);
   assert.deepEqual(writes, []);
 });

@@ -499,7 +499,15 @@
             @change="persistLanguage"
           />
           <span class="ws-tool-divider ws-pane-toggle-divider" aria-hidden="true"></span>
-          <div ref="pluginToolbarTarget" class="webspeak-plugin-toolbar-host" data-ws-part="voice.plugin-toolbar"></div>
+          <button
+            v-if="builtinProWorkspace && splitRightCollapsed && thirdPartyAllowed && pluginLibraryAvailable"
+            type="button"
+            class="header-action ws-header-apps"
+            :title="t('pluginLibrary')"
+            :aria-label="t('pluginLibrary')"
+            @click="openPluginLibraryFromPopover"
+          ><Icon name="grid" :size="16" /></button>
+          <div v-else-if="!builtinProWorkspace" ref="pluginToolbarTarget" class="webspeak-plugin-toolbar-host" data-ws-part="voice.plugin-toolbar"></div>
           <button
             type="button"
             class="header-action ws-pane-toggle"
@@ -1907,7 +1915,7 @@
       :rail-target="mobileWorkspaceNavigation || splitWorkspace ? null : resolvedPluginRailTarget"
       :grouped-rail="builtinWorkspace"
       :presentation="mobileWorkspaceNavigation ? 'dialog' : skinPluginToolbar?.presentation ?? (pluginToolbarTarget ? 'drawer-below' : 'dialog')"
-      :hide-toolbar="mobileWorkspaceNavigation"
+      :hide-toolbar="mobileWorkspaceNavigation || builtinProWorkspace"
       :external-shortcuts="splitWorkspace"
       :plugin-rail-layout="railPluginLayout"
       :is-mobile-viewport="isMobileViewport"
@@ -1919,7 +1927,7 @@
       @reorder-pinned="reorderRailPlugins"
       @open-manage="railManageOpen = true"
     />
-    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :skin-launcher-mounted="Boolean(skinPluginToolbar)" :skin-surface-active="skinPluginSurfaceActive || skinRuntimePluginSurfaceActive" :mobile-menu-section="isMobileViewport && showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive ? mobileSection : undefined" />
+    <HostChrome :language="language" :connected="voiceState.connected" :plugin-library-available="voiceState.connected && Boolean(pluginSession)" :built-in-skin="builtinWorkspace || builtinProWorkspace" :skin-launcher-mounted="Boolean(skinPluginToolbar)" :skin-surface-active="skinPluginSurfaceActive || skinRuntimePluginSurfaceActive" :mobile-menu-section="isMobileViewport && showVoiceShell && !skinPluginSurfaceActive && !skinRuntimePluginSurfaceActive ? mobileSection : undefined" />
     <IdentityImportDialog
       v-if="identityImportOpen"
       v-model="identityImportText"
@@ -2138,7 +2146,7 @@ import { orderRailPluginOptions, orderRailServers, railPluginOptionEffectivePinn
 import { requestIdentityProviderLogin as dispatchIdentityProviderLogin } from "../services/identity-provider.js";
 import type { InstalledSkin, SkinHomeCopy } from "../services/skin-pack.js";
 import { isPublicSkinEnabled } from "../services/skin-catalog.js";
-import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN } from "../services/skin-runtime.js";
+import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN, BUILTIN_PRO_DARK_SKIN, BUILTIN_PRO_LIGHT_SKIN, isBuiltInSkinId } from "../services/skin-runtime.js";
 import { applyTheme, getStoredTheme, type ThemeMode } from "../services/theme.js";
 import { createScreenWakeLockController, getScreenWakeLockApi, type ScreenWakeLockController, type ScreenWakeLockSnapshot } from "../services/screen-wake-lock.js";
 import { createMobileAwayController, type MobileAwayController } from "../services/mobile-away.js";
@@ -2414,10 +2422,11 @@ const { activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,
   select: onSkinChange, initialize: initializeSkin, switchToBuiltIn, switchToBuiltInAfterLoadError } = publicSkin;
 // Initialize the skin before registering the sizing watcher: watch sources
 // are evaluated synchronously even when their callbacks use flush: "post".
-const builtinWorkspace = computed(() => activeSkinId.value.startsWith("builtin."));
-const splitWorkspace = computed(() => activeSkin.value?.workspace?.layout === "split"
+const builtinWorkspace = computed(() => activeSkinId.value === BUILTIN_LIGHT_SKIN || activeSkinId.value === BUILTIN_DARK_SKIN);
+const builtinProWorkspace = computed(() => activeSkinId.value === BUILTIN_PRO_LIGHT_SKIN || activeSkinId.value === BUILTIN_PRO_DARK_SKIN);
+const splitWorkspace = computed(() => (builtinProWorkspace.value || activeSkin.value?.workspace?.layout === "split")
   && !skinPluginSurfaceActive.value && !skinRuntimePluginSurfaceActive.value);
-const compactForm = computed(() => activeSkin.value?.workspace?.joinForm === "compact");
+const compactForm = computed(() => builtinProWorkspace.value || activeSkin.value?.workspace?.joinForm === "compact");
 const splitDesktop = computed(() => splitWorkspace.value && !isMobileViewport.value);
 const splitMembers = computed(() => [...currentMembers.value].sort((a, b) => Number(Boolean(b.isSelf)) - Number(Boolean(a.isSelf))));
 provide(nativeMemberAvatars, computed(() => builtinWorkspace.value || splitWorkspace.value));
@@ -2443,7 +2452,7 @@ watch([splitWorkspace, isMobileViewport], ([split], [wasSplit]) => {
 const workspaceSizingEnabled = computed(() => builtinWorkspace.value && wideWorkspace.value);
 const workspaceSizing = useWorkspacePanelWidths(workspaceShell, workspaceSizingEnabled);
 const { width: workspaceChatWidth, collapsed: workspaceChatCollapsed, stacked: workspaceChatStacked, max: workspaceChatMax, style: workspaceSizingStyle, dragging: workspaceResizing } = workspaceSizing;
-const standardStageEnabled = computed(() => builtinWorkspace.value || activeSkin.value?.workspace?.stage === "tabs");
+const standardStageEnabled = computed(() => builtinWorkspace.value || builtinProWorkspace.value || activeSkin.value?.workspace?.stage === "tabs");
 const stagePluginTarget = computed(() => skinPluginSurfaceActive.value || skinRuntimePluginSurfaceActive.value
   ? skinStagePluginHost.value
   : standardStageEnabled.value ? stagePluginHost.value : null);
@@ -2521,7 +2530,7 @@ const skinOptions = computed<SkinOption[]>(() => [
   ...catalogSkins.value.map((skin) => ({
     value: skin.id,
     label: skin.id === BUILTIN_LIGHT_SKIN ? t("skinDay") : skin.id === BUILTIN_DARK_SKIN ? t("skinNight") : skin.id === "community.illusia-voice" ? t("skinIllusia") : bundledSkinLabel(skin.id, language.value) ?? skin.name,
-    icon: skin.id === BUILTIN_LIGHT_SKIN ? "sun" : skin.id === BUILTIN_DARK_SKIN ? "moon" : "compass",
+    icon: skin.id === BUILTIN_LIGHT_SKIN || skin.id === BUILTIN_PRO_LIGHT_SKIN ? "sun" : skin.id === BUILTIN_DARK_SKIN || skin.id === BUILTIN_PRO_DARK_SKIN ? "moon" : "compass",
   })),
   ...installedSkins.value.filter((skin) => !catalogSkins.value.some((item) => item.id === skin.id) && isPublicSkinEnabled(skin.id)).map((skin) => ({ value: skin.id, label: skin.name, icon: "compass" })),
 ]);
@@ -3851,7 +3860,9 @@ onMounted(() => {
   if (shouldKeepScreenAwake.value) screenWakeLockController.enable();
   stopViewportObservation = observeMobileViewport(window, value => Object.assign(mobileViewport, value));
   // The selected skin is applied to this public root, never to the admin DOM.
-  applyTheme(themeMode.value);
+  applyTheme(themeMode.value, {
+    builtinSkinId: isBuiltInSkinId(activeSkinId.value) ? activeSkinId.value : undefined,
+  });
   browserError.value = checkSupport() ?? "";
   void voiceWorkspace.restore(async () => {
     const [, , , preferences] = await Promise.all([loadPublicConfig(), initializeSkin(), loadSavedServers(), loadLocalPreferences()]);
@@ -3956,7 +3967,7 @@ function avatarStyle(name: string, isSelf = false, avatar = ""): Record<string, 
   let hash = 0;
   for (let index = 0; index < name.length; index++) hash = name.charCodeAt(index) + ((hash << 5) - hash);
   const color = isSelf ? avatarColors[0] : avatarColors[Math.abs(hash) % avatarColors.length];
-  if (builtinWorkspace.value) {
+  if (builtinWorkspace.value || builtinProWorkspace.value) {
     return {
       background: `color-mix(in srgb, ${color} 14%, var(--ws-color-surface))`,
       color: `color-mix(in srgb, ${color} 65%, var(--ws-color-text-primary))`,

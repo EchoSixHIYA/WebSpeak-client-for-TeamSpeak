@@ -32,7 +32,7 @@ test('malformed or inaccessible storage never grants access; explicit choices su
 });
 test('only official IDs bypass consent, KAAK still requires the instance decision', () => {
   setInstanceAuthorization(false);
-  for (const id of ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console', 'official.modern-light', 'official.modern-dark']) assert.equal(canUseSkin(id), true);
+  for (const id of ['builtin.light', 'builtin.dark', 'builtin.pro-light', 'builtin.pro-dark', 'community.illusia-voice', 'community.ts3-classic-console']) assert.equal(canUseSkin(id), true);
   for (const id of ['community.kaak-voice', 'community.discord-voice', 'builtin.other']) assert.equal(canUseSkin(id), false);
   setInstanceAuthorization(true);
   for (const id of ['community.kaak-voice', 'community.ts3-classic-console']) assert.equal(canUseSkin(id), true);

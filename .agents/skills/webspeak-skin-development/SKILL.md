@@ -34,7 +34,7 @@ When a WebSpeak checkout is unavailable, read the [published skin guide](https:/
 - Keep colors, artwork and visual overrides in the archive. Scope CSS to public parts and the root layout/form attributes. Never branch on a package ID in the client, media stack or plugin lifecycle. A new ID with the same policy must have the same layout after authorization.
 - Test expanded and collapsed keyboard focus, saved hosts with different ports, both dividers, chat/voice swap, pinned apps, screen-share errors and warnings, and the mobile server sheet at 390px. Switch to the original Day skin and an unrelated skin to check isolation. Distinguish fixture checks from live voice tests.
 - Since 0.3.8 the built-in fallback is Day mode Pro. Preserve explicit choices and the original Day/Night recovery entries. Declare semantic colors, including `field`, in `theme.json`. Inspect the voice status, metrics, events, microphone toggles and gain controls in a live room. Check both themes and avoid skin ID checks in shared components.
-- See [Pro package sources](../../../docs/examples/modern/README.md). For a bundled host release rebuild both archives with `npm run skin:modern:build` and validate the actual output. Protected first-party IDs ship through the WebSpeak release process. Keep them out of community distribution PRs.
+- Day mode Pro (`builtin.pro-light`) and Night mode Pro (`builtin.pro-dark`) are bundled built-in skins styled in `web/src/styles/pro-ui.css` alongside the original Day/Night built-in skins (`builtin.light` / `builtin.dark`). Protected built-in IDs ship through the WebSpeak release process. Keep them out of community distribution PRs.
 
 ## Automatic distribution PR
 

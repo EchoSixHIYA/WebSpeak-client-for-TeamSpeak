@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from "vue"
 import { canUseSkin, thirdPartyAllowed } from '../services/instance-authorization.js';
 import { listInstalledSkins, loadLocalPreferences, saveLocalPreferences } from "../services/local-persistence.js";
 import { BUILTIN_SKIN_CATALOG, getPublicDefaultSkinId, isPublicSkinEnabled, listPublicSkins, type SkinCatalogEntry } from "../services/skin-catalog.js";
-import { activateSkin, BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN, clearCustomSkinStyle, getStoredSkinId } from "../services/skin-runtime.js";
+import { activateSkin, BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN, BUILTIN_PRO_DARK_SKIN, BUILTIN_PRO_LIGHT_SKIN, clearCustomSkinStyle, getStoredSkinId, isBuiltInSkinId } from "../services/skin-runtime.js";
 import { createSkinOperation } from "../services/skin-operation.js";
 import { setSkinHostChromeParts, setHostChromeActiveSkin, hostBuiltInSkinRequests } from "../services/host-chrome.js";
 import { getStoredTheme, isDarkTheme, saveTheme, type ThemeMode } from "../services/theme.js";
@@ -16,7 +16,7 @@ interface PublicSkinOptions {
   timeoutMs?: number;
 }
 const readChoice = () => { try { return localStorage.getItem("webspeak:skin-choice"); } catch { return null; } };
-const builtin = (id: string) => id === BUILTIN_LIGHT_SKIN || id === BUILTIN_DARK_SKIN;
+const builtin = (id: string) => isBuiltInSkinId(id);
 const fallbackId = () => isDarkTheme(getStoredTheme()) ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN;
 
 /** One page owns initialization, choices and their late responses, including persistence. */
@@ -58,11 +58,15 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     activeSkin.value = skin;
     activeSkinId.value = skin?.id ?? (builtin(id) ? id : fallbackId());
     if (clearLoadError) skinLoadError.value = null;
-    const mode = activeSkinId.value === BUILTIN_LIGHT_SKIN ? "light"
-      : activeSkinId.value === BUILTIN_DARK_SKIN ? "dark" : isDarkTheme(getStoredTheme()) ? "dark" : "light";
+    const mode = activeSkinId.value === BUILTIN_LIGHT_SKIN || activeSkinId.value === BUILTIN_PRO_LIGHT_SKIN ? "light"
+      : activeSkinId.value === BUILTIN_DARK_SKIN || activeSkinId.value === BUILTIN_PRO_DARK_SKIN ? "dark"
+      : isDarkTheme(getStoredTheme()) ? "dark" : "light";
     if (options.themeMode && updateTheme) {
       options.themeMode.value = mode;
-      saveTheme(mode, { preserveCustomSkins: !builtin(activeSkinId.value) });
+      saveTheme(mode, {
+        preserveCustomSkins: !builtin(activeSkinId.value),
+        builtinSkinId: builtin(activeSkinId.value) ? activeSkinId.value : undefined,
+      });
     }
     if (persist) void saveLocalPreferences({ schemaVersion: 1, skinId: activeSkinId.value,
       ...(options.themeMode && updateTheme ? { theme: mode } : {}) }, operation.signal).catch(() => undefined);
@@ -118,9 +122,9 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     catalogSkins.value = [...BUILTIN_SKIN_CATALOG];
     const mode: ThemeMode = "system";
     if (options.themeMode) options.themeMode.value = mode;
-    saveTheme(mode);
-    const builtInMode = isDarkTheme(mode) ? "dark" : "light";
-    activeSkinId.value = builtInMode === "dark" ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN;
+    const builtInId = isDarkTheme(mode) ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN;
+    saveTheme(mode, { builtinSkinId: builtInId });
+    activeSkinId.value = builtInId;
     skinReady.value = true;
     try {
       catalogSkins.value = await operation.wait(listPublicSkins({ signal: operation.signal }));

@@ -140,7 +140,7 @@ plugins/<plugin-id>/assets/   # v4 插件专属的本地图片或字体素材
 | 字段 | 规则 |
 | --- | --- |
 | `schemaVersion` | 当前必须为数字 `1`。 |
-| `id` | 必需，最多 80 个字符；只允许小写字母、数字、点和连字符；不能以 `builtin.` 开头，也不能使用受保护 ID `builtin.light`、`builtin.dark`、`community.illusia-voice`、`community.kaak-voice`、`community.ts3-classic-console`、`official.modern-light` 或 `official.modern-dark`。发布后不要更改。 |
+| `id` | 必需，最多 80 个字符；只允许小写字母、数字、点和连字符；不能以 `builtin.` 开头，也不能使用受保护 ID `builtin.light`、`builtin.dark`、`builtin.pro-light`、`builtin.pro-dark`、`community.illusia-voice`、`community.kaak-voice` 或 `community.ts3-classic-console`。发布后不要更改。 |
 | `name`、`author`、`license` | 必需，各最多 80 个字符。资源授权由作者负责确认。 |
 | `version`、`minAppVersion` | 必需，使用语义化版本号，例如 `1.2.0`。 |
 | `entry` | 必需，包内 CSS 文件路径，最多 120 个字符。 |
@@ -339,7 +339,7 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 
 ### 可选分栏工作区与紧凑连接表单 / Split workspace and compact join form
 
-[日间模式Pro 和 夜间模式Pro 的源码](./examples/modern/README.md) 演示如何复用宿主交互并独立打包外观。原日间、夜间和已有皮肤继续使用自己的布局。在包含这些字段的 WebSpeak 版本中，schemaVersion 3 或 4 的开放皮肤可在 `manifest.json` 中声明以下策略。
+日间模式Pro 和 夜间模式Pro 已直接作为内置皮肤（`builtin.pro-light` / `builtin.pro-dark`）提供。原日间、夜间（`builtin.light` / `builtin.dark`）和已有皮肤继续使用自己的布局。在包含这些字段的 WebSpeak 版本中，schemaVersion 3 或 4 的开放皮肤仍可在 `manifest.json` 中声明以下策略复用分栏工作区与紧凑表单。
 
 ```json
 {
@@ -1051,6 +1051,6 @@ CSS 被限定在 `.ws-skin-root` 内，管理员页面不会继承皮肤。删�
 
 用户首次访问公开页面时，由宿主统一询问是否允许当前实例的第三方皮肤和功能插件使用已公开的频道/成员/聊天等上下文；不包含连接凭据。不再逐个皮肤弹窗确认。选择按浏览器源（协议、域名、端口）保存，旧版本的逐包授权记录不会自动替代这次选择。管理员对应用的审核与信任仍单独保留。
 
-未作选择或拒绝时，可用的六款官方皮肤为 `builtin.light`、`builtin.dark`、`community.illusia-voice`、`community.ts3-classic-console`、`official.modern-light` 和 `official.modern-dark`。KAAK 即使随包分发也不在免授权名单中，其他第三方皮肤及功能插件入口隐藏。缓存、直接激活、进行中的加载也必须经过同一授权检查，不能仅过滤菜单。皮肤菜单末尾的“授权”可以随时修改选择。撤回时立即停止第三方皮肤组件/worker，并关闭与撤销当前功能应用会话；当前皮肤已不在免授权名单中时退回内置皮肤，Classic 等官方皮肤保持不动。服务端由管理员启用的后台应用不因此停机。
+未作选择或拒绝时，可用的六款官方皮肤为 `builtin.light`、`builtin.dark`、`builtin.pro-light`、`builtin.pro-dark`、`community.illusia-voice` 和 `community.ts3-classic-console`。KAAK 即使随包分发也不在免授权名单中，其他第三方皮肤及功能插件入口隐藏。缓存、直接激活、进行中的加载也必须经过同一授权检查，不能仅过滤菜单。皮肤菜单末尾的“授权”可以随时修改选择。撤回时立即停止第三方皮肤组件/worker，并关闭与撤销当前功能应用会话；当前皮肤已不在免授权名单中时退回内置皮肤，Classic 等官方皮肤保持不动。服务端由管理员启用的后台应用不因此停机。
 
 清单权限、数据投影、宿主动作校验和 Wasm 文件摘要校验继续保留，统一授权不是扩大皮肤 API 的理由。作者不应再自行增加重复授权弹窗。原文中的逐包授权记录与 SHA-256 绑定描述指内部校验记录，其创建必须在实例授权允许之后（或固定官方皮肤之内）。

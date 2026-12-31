@@ -34,7 +34,7 @@ Use this manifest fragment with v3/v4. The split layout requires `stage` set to 
 
 ### `manifest.json` Rules
 
-- `id`: max 80 chars (lowercase letters, digits, `.`, `-`), cannot start with `builtin.` or collide with protected IDs (`builtin.light`, `builtin.dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`, `official.modern-light`, `official.modern-dark`).
+- `id`: max 80 chars (lowercase letters, digits, `.`, `-`), cannot start with `builtin.` or collide with protected IDs (`builtin.light`, `builtin.dark`, `builtin.pro-light`, `builtin.pro-dark`, `community.illusia-voice`, `community.kaak-voice`, `community.ts3-classic-console`).
 - Required fields: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` is `"layout-skin"` for v2 and `"open-skin"` for v3/v4.
 - Minimum runtime milestones: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` & `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` & `voice.stage*` (`≥ 0.3.6`).
 
@@ -131,7 +131,7 @@ v4 Wasm KV ABI: synchronous `storage_get` / `storage_set` / `storage_delete` exe
 
 | Example Skin | Schema & Min Version | What It Demonstrates | Build Command |
 | --- | --- | --- | --- |
-| **Day mode Pro / Night mode Pro** | v3 (`≥ 0.3.8`) | Adjust both panes, swap chat and voice, switch servers on mobile | `npm run skin:modern:build` |
+| **Day mode Pro / Night mode Pro** | Built-in (`builtin.pro-light` / `builtin.pro-dark`) | Adjust both panes, swap chat and voice, switch servers on mobile | `web/src/styles/pro-ui.css` |
 | **Classic (`ts3-classic-console`)** | v3 / built-in official | Light classic style, header `mode: "toolbar"` recovery, `drawer-below` library & `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / built-in official | Translucent glass artwork, local mascot assets, channel status card & letterboxed screen player | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / built-in sample | 86px server rail + 290px channel tree + wide participant stage + collapsible chat + green palette | `npm run skin:kaak:build` |

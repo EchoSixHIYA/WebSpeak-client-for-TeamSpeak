@@ -220,7 +220,7 @@ import {
   resolveHostRecoveryPresentation,
 } from "../services/host-recovery-presentation.js";
 
-const props = withDefaults(defineProps<{ language: SiteLanguage; connected?: boolean; pluginLibraryAvailable?: boolean; skinLauncherMounted?: boolean; skinSurfaceActive?: boolean; mobileMenuSection?: "channels" | "chat" | "voice" | "more" }>(), { connected: false, skinLauncherMounted: false, skinSurfaceActive: false });
+const props = withDefaults(defineProps<{ language: SiteLanguage; connected?: boolean; pluginLibraryAvailable?: boolean; builtInSkin?: boolean; skinLauncherMounted?: boolean; skinSurfaceActive?: boolean; mobileMenuSection?: "channels" | "chat" | "voice" | "more" }>(), { connected: false, builtInSkin: false, skinLauncherMounted: false, skinSurfaceActive: false });
 const copy = computed(() => hostChromeCopy[props.language] ?? hostChromeCopy.en);
 
 // Styles live inside the closed shadow root: the component's scoped stylesheet
@@ -364,6 +364,7 @@ const mobileRecoveryMenuReachable = ref(false);
 const showRecovery = computed(() => shouldShowRecovery({
   connected: props.connected && Boolean(props.pluginLibraryAvailable),
   thirdPartyAllowed: thirdPartyAllowed.value,
+  builtInSkin: Boolean(props.builtInSkin),
   skinNeedsRecovery: props.skinSurfaceActive || !skinSwitcherReachable.value || Boolean(slotConfig.value || builtInSlotConfig.value || librarySlotConfig.value),
   launcherHiddenByConfig: isHostPartHidden("host.plugins.launcher"),
   launcherReachable: launcherReachable.value,
