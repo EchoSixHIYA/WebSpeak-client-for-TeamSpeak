@@ -40,6 +40,8 @@ home:
           link: /ja/config/audio-and-calls
         - text: 音声付きで画面を共有
           link: /ja/config/screen-sharing
+        - text: スキンとアプリ
+          link: /ja/extensions/skins
         - text: 接続と音声のトラブル対処
           link: /ja/faq/
     - title: サーバーを運用する

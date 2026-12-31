@@ -1,8 +1,8 @@
-# 機能プラグイン（`.wplugin`）
+# プラグインのインストールと設定
 
-機能プラグイン（`.wplugin`）はスキンから独立したアプリケーションです。標準の HTML/CSS/JS フロントエンドと任意の Node.js バックエンドで構成され、音楽ボット操作パネル、P2P ファイル転送、同時視聴ルーム、共同ホワイトボードなどの機能を実現できます。
+プラグインでファイル転送や動画の同時視聴などのアプリを追加できます。管理者が `.wplugin` をインストールして実行環境を設定すると、メンバーはライブラリからアプリを開けます。[開発リファレンス](/ja/reference/plugin-development)も参照してください。
 
-## 1. デプロイ要件：独立した HTTPS アプリオリジン
+## デプロイ要件：独立した HTTPS アプリオリジン {#_1-デプロイ要件-独立した-https-アプリオリジン}
 
 プラグインランタイムは既定で `0.0.0.0:3042` で待ち受けます。Cookie・ストレージ・DOM を確実に分離するため、**公開環境では必ずメインの WebSpeak サイトとは別の独立した HTTPS オリジンで公開**してください（メインサイトと同じオリジンは使用できません）。
 
@@ -26,7 +26,7 @@ apps.example.com {
 - **手動コード審査**：管理者はコードと依存関係を確認したうえでスコープを割り当て、明示的に**信頼済み**としてマークしてから有効化する必要があります。**プラグインを更新するたびに信頼は取り消されて無効化**されるため、再審査が必要です。
 :::
 
-## 2. アプリのインストール・設定・起動
+## アプリのインストール・設定・起動 {#setup}
 
 1. `/admin/plugins` を開き、[Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) からアプリをインストールするか、ローカルの `.wplugin` アーカイブをアップロードします。
 2. リポジトリと宣言された権限を確認し、スコープを選択します：
@@ -37,10 +37,11 @@ apps.example.com {
    - P2P ファイル転送、同時視聴、TSMusicBot には専用フォームが組み込まれており、その他のアプリでは汎用項目エディターを使用します。
 4. 必要に応じて**音声ツールバーに固定**にチェックを入れ、プラグインを**信頼済み**にして有効化します。
 5. 該当スコープの音声ルーム内で、アプリライブラリまたは固定バーからアプリを開きます：
-   - **共有ワークスペースステージ**：内蔵の昼／夜スキンおよび対応オープンスキンでは、中央ペイン全体を使うタブとしてアプリが開きます。音声タブへ戻ってもライブの iframe とセッションは維持され、タブを閉じると終了します。
+   - [Pro](/ja/extensions/skins#apps) · デスクトップで右パネルを開き、「固定アプリを管理」から「アプリライブラリを開く」を選びます。右パネルを閉じると、ライブラリのボタンは上部のツールバーに移ります。
+   - アプリを開いた後はチャットのタブに戻れます。サイドパネルを開閉しても、ドッキングしたアプリは再読み込みされません。
    - **API v3 の起動時確認**：`host.audio.control` または `host.chat.send` を宣言するアプリは、開くたびに利用者へ明示的な許可確認ダイアログを表示します。
 
-## 3. パッケージ構成と API v2 / v3
+## パッケージ構成と API v2 / v3 {#_3-パッケージ構成と-api-v2-v3}
 
 [docs/templates/plugin-app/](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master/docs/templates/plugin-app) のテンプレートから始められます：
 
@@ -69,7 +70,7 @@ my-app/
   "license": "MIT",
   "description": "An independently implemented WebSpeak application",
   "scopes": ["server", "instance"],
-  "capabilities": ["host.theme.read", "host.window.control"],
+  "capabilities": ["host.window.control"],
   "client": { "entry": "client/index.html" },
   "server": { "entry": "server/main.mjs" }
 }
@@ -91,37 +92,70 @@ my-app/
 
 ### フロントエンドと任意の Node バックエンド実装例
 
+上記の `manifest.json` と以下の 3 ファイルを `my-app` に保存します。フロントエンドのみの場合はマニフェストから `server` を削除し、`server/main.mjs` を省略します。バックエンドの確認ボタンは無効になります。
+
 ::: code-group
 
+```html [client/index.html]
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8">
+  <title>My Application</title>
+  <button id="check" disabled>バックエンドを確認</button>
+  <button id="minimize" disabled>最小化</button>
+  <output id="result"></output>
+  <script type="module" src="./main.js"></script>
+</html>
+```
+
 ```js [client/main.js]
-const ctx = await window.webspeak.ready
-const unsubscribe = window.webspeak.onContextChange((next) => {
-  // テーマ・言語・チャンネル・メンバーの変化に追従
-})
+const host = window.webspeak
+const context = await host.ready
+const check = document.querySelector('#check')
+const minimize = document.querySelector('#minimize')
+const result = document.querySelector('#result')
 
-// 任意の Node バックエンドを呼び出し（フロントエンドのみの場合 ctx.serverUrl は null）
-const res = await fetch(`${ctx.serverUrl}/ping`, {
-  signal: window.webspeak.signal,
-})
+function render(ctx) {
+  check.disabled = !ctx.serverUrl
+  result.textContent = ctx.self.nickname
+}
 
-if (window.webspeak.capabilities.includes('host.window.control')) {
-  await window.webspeak.invoke('host.window.control', { action: 'minimize' })
+render(context)
+const unsubscribe = host.onContextChange(render)
+host.signal.addEventListener('abort', unsubscribe, { once: true })
+
+check.onclick = async () => {
+  const { serverUrl } = host.getContext()
+  if (!serverUrl) return
+  try {
+    const response = await fetch(serverUrl + '/ping', { signal: host.signal })
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    result.textContent = (await response.json()).user
+  } catch (error) {
+    if (!host.signal.aborted) result.textContent = error.message
+  }
+}
+
+minimize.disabled = !host.capabilities.includes('host.window.control')
+minimize.onclick = async () => {
+  try {
+    await host.invoke('host.window.control', { action: 'minimize' })
+  } catch (error) {
+    result.textContent = error.message
+  }
 }
 ```
 
 ```js [server/main.mjs]
-export default async function activate({ dataDir, config, publicConfig, events, signal, log }) {
+export default function activate() {
   return {
     handle(req, res) {
-      // req.webspeak はホストにより検証済み（self / connection / scope）
-      res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ ok: true, user: req.webspeak.self.id }))
-    },
-    upgrade(req, socket, head) {
-      // カスタム WebSocket ハンドラー
-    },
-    async stop() {
-      // 永続状態のフラッシュと後片付け
+      if (req.method !== 'GET' || req.url !== '/ping') {
+        res.writeHead(404)
+        return res.end()
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ user: req.webspeak.self.id }))
     },
   }
 }
@@ -131,12 +165,12 @@ export default async function activate({ dataDir, config, publicConfig, events, 
 
 ### パッケージングと開発者リンク
 
-単体ビルダー（ご自身のプラグインリポジトリへコピーして利用可能）でパッケージ化できます：
+WebSpeak リポジトリのルートで実行します。`my-app` はプラグインのディレクトリに置き換えてください。
 
 ```bash
-node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
+node scripts/build-plugin.mjs my-app application.wplugin
 ```
 
-- **完全仕様（サイト内）**：[機能プラグイン（`.wplugin`）完全開発リファレンス](/ja/reference/plugin-development)（リポジトリ原文：[docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md)）
+- [プラグイン開発リファレンス](/ja/reference/plugin-development) · [docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md)
 - **Agent Skill**：[.agents/skills/webspeak-plugin-development/SKILL.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
-- **公式カタログ**：[Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin)（40 文字のフルコミット SHA `package.ref` と 64 文字の SHA-256 が必須）
+- [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin)

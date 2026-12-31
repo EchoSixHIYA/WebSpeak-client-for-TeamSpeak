@@ -1,13 +1,13 @@
-# Экосистема и связанные проекты
+# Каталоги расширений и проекты сообщества
 
-Открытые контракты WebSpeak для `.wskin` и `.wplugin` — в паре с официальными Agent Skills — позволяют удобно разрабатывать, проверять и распространять расширения сообщества наряду со смежными инструментами для TeamSpeak.
+[Скины](/ru/extensions/skins) меняют интерфейс, а [плагины](/ru/extensions/plugins) добавляют приложения. Ниже собраны каталоги, проекты сообщества и каналы обратной связи.
 
 ## Официальные каталоги распространения и Agent Skills
 
 | Тип расширения | Репозиторий каталога | Руководство | Agent Skill |
 | --- | --- | --- | --- |
-| **Пакеты скинов (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [Обзор скинов](/ru/extensions/skins) · [Полный справочник](/ru/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
-| **Функциональные плагины (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [Обзор плагинов](/ru/extensions/plugins) · [Полный справочник](/ru/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
+| **Пакеты скинов (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [Выбор скина и управление скинами](/ru/extensions/skins) · [Разработка скинов](/ru/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
+| **Функциональные плагины (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [Установка и настройка плагинов](/ru/extensions/plugins) · [Разработка плагинов](/ru/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
 
 При разработке с использованием официальных Agent Skills агент-разработчик берёт на себя сборку, проверку, публикацию неизменяемых пакетов с метаданными целостности SHA-256 в вашем независимом репозитории и подготовку аккуратного PR в каталог на ревью мейнтейнерам.
 

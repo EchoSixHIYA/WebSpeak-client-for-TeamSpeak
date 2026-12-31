@@ -40,6 +40,8 @@ home:
           link: /en/config/audio-and-calls
         - text: Share a screen with sound
           link: /en/config/screen-sharing
+        - text: Skins and apps
+          link: /en/extensions/skins
         - text: Troubleshoot your call
           link: /en/faq/
     - title: Hosting a server

@@ -1,6 +1,8 @@
-# 心跳、宽限期与浏览器重连规格
+# 心跳、超时与断线重连
 
-本页完整记录 WebSpeak 的三层活性检测、网关媒体宽限策略、浏览器全量关闭码处理逻辑、前台恢复探活状态机以及日志诊断字段（对应仓库 `HEARTBEAT_AND_RECONNECT.md`），核心解决“WSS 控制面短暂卡顿但 WebRTC 音频仍在正常通话”场景下的误断线问题。
+WebSocket 暂时中断时，WebRTC 语音可能仍在传输。对照心跳、媒体活动和关闭码，可以判断网关何时保留会话、浏览器何时重连。
+
+[HEARTBEAT_AND_RECONNECT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/HEARTBEAT_AND_RECONNECT.md)
 
 ## 三层活性检测体系
 

@@ -1,8 +1,10 @@
-# Vollständige Entwicklungsreferenz: Funktionale Plugins (`.wplugin`)
+# Referenz zur Plugin-Entwicklung
 
-Umfassende Spezifikation aus `docs/PLUGIN_DEVELOPMENT.md` und dem Agent Skill `webspeak-plugin-development`: isolierter Anwendungs-Origin, Geltungsbereiche, Paketgrenzen, API-v2/v3-Kontext und Host-RPC, Grenzen optionaler Node.js-Backends, gemeinsame Arbeitsbereichs-Stage und Katalog-Veröffentlichungsprozess.
+Lege für ein `.wplugin`-Paket zuerst den Geltungsbereich, die Berechtigungen und die Einstellungen fest. Für bestehende Pakete siehe [Plugins installieren und einrichten](/de/extensions/plugins).
 
-## 1. Laufzeitmodell & Bereitstellung
+[PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md) · [Agent Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
+
+## Laufzeitmodell & Bereitstellung {#_1-laufzeitmodell-bereitstellung}
 
 Funktionale Plugins sind eigenständige Webanwendungen (HTML-/CSS-/JS-Frontend + optionales Node.js-Backend), vollständig getrennt von `.wskin`-Skins. Der Host liefert authentifizierten Kontext, Konfiguration, Lebenszyklus-Isolation und einen separaten Origin – keine funktionsspezifischen Geschäfts-APIs oder `room.read/write`-Tabellen.
 
@@ -26,14 +28,14 @@ Die Plugin-Laufzeit lauscht standardmäßig auf `0.0.0.0:3042`:
 - Optionale Node-Backends laufen in einem Kindprozess mit den **Rechten des WebSpeak-Betriebssystem-Dienstkontos**; Prozesstrennung und die `256 MiB`-JS-Heap-Grenze dienen der Lebenszyklus- und Fehlerkontrolle, **nicht als Sandbox gegen bösartigen Code**.
 - Jede Installation und jedes Update entzieht das Vertrauen und deaktiviert die App, bis ein Administrator Code und Abhängigkeiten geprüft und sie erneut aktiviert hat.
 
-## 2. Geltungsbereiche (`server` / `instance`) & Identität
+## Geltungsbereiche (`server` / `instance`) & Identität {#_2-geltungsbereiche-server-instance-identitat}
 
 - **`server`**: Gruppiert Besucher nach dem tatsächlich aufgelösten TeamSpeak-`host:port` (inkl. SRV-/Nickname-Auflösung) und Kanal; beim Kanalwechsel muss das Panel neu geöffnet werden.
 - **`instance`**: Teilt den Kontext über alle verbundenen Besucher desselben Sprach-Gateways hinweg und überträgt Kanalwechsel live über Kontext-Updates.
 - Der Geltungsbereich liefert ausschließlich Zulassung und einen Gruppierungsschlüssel (`scope.key`) – **er synchronisiert keinen Raumzustand**. Backends sollten Autorisierung am vom Host verifizierten `req.webspeak.scope.key` ausrichten und diesen niemals direkt als Dateisystempfad verwenden.
 - Trennung, Wiederverbindung, Update, Deaktivierung, Neustart, Konfigurationsänderung oder Deinstallation widerrufen Tokens sofort und beenden HTTP-/SSE-/WS-Sitzungen.
 
-## 3. Paketaufbau, Icons, Grenzen & Packager
+## Paketaufbau, Icons, Grenzen & Packager {#_3-paketaufbau-icons-grenzen-packager}
 
 `docs/templates/plugin-app/` als Vorlage kopieren:
 
@@ -59,7 +61,7 @@ node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 - `.wplugin` ist UTF-8-JSON `{ manifest, files }`, das relative Pfade auf `{ encoding: "utf8" | "base64", data }` abbildet.
 - **Harte Validierungsgrenzen**: Archiv `≤ 48 MiB`, dekodierter Inhalt `≤ 32 MiB`, einzelne Datei `≤ 16 MiB`, max. `4096` Dateien, max. `50` installierte Plugins pro Instanz; verbietet Pfad-Traversal, Symlinks, Windows-Gerätenamen und Groß-/Kleinschreibungs-Kollisionen; Einstiegsdateien müssen UTF-8 sein; der Host erfordert Node `22.12+`.
 
-## 4. Browser-Kontext & API v2 / v3
+## Browser-Kontext & API v2 / v3 {#_4-browser-kontext-api-v2-v3}
 
 Wird vor Ausführung der App-Skripte über `window.webspeak` injiziert:
 
@@ -90,7 +92,7 @@ Aufruf über `await window.webspeak.invoke(capability, args)` mit strengen Prüf
 | `host.audio.control` | `{ action: "toggleMicrophone" \| "toggleOutputMute" \| "openSettings" }` | **Ja** |
 | `host.chat.send` | `{ text }` sendet Klartext als aktiver Nutzer an den aktuellen Kanal | **Ja** |
 
-## 5. Optionales Node-Backend & Ressourcengrenzen
+## Optionales Node-Backend & Ressourcengrenzen {#_5-optionales-node-backend-ressourcengrenzen}
 
 Standard-Export `activate({ dataDir, config, publicConfig, events, signal, log })` liefert `{ handle(req, res), upgrade(req, socket, head), stop() }` (oder direkt einen `(req, res) => ...`-Handler):
 
@@ -109,17 +111,17 @@ Standard-Export `activate({ dataDir, config, publicConfig, events, signal, log }
 | Gleichzeitige Proxy-Verbindungen / Kontext-SSE je Sitzung | `32` / `4` |
 | HTTP-Leerlauf-Timeout / Bereinigung ohne SSE | `120 s` / `90 s` |
 
-## 6. Fenster, gemeinsame Stage & Admin-Konfiguration
+## Fenster, gemeinsame Stage & Admin-Konfiguration {#_6-fenster-gemeinsame-stage-admin-konfiguration}
 
-- **Minimieren ist kein Beenden**: Minimieren oder Tabwechsel erhält den laufenden Iframe und die Backend-Sitzung; erst das Schließen des Tabs/Fensters, das Öffnen einer anderen App oder ein Host-Widerruf beendet die Sitzung (maximal 1 aktive Frontend-App gleichzeitig).
-- **Gemeinsame Arbeitsbereichs-Stage**: Die integrierten Skins Tag/Nacht sowie unterstützende offene Skins betten den Iframe randlos in einen Arbeitsbereichs-Tab ein, ganz ohne Manifest-Änderung – responsives CSS und `ResizeObserver` nutzen und keine doppelten Host-Titelleisten zeichnen.
+- Beim Wechsel zum Chat oder beim Minimieren bleibt der `iframe` geladen. Gib Ressourcen frei, wenn der Nutzer die App schließt, eine andere App öffnet oder die Berechtigung entzieht.
+- Ermittle den Platz mit `ResizeObserver`. Der Host verwendet für angedockte Fenster den [Eckenradius des Skins](/de/reference/skin-development#startup). Prüfe die Bedienelemente mit offener und geschlossener Seitenleiste und vermeide eine zweite Titelleiste.
 - **Admin-Konfiguration**: Eine kopierbare `config.example.json` bereitstellen, die `config` (öffentlich) und `serverConfig` (privat) trennt; `/admin/plugins` bietet eigene Formulare für P2P-Dateitransfer, gemeinsames Anschauen und TSMusicBot sowie einen generischen typisierten Editor für alle übrigen Apps.
 
-## 7. Store-Verteilung & automatisierter Katalog-PR-Workflow
+## Store-Verteilung & automatisierter Katalog-PR-Workflow {#_7-store-verteilung-automatisierter-katalog-pr-workflow}
 
 Offizieller Katalog: [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) (`schemaVersion: 2`):
 
 1. Quellcode, Lizenz, Tests und das `.wplugin`-Artefakt (versionierte Dateinamen wie `dist/community.my-app-1.2.0.wplugin` werden unterstützt; sichere Pfadzeichen, `≤ 160` Zeichen) in einem eigenen öffentlichen GitHub-Repository hosten.
-2. Zuerst das finale `.wplugin` committen und pushen, den **vollständigen 40-stelligen Commit-SHA** sowie den **64-stelligen SHA-256 in Kleinbuchstaben** der Rohbytes bestimmen und danach `plugin.json` (`manifest` + `package: { ref, path, sha256 }`) auf dem Standardbranch veröffentlichen.
+2. Übertrage das fertige Paket ins Repository. Berechne SHA-256 über die gesamte Archivdatei und trage die 64 Hexadezimalzeichen in Kleinbuchstaben in `package.sha256` ein. Veröffentliche `plugin.json` mit `manifest` und `package: { ref, path, sha256 }` im Standardbranch. Setze `ref` auf die 40-stellige ID des Commits mit dem Paket.
 3. Instanzen lesen zuerst über GitHub Raw und weichen bei Ratenlimits oder Verbindungsabbrüchen automatisch auf die GitHub Contents API aus (5 Min. Cache, 30 Min. Offline-Kulanz).
 4. Für Neuaufnahmen `{ id, repository, metadataPath: "plugin.json" }` in `index.json` eintragen, im Katalog `npm run verify` und `npm run verify:remote` bestehen und einen PR öffnen; für reine Versions-Updates genügt das Aktualisieren von `plugin.json` im eigenen Repository.

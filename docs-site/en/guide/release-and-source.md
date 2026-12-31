@@ -68,7 +68,7 @@ npm run dev
 npm run web:dev
 ```
 
-Before opening a pull request, run the full verification suite (1,200+ automated tests, backend TypeScript build and frontend `vue-tsc` + Vite build):
+Run `npm run verify` from the repository root before submitting changes. It runs the tests, compiles the backend, checks frontend types and builds the web client.
 
 ```bash
 npm run verify
@@ -77,5 +77,5 @@ npm run verify
 ### Useful Scripts
 
 - `npm run plugin:build` — build a `.wplugin` archive via `scripts/build-plugin.mjs`
-- `npm run skin:classic:build` / `skin:kaak:build` / `skin:illusia:build` / `skin:stage:build` — rebuild bundled or reference skin packages
+- `npm run skin:modern:build` / `npm run skin:classic:build` / `npm run skin:kaak:build` / `npm run skin:illusia:build` / `npm run skin:stage:build` — rebuild bundled or reference skin packages
 - `npm run acceleration:relay` — run the relay entrypoint

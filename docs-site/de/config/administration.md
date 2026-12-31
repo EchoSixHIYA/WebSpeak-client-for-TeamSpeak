@@ -1,6 +1,6 @@
-# Administration & TS-Verwaltung
+# Verwaltung und TeamSpeak-Einstellungen
 
-WebSpeak bündelt den täglichen Betrieb in der Webkonsole unter `/admin`. Gespeicherte Einstellungen liegen in SQLite (`webspeak.db`), und Geheimnisse werden mit `master.key` verschlüsselt.
+Unter `/admin` kannst du das Gateway konfigurieren, den Gastzugriff verwalten und aktive Sitzungen prüfen. Sichere vor einem Umzug das gesamte Datenverzeichnis einschließlich `webspeak.db` und `master.key`.
 
 ## Konsolen-Routen
 
@@ -8,8 +8,8 @@ WebSpeak bündelt den täglichen Betrieb in der Webkonsole unter `/admin`. Gespe
 | --- | --- |
 | `/admin` | Übersicht, Server und Zugriffsregeln, WebRTC-, Netzwerk-, Sprach- und Relay-Einstellungen, Einladungen, aktive Sitzungen, Protokolle, Diagnosen, Backups und Release-Prüfung |
 | `/admin/sounds` | Verwaltung von Kanaltönen (chinesische / englische Standardansagen oder eigene Audiodateien für Beitritt, Verlassen und Verbindungsabbruch) |
-| `/admin/skins` | Integrierte und installierte Skins, Standard-Skin-Auswahl sowie GitHub-Skin-Store |
-| `/admin/plugins` | Installation funktionaler Plugins, Codeprüfung, Vertrauen/Aktivierung, öffentliche/private Konfiguration, angeheftete Verknüpfungen und Anwendungs-Origin |
+| [`/admin/skins`](/de/extensions/skins#manage) | Integrierte und installierte Skins, Standard-Skin-Auswahl sowie GitHub-Skin-Store |
+| [`/admin/plugins`](/de/extensions/plugins#setup) | Installation funktionaler Plugins, Codeprüfung, Vertrauen/Aktivierung, öffentliche/private Konfiguration, angeheftete Verknüpfungen und Anwendungs-Origin |
 | `/admin/ts-admin` | Optionale TeamSpeak-Verwaltungsverbindung (nur im Modus mit festem Server) |
 
 ## Zugriffsmodi & Zielauflösung
@@ -88,7 +88,7 @@ In SQLite gespeicherte Konsoleneinstellungen haben für die meisten Optionen Vor
 | `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY` | `all` (direktes UDP zuerst) oder `relay` (nur zur Fehlersuche) | `all` |
 | `WEBSPEAK_SCREEN_SHARE_ICE_SERVERS` | JSON-Array externer ICE-/TURN-Server für die Bildschirmfreigabe | TeamSpeak-STUN |
 | `WEBSPEAK_SCREEN_SFU` | Auf `0` setzen und neu starten, um das automatische Gateway-SFU-Fallback abzuschalten | Mit WebRTC aktiv |
-| `WEBSPEAK_PLUGIN_PORT` / `HOST` | Listen-Port und Host der Laufzeit für funktionale Plugins | `3042` / `0.0.0.0` |
+| `WEBSPEAK_PLUGIN_PORT` / `WEBSPEAK_PLUGIN_HOST` | Listen-Port und Host der Laufzeit für funktionale Plugins | `3042` / `0.0.0.0` |
 | `WEBSPEAK_PLUGIN_PUBLIC_ORIGIN` | Anfänglicher separater HTTPS-Origin für Plugins | Leer |
 | `WEBSPEAK_MODE` | Auf `relay` setzen, um einen verteilten Relay-Knoten zu starten | Gateway-Modus |
 

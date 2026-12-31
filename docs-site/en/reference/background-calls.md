@@ -1,10 +1,12 @@
-# Background & Lock-Screen Calls Reference
+# Background and lock screen calls
 
-Complete guide (from `EXPERIMENTAL_BACKGROUND_CALLS.md`) covering mobile/PWA raw-track switching, desktop minimized processing retention, Media Session integration, diagnostics export boundaries and real-device validation.
+Locking the screen, switching apps and minimizing a window can affect microphone capture. Check the behavior for your device before exporting a diagnostic trace.
+
+[EXPERIMENTAL_BACKGROUND_CALLS.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/EXPERIMENTAL_BACKGROUND_CALLS.md)
 
 Enabled automatically since `v0.3.4` with no separate switch (legacy `backgroundCallEnabled` is ignored). Requires **WebRTC**; compatibility WebSocket audio relies on JavaScript and Web Audio and cannot guarantee mobile background capture.
 
-## 1. Mobile Browsers, PWAs & Native Shells
+## Mobile Browsers, PWAs & Native Shells {#_1-mobile-browsers-pwas-native-shells}
 
 Applies to mobile browsers, PWAs, Capacitor / Android WebView and `127.0.0.1:3040` loopback shells:
 
@@ -15,7 +17,7 @@ Applies to mobile browsers, PWAs, Capacitor / Android WebView and `127.0.0.1:304
 - **No Automatic TeamSpeak "Away"**: keeps the session online while backgrounded so TeamSpeak does not drop voice packets (explicit manual away still works).
 - **Playback Isolation**: incoming voice plays through native `<audio srcObject>` without waiting for capture `AudioContext` recovery.
 
-## 2. Minimized Desktop Browsers (`v0.3.5+`)
+## Minimized Desktop Browsers (`v0.3.5+`) {#_2-minimized-desktop-browsers-v0-3-5}
 
 Desktop browsers (Windows / macOS / Linux desktop UAs) **keep the full foreground processing chain running** while minimized or in hidden tabs (denoising, AGC, input gain, meter and VOX stay active without `replaceTrack` round-trips):
 
@@ -24,14 +26,14 @@ Desktop browsers (Windows / macOS / Linux desktop UAs) **keep the full foregroun
 - **Foreground health check & per-call degradation**: on returning to the foreground, compares RTP and capture baselines; only definite stalls (`AudioContext` clock halted or processed track ended) degrade the current call to the raw track with a one-time notice (in-memory only, resets on reload).
 - **Keep accompaniment while minimized (desktop-only setting, off by default)**: when off, stops sending accompaniment while hidden while retaining capture/mixer nodes and resuming on return; when on, continues transmitting accompaniment while minimized.
 
-## 3. System Media Controls & Lifecycle
+## System Media Controls & Lifecycle {#_3-system-media-controls-lifecycle}
 
 - Declares `Audio Session` `play-and-record` before microphone acquisition where supported and syncs microphone active state.
 - With `Media Session` controls: **Pause** mutes both microphone and output playback; **Play** restores output only (explicit mic action is required to unmute); **Stop / Hang up** disconnects and releases capture.
 - `replaceTrack` calls are serialized to the latest visibility intent; disconnect or capture replacement retires stale requests.
 - **No keep-alive hacks**: WebSpeak never plays silent audio loops, fakes playback, polls to re-open the mic or auto-unmutes to bypass OS power saving. Android preview APKs do not yet include a native foreground audio service and still require independent lock-screen validation.
 
-## 4. Diagnostics Export & Real-Device Testing
+## Diagnostics Export & Real-Device Testing {#_4-diagnostics-export-real-device-testing}
 
 When reproducing background capture drops or unlock failures:
 

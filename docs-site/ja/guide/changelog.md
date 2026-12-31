@@ -1,6 +1,13 @@
 # 更新履歴
 
-各 WebSpeak リリースの主な変更点とアップグレード時の注意点です。配布アーカイブ全体と `SHA256SUMS.txt` は [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) で公開しています。
+## 未リリース {#unreleased}
+
+以下は[メインブランチ](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)の変更で、正式版 0.3.9 には含まれません。リリース済みのファイルとチェックサムは [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) から入手できます。
+
+- [2 種類の Pro スキン](/ja/extensions/skins)を 1.0.2 に更新し、メニューの先頭に移動しました。スキン ID、利用者の選択、インスタンスの既定値は変わりません。
+- ビルド時に `.wskin` から[必要なときだけ読み込むファイル](/ja/reference/skin-development#startup)を生成します。再読み込み時に標準の配色が一瞬表示される問題を修正しました。
+- スキン・言語メニュー、メンバーのラベル、発話表示、ドッキングしたアプリの角丸を修正しました。英語とドイツ語のホームでは文字サイズと間隔も調整しました。
+- 右パネルを閉じると、上部のツールバーから[アプリライブラリ](/ja/extensions/skins#apps)を開けます。音声ステータスの表示中にボタンが重複する問題も修正しました。
 
 ## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
 

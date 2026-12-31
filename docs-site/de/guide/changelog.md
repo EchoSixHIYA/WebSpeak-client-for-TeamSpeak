@@ -1,6 +1,13 @@
 # Änderungsprotokoll
 
-Wichtige Neuerungen und Upgrade-Hinweise über alle WebSpeak-Versionen hinweg. Vollständige Download-Artefakte und `SHA256SUMS.txt`-Dateien werden unter [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) veröffentlicht.
+## Noch nicht veröffentlicht {#unreleased}
+
+Diese Änderungen sind im [Hauptzweig](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c) enthalten und folgen auf Version 0.3.9. Veröffentlichte Pakete und Prüfsummen findest du bei [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
+
+- [Beide Pro-Skins](/de/extensions/skins) stehen in Version 1.0.2 oben in der Auswahl. IDs, persönliche Auswahl und Standard der Instanz bleiben erhalten.
+- Beim Build entstehen aus den `.wskin`-Paketen [bei Bedarf geladene Dateien](/de/reference/skin-development#startup). So blitzen beim Neuladen die Grundfarben nicht mehr auf.
+- Runde Ecken an Skin- und Sprachmenüs, Mitgliederkennzeichen, Sprechanzeigen und angedockten Apps wurden wiederhergestellt. Schriftgröße und Abstände der englischen und deutschen Startseite wurden korrigiert.
+- Bei eingeklappter rechter Spalte ist die [App-Bibliothek](/de/extensions/skins#apps) über die obere Symbolleiste erreichbar. Beim Öffnen des Sprachstatus erscheint keine zweite Schaltfläche mehr.
 
 ## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
 

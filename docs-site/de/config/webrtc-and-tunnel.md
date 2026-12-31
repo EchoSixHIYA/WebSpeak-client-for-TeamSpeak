@@ -1,8 +1,8 @@
-# WebRTC, Cloudflare Tunnel & TURN
+# WebRTC, Cloudflare Tunnel und TURN
 
-WebSpeak bietet zwei Sprachtransporte: den **WebRTC-Medienpfad mit niedriger Latenz** (empfohlen; schaltet Desktop-Begleitton und mobile Hintergrundgespräche frei) und den **adaptiven kompatiblen WebSocket-Pfad** (automatisches Fallback).
+Eine erreichbare HTTPS-Seite bestätigt den Webzugriff. Für Sprache ist zusätzlich ein Medienpfad nötig. Prüfe die WebRTC-Verbindung, bevor du ein TURN-Relay einrichtest.
 
-Diese Seite erklärt, wie direktes UDP für Medien hinter Reverse Proxys, Cloudflare Tunnel und restriktiven Mobilfunknetzen eingerichtet wird. Die vollständige Umgebungsvariablen-Matrix, adaptive v4/v3-Interna, Verifikations-Checklisten und Rollback-Schritte stehen in der [Vollständigen Referenz zu Cloudflare Tunnel & coturn](/de/reference/cloudflare-tunnel-voice).
+Bei aktiviertem WebRTC wird Sprache bevorzugt darüber übertragen. Scheitert der Aufbau, kann WebSocket übernehmen. Siehe [Tests und Rollback](/de/reference/cloudflare-tunnel-voice).
 
 ## Grundtopologie: Getunnelte Signalisierung, direktes UDP für Medien, TURN als Fallback
 
@@ -22,7 +22,7 @@ Dabei gelten drei Grundprinzipien:
 2. **Direktes UDP zuerst**: Browser tauschen WebRTC-Medien direkt mit der öffentlichen IP des Gateways über `40000–40099/UDP` aus – unabhängig von CDN-Routing oder Zertifikaten.
 3. **TURN nur als Fallback**: `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all` beibehalten, damit zunächst direktes UDP versucht wird, bei Mobilfunk oder blockiertem UDP auf TURN ausgewichen wird und erst als letzte Stufe der adaptive kompatible WebSocket-Transport einspringt.
 
-## 1. WebRTC-Sprache mit niedriger Latenz aktivieren
+## WebRTC-Sprache mit niedriger Latenz aktivieren {#_1-webrtc-sprache-mit-niedriger-latenz-aktivieren}
 
 1. `/admin` → **Server → Erweiterte Einstellungen** öffnen.
 2. Bei deaktiviertem WebRTC den UDP-Portbereich prüfen (Standard `40000–40099`).
@@ -33,7 +33,7 @@ Dabei gelten drei Grundprinzipien:
 Der UDP-Bereich ist bei aktiviertem WebRTC gesperrt. Zuerst WebRTC deaktivieren und speichern, dann Bereich und Firewall-Regeln anpassen und WebRTC anschließend wieder aktivieren.
 :::
 
-## 2. Ingress-Modus & öffentliche Medienadresse
+## Ingress-Modus & öffentliche Medienadresse {#_2-ingress-modus-offentliche-medienadresse}
 
 Oben unter **Administration → Server → Netzwerk** den **Ingress-Modus** (`voiceIngressMode` / `WEBSPEAK_VOICE_INGRESS_MODE`) wählen:
 
@@ -50,7 +50,7 @@ Weitere Netzwerkfelder:
 - **Sprach-STUN-Server**: Optionale IPv4-erreichbare UDP-STUN-URL (z. B. `stun:turn.teamspeak.com:3478`), die Browser und Gateway gemeinsam nutzen. STUN ermittelt nur NAT-Abbildungen und leitet kein Audio weiter.
 - **Vertrauenswürdige Proxys (`WEBSPEAK_TRUSTED_PROXIES`)**: Loopback ist standardmäßig vertrauenswürdig. Quell-IP/CIDR jedes entfernten Reverse Proxys oder `cloudflared`-Dienstes eintragen, damit echte Client-IPs (`X-Forwarded-For` / `CF-Connecting-IP`) und Tunnel-Erkennung zuverlässig arbeiten.
 
-## 3. Reine öffentliche IP für Medien + Cloudflare Tunnel
+## Reine öffentliche IP für Medien + Cloudflare Tunnel {#_3-reine-offentliche-ip-fur-medien-cloudflare-tunnel}
 
 Wenn der Server über eine öffentliche IP verfügt und HTTPS/WSS über Cloudflare Tunnel laufen soll, während Medien unabhängig vom Domain-Routing bleiben:
 
@@ -61,7 +61,7 @@ Wenn der Server über eine öffentliche IP verfügt und HTTPS/WSS über Cloudfla
    - `turn:203.0.113.10:3478?transport=tcp` (oder den Listen-Port von coturn auf `443/TCP` umstellen, falls 3478/TCP blockiert ist)
    - Den coturn-Relay-Bereich (`49160–49200/UDP`) strikt vom WebSpeak-WebRTC-Bereich (`40000–40099/UDP`) getrennt halten.
 
-## 4. TURN-Fallback unter `/admin` einrichten
+## TURN-Fallback unter `/admin` einrichten {#_4-turn-fallback-unter-admin-einrichten}
 
 Unter **Administration → Server → Sprache** lässt sich TURN ohne Neustart des Gateways konfigurieren (gespeicherte Konsolenwerte überschreiben Umgebungsvariablen):
 
@@ -71,7 +71,7 @@ Unter **Administration → Server → Sprache** lässt sich TURN ohne Neustart d
 
 Wenn direktes UDP scheitert und TURN eingerichtet ist, führt der Browser einmalig automatisch einen `relay-only`-Neuversuch (nach ca. 3 Sekunden) aus, während kompatibles Audio unterbrechungsfrei weiterläuft. Scheitern sowohl direktes UDP als auch TURN, meldet die Sitzung `NO_MEDIA_PATH` und bleibt im kompatiblen Sprachtransport.
 
-## 5. Adaptives Audio & Kompatibilitäts-Feintuning
+## Adaptives Audio & Kompatibilitäts-Feintuning {#_5-adaptives-audio-kompatibilitats-feintuning}
 
 Unter **Administration → Server → Sprache**:
 

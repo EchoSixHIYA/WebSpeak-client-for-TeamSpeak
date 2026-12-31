@@ -1,6 +1,8 @@
-# Cloudflare Tunnel & coturn – Vollständige Bereitstellungs-, Prüf- & Rollback-Referenz
+# Cloudflare Tunnel und coturn prüfen
 
-Diese Referenz fasst `CLOUDFLARE_TUNNEL_VOICE.md`, `deploy/cloudflared/` und `deploy/coturn/` zu einem technischen Gesamtleitfaden zusammen – inklusive Ingress-Erkennungsregeln, aller Sprach-Umgebungsvariablen, adaptiver Kompatibilitätstransporte (v4/v3/v2/legacy), Prüf-Checklisten und Rollback-Schritten.
+Prüfe Website, WebSocket und WebRTC nach der Einrichtung von Cloudflare Tunnel getrennt. Falls die Direktverbindung scheitert, vergleiche die coturn-Protokolle mit dem ausgewählten ICE-Kandidatenpaar im Browser.
+
+[CLOUDFLARE_TUNNEL_VOICE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/CLOUDFLARE_TUNNEL_VOICE.md)
 
 ## Grundprinzipien & Kompatibilitätsmatrix
 
@@ -17,7 +19,7 @@ Diese Referenz fasst `CLOUDFLARE_TUNNEL_VOICE.md`, `deploy/cloudflared/` und `de
 | `auto` | Abhängig vom Ingress | Deaktiviert Host-Fallback, wenn vertrauenswürdiger Proxy `cf-*`-Header sendet; sonst Host-Ableitung erlaubt | `adaptive` | Ja, wenn getunnelt ohne Medien-Host |
 | Mobilfunk / UDP blockiert | Beliebig | TURN-Relay-Fallback | `adaptive` | Ja |
 
-## 1. Ingress-Regeln in der Verwaltungskonsole
+## Ingress-Regeln in der Verwaltungskonsole {#_1-ingress-regeln-in-der-verwaltungskonsole}
 
 Den **Ingress-Modus** (`voiceIngressMode`) unter **Administration → Server → Netzwerk** sowie Sprach-/TURN-Feineinstellungen unter **Administration → Server → Sprache** konfigurieren. **Gespeicherte, nicht leere Konsolenwerte haben Vorrang vor Umgebungsvariablen** und gelten ohne Neustart für neue Verbindungen:
 
@@ -25,7 +27,7 @@ Den **Ingress-Modus** (`voiceIngressMode`) unter **Administration → Server →
 - **`direct-dns`**: Ignoriert von Proxys gesetzte Header `cf-ray`, `cf-connecting-ip` und `cdn-loop` und erlaubt bei leerem `webRtcPublicHost` die Ableitung aus `Origin` / `X-Forwarded-Host` / `Host`.
 - **`auto` (Standard)**: Erkennt Cloudflare nur, wenn ein direkter Proxy aus `WEBSPEAK_TRUSTED_PROXIES` (standardmäßig Loopback) `cf-ray`, `cf-connecting-ip` oder `cdn-loop` mit `cloudflare` sendet. Vertrauenswürdige Proxys ohne `X-Forwarded-For` / `X-Real-IP` fallen auf `CF-Connecting-IP` zurück; nicht vertrauenswürdige Client-Header werden stets ignoriert.
 
-## 2. Bereitstellungshinweise für cloudflared & coturn
+## Bereitstellungshinweise für cloudflared & coturn {#_2-bereitstellungshinweise-fur-cloudflared-coturn}
 
 ### Einrichtung von cloudflared
 
@@ -49,7 +51,7 @@ docker compose --env-file .env up -d
 - Die Compose-Vorlage sperrt Loopback-, private und Link-Local-Peer-Bereiche zum Schutz vor Missbrauch; liegt das Gateway selbst auf einer privaten IP, gezielt `--allowed-peer-ip` ergänzen.
 - Aus dem `werift`-Quellcode verifiziert: `parseIceServers` leitet `turns:` auch bei `iceUseTcp: false` über `TlsTransport` (Zertifikate und Erreichbarkeit im Zielnetz prüfen).
 
-## 3. Vollständige Sprach-Umgebungsvariablen
+## Vollständige Sprach-Umgebungsvariablen {#_3-vollstandige-sprach-umgebungsvariablen}
 
 | Variable | Standard | Zweck |
 | --- | --- | --- |
@@ -67,7 +69,7 @@ docker compose --env-file .env up -d
 | `WEBSPEAK_VOICE_AUTO_RELAY_RETRY` | `1` | Auf `0` setzen, um den automatischen TURN-`relay-only`-Neuversuch nach UDP-Fehlschlag zu deaktivieren |
 | `WEBSPEAK_ASSUME_CLOUDFLARE` | Leer | Alter Alias: `1` entspricht `WEBSPEAK_VOICE_INGRESS_MODE=cloudflare-tunnel` |
 
-## 4. Adaptive Kompatibilitätstransporte (v4 / v3 / v2 / legacy)
+## Adaptive Kompatibilitätstransporte (v4 / v3 / v2 / legacy) {#_4-adaptive-kompatibilitatstransporte-v4-v3-v2-legacy}
 
 Wenn WebRTC nicht verfügbar ist oder noch ausgehandelt wird, öffnet der adaptive Modus einen dedizierten Kompatibilitäts-Audio-Socket `/ws/compat-audio`:
 
@@ -77,7 +79,7 @@ Wenn WebRTC nicht verfügbar ist oder noch ausgehandelt wird, öffnet der adapti
 - **Opus-Uplink**: Standardmäßig 24 kbit/s Opus (`packetlossperc=10`, `useinbandfec=true`) in `0x02 + Opus`- / `0x01 + PCM`-Frames (abwärtskompatibel zu rohem 1.920-Byte-PCM); fällt ohne WebCodecs automatisch auf PCM zurück.
 - **Profil `legacy`**: Stellt das historische feste 80-ms-Fenster (`clear()` + Decoder-Neuaufbau bei Überlauf), rohes 1.920-Byte-PCM und die 4-Frame-WebRTC-Mixer-Warteschlange wieder her.
 
-## 5. End-to-End-Prüfcheckliste
+## End-to-End-Prüfcheckliste {#_5-end-to-end-prufcheckliste}
 
 1. **Direktes LAN-/öffentliches UDP**: In `chrome://webrtc-internals` prüfen, dass das gewählte Kandidatenpaar `host` oder `srflx` ist, niemals `relay`.
 2. **Mobilfunk / WLAN mit blockiertem UDP**: Prüfen, dass ein direkter Fehlschlag das automatische TURN-Relay-Neuversuchsbanner auslöst, während kompatibles Audio unterbrechungsfrei weiterläuft, und das Banner verschwindet, sobald `relay` steht.
@@ -85,7 +87,7 @@ Wenn WebRTC nicht verfügbar ist oder noch ausgehandelt wird, öffnet der adapti
 4. **2–3-Minuten-Kompatibilitätstest**: Prüfen, dass `connected` `voiceProfile=adaptive` meldet und `audioDownlinkVersions` `4` (oder `3` beim Fallback) enthält; bestätigen, dass `/ws/compat-audio` gleichmäßig Frames mit `bufferResets=0` empfängt und `audio.opus` `active` oder `pcm-fallback` protokolliert.
 5. **Prüfung von Standard-`auto`**: Sowohl direkter als auch getunnelter Ingress melden `voiceProfile=adaptive`; nur explizites `legacy` stellt das 80-ms-Fenster wieder her.
 
-## 6. Rollback & bekannte Einschränkungen
+## Rollback & bekannte Einschränkungen {#_6-rollback-bekannte-einschrankungen}
 
 - **Legacy-Timing wiederherstellen**: Unter Administration → Sprache **Kompatibilität (`legacy`)** wählen oder `WEBSPEAK_VOICE_PROFILE=legacy` setzen (kein Frontend-Downgrade nötig).
 - **Kompatibilitäts-Opus abschalten**: Unter Administration → Sprache deaktivieren oder `WEBSPEAK_VOICE_OPUS_WS=0` setzen.

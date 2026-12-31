@@ -1,6 +1,6 @@
-# Systemarchitektur
+# Architektur und Datenfluss
 
-WebSpeak trennt den **Browserclient** von einem **selbst gehosteten Node.js-Sprach-Gateway**: Jede verbundene Browsersitzung besitzt im Gateway einen eigenen TeamSpeak-Client mit einem streng typisierten Vertrag und sauberer Trennung zwischen Steuersignalisierung und Echtzeitmedien.
+Der Browser übernimmt Bedienung, Mikrofon und Wiedergabe. Das Node.js-Gateway erstellt pro verbundenem Tab einen TeamSpeak-Client und leitet Sprache, Nachrichten und Kanalaktionen weiter.
 
 ## Übersichts-Topologie
 

@@ -1,6 +1,8 @@
-# Referenz: Heartbeats, Kulanzzeit & Browser-Wiederverbindung
+# Heartbeats, Zeitlimits und Wiederverbindung
 
-Vollständige Spezifikation (aus `HEARTBEAT_AND_RECONNECT.md`) der drei Liveness-Schichten von WebSpeak, der unbegrenzten Medien-Uplink-Kulanzzeit, der Close-Code-Aktionen im Browser, der Vordergrund-Probe-Wiederherstellung und der Diagnoseprotokolle.
+Bei kurzen WebSocket-Ausfällen kann WebRTC weiterhin Audio übertragen. Heartbeats, Medienaktivität und Statuscodes zeigen, wann das Gateway eine Sitzung hält und wann der Browser die Verbindung neu aufbaut.
+
+[HEARTBEAT_AND_RECONNECT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/HEARTBEAT_AND_RECONNECT.md)
 
 ## Drei Liveness-Schichten
 

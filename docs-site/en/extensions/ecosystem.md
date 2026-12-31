@@ -1,13 +1,13 @@
-# Ecosystem & Related Projects
+# Extension catalogs and community projects
 
-WebSpeak's open `.wskin` and `.wplugin` contracts—paired with first-class Agent Skills—make it straightforward to build, validate and distribute community extensions alongside complementary TeamSpeak tools.
+Use [skins](/en/extensions/skins) to change the interface and [plugins](/en/extensions/plugins) to add apps. Browse the catalogs, community projects and support channels below.
 
 ## Official Distribution Catalogs & Agent Skills
 
 | Extension Type | Catalog Repository | Guide | Agent Skill |
 | --- | --- | --- | --- |
-| **Skin Packages (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [Skins Overview](/en/extensions/skins) · [Full Reference](/en/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
-| **Functional Plugins (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [Plugins Overview](/en/extensions/plugins) · [Full Reference](/en/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
+| **Skin Packages (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [Choose and manage skins](/en/extensions/skins) · [Skin development reference](/en/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
+| **Functional Plugins (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [Install and configure plugins](/en/extensions/plugins) · [Plugin development reference](/en/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
 
 When developing with the official Agent Skills, the coding agent handles building, verification, publishing immutable packages with SHA-256 integrity metadata in your independent repository, and opening a clean catalog PR for maintainer review.
 

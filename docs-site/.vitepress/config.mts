@@ -133,7 +133,7 @@ export default defineConfig({
           },
           { text: '配置与语音', link: '/config/administration', activeMatch: '/config/' },
           { text: '架构与扩展', link: '/extensions/architecture', activeMatch: '/extensions/' },
-          { text: '深度参考', link: '/reference/cloudflare-tunnel-voice', activeMatch: '/reference/' },
+          { text: '技术参考', link: '/reference/cloudflare-tunnel-voice', activeMatch: '/reference/' },
           { text: '常见问题', link: '/faq/', activeMatch: '/faq/' },
           {
             text: '在线体验',
@@ -161,9 +161,9 @@ export default defineConfig({
             {
               text: '下一步配置',
               items: [
-                { text: '管理控制台与访问策略', link: '/config/administration' },
-                { text: 'WebRTC 与 Cloudflare Tunnel', link: '/config/webrtc-and-tunnel' },
-                { text: '常见问题速查', link: '/faq/' },
+                { text: '管理控制台与 TeamSpeak 设置', link: '/config/administration' },
+                { text: 'WebRTC、Cloudflare Tunnel 与 TURN', link: '/config/webrtc-and-tunnel' },
+                { text: '常见问题与故障排查', link: '/faq/' },
               ],
             },
           ],
@@ -171,56 +171,56 @@ export default defineConfig({
             {
               text: '配置与核心能力',
               items: [
-                { text: '管理控制台与 TS 管理', link: '/config/administration' },
-                { text: 'WebRTC、Tunnel 与 TURN', link: '/config/webrtc-and-tunnel' },
+                { text: '管理控制台与 TeamSpeak 设置', link: '/config/administration' },
+                { text: 'WebRTC、Cloudflare Tunnel 与 TURN', link: '/config/webrtc-and-tunnel' },
                 { text: '跨端屏幕共享与互助/SFU', link: '/config/screen-sharing' },
-                { text: 'AI 降噪、AGC、后台通话与重连', link: '/config/audio-and-calls' },
-                { text: '兼容性、端口矩阵与限制', link: '/config/compatibility' },
+                { text: '音频设置与通话恢复', link: '/config/audio-and-calls' },
+                { text: '兼容性、端口与限制', link: '/config/compatibility' },
               ],
             },
             {
-              text: '深度工程参考',
+              text: '网络与音频',
               items: [
-                { text: 'Tunnel 与 coturn 验收回滚', link: '/reference/cloudflare-tunnel-voice' },
-                { text: '心跳、宽限与重连规格', link: '/reference/heartbeat-and-reconnect' },
-                { text: '降噪与 AGC 完整规格', link: '/reference/microphone-processing' },
-                { text: '后台与锁屏通话说明', link: '/reference/background-calls' },
+                { text: 'Cloudflare Tunnel 与 coturn 部署验证', link: '/reference/cloudflare-tunnel-voice' },
+                { text: '心跳、超时与断线重连', link: '/reference/heartbeat-and-reconnect' },
+                { text: '麦克风降噪与自动增益', link: '/reference/microphone-processing' },
+                { text: '后台与锁屏通话', link: '/reference/background-calls' },
               ],
             },
           ],
           '/extensions/': [
             {
-              text: '架构与扩展生态',
+              text: '架构与扩展',
               items: [
                 { text: '系统架构与数据流', link: '/extensions/architecture' },
-                { text: '皮肤系统与 .wskin 概览', link: '/extensions/skins' },
-                { text: '功能插件与 .wplugin 概览', link: '/extensions/plugins' },
-                { text: '生态目录与相关项目', link: '/extensions/ecosystem' },
+                { text: '选择和管理皮肤', link: '/extensions/skins' },
+                { text: '安装和配置插件', link: '/extensions/plugins' },
+                { text: '扩展目录与社区项目', link: '/extensions/ecosystem' },
               ],
             },
             {
-              text: '完整开发规格',
+              text: '扩展开发',
               items: [
-                { text: '皮肤系统完整开发规格', link: '/reference/skin-development' },
-                { text: '功能插件完整开发规格', link: '/reference/plugin-development' },
+                { text: '皮肤开发参考', link: '/reference/skin-development' },
+                { text: '插件开发参考', link: '/reference/plugin-development' },
               ],
             },
           ],
           '/reference/': [
             {
-              text: '网络与语音工程参考',
+              text: '网络与音频',
               items: [
-                { text: 'Cloudflare Tunnel 与 coturn 完整参考', link: '/reference/cloudflare-tunnel-voice' },
-                { text: '心跳、宽限期与重连规格', link: '/reference/heartbeat-and-reconnect' },
-                { text: '麦克风降噪与 AGC 规格', link: '/reference/microphone-processing' },
-                { text: '后台与锁屏通话说明', link: '/reference/background-calls' },
+                { text: 'Cloudflare Tunnel 与 coturn 部署验证', link: '/reference/cloudflare-tunnel-voice' },
+                { text: '心跳、超时与断线重连', link: '/reference/heartbeat-and-reconnect' },
+                { text: '麦克风降噪与自动增益', link: '/reference/microphone-processing' },
+                { text: '后台与锁屏通话', link: '/reference/background-calls' },
               ],
             },
             {
-              text: '扩展开发者规格',
+              text: '扩展开发',
               items: [
-                { text: '皮肤系统（.wskin）完整规格', link: '/reference/skin-development' },
-                { text: '功能插件（.wplugin）完整规格', link: '/reference/plugin-development' },
+                { text: '皮肤开发参考', link: '/reference/skin-development' },
+                { text: '插件开发参考', link: '/reference/plugin-development' },
               ],
             },
           ],
@@ -228,10 +228,10 @@ export default defineConfig({
             {
               text: '故障排查',
               items: [
-                { text: '常见问题速查手册', link: '/faq/' },
-                { text: 'WebRTC 与 Tunnel 排障', link: '/config/webrtc-and-tunnel' },
-                { text: 'Tunnel 验收与回滚参考', link: '/reference/cloudflare-tunnel-voice' },
-                { text: '心跳与重连关闭码', link: '/reference/heartbeat-and-reconnect' },
+                { text: '常见问题与故障排查', link: '/faq/' },
+                { text: 'WebRTC、Cloudflare Tunnel 与 TURN', link: '/config/webrtc-and-tunnel' },
+                { text: 'Cloudflare Tunnel 与 coturn 部署验证', link: '/reference/cloudflare-tunnel-voice' },
+                { text: '心跳、超时与断线重连', link: '/reference/heartbeat-and-reconnect' },
               ],
             },
           ],
@@ -293,9 +293,9 @@ export default defineConfig({
             {
               text: 'Next Steps',
               items: [
-                { text: 'Administration & Access Policy', link: '/en/config/administration' },
-                { text: 'WebRTC & Cloudflare Tunnel', link: '/en/config/webrtc-and-tunnel' },
-                { text: 'FAQ & Troubleshooting', link: '/en/faq/' },
+                { text: 'Admin console and TeamSpeak settings', link: '/en/config/administration' },
+                { text: 'WebRTC, Cloudflare Tunnel and TURN', link: '/en/config/webrtc-and-tunnel' },
+                { text: 'Troubleshooting and FAQ', link: '/en/faq/' },
               ],
             },
           ],
@@ -303,20 +303,20 @@ export default defineConfig({
             {
               text: 'Configuration & Capabilities',
               items: [
-                { text: 'Administration & TS Management', link: '/en/config/administration' },
-                { text: 'WebRTC, Tunnel & TURN', link: '/en/config/webrtc-and-tunnel' },
+                { text: 'Admin console and TeamSpeak settings', link: '/en/config/administration' },
+                { text: 'WebRTC, Cloudflare Tunnel and TURN', link: '/en/config/webrtc-and-tunnel' },
                 { text: 'Screen Sharing, Relay & SFU', link: '/en/config/screen-sharing' },
-                { text: 'Denoising, AGC, Background & Reconnect', link: '/en/config/audio-and-calls' },
-                { text: 'Compatibility, Ports & Limits', link: '/en/config/compatibility' },
+                { text: 'Audio settings and call recovery', link: '/en/config/audio-and-calls' },
+                { text: 'Compatibility, ports and limitations', link: '/en/config/compatibility' },
               ],
             },
             {
-              text: 'Deep Engineering Reference',
+              text: 'Networking and audio',
               items: [
-                { text: 'Tunnel & coturn Rollout/Rollback', link: '/en/reference/cloudflare-tunnel-voice' },
-                { text: 'Heartbeats & Reconnection Spec', link: '/en/reference/heartbeat-and-reconnect' },
-                { text: 'Denoising & AGC Spec', link: '/en/reference/microphone-processing' },
-                { text: 'Background & Lock-Screen Calls', link: '/en/reference/background-calls' },
+                { text: 'Verify a Cloudflare Tunnel and coturn deployment', link: '/en/reference/cloudflare-tunnel-voice' },
+                { text: 'Heartbeats, timeouts and reconnection', link: '/en/reference/heartbeat-and-reconnect' },
+                { text: 'Microphone noise suppression and gain control', link: '/en/reference/microphone-processing' },
+                { text: 'Background and lock screen calls', link: '/en/reference/background-calls' },
               ],
             },
           ],
@@ -324,17 +324,17 @@ export default defineConfig({
             {
               text: 'Architecture & Extensions',
               items: [
-                { text: 'System Architecture', link: '/en/extensions/architecture' },
-                { text: 'Skins (.wskin) Overview', link: '/en/extensions/skins' },
-                { text: 'Functional Plugins (.wplugin)', link: '/en/extensions/plugins' },
-                { text: 'Ecosystem & Related Projects', link: '/en/extensions/ecosystem' },
+                { text: 'Architecture and data flow', link: '/en/extensions/architecture' },
+                { text: 'Choose and manage skins', link: '/en/extensions/skins' },
+                { text: 'Install and configure plugins', link: '/en/extensions/plugins' },
+                { text: 'Extension catalogs and community projects', link: '/en/extensions/ecosystem' },
               ],
             },
             {
-              text: 'Complete Developer Specs',
+              text: 'Extension development',
               items: [
-                { text: 'Skin Development Full Reference', link: '/en/reference/skin-development' },
-                { text: 'Plugin Development Full Reference', link: '/en/reference/plugin-development' },
+                { text: 'Skin development reference', link: '/en/reference/skin-development' },
+                { text: 'Plugin development reference', link: '/en/reference/plugin-development' },
               ],
             },
           ],
@@ -342,17 +342,17 @@ export default defineConfig({
             {
               text: 'Networking & Audio Engineering',
               items: [
-                { text: 'Cloudflare Tunnel & coturn Reference', link: '/en/reference/cloudflare-tunnel-voice' },
-                { text: 'Heartbeats, Grace & Reconnection', link: '/en/reference/heartbeat-and-reconnect' },
-                { text: 'Microphone Denoising & AGC Spec', link: '/en/reference/microphone-processing' },
-                { text: 'Background & Lock-Screen Calls', link: '/en/reference/background-calls' },
+                { text: 'Verify a Cloudflare Tunnel and coturn deployment', link: '/en/reference/cloudflare-tunnel-voice' },
+                { text: 'Heartbeats, timeouts and reconnection', link: '/en/reference/heartbeat-and-reconnect' },
+                { text: 'Microphone noise suppression and gain control', link: '/en/reference/microphone-processing' },
+                { text: 'Background and lock screen calls', link: '/en/reference/background-calls' },
               ],
             },
             {
-              text: 'Extension Developer Specs',
+              text: 'Extension development',
               items: [
-                { text: 'Skin System (.wskin) Reference', link: '/en/reference/skin-development' },
-                { text: 'Functional Plugins (.wplugin) Reference', link: '/en/reference/plugin-development' },
+                { text: 'Skin development reference', link: '/en/reference/skin-development' },
+                { text: 'Plugin development reference', link: '/en/reference/plugin-development' },
               ],
             },
           ],
@@ -360,10 +360,10 @@ export default defineConfig({
             {
               text: 'Troubleshooting',
               items: [
-                { text: 'FAQ & Troubleshooting', link: '/en/faq/' },
-                { text: 'WebRTC & Tunnel Diagnostics', link: '/en/config/webrtc-and-tunnel' },
-                { text: 'Tunnel Verification & Rollback', link: '/en/reference/cloudflare-tunnel-voice' },
-                { text: 'Close Codes & Heartbeats', link: '/en/reference/heartbeat-and-reconnect' },
+                { text: 'Troubleshooting and FAQ', link: '/en/faq/' },
+                { text: 'WebRTC, Cloudflare Tunnel and TURN', link: '/en/config/webrtc-and-tunnel' },
+                { text: 'Verify a Cloudflare Tunnel and coturn deployment', link: '/en/reference/cloudflare-tunnel-voice' },
+                { text: 'Heartbeats, timeouts and reconnection', link: '/en/reference/heartbeat-and-reconnect' },
               ],
             },
           ],
@@ -424,9 +424,9 @@ export default defineConfig({
             {
               text: 'Nächste Schritte',
               items: [
-                { text: 'Verwaltung & Zugriffsrichtlinien', link: '/de/config/administration' },
-                { text: 'WebRTC & Cloudflare Tunnel', link: '/de/config/webrtc-and-tunnel' },
-                { text: 'FAQ & Problemlösung', link: '/de/faq/' },
+                { text: 'Verwaltung und TeamSpeak-Einstellungen', link: '/de/config/administration' },
+                { text: 'WebRTC, Cloudflare Tunnel und TURN', link: '/de/config/webrtc-and-tunnel' },
+                { text: 'Fehlerbehebung und häufige Fragen', link: '/de/faq/' },
               ],
             },
           ],
@@ -434,20 +434,20 @@ export default defineConfig({
             {
               text: 'Konfiguration & Funktionen',
               items: [
-                { text: 'Verwaltung & TS-Admin', link: '/de/config/administration' },
-                { text: 'WebRTC, Tunnel & TURN', link: '/de/config/webrtc-and-tunnel' },
+                { text: 'Verwaltung und TeamSpeak-Einstellungen', link: '/de/config/administration' },
+                { text: 'WebRTC, Cloudflare Tunnel und TURN', link: '/de/config/webrtc-and-tunnel' },
                 { text: 'Bildschirmfreigabe, Relay & SFU', link: '/de/config/screen-sharing' },
-                { text: 'Rauschunterdrückung, AGC & Reconnect', link: '/de/config/audio-and-calls' },
-                { text: 'Kompatibilität, Ports & Grenzen', link: '/de/config/compatibility' },
+                { text: 'Audioeinstellungen und Wiederverbindung', link: '/de/config/audio-and-calls' },
+                { text: 'Kompatibilität, Ports und Einschränkungen', link: '/de/config/compatibility' },
               ],
             },
             {
               text: 'Technische Referenz',
               items: [
-                { text: 'Tunnel & coturn Referenz', link: '/de/reference/cloudflare-tunnel-voice' },
-                { text: 'Heartbeat & Reconnect-Spezifikation', link: '/de/reference/heartbeat-and-reconnect' },
-                { text: 'Mikrofon-Denoise & AGC', link: '/de/reference/microphone-processing' },
-                { text: 'Hintergrund- & Sperrbildschirm-Anrufe', link: '/de/reference/background-calls' },
+                { text: 'Cloudflare Tunnel und coturn prüfen', link: '/de/reference/cloudflare-tunnel-voice' },
+                { text: 'Heartbeats, Zeitlimits und Wiederverbindung', link: '/de/reference/heartbeat-and-reconnect' },
+                { text: 'Rauschunterdrückung und Mikrofonverstärkung', link: '/de/reference/microphone-processing' },
+                { text: 'Anrufe im Hintergrund und bei gesperrtem Bildschirm', link: '/de/reference/background-calls' },
               ],
             },
           ],
@@ -455,17 +455,17 @@ export default defineConfig({
             {
               text: 'Architektur & Erweiterungen',
               items: [
-                { text: 'Systemarchitektur', link: '/de/extensions/architecture' },
-                { text: 'Skins (.wskin) Übersicht', link: '/de/extensions/skins' },
-                { text: 'Funktions-Plugins (.wplugin)', link: '/de/extensions/plugins' },
-                { text: 'Ökosystem & Mitwirkende', link: '/de/extensions/ecosystem' },
+                { text: 'Architektur und Datenfluss', link: '/de/extensions/architecture' },
+                { text: 'Skins auswählen und verwalten', link: '/de/extensions/skins' },
+                { text: 'Plugins installieren und einrichten', link: '/de/extensions/plugins' },
+                { text: 'Erweiterungskataloge und Community-Projekte', link: '/de/extensions/ecosystem' },
               ],
             },
             {
-              text: 'Entwickler-Spezifikationen',
+              text: 'Erweiterungen entwickeln',
               items: [
-                { text: 'Skin-Entwicklung (Vollreferenz)', link: '/de/reference/skin-development' },
-                { text: 'Plugin-Entwicklung (Vollreferenz)', link: '/de/reference/plugin-development' },
+                { text: 'Referenz zur Skin-Entwicklung', link: '/de/reference/skin-development' },
+                { text: 'Referenz zur Plugin-Entwicklung', link: '/de/reference/plugin-development' },
               ],
             },
           ],
@@ -473,17 +473,17 @@ export default defineConfig({
             {
               text: 'Netzwerk- & Audio-Referenz',
               items: [
-                { text: 'Cloudflare Tunnel & coturn', link: '/de/reference/cloudflare-tunnel-voice' },
-                { text: 'Heartbeat, Kulanz & Reconnect', link: '/de/reference/heartbeat-and-reconnect' },
-                { text: 'Mikrofon-Denoise & AGC', link: '/de/reference/microphone-processing' },
-                { text: 'Hintergrund- & Sperrbildschirm-Anrufe', link: '/de/reference/background-calls' },
+                { text: 'Cloudflare Tunnel und coturn prüfen', link: '/de/reference/cloudflare-tunnel-voice' },
+                { text: 'Heartbeats, Zeitlimits und Wiederverbindung', link: '/de/reference/heartbeat-and-reconnect' },
+                { text: 'Rauschunterdrückung und Mikrofonverstärkung', link: '/de/reference/microphone-processing' },
+                { text: 'Anrufe im Hintergrund und bei gesperrtem Bildschirm', link: '/de/reference/background-calls' },
               ],
             },
             {
-              text: 'Erweiterungs-Spezifikationen',
+              text: 'Erweiterungen entwickeln',
               items: [
-                { text: 'Skin-System (.wskin) Referenz', link: '/de/reference/skin-development' },
-                { text: 'Funktions-Plugins (.wplugin) Referenz', link: '/de/reference/plugin-development' },
+                { text: 'Referenz zur Skin-Entwicklung', link: '/de/reference/skin-development' },
+                { text: 'Referenz zur Plugin-Entwicklung', link: '/de/reference/plugin-development' },
               ],
             },
           ],
@@ -491,10 +491,10 @@ export default defineConfig({
             {
               text: 'Problemlösung',
               items: [
-                { text: 'FAQ & Fehlerbehebung', link: '/de/faq/' },
-                { text: 'WebRTC & Tunnel Diagnose', link: '/de/config/webrtc-and-tunnel' },
-                { text: 'Tunnel Prüfung & Rollback', link: '/de/reference/cloudflare-tunnel-voice' },
-                { text: 'Close-Codes & Heartbeats', link: '/de/reference/heartbeat-and-reconnect' },
+                { text: 'Fehlerbehebung und häufige Fragen', link: '/de/faq/' },
+                { text: 'WebRTC, Cloudflare Tunnel und TURN', link: '/de/config/webrtc-and-tunnel' },
+                { text: 'Cloudflare Tunnel und coturn prüfen', link: '/de/reference/cloudflare-tunnel-voice' },
+                { text: 'Heartbeats, Zeitlimits und Wiederverbindung', link: '/de/reference/heartbeat-and-reconnect' },
               ],
             },
           ],
@@ -560,9 +560,9 @@ export default defineConfig({
             {
               text: 'Следующие шаги',
               items: [
-                { text: 'Администрирование и доступ', link: '/ru/config/administration' },
-                { text: 'WebRTC и Cloudflare Tunnel', link: '/ru/config/webrtc-and-tunnel' },
-                { text: 'Частые вопросы (FAQ)', link: '/ru/faq/' },
+                { text: 'Панель управления и настройки TeamSpeak', link: '/ru/config/administration' },
+                { text: 'WebRTC, Cloudflare Tunnel и TURN', link: '/ru/config/webrtc-and-tunnel' },
+                { text: 'Частые вопросы и устранение неполадок', link: '/ru/faq/' },
               ],
             },
           ],
@@ -570,20 +570,20 @@ export default defineConfig({
             {
               text: 'Настройка и возможности',
               items: [
-                { text: 'Панель администратора и TS Admin', link: '/ru/config/administration' },
-                { text: 'WebRTC, Tunnel и TURN', link: '/ru/config/webrtc-and-tunnel' },
+                { text: 'Панель управления и настройки TeamSpeak', link: '/ru/config/administration' },
+                { text: 'WebRTC, Cloudflare Tunnel и TURN', link: '/ru/config/webrtc-and-tunnel' },
                 { text: 'Демонстрация экрана, ретрансляция и SFU', link: '/ru/config/screen-sharing' },
-                { text: 'Шумоподавление, AGC, фон и переподключение', link: '/ru/config/audio-and-calls' },
+                { text: 'Настройки звука и восстановление связи', link: '/ru/config/audio-and-calls' },
                 { text: 'Совместимость, порты и ограничения', link: '/ru/config/compatibility' },
               ],
             },
             {
               text: 'Технический справочник',
               items: [
-                { text: 'Tunnel и coturn: проверка и откат', link: '/ru/reference/cloudflare-tunnel-voice' },
-                { text: 'Heartbeat и переподключение', link: '/ru/reference/heartbeat-and-reconnect' },
-                { text: 'Шумоподавление и AGC (спецификация)', link: '/ru/reference/microphone-processing' },
-                { text: 'Фоновые звонки и блокировка экрана', link: '/ru/reference/background-calls' },
+                { text: 'Проверка Cloudflare Tunnel и coturn', link: '/ru/reference/cloudflare-tunnel-voice' },
+                { text: 'Проверка связи, тайм-ауты и переподключение', link: '/ru/reference/heartbeat-and-reconnect' },
+                { text: 'Шумоподавление и усиление микрофона', link: '/ru/reference/microphone-processing' },
+                { text: 'Звонки в фоне и при блокировке экрана', link: '/ru/reference/background-calls' },
               ],
             },
           ],
@@ -591,17 +591,17 @@ export default defineConfig({
             {
               text: 'Архитектура и расширения',
               items: [
-                { text: 'Архитектура системы', link: '/ru/extensions/architecture' },
-                { text: 'Скины (.wskin)', link: '/ru/extensions/skins' },
-                { text: 'Функциональные плагины (.wplugin)', link: '/ru/extensions/plugins' },
-                { text: 'Экосистема и участники', link: '/ru/extensions/ecosystem' },
+                { text: 'Архитектура и потоки данных', link: '/ru/extensions/architecture' },
+                { text: 'Выбор скина и управление скинами', link: '/ru/extensions/skins' },
+                { text: 'Установка и настройка плагинов', link: '/ru/extensions/plugins' },
+                { text: 'Каталоги расширений и проекты сообщества', link: '/ru/extensions/ecosystem' },
               ],
             },
             {
-              text: 'Полные спецификации',
+              text: 'Разработка расширений',
               items: [
-                { text: 'Разработка скинов (полный справочник)', link: '/ru/reference/skin-development' },
-                { text: 'Разработка плагинов (полный справочник)', link: '/ru/reference/plugin-development' },
+                { text: 'Разработка скинов', link: '/ru/reference/skin-development' },
+                { text: 'Разработка плагинов', link: '/ru/reference/plugin-development' },
               ],
             },
           ],
@@ -609,17 +609,17 @@ export default defineConfig({
             {
               text: 'Сеть и аудио',
               items: [
-                { text: 'Cloudflare Tunnel и coturn', link: '/ru/reference/cloudflare-tunnel-voice' },
-                { text: 'Heartbeat, льготный период и реконнект', link: '/ru/reference/heartbeat-and-reconnect' },
-                { text: 'Шумоподавление микрофона и AGC', link: '/ru/reference/microphone-processing' },
-                { text: 'Фоновые звонки и экран блокировки', link: '/ru/reference/background-calls' },
+                { text: 'Проверка Cloudflare Tunnel и coturn', link: '/ru/reference/cloudflare-tunnel-voice' },
+                { text: 'Проверка связи, тайм-ауты и переподключение', link: '/ru/reference/heartbeat-and-reconnect' },
+                { text: 'Шумоподавление и усиление микрофона', link: '/ru/reference/microphone-processing' },
+                { text: 'Звонки в фоне и при блокировке экрана', link: '/ru/reference/background-calls' },
               ],
             },
             {
               text: 'Разработка расширений',
               items: [
-                { text: 'Справочник скинов (.wskin)', link: '/ru/reference/skin-development' },
-                { text: 'Справочник плагинов (.wplugin)', link: '/ru/reference/plugin-development' },
+                { text: 'Разработка скинов', link: '/ru/reference/skin-development' },
+                { text: 'Разработка плагинов', link: '/ru/reference/plugin-development' },
               ],
             },
           ],
@@ -627,10 +627,10 @@ export default defineConfig({
             {
               text: 'Решение проблем',
               items: [
-                { text: 'Частые вопросы и диагностика', link: '/ru/faq/' },
-                { text: 'Диагностика WebRTC и Tunnel', link: '/ru/config/webrtc-and-tunnel' },
-                { text: 'Проверка и откат Tunnel', link: '/ru/reference/cloudflare-tunnel-voice' },
-                { text: 'Коды закрытия и Heartbeat', link: '/ru/reference/heartbeat-and-reconnect' },
+                { text: 'Частые вопросы и устранение неполадок', link: '/ru/faq/' },
+                { text: 'WebRTC, Cloudflare Tunnel и TURN', link: '/ru/config/webrtc-and-tunnel' },
+                { text: 'Проверка Cloudflare Tunnel и coturn', link: '/ru/reference/cloudflare-tunnel-voice' },
+                { text: 'Проверка связи, тайм-ауты и переподключение', link: '/ru/reference/heartbeat-and-reconnect' },
               ],
             },
           ],
@@ -696,9 +696,9 @@ export default defineConfig({
             {
               text: '次のステップ',
               items: [
-                { text: '管理コンソールとアクセス制御', link: '/ja/config/administration' },
-                { text: 'WebRTC と Cloudflare Tunnel', link: '/ja/config/webrtc-and-tunnel' },
-                { text: 'よくある質問（FAQ）', link: '/ja/faq/' },
+                { text: '管理画面と TeamSpeak の設定', link: '/ja/config/administration' },
+                { text: 'WebRTC、Cloudflare Tunnel、TURN', link: '/ja/config/webrtc-and-tunnel' },
+                { text: 'よくある質問とトラブル対処', link: '/ja/faq/' },
               ],
             },
           ],
@@ -706,20 +706,20 @@ export default defineConfig({
             {
               text: '設定と主要機能',
               items: [
-                { text: '管理コンソールと TS 管理', link: '/ja/config/administration' },
-                { text: 'WebRTC・Tunnel・TURN', link: '/ja/config/webrtc-and-tunnel' },
+                { text: '管理画面と TeamSpeak の設定', link: '/ja/config/administration' },
+                { text: 'WebRTC、Cloudflare Tunnel、TURN', link: '/ja/config/webrtc-and-tunnel' },
                 { text: '画面共有・視聴者リレー・SFU', link: '/ja/config/screen-sharing' },
-                { text: 'ノイズ抑制・AGC・バックグラウンド通話', link: '/ja/config/audio-and-calls' },
-                { text: '互換性・ポート一覧・制限事項', link: '/ja/config/compatibility' },
+                { text: '音声設定と通話の復旧', link: '/ja/config/audio-and-calls' },
+                { text: '互換性、ポート、制限事項', link: '/ja/config/compatibility' },
               ],
             },
             {
-              text: '詳細技術リファレンス',
+              text: '技術リファレンス',
               items: [
-                { text: 'Tunnel と coturn 検証・ロールバック', link: '/ja/reference/cloudflare-tunnel-voice' },
-                { text: 'ハートビートと再接続仕様', link: '/ja/reference/heartbeat-and-reconnect' },
-                { text: 'マイクノイズ抑制と AGC 仕様', link: '/ja/reference/microphone-processing' },
-                { text: 'バックグラウンド / ロック画面通話', link: '/ja/reference/background-calls' },
+                { text: 'Cloudflare Tunnel と coturn の動作確認', link: '/ja/reference/cloudflare-tunnel-voice' },
+                { text: 'ハートビート、タイムアウト、再接続', link: '/ja/reference/heartbeat-and-reconnect' },
+                { text: 'マイクのノイズ抑制と自動ゲイン制御', link: '/ja/reference/microphone-processing' },
+                { text: 'バックグラウンドと画面ロック中の通話', link: '/ja/reference/background-calls' },
               ],
             },
           ],
@@ -727,14 +727,14 @@ export default defineConfig({
             {
               text: 'アーキテクチャと拡張機能',
               items: [
-                { text: 'システムアーキテクチャ', link: '/ja/extensions/architecture' },
-                { text: 'スキン (.wskin) 概要', link: '/ja/extensions/skins' },
-                { text: '機能プラグイン (.wplugin)', link: '/ja/extensions/plugins' },
-                { text: 'エコシステムとコントリビューター', link: '/ja/extensions/ecosystem' },
+                { text: 'システム構成とデータの流れ', link: '/ja/extensions/architecture' },
+                { text: 'スキンの選択と管理', link: '/ja/extensions/skins' },
+                { text: 'プラグインのインストールと設定', link: '/ja/extensions/plugins' },
+                { text: '拡張機能のカタログとコミュニティ', link: '/ja/extensions/ecosystem' },
               ],
             },
             {
-              text: '開発者向け完全仕様',
+              text: '拡張機能の開発',
               items: [
                 { text: 'スキン開発リファレンス', link: '/ja/reference/skin-development' },
                 { text: 'プラグイン開発リファレンス', link: '/ja/reference/plugin-development' },
@@ -743,19 +743,19 @@ export default defineConfig({
           ],
           '/ja/reference/': [
             {
-              text: 'ネットワーク・音声技術仕様',
+              text: 'ネットワークと音声',
               items: [
-                { text: 'Cloudflare Tunnel & coturn リファレンス', link: '/ja/reference/cloudflare-tunnel-voice' },
-                { text: 'ハートビート・猶予期間・再接続仕様', link: '/ja/reference/heartbeat-and-reconnect' },
-                { text: 'マイクノイズ抑制・AGC 技術仕様', link: '/ja/reference/microphone-processing' },
-                { text: 'バックグラウンド / ロック画面通話仕様', link: '/ja/reference/background-calls' },
+                { text: 'Cloudflare Tunnel と coturn の動作確認', link: '/ja/reference/cloudflare-tunnel-voice' },
+                { text: 'ハートビート、タイムアウト、再接続', link: '/ja/reference/heartbeat-and-reconnect' },
+                { text: 'マイクのノイズ抑制と自動ゲイン制御', link: '/ja/reference/microphone-processing' },
+                { text: 'バックグラウンドと画面ロック中の通話', link: '/ja/reference/background-calls' },
               ],
             },
             {
-              text: '拡張機能開発リファレンス',
+              text: '拡張機能の開発',
               items: [
-                { text: 'スキンシステム (.wskin) 完全仕様', link: '/ja/reference/skin-development' },
-                { text: '機能プラグイン (.wplugin) 完全仕様', link: '/ja/reference/plugin-development' },
+                { text: 'スキン開発リファレンス', link: '/ja/reference/skin-development' },
+                { text: 'プラグイン開発リファレンス', link: '/ja/reference/plugin-development' },
               ],
             },
           ],
@@ -763,10 +763,10 @@ export default defineConfig({
             {
               text: 'トラブルシューティング',
               items: [
-                { text: 'よくある質問と対処法', link: '/ja/faq/' },
-                { text: 'WebRTC と Tunnel の診断', link: '/ja/config/webrtc-and-tunnel' },
-                { text: 'Tunnel 検証とロールバック', link: '/ja/reference/cloudflare-tunnel-voice' },
-                { text: 'クローズコードと再接続仕様', link: '/ja/reference/heartbeat-and-reconnect' },
+                { text: 'よくある質問とトラブル対処', link: '/ja/faq/' },
+                { text: 'WebRTC、Cloudflare Tunnel、TURN', link: '/ja/config/webrtc-and-tunnel' },
+                { text: 'Cloudflare Tunnel と coturn の動作確認', link: '/ja/reference/cloudflare-tunnel-voice' },
+                { text: 'ハートビート、タイムアウト、再接続', link: '/ja/reference/heartbeat-and-reconnect' },
               ],
             },
           ],

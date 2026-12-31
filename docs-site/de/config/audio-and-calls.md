@@ -1,6 +1,6 @@
-# Rauschunterdrückung, AGC, Hintergrundgespräche & Wiederverbindung
+# Audioeinstellungen und Wiederverbindung
 
-WebSpeak führt die gesamte Mikrofon-Verarbeitungskette lokal im Browser aus – ohne Audio-Uploads und ohne externe CDNs – kombiniert mit plattformspezifischen Hintergrundgesprächen sowie einem dreischichtigen Liveness- und Wiederverbindungsmodell.
+Bei Hintergrundgeräuschen hilft die Rauschunterdrückung. Schwankt die Lautstärke, prüfe die automatische Verstärkungsregelung (AGC). Bei Tonausfällen nach dem Sperren des Bildschirms oder einem App-Wechsel prüfe die Hintergrundverbindung.
 
 ## Signalkette des Mikrofons
 
@@ -14,7 +14,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
   └→ GainNode (manual input volume) → mic-capture-worklet (20 ms compat PCM)
 ```
 
-## 1. Vierstufige Mikrofon-Rauschunterdrückung (GTCRN / RNNoise)
+## Vierstufige Mikrofon-Rauschunterdrückung (GTCRN / RNNoise) {#_1-vierstufige-mikrofon-rauschunterdruckung-gtcrn-rnnoise}
 
 | Modus | Modell & Größe | Frame & Zusatzlatenz | Hinweise |
 | --- | --- | --- | --- |
@@ -30,9 +30,9 @@ Wichtige Eigenschaften:
 - **Original vs. Verarbeitet (A/B-Mikrofontest)**: Zeichnet eine 5-Sekunden-Probe auf und bietet sowohl das Rohsignal als auch die Spur mit Rauschunterdrückung + AGC direkt im Vergleich zum Abhören an.
 - **CSP-Hinweis bei Reverse Proxys**: Setzt ein Proxy eine strenge `Content-Security-Policy`, müssen `wasm-unsafe-eval` und `worker-src 'self' blob:` erlaubt sein.
 
-Vollständige technische Parameter & manuelle Prüfung: [Referenz Mikrofon-Rauschunterdrückung & AGC](/de/reference/microphone-processing).
+Vollständige technische Parameter & manuelle Prüfung: [Rauschunterdrückung und Mikrofonverstärkung](/de/reference/microphone-processing).
 
-## 2. Automatische Mikrofonverstärkung (AGC)
+## Automatische Mikrofonverstärkung (AGC) {#_2-automatische-mikrofonverstarkung-agc}
 
 Seit `v0.3.6` standardmäßig über ein eigenständiges `mic-agc-worklet` aktiv (in den Audioeinstellungen abschaltbar), gleicht die Uplink-Lautstärke jedes Sprechers auf etwa **`-20 dBFS`** an:
 
@@ -41,9 +41,9 @@ Seit `v0.3.6` standardmäßig über ein eigenständiges `mic-agc-worklet` aktiv 
 - **Respektiert manuellen Regler**: Sitzt vor dem manuellen Eingangsregler (`0 %` bleibt vollständig stumm).
 - **Fehlertolerant**: Schlägt das Laden des Worklets fehl oder tritt ein Laufzeitfehler auf, wird AGC sauber umgangen, während Rauschunterdrückung und Sprachübertragung weiterlaufen.
 
-Vollständiger Verstärkungsalgorithmus & Latenzbudget: [Referenz Mikrofon-Rauschunterdrückung & AGC](/de/reference/microphone-processing).
+Vollständiger Verstärkungsalgorithmus & Latenzbudget: [Rauschunterdrückung und Mikrofonverstärkung](/de/reference/microphone-processing).
 
-## 3. Hintergrund- & Sperrbildschirm-Gespräche
+## Hintergrund- & Sperrbildschirm-Gespräche {#_3-hintergrund-sperrbildschirm-gesprache}
 
 Seit `v0.3.4` automatisch aktiv (benötigt WebRTC; kein manueller Schalter) mit getrennter Strategie für Desktop und Mobilgeräte:
 
@@ -54,9 +54,9 @@ Seit `v0.3.4` automatisch aktiv (benötigt WebRTC; kein manueller Schalter) mit 
 Hintergrundaufnahmen bleiben von Energiesparrichtlinien des Browsers und Betriebssystems abhängig; WebSpeak verwendet keine künstlichen Stille-Audio-Tricks. Zur Fehlersuche in den Vordergrund zurückkehren (ohne neu zu laden) und im Panel **Sprachstatus** auf **Audio- & Hintergrundgesprächs-Diagnose exportieren** klicken – der Export enthält nur Zähler und Lebenszyklusereignisse, niemals Tonaufnahmen oder Chattexte.
 :::
 
-Alle Details: [Referenz Hintergrund- & Sperrbildschirm-Gespräche](/de/reference/background-calls).
+Alle Details: [Anrufe im Hintergrund und bei gesperrtem Bildschirm](/de/reference/background-calls).
 
-## 4. Dreischichtige Heartbeats & Browser-Wiederverbindung
+## Dreischichtige Heartbeats & Browser-Wiederverbindung {#_4-dreischichtige-heartbeats-browser-wiederverbindung}
 
 WebSpeak kombiniert drei Liveness-Signale, damit kurzzeitige Aussetzer der WebSocket-Steuerebene laufende WebRTC-Gespräche nicht beenden:
 
@@ -68,4 +68,4 @@ WebSpeak kombiniert drei Liveness-Signale, damit kurzzeitige Aussetzer der WebSo
 
 Bei unerwarteten Gateway-Abbrüchen versucht der Browser eine Wiederverbindung mit begrenztem exponentiellem Backoff samt Jitter (`1s → 2s → 4s → 8s → 15s`, bis zu 10 Versuche) und behält Server, Kanal, Nicknamen sowie Einladungsziel bei. Endgültige Trennsignale – manuelles Trennen, `teamSpeak-kicked`, Beendigung durch Administratoren oder Konfigurations-/Richtlinienablehnungen – stoppen automatische Versuche sofort.
 
-Vollständige Close-Code-Matrix, Vordergrund-Probes & Gateway-Logfelder: [Referenz Heartbeats, Kulanzzeit & Wiederverbindung](/de/reference/heartbeat-and-reconnect).
+Vollständige Close-Code-Matrix, Vordergrund-Probes & Gateway-Logfelder: [Heartbeats, Zeitlimits und Wiederverbindung](/de/reference/heartbeat-and-reconnect).

@@ -1,6 +1,8 @@
-# Cloudflare Tunnel と coturn 完全デプロイ・検証・ロールバックリファレンス
+# Cloudflare Tunnel と coturn の動作確認
 
-このリファレンスは、`CLOUDFLARE_TUNNEL_VOICE.md`、`deploy/cloudflared/`、`deploy/coturn/` の内容を 1 つのエンジニアリングガイドに統合したものです。接続方式（Ingress）の判定ルール、音声関連の全環境変数、適応型互換トランスポート（v4/v3/v2/legacy）、検証チェックリスト、ロールバック手順を網羅しています。
+Cloudflare Tunnel の設定後、Web サイト、WebSocket、WebRTC を個別に確認します。直接接続できない場合は、coturn のログとブラウザーが選択した ICE 候補ペアで中継を確認します。
+
+[CLOUDFLARE_TUNNEL_VOICE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/CLOUDFLARE_TUNNEL_VOICE.md)
 
 ## 基本原則と互換性マトリクス
 
@@ -17,7 +19,7 @@
 | `auto` | 入口構成に依存 | 信頼済みプロキシが `cf-*` ヘッダーを送った場合は Host フォールバックを無効化。それ以外は Host 推定を許可 | `adaptive` | メディアホストなしの Tunnel 時は必要 |
 | モバイル / UDP 遮断環境 | 任意 | TURN リレーフォールバック | `adaptive` | 必要 |
 
-## 1. 管理コンソールの接続方式ルール
+## 管理コンソールの接続方式ルール {#_1-管理コンソールの接続方式ルール}
 
 **管理コンソール → サーバー → ネットワーク**で**接続方式**（`voiceIngressMode`）を、**管理コンソール → サーバー → 音声**で音声・TURN チューニングを設定します。**コンソールに保存された空でない値は環境変数より優先され**、ゲートウェイを再起動せずに新しい接続へ適用されます：
 
@@ -25,7 +27,7 @@
 - **`direct-dns`**：プロキシが付与した `cf-ray`、`cf-connecting-ip`、`cdn-loop` ヘッダーを無視し、`webRtcPublicHost` が空欄のときに `Origin` / `X-Forwarded-Host` / `Host` へのフォールバックを許可します。
 - **`auto`（既定）**：`WEBSPEAK_TRUSTED_PROXIES` に含まれる直近プロキシ（既定はループバック）が `cf-ray`、`cf-connecting-ip`、または `cloudflare` を含む `cdn-loop` を送信した場合のみ Cloudflare と判定します。信頼済みプロキシが `X-Forwarded-For` / `X-Real-IP` を送らない場合は `CF-Connecting-IP` にフォールバックし、信頼されないクライアントからの偽装ヘッダーは常に無視します。
 
-## 2. cloudflared と coturn のデプロイ手順
+## cloudflared と coturn のデプロイ手順 {#_2-cloudflared-と-coturn-のデプロイ手順}
 
 ### cloudflared のセットアップ
 
@@ -49,7 +51,7 @@ docker compose --env-file .env up -d
 - Compose テンプレートは悪用防止のためループバック／プライベート／リンクローカル宛てピア範囲を拒否します。ゲートウェイ自身がプライベート IP 上にある場合は、範囲を絞った `--allowed-peer-ip` を追加してください。
 - `werift` ソースコードで確認済み：`parseIceServers` は `iceUseTcp: false` でも `turns:` を `TlsTransport` 経由でルーティングします（対象ネットワークで証明書と到達性を検証してください）。
 
-## 3. 音声関連の全環境変数一覧
+## 音声関連の全環境変数一覧 {#_3-音声関連の全環境変数一覧}
 
 | 変数名 | 既定値 | 用途 |
 | --- | --- | --- |
@@ -67,7 +69,7 @@ docker compose --env-file .env up -d
 | `WEBSPEAK_VOICE_AUTO_RELAY_RETRY` | `1` | `0` にすると直接 UDP 失敗後の自動 TURN `relay-only` 再試行を無効化 |
 | `WEBSPEAK_ASSUME_CLOUDFLARE` | 空 | 旧エイリアス：`1` は `WEBSPEAK_VOICE_INGRESS_MODE=cloudflare-tunnel` にマップ |
 
-## 4. 適応型互換トランスポート（v4 / v3 / v2 / legacy）
+## 適応型互換トランスポート（v4 / v3 / v2 / legacy） {#_4-適応型互換トランスポート-v4-v3-v2-legacy}
 
 WebRTC が利用できないかネゴシエーション中の場合、適応モードは独立した互換音声ソケット `/ws/compat-audio` を開きます：
 
@@ -77,7 +79,7 @@ WebRTC が利用できないかネゴシエーション中の場合、適応モ�
 - **Opus アップリンク**：既定で 24 kbps Opus（`packetlossperc=10`、`useinbandfec=true`）を `0x02 + Opus` / `0x01 + PCM` フレームで送信（生の 1,920 バイト PCM と後方互換）。WebCodecs 非対応環境では自動的に PCM へフォールバックします。
 - **`legacy` プロファイル**：従来の 80 ms 固定ウィンドウ（オーバーフロー時の `clear()`＋デコーダー再構築）、生 1,920 バイト PCM、4 フレーム WebRTC ミキサーキューへ戻します。
 
-## 5. エンドツーエンド検証チェックリスト
+## エンドツーエンド検証チェックリスト {#_5-エンドツーエンド検証チェックリスト}
 
 1. **LAN／パブリック直接 UDP**：`chrome://webrtc-internals` で選択された候補ペアが `host` または `srflx` であり、`relay` でないことを確認します。
 2. **モバイル回線／UDP 遮断 Wi-Fi**：直接経路失敗時に互換音声が途切れず継続しながら自動 TURN リレー再試行バナーが表示され、`relay` 接続完了後にバナーが消えることを確認します。
@@ -85,7 +87,7 @@ WebRTC が利用できないかネゴシエーション中の場合、適応モ�
 4. **2 ～ 3 分間の互換通話テスト**：`connected` が `voiceProfile=adaptive`、および `audioDownlinkVersions` に `4`（フォールバック時は `3`）を含むことを報告し、`/ws/compat-audio` が `bufferResets=0` で安定受信すること、`audio.opus` ログが `active` または `pcm-fallback` であることを確認します。
 5. **既定 `auto` の確認**：直接接続と Tunnel 接続の両方で `voiceProfile=adaptive` が報告され、明示的に `legacy` を選んだときだけ 80 ms ウィンドウに戻ります。
 
-## 6. ロールバックと既知の制約
+## ロールバックと既知の制約 {#_6-ロールバックと既知の制約}
 
 - **旧タイミングへ戻す**：管理コンソール → 音声で **互換（`legacy`）** を選択するか `WEBSPEAK_VOICE_PROFILE=legacy` を設定します（フロントエンドのダウングレードは不要）。
 - **互換 Opus を無効化**：管理コンソール → 音声でオフにするか `WEBSPEAK_VOICE_OPUS_WS=0` を設定します。

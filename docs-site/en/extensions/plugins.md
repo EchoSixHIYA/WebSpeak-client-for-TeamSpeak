@@ -1,8 +1,8 @@
-# Functional Plugins (`.wplugin`)
+# Install and configure plugins
 
-Functional plugins (`.wplugin`) are independent applications decoupled from skins. Built with standard HTML/CSS/JS frontends and optional Node.js backends, they power experiences such as music consoles, P2P file transfers, watch-together rooms and collaborative whiteboards.
+Plugins add apps such as file transfer and synchronized video playback to voice rooms. Administrators install `.wplugin` packages and configure the runtime. Members launch apps from the library. See the [plugin development reference](/en/reference/plugin-development) to build one.
 
-## 1. Deployment Requirement: Separate HTTPS App Origin
+## Deployment Requirement: Separate HTTPS App Origin {#_1-deployment-requirement-separate-https-app-origin}
 
 The plugin runtime listens on `0.0.0.0:3042` by default. **Public deployments must expose plugins on a separate HTTPS origin**—never the same origin as the main WebSpeak site—to keep cookies, storage and DOM isolated.
 
@@ -26,7 +26,7 @@ Save the public origin (e.g. `https://apps.example.com`) under `/admin/plugins` 
 - **Manual code review**: administrators must inspect code and dependencies, assign a scope and explicitly mark a plugin as **Trusted** before enabling it. **Every plugin update revokes trust and disables the app** until re-reviewed.
 :::
 
-## 2. Installing, Configuring & Launching Apps
+## Installing, Configuring & Launching Apps {#setup}
 
 1. Open `/admin/plugins` and install an app from [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) or upload a local `.wplugin` archive.
 2. Inspect the repository and declared capabilities, then choose a scope:
@@ -37,10 +37,11 @@ Save the public origin (e.g. `https://apps.example.com`) under `/admin/plugins` 
    - Dedicated forms are built in for P2P File Transfer, Watch Together and TSMusicBot; all other apps use the generic field editor.
 4. Optionally check **Pin to voice toolbar**, mark the plugin **Trusted**, and enable it.
 5. In a voice room within that scope, open the app from the app library or pinned rail:
-   - **Shared Workspace Stage**: built-in Day/Night skins and opt-in open skins open the app in a tab filling the center pane. Switching back to the voice tab preserves the live iframe and session; closing the tab ends it.
+   - [Pro](/en/extensions/skins#apps) · With the right pane open on desktop, choose **Manage pinned apps**, then **Open app library**. Collapse the pane to move the library button to the top toolbar.
+   - After opening an enabled app, you can switch back to chat. Expanding or collapsing the side pane keeps the docked app running.
    - **API v3 approval prompts**: apps declaring `host.audio.control` or `host.chat.send` ask the user for explicit approval each time they are opened.
 
-## 3. Package Layout & API v2 / v3
+## Package Layout & API v2 / v3 {#_3-package-layout-api-v2-v3}
 
 Start from the template in [docs/templates/plugin-app/](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master/docs/templates/plugin-app):
 
@@ -69,7 +70,7 @@ Minimal API v3 `manifest.json`:
   "license": "MIT",
   "description": "An independently implemented WebSpeak application",
   "scopes": ["server", "instance"],
-  "capabilities": ["host.theme.read", "host.window.control"],
+  "capabilities": ["host.window.control"],
   "client": { "entry": "client/index.html" },
   "server": { "entry": "server/main.mjs" }
 }
@@ -91,37 +92,70 @@ Existing `apiVersion: 2` packages remain fully supported. `apiVersion: 3` follow
 
 ### Frontend & Optional Node Backend Example
 
+Save the manifest above and these three files in `my-app`. For a frontend-only app, remove `server` from the manifest and omit `server/main.mjs`. The backend check button will be disabled.
+
 ::: code-group
 
+```html [client/index.html]
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>My Application</title>
+  <button id="check" disabled>Check backend</button>
+  <button id="minimize" disabled>Minimize</button>
+  <output id="result"></output>
+  <script type="module" src="./main.js"></script>
+</html>
+```
+
 ```js [client/main.js]
-const ctx = await window.webspeak.ready
-const unsubscribe = window.webspeak.onContextChange((next) => {
-  // React to theme, language, channel or member changes
-})
+const host = window.webspeak
+const context = await host.ready
+const check = document.querySelector('#check')
+const minimize = document.querySelector('#minimize')
+const result = document.querySelector('#result')
 
-// Call your optional Node backend (ctx.serverUrl is null for frontend-only apps)
-const res = await fetch(`${ctx.serverUrl}/ping`, {
-  signal: window.webspeak.signal,
-})
+function render(ctx) {
+  check.disabled = !ctx.serverUrl
+  result.textContent = ctx.self.nickname
+}
 
-if (window.webspeak.capabilities.includes('host.window.control')) {
-  await window.webspeak.invoke('host.window.control', { action: 'minimize' })
+render(context)
+const unsubscribe = host.onContextChange(render)
+host.signal.addEventListener('abort', unsubscribe, { once: true })
+
+check.onclick = async () => {
+  const { serverUrl } = host.getContext()
+  if (!serverUrl) return
+  try {
+    const response = await fetch(serverUrl + '/ping', { signal: host.signal })
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    result.textContent = (await response.json()).user
+  } catch (error) {
+    if (!host.signal.aborted) result.textContent = error.message
+  }
+}
+
+minimize.disabled = !host.capabilities.includes('host.window.control')
+minimize.onclick = async () => {
+  try {
+    await host.invoke('host.window.control', { action: 'minimize' })
+  } catch (error) {
+    result.textContent = error.message
+  }
 }
 ```
 
 ```js [server/main.mjs]
-export default async function activate({ dataDir, config, publicConfig, events, signal, log }) {
+export default function activate() {
   return {
     handle(req, res) {
-      // req.webspeak is verified by the host (self / connection / scope)
-      res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ ok: true, user: req.webspeak.self.id }))
-    },
-    upgrade(req, socket, head) {
-      // Custom WebSocket handler
-    },
-    async stop() {
-      // Flush persistent state and clean up
+      if (req.method !== 'GET' || req.url !== '/ping') {
+        res.writeHead(404)
+        return res.end()
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ user: req.webspeak.self.id }))
     },
   }
 }
@@ -131,12 +165,12 @@ export default async function activate({ dataDir, config, publicConfig, events, 
 
 ### Packaging & Developer Links
 
-Package with the standalone builder script (safe to copy into your plugin repository):
+Run this command from the WebSpeak repository root. Replace `my-app` with the path to your plugin.
 
 ```bash
-node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
+node scripts/build-plugin.mjs my-app application.wplugin
 ```
 
-- **Full Specification (On-Site)**: [Functional Plugins (`.wplugin`) Full Development Reference](/en/reference/plugin-development) (repository source: [docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md))
+- [Plugin development reference](/en/reference/plugin-development) · [docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md)
 - **Agent Skill**: [.agents/skills/webspeak-plugin-development/SKILL.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
-- **Official Catalog**: [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) (requires a full 40-char commit SHA `package.ref` and 64-char SHA-256)
+- [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin)

@@ -1,6 +1,6 @@
-# Compatibility, Ports & Limits
+# Compatibility, ports and limitations
 
-A quick reference covering TeamSpeak protocol compatibility, upstream libraries, required network ports and deployment constraints.
+Check your TeamSpeak server version, browser and required ports before deployment. Configure network access only for the services you enable.
 
 ## TeamSpeak Version Compatibility
 

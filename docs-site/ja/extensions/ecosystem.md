@@ -1,13 +1,13 @@
-# エコシステムと関連プロジェクト
+# 拡張機能のカタログとコミュニティ
 
-WebSpeak のオープンな `.wskin` と `.wplugin` 契約、そして公式 Agent Skills の組み合わせにより、コミュニティ拡張機能の開発・検証・配布や周辺 TeamSpeak ツールとの連携をスムーズに行えます。
+[スキン](/ja/extensions/skins)で外観を変え、[プラグイン](/ja/extensions/plugins)でアプリを追加できます。以下にカタログ、コミュニティのプロジェクト、問い合わせ先をまとめています。
 
 ## 公式配布カタログと Agent Skills
 
 | 拡張種別 | カタログリポジトリ | ガイド | Agent Skill |
 | --- | --- | --- | --- |
-| **スキンパッケージ（`.wskin`）** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [スキン概要](/ja/extensions/skins) · [完全リファレンス](/ja/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
-| **機能プラグイン（`.wplugin`）** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [プラグイン概要](/ja/extensions/plugins) · [完全リファレンス](/ja/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
+| **スキンパッケージ（`.wskin`）** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [スキンの選択と管理](/ja/extensions/skins) · [スキン開発リファレンス](/ja/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
+| **機能プラグイン（`.wplugin`）** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [プラグインのインストールと設定](/ja/extensions/plugins) · [プラグイン開発リファレンス](/ja/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
 
 公式 Agent Skills を使って開発すると、コーディングエージェントがビルド、検証、独立リポジトリでの SHA-256 整合性メタデータ付き不変パッケージ公開、そしてメンテナー審査向けのクリーンなカタログ PR 作成まで一貫して支援します。
 

@@ -1,6 +1,8 @@
-# 麦克风降噪（GTCRN / RNNoise）与 AGC 完整规格
+# 麦克风降噪与自动增益
 
-本页完整整合 `MICROPHONE_DENOISE.md` 与 `MICROPHONE_AGC.md` 的技术规格，说明浏览器端麦克风前处理信号链、四档降噪与回退规则、`-20 dBFS` 端侧 AGC 算法参数、延迟预算与部署注意点。全部处理均在浏览器本地运行，不上传录音、不依赖外部 CDN。
+浏览器在发送语音前处理麦克风信号。以下介绍降噪模式的选择、回退条件，以及自动增益控制（AGC）对音量和延迟的影响。
+
+[MICROPHONE_DENOISE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_DENOISE.md) · [MICROPHONE_AGC.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_AGC.md)
 
 ## 统一信号链
 
@@ -18,7 +20,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式互斥)
 - **不做干湿混合、不叠噪声门**：GTCRN 无衰减上限 API（干声需 768 样本精确对齐否则产生梳状滤波），静音门控统一交给现有 VOX 防止切字头。
 - **AGC 位置**：位于分叉点之前、`inputVolume` 之前，同时服务 WebRTC 与兼容模式；手动输入音量 `0%` 依然完全静音。干声抽头 `dryStream` 位于高通/降噪/AGC 之前，因此麦克风测试的「原始」完全未处理，「降噪后」同时体现降噪与 AGC 效果（不含手动音量与伴奏）。
 
-## 1. 四档麦克风降噪对比与回退
+## 四档麦克风降噪对比与回退 {#_1-四档麦克风降噪对比与回退}
 
 | 引擎 | 模型与体积 | 帧长与附加延迟 | 说明 |
 | --- | --- | --- | --- |
@@ -39,7 +41,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式互斥)
 | 预加载成功但节点构造失败 | `off` | `load-failed` | 本次不挂模型并提示“模型未能启动，本次不降噪”，下次重连重试 |
 | 浏览器/系统强制忽略 `noiseSuppression:false` | 按所选运行 | 状态提示可能叠加 | 常见于 Windows 系统音频增强打包开启 AEC/NS/AGC |
 
-## 2. 端侧 AGC 完整算法规格（WebRTC AGC2 启发）
+## 端侧 AGC 完整算法规格（WebRTC AGC2 启发） {#_2-端侧-agc-完整算法规格-webrtc-agc2-启发}
 
 `mic-agc-worklet` 在发送端将不同说话人的 10 ms 短时 RMS 拉平至约 **`-20 dBFS`**（默认开启，可在音频设置关闭），服务端与接收端零改动：
 
@@ -69,7 +71,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式互斥)
 - AGC 专为语音设计；若直接用麦克风采集持续音乐可能出现轻微抽吸感，按需关闭开关即可。
 - 后台切原始麦克风轨时（移动端）自动绕过 AGC 与降噪，回前台后沿用原开关恢复。
 
-## 3. 架构调研参考对照
+## 架构调研参考对照 {#_3-架构调研参考对照}
 
 | 参考项目 | 借鉴要点 / 取舍原因 |
 | --- | --- |
@@ -79,7 +81,7 @@ getUserMedia (EC=on, AGC=off, NS=按模式互斥)
 | **WorkAdventure / DeepFilterNet3** | 双引擎与 48 kHz 约束；DFN3 因 11 MB 体积和 30–71 ms 延迟暂留作后续可选 |
 | **LiveKit / Krisp** | 商业模型体积与授权不适配开源自托管，未采用 |
 
-## 4. 部署注意点与手工验收清单
+## 部署注意点与手工验收清单 {#_4-部署注意点与手工验收清单}
 
 - **静态产物**：`gtcrn-*.wasm`、`workletProcessor-*.js` 随 `web/dist/assets` 打包，`mic-agc-worklet.js` 随 `web/public` 发布，**不需要任何额外环境变量**。
 - **反向代理 CSP**：如反代注入自定义 `Content-Security-Policy`，必须放行 `wasm-unsafe-eval` 与 `worker-src 'self' blob:`。

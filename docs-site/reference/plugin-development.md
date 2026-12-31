@@ -1,8 +1,10 @@
-# 功能插件（`.wplugin`）完整开发规格
+# 插件开发参考
 
-本页完整收录 `docs/PLUGIN_DEVELOPMENT.md` 与 `webspeak-plugin-development` Agent Skill 的全部技术规格，覆盖独立应用源部署、作用域与身份、包结构、API v2/v3 上下文与宿主 RPC、可选 Node 后端运行限制、共享中央舞台以及商店分发流程。
+开发 `.wplugin` 时，先确定应用的运行范围、所需权限和配置项。只想安装现有插件，请看[安装和配置插件](/extensions/plugins)。
 
-## 1. 运行模型与部署要求
+[PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md) · [Agent Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
+
+## 运行模型与部署要求 {#_1-运行模型与部署要求}
 
 功能插件是作者完全自主实现的 Web 应用（HTML/CSS/JS 前端 + 可选 Node.js 后端），与 `.wskin` 皮肤彻底解耦；宿主不提供按音乐、文件、视频划分的业务 API，也不提供 `room.read/write` 权限表。
 
@@ -26,14 +28,14 @@
 - Node 后端运行在独立子进程，拥有 **WebSpeak 服务账户的操作系统权限**，可访问该账户可达的网络和文件系统；进程隔离、目录与 `256 MiB` JS 堆上限属于生命周期/故障控制，**不是恶意代码安全沙箱**。
 - 管理员每次安装、更新插件都会自动撤销信任并禁用，需人工审查代码与依赖后重新信任启用。
 
-## 2. 作用域（`server` / `instance`）与身份
+## 作用域（`server` / `instance`）与身份 {#_2-作用域-server-instance-与身份}
 
 - **`server`**：按管理员配置的真实 TS 目标（`host:port`、`host#port`、`[IPv6]:port`，SRV/Nickname 按实际解析目标校验）和当前频道生成作用域标识；切换频道需重开面板。
 - **`instance`**：同一语音网关的所有已连接访客共享实例标识；切换频道通过上下文实时推送更新。
 - 作用域仅提供宿主准入与分组键 `scope.key`，**不替应用创建共享房间或同步数据**。后端应以宿主校验注入的 `req.webspeak.scope.key` 为唯一鉴权/分组依据，切勿直接将 `scope.key` 当作文件路径。
 - 断开、重连、更新、禁用、重启、改配置或卸载均会立即撤销旧凭证并关闭所有相关 HTTP / SSE / WS 连接。
 
-## 3. 包格式、图标、体积上限与打包脚本
+## 包格式、图标、体积上限与打包脚本 {#_3-包格式、图标、体积上限与打包脚本}
 
 目录模板位于仓库 `docs/templates/plugin-app/`：
 
@@ -57,9 +59,9 @@ node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 ```
 
 - `.wplugin` 实际为 UTF-8 JSON `{ manifest, files }`，其中 `files` 映射到 `{ encoding: "utf8" | "base64", data }`。
-- **硬性校验上限**：归档封装 `≤ 48 MiB`、解码总内容 `≤ 32 MiB`、单文件 `≤ 16 MiB`、最多 `4096` 个文件、单实例最多安装 `50` 个插件；禁止路径穿越、符号链接、Windows 设备名与大小写冲突；入口文件必须 UTF-8；宿主 Node 要求 `22.12+`。
+- **资源限制**：归档封装 `≤ 48 MiB`、解码总内容 `≤ 32 MiB`、单文件 `≤ 16 MiB`、最多 `4096` 个文件、单实例最多安装 `50` 个插件；禁止路径穿越、符号链接、Windows 设备名与大小写冲突；入口文件必须 UTF-8；宿主 Node 要求 `22.12+`。
 
-## 4. 浏览器上下文与 API v2 / v3
+## 浏览器上下文与 API v2 / v3 {#_4-浏览器上下文与-api-v2-v3}
 
 宿主在入口 HTML 自动注入脚本提供 `window.webspeak`：
 
@@ -90,7 +92,7 @@ node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 | `host.audio.control` | `{ action: "toggleMicrophone" \| "toggleOutputMute" \| "openSettings" }` | **是** |
 | `host.chat.send` | `{ text }` 以当前用户向当前频道发普通文本 | **是** |
 
-## 5. 可选 Node 后端接口与资源上限
+## 可选 Node 后端接口与资源上限 {#_5-可选-node-后端接口与资源上限}
 
 `server/main.mjs` 默认导出 `activate({ dataDir, config, publicConfig, events, signal, log })`，返回 `{ handle(req, res), upgrade(req, socket, head), stop() }`（也可直接返回 `(req, res) => ...`）：
 
@@ -109,17 +111,17 @@ node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 | 单会话并发代理连接 / 上下文 SSE | 最多 `32` 条 / `4` 条 |
 | HTTP 空闲超时 / 无 SSE 会话回收 | `120 s` / `90 s` |
 
-## 6. 应用窗口、共享中央舞台与管理员配置
+## 应用窗口、共享中央舞台与管理员配置 {#_6-应用窗口、共享中央舞台与管理员配置}
 
-- **最小化不等于退出**：最小化或切换标签页会完整保留 iframe 与后端会话（文件传输、音乐播放不会中断）；仅关闭标签/窗口、切换应用或撤销授权才结束会话（同时承载 1 个前端应用）。
-- **共享中央舞台**：内置日间/夜间皮肤与主动启用舞台的开放皮肤直接以无边框标签页铺满中央区域，无需改 manifest；请使用响应式布局与 `ResizeObserver`，不要自行绘制重复标题栏或全屏遮罩。
+- 切回聊天或最小化时，宿主会保留当前应用的 `iframe`。用户关闭应用、打开另一款应用或撤销授权时，应用应清理会话资源。
+- 用 `ResizeObserver` 监听可用空间。停靠时，宿主按[皮肤定义的圆角](/reference/skin-development#startup)裁切窗口。展开和收起侧栏时都要检查控件是否可见，避免重复绘制标题栏。
 - **后台配置建议**：在插件仓库提供带占位符的 `config.example.json`（拆分 `config` 公开项与 `serverConfig` 私密项）；`/admin/plugins` 为 P2P 文件传输、视频同看和 TSMusicBot 内置专用表单，其余应用使用通用类型编辑器。
 
-## 7. 商店分发与自动收录 PR 工作流
+## 商店分发与自动收录 PR 工作流 {#_7-商店分发与自动收录-pr-工作流}
 
 官方目录为 [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin)（schemaVersion `2`）：
 
 1. 在独立公开 GitHub 仓库维护源码、测试、许可证与 `.wplugin` 包（支持带版本号文件名，如 `dist/community.my-app-1.2.0.wplugin`，目录仅用字母数字下划线短横线，路径 `≤ 160` 字符）。
-2. 先提交推送最终 `.wplugin`，拿到 **40 位完整提交 SHA** 与包原始字节的 **64 位小写 SHA-256**，再在默认分支发布 `plugin.json`（含 `manifest` 与 `package: { ref, path, sha256 }`）。
+2. 将最终的包推送到仓库。对整个包文件计算 SHA-256，把结果以 64 个小写十六进制字符写入 `package.sha256`。在默认分支发布 `plugin.json`，包含 `manifest` 和 `package: { ref, path, sha256 }`。将 `ref` 固定为包含该包的 40 字符提交 ID。
 3. 商店优先拉取 GitHub Raw，遇限流/断连自动回退 GitHub Contents API（普通缓存 5 分钟，断网兜底 30 分钟）。
 4. 首次上架时向目录 `index.json` 的 `plugins` 新增 `{ id, repository, metadataPath: "plugin.json" }` 并运行目录自带校验（`npm run verify` 与 `npm run verify:remote`）后提 PR；后续纯版本更新只需更新自己仓库的 `plugin.json`，无需提空 PR。

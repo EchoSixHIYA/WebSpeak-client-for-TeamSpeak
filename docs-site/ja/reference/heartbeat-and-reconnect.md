@@ -1,6 +1,8 @@
-# ハートビート・猶予期間・ブラウザー再接続リファレンス
+# ハートビート、タイムアウト、再接続
 
-`HEARTBEAT_AND_RECONNECT.md` に基づく完全仕様です。WebSpeak の 3 層生存監視、上限なしのメディア上り猶予ウィンドウ、ブラウザー側クローズコード別の挙動、フォアグラウンド復帰プローブ、診断ログ項目を網羅しています。
+WebSocket が一時的に途切れても、WebRTC の音声は続く場合があります。ハートビート、メディアの通信状況、終了コードから、セッション維持と再接続の条件を確認します。
+
+[HEARTBEAT_AND_RECONNECT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/HEARTBEAT_AND_RECONNECT.md)
 
 ## 3 層の生存監視レイヤー
 

@@ -1,6 +1,6 @@
-# Kompatibilität, Ports & Grenzen
+# Kompatibilität, Ports und Einschränkungen
 
-Eine Kurzreferenz zu TeamSpeak-Protokollkompatibilität, Upstream-Bibliotheken, benötigten Netzwerkports und Betriebsgrenzen.
+Prüfe vor der Installation die TeamSpeak-Version, den Browser und die benötigten Ports. Richte den Netzwerkzugriff nur für aktivierte Dienste ein.
 
 ## TeamSpeak-Versionskompatibilität
 

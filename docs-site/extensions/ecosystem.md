@@ -1,13 +1,13 @@
-# 生态目录与相关项目
+# 扩展目录与社区项目
 
-WebSpeak 通过开放的 `.wskin` 与 `.wplugin` 契约以及配套 Agent Skill 构建了轻量可扩展的社区生态，同时可与 TeamSpeak 生态中的音乐机器人无缝搭配。
+用[皮肤](/extensions/skins)改变界面，用[插件](/extensions/plugins)添加应用。下方列出扩展目录、社区项目和反馈渠道。
 
 ## 官方扩展分发仓库与开发 Skill
 
 | 扩展类型 | 官方分发目录 | 开发文档 | Agent Skill |
 | --- | --- | --- | --- |
-| **皮肤包 (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [皮肤概览](/extensions/skins) · [完整规格](/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
-| **功能插件 (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [插件概览](/extensions/plugins) · [完整规格](/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
+| **皮肤包 (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [选择和管理皮肤](/extensions/skins) · [皮肤开发参考](/reference/skin-development) | [Skin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
+| **功能插件 (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [安装和配置插件](/extensions/plugins) · [插件开发参考](/reference/plugin-development) | [Plugin Development Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
 
 使用对应的 Agent Skill 开发时，编码 Agent 会按照标准工作流完成实现、构建与真实验证，在你的独立仓库中发布源码、发行包与 SHA-256 校验元数据，并自动向对应的官方目录仓库发起规范收录 PR，最后交由维护者审查合入。
 

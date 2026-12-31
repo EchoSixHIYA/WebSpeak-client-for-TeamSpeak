@@ -1,6 +1,13 @@
 # История изменений
 
-Ключевые изменения и примечания по обновлению версий WebSpeak. Полные загружаемые архивы и файлы `SHA256SUMS.txt` публикуются в [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
+## Ещё не выпущено {#unreleased}
+
+Эти изменения вошли в [основную ветку](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c) и пока не включены в выпуск 0.3.9. Опубликованные сборки и контрольные суммы доступны на [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
+
+- [Оба скина Pro](/ru/extensions/skins) обновлены до 1.0.2 и перенесены в начало списка. Идентификаторы, выбор пользователя и настройки сайта сохранены.
+- При сборке из `.wskin` создаются [файлы для загрузки по требованию](/ru/reference/skin-development#startup). При обновлении страницы больше не мелькают цвета базовой темы.
+- Восстановлены скругления в меню скинов и языков, у меток участников, индикаторов речи и встроенных приложений. Исправлены размеры текста и отступы на английской и немецкой главных страницах.
+- Когда правая панель свёрнута, [библиотека приложений](/ru/extensions/skins#apps) доступна сверху. При открытии панели состояния связи больше не появляется вторая кнопка.
 
 ## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
 

@@ -1,10 +1,12 @@
-# Полный справочник по разработке и примерам системы скинов (`.wskin`)
+# Разработка скинов
 
-Полная спецификация, объединяющая `docs/SKIN_DEVELOPMENT.md`, все руководства по эталонным скинам в репозитории и Agent Skill `webspeak-skin-development`.
+Здесь описаны структура `.wskin`, параметры рабочей области и проверка перед публикацией. Для смены оформления см. [выбор скина](/ru/extensions/skins).
 
-## 1. Переносимость и структура пакета
+[Руководство разработчика](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/SKIN_DEVELOPMENT.md) · [Исходный код Pro и команды сборки]([Оба скина Pro](/ru/extensions/skins) обновлены до 1.0.2 и перенесены в начало списка. Идентификаторы, выбор пользователя и настройки сайта сохранены.) · [Agent Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md)
 
-Файл `.wskin` — это стандартный ZIP-архив, упаковывающий CSS, локализованные тексты, компоновки, изображения, шрифты и необязательную ограниченную логику Wasm — **без единой правки исходного кода WebSpeak**. Маршрут `/admin/**` всегда исключён из стилизации скинами.
+## Переносимость и структура пакета {#_1-переносимость-и-структура-пакета}
+
+Файл `.wskin` представляет собой ZIP-архив. Поместите `manifest.json` и основной CSS-файл в корень. Стили действуют только на публичных страницах. У панели управления своё оформление.
 
 ```text
 manifest.json                   # Обязательно: идентификатор, версия, schemaVersion и точки входа
@@ -22,15 +24,58 @@ plugins/<id>/assets/            # Приватные изображения / ш
 ```
 
 - Пути используют `/`, чувствительны к регистру и задаются относительно корня архива; внешние URL, символические ссылки и необъявленные файлы (`README.md`) отклоняются.
-- **Workspace API v1**: скины v3/v4 могут объявлять `"workspace": { "apiVersion": 1, "mode": "persistent" }` (удерживает посетителей в рабочей области после отключения/перезагрузки с помощью `voice.connection-status` + `voice.connect`) и `"stage": "tabs"` для общих вкладок окон.
 
-### Раздельные панели и компактная форма
+Чтобы после отключения или обновления страницы оставаться в рабочей области, задайте `"mode": "persistent"` в объекте `workspace` манифеста v3 или v4. Добавьте `voice.connection-status` и `voice.connect` для проверки статуса и повторного подключения.
 
-В манифестах v3/v4 можно использовать следующий фрагмент. Для раздельных панелей задайте `stage` значение `tabs`. Компактную форму можно включить отдельно. Без этих параметров сохраняется прежняя компоновка. Проверьте поддержку в целевой версии клиента.
+### Первый пакет {#workspace}
+
+Сохраните пример как `manifest.json` и создайте рядом `skin.css`. Здесь используется собственный ID и [настройки рабочей области Pro](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master/docs/examples/modern).
 
 ```json
-{ "workspace": { "apiVersion": 1, "stage": "tabs", "layout": "split", "joinForm": "compact" } }
+{
+  "schemaVersion": 3,
+  "packageType": "open-skin",
+  "id": "sample.workspace",
+  "name": "Sample Workspace",
+  "version": "1.0.0",
+  "minAppVersion": "0.3.8",
+  "author": "Example",
+  "license": "MIT",
+  "entry": "skin.css",
+  "workspace": {
+    "apiVersion": 1,
+    "stage": "tabs",
+    "layout": "split",
+    "joinForm": "compact"
+  }
+}
 ```
+
+```css
+:root [data-ws-part="home.join-card"] {
+  border-radius: 20px;
+}
+
+[data-ws-part="host.plugins.stage"] {
+  border-radius: 0 0 17px 17px;
+}
+```
+
+Для `layout: "split"` требуется `stage: "tabs"`. Параметр `joinForm: "compact"` можно использовать отдельно. При ширине окна до 740 CSS-пикселей включительно панели сменяет мобильная навигация.
+
+Добавьте оба файла в корень ZIP-архива и назовите его `sample-workspace.wskin`. Загрузите и включите его на странице `/admin/skins` тестового сайта, затем выберите на главной. Перед публикацией укажите собственный ID, автора и лицензию.
+
+### Первый показ и встроенные окна {#startup}
+
+[Ещё не выпущено](/ru/guide/changelog#unreleased) · [06cc76e](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)
+
+**Первый показ.** При сборке WebSpeak проверяет зарегистрированные пакеты только со стилями и создаёт отдельный файл для каждого. Браузер заранее загружает наиболее вероятный вариант. Если файла нет, WebSpeak ищет установленную копию или загружает `.wskin`. Авторам сторонних скинов достаточно распространять `.wskin`.
+
+**Встроенные окна.** Задайте `border-radius` для `[data-ws-part="host.plugins.stage"]`. WebSpeak применит вычисленные радиусы к окну и его `iframe`. У плавающего окна останется собственная форма. Если справа примыкает панель, скруглите только нижний левый угол.
+
+**Проверка.** Отключите кеш, ограничьте скорость сети и откройте главную страницу и демо с каждым скином Pro. В новом профиле браузера проверьте скин по умолчанию. Форма подключения должна сразу появляться в нужных цветах.
+
+Отключите кеш и перезагрузите главную страницу при ширине 740 и 741 пиксель. Откройте приложение в комнате, перейдите в чат, сверните и раскройте правую панель. Проверьте сохранение состояния, скругления углов и доступ к библиотеке.
 
 ### Правила `manifest.json`
 
@@ -38,7 +83,7 @@ plugins/<id>/assets/            # Приватные изображения / ш
 - Обязательные поля: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` равен `"layout-skin"` для v2 и `"open-skin"` для v3/v4.
 - Минимальные вехи среды выполнения: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` и `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` и `voice.stage*` (`≥ 0.3.6`).
 
-## 2. Эволюция схем (v1 – v4) и жёсткие лимиты
+## Эволюция схем (v1 – v4) и жёсткие лимиты {#_2-эволюция-схем-v1-–-v4-и-жесткие-лимиты}
 
 | Схема | Возможности | Область CSS и правила | Ключевые лимиты |
 | --- | --- | --- | --- |
@@ -57,7 +102,7 @@ plugins/<id>/assets/            # Приватные изображения / ш
 - **Голосовое пространство**: `voice.channel-panel`, `voice.channel-tree` (`layout: "server-sidebar"`, `options.memberActions`, `options.memberDragDrop`, разделители TeamSpeak через `voice.channel-spacer`), `voice.member-cards` (`options.memberActions`, `options.screenShare`), `voice.chat-panel`, `voice.audio-controls`, `voice.screen-share-player`, `voice.screen-share-start` (должен запускать захват по доверенному клику), `voice.whisper-controls`, `voice.performance-panel`, `voice.connection-controls`, `voice.disconnect-control`, `voice.server-header`, `voice.server-banner`, `voice.server-switcher`.
 - **Плагины и сцена**: `voice.plugin-launcher` (`options.pluginPresentation`: `dialog` / `drawer-below` / `drawer-side`), `voice.plugin-rail`, объединённый `voice.stage` или разделённые `voice.stage-tabs` + `voice.stage-content` (монтируйте только одну сцену на голосовую поверхность; никогда не сочетайте с дополнительным `voice.screen-share-player`).
 
-## 3. Права доступа к данным, локальное хранилище и действия хоста
+## Права доступа к данным, локальное хранилище и действия хоста {#_3-права-доступа-к-данным-локальное-хранилище-и-деиствия-хоста}
 
 Адреса серверов, пароли, ключи идентичности, cookie, личные сообщения, сырой звук и потоки экрана **никогда не попадают в данные скинов**. Разрешения привязаны к версии скина/плагина, странице и хэшу:
 
@@ -78,7 +123,7 @@ plugins/<id>/assets/            # Приватные изображения / ш
 
 Wasm KV ABI v4: синхронные `storage_get` / `storage_set` / `storage_delete` работают поверх снимка конкретной задачи и фиксируются атомарно при корректном завершении (ключи `ui-state:` зарезервированы за декларативным состоянием).
 
-## 4. Оформление оболочки хоста, защищённые элементы и `chrome.json`
+## Оформление оболочки хоста, защищённые элементы и `chrome.json` {#_4-оформление-оболочки-хоста-защищенные-элементы-и-chrome-json}
 
 ### Закрытый Shadow DOM и неблокируемое восстановление
 
@@ -116,7 +161,7 @@ Wasm KV ABI v4: синхронные `storage_get` / `storage_set` / `storage_de
   - Глобальные `--skin-host-{accent,background,foreground,border,radius,font,size}` с переопределениями для конкретных элементов `--skin-recovery-*`, `--skin-permission-*`, `--skin-load-recovery-*`, плюс токены тулбара `--skin-recovery-toolbar-*` / `--skin-host-toolbar-*` (`hover-background`, `hover-border`, `surface`, `font-size`, `padding`, `height`, `shadow`, `gap`, `icon-size`).
   - Хост проверяет контрастность WCAG (`≥ 4.5` для текста, `≥ 3.0` для акцента/границы) и игнорирует шрифты `@font-face` скина на защищённых элементах для предотвращения подмены пустыми глифами, чисто откатываясь к значениям хоста при нарушении.
 
-## 5. Потолки архива и локальные редакторы
+## Потолки архива и локальные редакторы {#_5-потолки-архива-и-локальные-редакторы}
 
 | Лимит | Потолок | Лимит | Потолок |
 | --- | ---: | --- | ---: |
@@ -127,7 +172,7 @@ Wasm KV ABI v4: синхронные `storage_get` / `storage_set` / `storage_de
 
 - Вход в `/admin` в том же браузере открывает локальные редакторы компоновки и структуры компонентов на публичных страницах; правки сохраняются локально по ID/версии скина и проходят точно такую же проверку схем и прав.
 
-## 6. Примеры эталонных скинов в репозитории
+## Примеры эталонных скинов в репозитории {#_6-примеры-эталонных-скинов-в-репозитории}
 
 | Пример скина | Схема и мин. версия | Что демонстрирует | Команда сборки |
 | --- | --- | --- | --- |
@@ -138,10 +183,11 @@ Wasm KV ABI v4: синхронные `storage_get` / `storage_set` / `storage_de
 | **Stage Surface** | v3 (`≥ 0.3.6`) | `theme.json` + разделённые `voice.stage-tabs` и `voice.stage-content` в трёхколоночном рабочем пространстве | `npm run skin:stage:build` |
 | **Host Chrome Toolbar** | v3 (`≥ 0.3.4-dev.0`) | Минимальный `chrome.json` `mode: "toolbar"`, `appearance: "icon"`, кандидаты якорей и откат на капсулу | `npm run skin:host-chrome:build` |
 | **Discord Voice** | v3 (`≥ 0.3.2`) | Независимый эталон сообщества (`Huddle-Up-Forge/webspeak-skin-discord-voice`) | `node web/scripts/build-discord-voice-skin.mjs` |
-| **Open Voice Surface / Harbor Voice** | v3 | Полный декларативный каркас страницы и тестовый пакет чистой компонентной поверхности | `npm run skin:open-voice:build` / `skin:harbor:build` |
+| **Open Voice Surface / Harbor Voice** | v3 | Полный декларативный каркас страницы и тестовый пакет чистой компонентной поверхности | `npm run skin:open-voice:build` / `npm run skin:harbor:build` |
 
-## 7. Публикация в магазине скинов и процесс Agent Skill
+## Публикация в магазине скинов и процесс Agent Skill {#_7-публикация-в-магазине-скинов-и-процесс-agent-skill}
 
 1. Соберите и проверьте ваш `.wskin` и клиентским, и серверным импортёром (проверьте десктопную/мобильную вёрстку, все 5 языков интерфейса, контрастность, фокус с клавиатуры, `prefers-reduced-motion` и `Ctrl+Alt+Shift+R`).
-2. Закоммитьте и отправьте `.wskin`, вычислите его **64-символьный SHA-256 в нижнем регистре** по сырым байтам и опубликуйте корневой `skin.json` (`schemaVersion: 1`, совпадающие `id`, `name`, `version`, `author`, `license`, `description`, `minAppVersion` и `package: { ref, path, sha256 }`, закреплённый за неизменяемым тегом или полным 40-символьным SHA коммита).
+2. Отправьте готовый пакет в репозиторий. Рассчитайте SHA-256 всего архива и запишите в `package.sha256` 64 шестнадцатеричных символа в нижнем регистре. Опубликуйте `skin.json` в корне основной ветки. Для `ref` укажите тег релиза или полный идентификатор коммита с пакетом (40 символов).
+   - Метаданные · `schemaVersion: 1`, `id`, `name`, `version`, `author`, `license`, `description`, `minAppVersion`, `package: { ref, path, sha256 }`
 3. Для новой публикации откройте PR с добавлением `{ id, repository }` в `index.json` репозитория [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins). Для последующих обновлений достаточно обновить `skin.json` в вашем репозитории. Использование `.agents/skills/webspeak-skin-development/SKILL.md` автоматизирует проверку и создание PR в каталог.

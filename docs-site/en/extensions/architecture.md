@@ -1,6 +1,6 @@
-# System Architecture
+# Architecture and data flow
 
-WebSpeak separates the **browser client** from a **self-hosted Node.js voice gateway**: every connected browser session owns an independent TeamSpeak client inside the gateway, sharing a strictly typed contract with clean separation between control signaling and realtime media.
+The browser handles the interface, microphone and playback. The Node.js gateway creates a TeamSpeak client for each connected tab and forwards voice, messages and channel actions.
 
 ## High-Level Topology
 

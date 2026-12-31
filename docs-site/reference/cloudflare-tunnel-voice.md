@@ -1,6 +1,8 @@
-# Cloudflare Tunnel 与 coturn 完整部署、验收与回滚参考
+# Cloudflare Tunnel 与 coturn 部署验证
 
-本参考整合了仓库内 `CLOUDFLARE_TUNNEL_VOICE.md`、`deploy/cloudflared/` 与 `deploy/coturn/` 的完整工程规格，涵盖接入方式判定、全量环境变量、自适应兼容传输协议（v4/v3/v2/legacy）、验收步骤与回滚方案。
+通过 Cloudflare Tunnel 部署后，分别验证网页、WebSocket 和 WebRTC。直连失败时，用 coturn 日志和浏览器选中的 ICE 候选对确认流量是否经过中继。
+
+[CLOUDFLARE_TUNNEL_VOICE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/CLOUDFLARE_TUNNEL_VOICE.md)
 
 ## 核心原则与兼容性矩阵
 
@@ -17,7 +19,7 @@
 | `auto` 自动识别 | 按部署实际入口 | 受信代理含 `cf-*` 头时禁用 Host 回退，否则允许 Host 推断 | `adaptive` | Tunnel 且无媒体地址时需要 |
 | 手机流量 / UDP 被封 | 任意 | TURN relay 后备 | `adaptive` | 是 |
 
-## 1. 管理台接入方式与判定规则
+## 管理台接入方式与判定规则 {#_1-管理台接入方式与判定规则}
 
 管理台「服务器 → 网络」提供三选一的 **接入方式**（`voiceIngressMode`），「服务器 → 语音」提供语音模式、Opus、jitter 上限、兼容链路调优与 TURN 后备配置；**控制台保存的非空配置优先于环境变量**，保存后对新连接生效且无需重启网关：
 
@@ -25,7 +27,7 @@
 - **`direct-dns`**：忽略代理注入的 `cf-ray`、`cf-connecting-ip`、`cdn-loop` 头，留空公网媒体地址时允许按 `Origin` / `X-Forwarded-Host` / `Host` 推断。
 - **`auto`（默认）**：仅当来源位于 `WEBSPEAK_TRUSTED_PROXIES`（默认仅本机回环）的直接相邻代理携带 `cf-ray`、`cf-connecting-ip` 或含 `cloudflare` 的 `cdn-loop` 时识别为 Tunnel。受信代理未带 `X-Forwarded-For` / `X-Real-IP` 时自动回退读取 `CF-Connecting-IP`；非受信客户端伪造头一律忽略。
 
-## 2. Cloudflare Tunnel 与 coturn 部署模板
+## Cloudflare Tunnel 与 coturn 部署模板 {#_2-cloudflare-tunnel-与-coturn-部署模板}
 
 ### cloudflared 配置要点
 
@@ -49,7 +51,7 @@ docker compose --env-file .env up -d
 - 模板默认拒绝私网/回环/链路本地 peer 范围以防滥用；若网关自身在内网地址需谨慎添加单点 `--allowed-peer-ip`。
 - 已核对 `werift` 源码：`parseIceServers` 支持将 `turns:` 走 `TlsTransport`，不受 `iceUseTcp: false` 影响（仍需在目标网络端到端验证证书与端口）。
 
-## 3. 全量语音环境变量参考
+## 语音环境变量 {#_3-全量语音环境变量参考}
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -67,7 +69,7 @@ docker compose --env-file .env up -d
 | `WEBSPEAK_VOICE_AUTO_RELAY_RETRY` | `1` | 设 `0` 关闭首次直连失败后的自动 TURN `relay-only` 重试 |
 | `WEBSPEAK_ASSUME_CLOUDFLARE` | 空 | 旧兼容变量：`1` 等价于 `WEBSPEAK_VOICE_INGRESS_MODE=cloudflare-tunnel` |
 
-## 4. 自适应兼容传输内部机制（v4 / v3 / v2 / legacy）
+## 自适应兼容传输内部机制（v4 / v3 / v2 / legacy） {#_4-自适应兼容传输内部机制-v4-v3-v2-legacy}
 
 当 WebRTC 不可用或正在重连时，自适应模式会启用独立兼容音频连接 `/ws/compat-audio`：
 
@@ -77,7 +79,7 @@ docker compose --env-file .env up -d
 - **上行 Opus 协商**：`adaptive` 下默认 24 kbps Opus（`packetlossperc=10`, `useinbandfec=true`），帧格式 `0x02 + Opus` / `0x01 + PCM`（兼容旧 1920 字节裸 PCM）；不支持 WebCodecs 时自动回退 PCM。
 - **`legacy` 分支**：恢复旧 `80 ms` 固定播放窗口（超限 `clear()` 重建解码器）、裸 1920 字节 PCM 与旧 WebRTC 4 帧队列。
 
-## 5. 端到端验收清单
+## 端到端验收清单 {#_5-端到端验收清单}
 
 1. **同网直连检查**：在 `chrome://webrtc-internals` 中确认选中候选对为 `host` 或 `srflx`，而非 `relay`。
 2. **弱网 / 封 UDP 检查**：在手机 4G/5G 或屏蔽 UDP 的 Wi-Fi 下测试，首次直连失败后应提示“正在通过 TURN 中继重试”，期间兼容音频不断线，relay 成功后横幅自动消失。
@@ -85,7 +87,7 @@ docker compose --env-file .env up -d
 4. **兼容模式连续 2–3 分钟通话测试**：检查 `connected` 消息报告 `voiceProfile=adaptive`、`audioDownlinkVersions` 包含 `4`（或回退 `3`）；v4 路径 `/ws/compat-audio` 稳定收帧、`bufferResets` 保持 `0`；日志 `audio.opus` 显示 `active` 或 `pcm-fallback`。
 5. **默认 `auto` 验证**：直连与 Tunnel 场景均应使用 `adaptive`，只有显式选择 `legacy` 时才退回 80 ms 固定窗口。
 
-## 6. 回滚清单与已知限制
+## 回滚清单与已知限制 {#_6-回滚清单与已知限制}
 
 - **回滚旧音频时序**：管理台「语音模式」选 `兼容模式 (legacy)`，或设 `WEBSPEAK_VOICE_PROFILE=legacy`（无需回退前端版本）。
 - **关闭兼容 Opus**：管理台关闭“自适应模式使用 Opus”或设 `WEBSPEAK_VOICE_OPUS_WS=0`。

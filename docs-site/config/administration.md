@@ -1,6 +1,6 @@
-# 管理控制台与 TS 管理
+# 管理控制台与 TeamSpeak 设置
 
-WebSpeak 将所有日常运维配置都收口到了 `/admin` 网页后台，改动保存后持久化到 SQLite（`webspeak.db`），敏感凭据使用 `master.key` 加密保存。
+登录 `/admin` 可以配置网关、管理访客访问权限并检查活动会话。迁移前请备份整个数据目录，包括 `webspeak.db` 和 `master.key`。
 
 ## 管理台入口一览
 
@@ -8,8 +8,8 @@ WebSpeak 将所有日常运维配置都收口到了 `/admin` 网页后台，改�
 | --- | --- |
 | `/admin` | 实例总览、服务器与访问策略、WebRTC / 网络 / 语音与中继设置、邀请链接、活动会话、运行日志、诊断、数据备份与版本检查 |
 | `/admin/sounds` | 频道提示音管理（选择中/英文内置音频，或单独上传进入/离开/断线音效） |
-| `/admin/skins` | 内置皮肤与实例皮肤管理、默认皮肤设置、GitHub 皮肤商店安装与更新 |
-| `/admin/plugins` | 功能插件安装、代码审核、信任启用、公开/私密配置、固定快捷方式与应用运行时源站 |
+| [`/admin/skins`](/extensions/skins#manage) | 内置皮肤与实例皮肤管理、默认皮肤设置、GitHub 皮肤商店安装与更新 |
+| [`/admin/plugins`](/extensions/plugins#setup) | 功能插件安装、代码审核、信任启用、公开/私密配置、固定快捷方式与应用运行时源站 |
 | `/admin/ts-admin` | 可选的 TeamSpeak 管理连接（仅固定服务器模式可用） |
 
 ## 访问策略与目标解析
@@ -88,7 +88,7 @@ WebSpeak 的后台登录和访客语音连接**完全不依赖**此功能。普�
 | `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY` | ICE 策略：`all`（直连优先）或 `relay`（仅排障使用） | `all` |
 | `WEBSPEAK_SCREEN_SHARE_ICE_SERVERS` | 屏幕共享外部 ICE/TURN JSON 数组 | TeamSpeak STUN |
 | `WEBSPEAK_SCREEN_SFU` | 设为 `0` 并重启网关以关闭屏幕共享 SFU 自动兜底 | 启用（WebRTC 可用时） |
-| `WEBSPEAK_PLUGIN_PORT` / `HOST` | 功能插件运行时监听端口与地址 | `3042` / `0.0.0.0` |
+| `WEBSPEAK_PLUGIN_PORT` / `WEBSPEAK_PLUGIN_HOST` | 功能插件运行时监听端口与地址 | `3042` / `0.0.0.0` |
 | `WEBSPEAK_PLUGIN_PUBLIC_ORIGIN` | 功能插件独立 HTTPS 源站初始值 | 空 |
 | `WEBSPEAK_MODE` | 设为 `relay` 启动分布式中继节点 | 网关模式 |
 

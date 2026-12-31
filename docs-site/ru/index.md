@@ -40,6 +40,8 @@ home:
           link: /ru/config/audio-and-calls
         - text: Демонстрация экрана со звуком
           link: /ru/config/screen-sharing
+        - text: Скины и приложения
+          link: /ru/extensions/skins
         - text: Проблемы со связью и звуком
           link: /ru/faq/
     - title: Администраторам

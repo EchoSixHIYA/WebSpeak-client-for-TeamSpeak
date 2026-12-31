@@ -68,7 +68,7 @@ npm run dev
 npm run web:dev
 ```
 
-Vor dem Öffnen eines Pull Requests die vollständige Prüfreihe ausführen (über 1.200 automatisierte Tests, Backend-TypeScript-Build sowie Frontend-`vue-tsc` + Vite-Build):
+Führe vor dem Einreichen `npm run verify` im Hauptverzeichnis des Repositorys aus. Der Befehl startet die Tests, kompiliert das Backend, prüft die Typen und baut den Webclient.
 
 ```bash
 npm run verify
@@ -77,5 +77,5 @@ npm run verify
 ### Nützliche Skripte
 
 - `npm run plugin:build` — baut ein `.wplugin`-Archiv über `scripts/build-plugin.mjs`
-- `npm run skin:classic:build` / `skin:kaak:build` / `skin:illusia:build` / `skin:stage:build` — baut mitgelieferte oder Referenz-Skin-Pakete neu
+- `npm run skin:modern:build` / `npm run skin:classic:build` / `npm run skin:kaak:build` / `npm run skin:illusia:build` / `npm run skin:stage:build` — baut mitgelieferte oder Referenz-Skin-Pakete neu
 - `npm run acceleration:relay` — startet den Relay-Einstiegspunkt

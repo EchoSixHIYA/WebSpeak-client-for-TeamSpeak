@@ -1,6 +1,6 @@
-# Denoising, AGC, Background Calls & Reconnect
+# Audio settings and call recovery
 
-WebSpeak runs its full microphone processing chain locally in the browser—no recordings are uploaded and no external CDNs are required—paired with platform-aware background calling and a three-layer liveness and reconnection design.
+Start with noise suppression if listeners hear background noise. Check automatic gain control (AGC) if your volume varies. If sound drops only when you lock the screen or switch apps, check background calling and reconnection.
 
 ## Microphone Signal Chain
 
@@ -14,7 +14,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
   └→ GainNode (manual input volume) → mic-capture-worklet (20 ms compat PCM)
 ```
 
-## 1. Four-Mode Microphone Denoising (GTCRN / RNNoise)
+## Four-Mode Microphone Denoising (GTCRN / RNNoise) {#_1-four-mode-microphone-denoising-gtcrn-rnnoise}
 
 | Mode | Model & Footprint | Frame & Added Latency | Notes |
 | --- | --- | --- | --- |
@@ -30,9 +30,9 @@ Key behaviors:
 - **Raw vs. Denoised A/B mic test**: records one 5-second sample and exposes both the dry input and the denoised + AGC track side by side.
 - **Reverse-proxy CSP note**: if your proxy injects a strict `Content-Security-Policy`, allow `wasm-unsafe-eval` and `worker-src 'self' blob:`.
 
-Full technical parameters & manual verification: [Microphone Denoising & AGC Reference](/en/reference/microphone-processing).
+Full technical parameters & manual verification: [Microphone noise suppression and gain control](/en/reference/microphone-processing).
 
-## 2. Automatic Microphone Gain (AGC)
+## Automatic Microphone Gain (AGC) {#_2-automatic-microphone-gain-agc}
 
 Enabled by default since `v0.3.6` via an independent `mic-agc-worklet` (toggleable in audio settings), equalizing each speaker's uplink loudness to roughly **`-20 dBFS`**:
 
@@ -41,9 +41,9 @@ Enabled by default since `v0.3.6` via an independent `mic-agc-worklet` (toggleab
 - **Respects manual trim**: sits ahead of your manual input volume slider (`0%` remains fully silent).
 - **Fault tolerant**: if the worklet fails to load or errors at runtime, AGC is bypassed cleanly while preserving denoising and voice transmission.
 
-Full gain algorithm & latency budget: [Microphone Denoising & AGC Reference](/en/reference/microphone-processing).
+Full gain algorithm & latency budget: [Microphone noise suppression and gain control](/en/reference/microphone-processing).
 
-## 3. Background & Lock-Screen Calling
+## Background & Lock-Screen Calling {#_3-background-lock-screen-calling}
 
 Enabled automatically since `v0.3.4` (requires WebRTC; no manual toggle) with tailored handling for desktop vs. mobile:
 
@@ -54,9 +54,9 @@ Enabled automatically since `v0.3.4` (requires WebRTC; no manual toggle) with ta
 Background capture still depends on browser and OS power-saving policies; WebSpeak never uses fake silent audio hacks. To troubleshoot issues, return to the foreground (without refreshing) and export **Audio & background call diagnostics** from the Voice Status panel—exports contain counters and lifecycle events only, never audio or chat text.
 :::
 
-Full details: [Background & Lock-Screen Calls Reference](/en/reference/background-calls).
+Full details: [Background and lock screen calls](/en/reference/background-calls).
 
-## 4. Three-Layer Heartbeats & Browser Reconnection
+## Three-Layer Heartbeats & Browser Reconnection {#_4-three-layer-heartbeats-browser-reconnection}
 
 WebSpeak combines three liveness signals so temporary WebSocket control-plane stalls do not kill active WebRTC voice calls:
 
@@ -68,4 +68,4 @@ WebSpeak combines three liveness signals so temporary WebSocket control-plane st
 
 On unexpected gateway disconnects, the browser retries with bounded jittered exponential backoff (`1s → 2s → 4s → 8s → 15s`, up to 10 attempts), preserving the server, channel, nickname and invite target. Terminal close signals—manual disconnect, `teamSpeak-kicked`, admin termination or configuration/policy rejections—stop retries immediately.
 
-Complete close-code matrix, foreground probes & gateway log fields: [Heartbeats, Grace & Reconnection Reference](/en/reference/heartbeat-and-reconnect).
+Complete close-code matrix, foreground probes & gateway log fields: [Heartbeats, timeouts and reconnection](/en/reference/heartbeat-and-reconnect).

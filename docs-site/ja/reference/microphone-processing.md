@@ -1,6 +1,8 @@
-# マイクノイズ抑制（GTCRN / RNNoise）と AGC リファレンス
+# マイクのノイズ抑制と自動ゲイン制御
 
-`MICROPHONE_DENOISE.md` と `MICROPHONE_AGC.md` を統合した技術仕様です。ローカル音声処理チェーン、4 段階のノイズ抑制モードとフォールバックコード、`-20 dBFS` 目標の適応 AGC アルゴリズム、遅延予算、デプロイ要件を解説します。すべての処理はブラウザー内ローカルで完結し、音声のアップロードや外部 CDN は一切使用しません。
+ブラウザーは送信前にマイク音声を処理します。ノイズ抑制の選択と切り替え条件、自動ゲイン制御（AGC）が音量と遅延に与える影響を説明します。
+
+[MICROPHONE_DENOISE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_DENOISE.md) · [MICROPHONE_AGC.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_AGC.md)
 
 ## 統合信号処理チェーン
 
@@ -18,7 +20,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
 - **ドライ／ウェット混合や追加ノイズゲートなし**：GTCRN には減衰上限 API がなく（ドライ整合には厳密な 768 サンプル遅延が必要）、ゲーティングは既存の VOX が担います。
 - **AGC の配置**：WebRTC / 互換分岐の前、かつ手動 `inputVolume`（`0%` で完全無音）の前に配置します。`dryStream` はハイパス／ノイズ抑制／AGC の前段から分岐するため、マイクテストの「原音」は無加工のまま、「処理後」にはノイズ抑制と AGC の両方（手動音量調整と伴奏は除外）が含まれます。
 
-## 1. 4 モードのマイクノイズ抑制とフォールバック
+## 4 モードのマイクノイズ抑制とフォールバック {#_1-4-モードのマイクノイズ抑制とフォールバック}
 
 | エンジン | モデルとサイズ | フレーム長と追加遅延 | 特徴 |
 | --- | --- | --- | --- |
@@ -39,7 +41,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
 | 事前ロード成功後にノード初期化失敗 | `off` | `load-failed` | 今回の通話ではモデルをスキップし、再接続時に再試行 |
 | ブラウザー／OS が `noiseSuppression:false` を無視 | 選択モード | 重複警告 | OS 音声拡張機能が AEC/NS/AGC を一括適用している環境でよく発生 |
 
-## 2. クライアント側 AGC 仕様（WebRTC AGC2 着想）
+## クライアント側 AGC 仕様（WebRTC AGC2 着想） {#_2-クライアント側-agc-仕様-webrtc-agc2-着想}
 
 `mic-agc-worklet` は送信側で各話者の 10 ms 短期 RMS を概ね **`-20 dBFS`** へ揃えます（既定で有効、音声設定でオフ可能）。プロトコルや受信側の変更は不要です：
 
@@ -69,7 +71,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
 - 人間の発話向けに設計されているため、マイク越しに連続した音楽を流すとわずかなポンピングが起きる場合があります。アコースティック楽器などをマイク共有する際は AGC をオフにしてください。
 - モバイルのバックグラウンド原音トラック切替ではノイズ抑制と AGC の両方を一時バイパスし、前面復帰時に元のオン／オフ設定を復元します。
 
-## 3. アーキテクチャ上の参考プロジェクト
+## アーキテクチャ上の参考プロジェクト {#_3-アーキテクチャ上の参考プロジェクト}
 
 | プロジェクト | 採用した設計・トレードオフ |
 | --- | --- |
@@ -79,7 +81,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
 | **WorkAdventure / DeepFilterNet3** | デュアルエンジンと 48 kHz 契約。DFN3 は約 11 MB のサイズと 30–71 ms の遅延のため見送り |
 | **LiveKit / Krisp** | 商用ライセンスおよびサイズの観点からセルフホストに不向き |
 
-## 4. デプロイと手動検証チェックリスト
+## デプロイと手動検証チェックリスト {#_4-デプロイと手動検証チェックリスト}
 
 - **静的アセット**：`gtcrn-*.wasm` と `workletProcessor-*.js` は `web/dist/assets` に、`mic-agc-worklet.js` は `web/public` に同梱されます。追加の環境変数は不要です。
 - **リバースプロキシの CSP**：厳格な `Content-Security-Policy` を挿入している場合は、`wasm-unsafe-eval` と `worker-src 'self' blob:` を許可してください。

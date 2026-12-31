@@ -68,7 +68,7 @@ npm run dev
 npm run web:dev
 ```
 
-Перед открытием pull request запустите полный набор проверок (более 1 200 автоматических тестов, сборку TypeScript бэкенда и сборку фронтенда `vue-tsc` + Vite):
+Перед отправкой изменений выполните `npm run verify` в корне репозитория. Команда запускает тесты, компилирует серверную часть, проверяет типы и собирает веб-клиент.
 
 ```bash
 npm run verify
@@ -77,5 +77,5 @@ npm run verify
 ### Полезные скрипты
 
 - `npm run plugin:build` — сборка архива `.wplugin` через `scripts/build-plugin.mjs`
-- `npm run skin:classic:build` / `skin:kaak:build` / `skin:illusia:build` / `skin:stage:build` — пересборка встроенных или демонстрационных пакетов скинов
+- `npm run skin:modern:build` / `npm run skin:classic:build` / `npm run skin:kaak:build` / `npm run skin:illusia:build` / `npm run skin:stage:build` — пересборка встроенных или демонстрационных пакетов скинов
 - `npm run acceleration:relay` — запуск точки входа ретранслятора

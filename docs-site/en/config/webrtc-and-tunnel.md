@@ -1,8 +1,8 @@
-# WebRTC, Cloudflare Tunnel & TURN
+# WebRTC, Cloudflare Tunnel and TURN
 
-WebSpeak provides two voice transports: the **WebRTC low-latency media path** (recommended; unlocks desktop accompaniment and mobile background calling) and the **adaptive compatibility WebSocket path** (automatic fallback).
+A working HTTPS page confirms web access. Voice also needs a media path. Check WebRTC connectivity before deciding whether to configure a TURN relay.
 
-This page explains how to configure direct UDP media behind reverse proxies, Cloudflare Tunnel and restrictive mobile networks. For the full environment variable matrix, adaptive v4/v3 internals, verification checklist and rollback steps, see [Cloudflare Tunnel & coturn Full Reference](/en/reference/cloudflare-tunnel-voice).
+When enabled, WebRTC is the preferred voice transport. If it fails, audio can fall back to WebSocket. See [deployment checks and rollback](/en/reference/cloudflare-tunnel-voice).
 
 ## Core Topology: Tunneled Signaling, Direct UDP Media, Fallback TURN
 
@@ -22,7 +22,7 @@ Three design principles apply:
 2. **Direct UDP first**: browsers exchange WebRTC media directly with the gateway's public IP over `40000–40099/UDP`, independent of CDN routing or certificates.
 3. **TURN is fallback only**: keep `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all` so direct UDP is tried first, falling back to TURN on cellular or UDP-blocked networks, and finally to adaptive compatibility WebSocket voice if neither succeeds.
 
-## 1. Enable WebRTC Low-Latency Voice
+## Enable WebRTC Low-Latency Voice {#_1-enable-webrtc-low-latency-voice}
 
 1. Open `/admin` → **Servers → Advanced settings**.
 2. While WebRTC is disabled, review the UDP port range (default `40000–40099`).
@@ -33,7 +33,7 @@ Three design principles apply:
 The UDP range locks while WebRTC is enabled. Disable WebRTC and save first, adjust the range and firewall rules, then re-enable WebRTC.
 :::
 
-## 2. Ingress Mode & Public Media Address
+## Ingress Mode & Public Media Address {#_2-ingress-mode-public-media-address}
 
 At the top of **Admin → Servers → Network**, select an **Ingress mode** (`voiceIngressMode` / `WEBSPEAK_VOICE_INGRESS_MODE`):
 
@@ -50,7 +50,7 @@ Additional network fields:
 - **Voice STUN server**: optional IPv4-reachable UDP STUN URL (such as `stun:turn.teamspeak.com:3478`) shared by browser and gateway. STUN only discovers NAT mappings and does not relay audio.
 - **Trusted proxies (`WEBSPEAK_TRUSTED_PROXIES`)**: loopback is trusted by default. Add the source IP/CIDR of any remote reverse proxy or `cloudflared` instance so real client IPs (`X-Forwarded-For` / `CF-Connecting-IP`) and tunnel detection work properly.
 
-## 3. Bare Public IP Media + Cloudflare Tunnel
+## Bare Public IP Media + Cloudflare Tunnel {#_3-bare-public-ip-media-cloudflare-tunnel}
 
 If your server has a public IP and you want HTTPS/WSS through Cloudflare Tunnel while keeping media independent of domain routing:
 
@@ -61,7 +61,7 @@ If your server has a public IP and you want HTTPS/WSS through Cloudflare Tunnel 
    - `turn:203.0.113.10:3478?transport=tcp` (or change coturn's listening port to `443/TCP` if 3478/TCP is blocked)
    - Keep coturn's relay range (`49160–49200/UDP`) strictly separate from WebSpeak's WebRTC range (`40000–40099/UDP`).
 
-## 4. Configuring TURN Fallback in `/admin`
+## Configuring TURN Fallback in `/admin` {#_4-configuring-turn-fallback-in-admin}
 
 Under **Admin → Servers → Voice**, configure TURN without restarting the gateway (saved console values take priority over environment variables):
 
@@ -71,7 +71,7 @@ Under **Admin → Servers → Voice**, configure TURN without restarting the gat
 
 When direct UDP fails and TURN is configured, the browser performs one automatic `relay-only` retry (~3 seconds later) while compatibility audio keeps playing. If neither direct UDP nor TURN yields a media path, the session reports `NO_MEDIA_PATH` and remains on the compatibility transport.
 
-## 5. Adaptive Audio & Compatibility Tuning
+## Adaptive Audio & Compatibility Tuning {#_5-adaptive-audio-compatibility-tuning}
 
 Under **Admin → Servers → Voice**:
 

@@ -40,6 +40,8 @@ home:
           link: /de/config/audio-and-calls
         - text: Bildschirm mit Ton teilen
           link: /de/config/screen-sharing
+        - text: Skins und Apps
+          link: /de/extensions/skins
         - text: Verbindungs- und Tonprobleme
           link: /de/faq/
     - title: Server einrichten

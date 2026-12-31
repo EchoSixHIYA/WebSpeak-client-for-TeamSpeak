@@ -1,13 +1,13 @@
-# Ökosystem & verwandte Projekte
+# Erweiterungskataloge und Community-Projekte
 
-Die offenen `.wskin`- und `.wplugin`-Verträge von WebSpeak – gepaart mit erstklassigen Agent Skills – machen das Entwickeln, Prüfen und Verteilen von Community-Erweiterungen sowie ergänzenden TeamSpeak-Werkzeugen besonders unkompliziert.
+Mit [Skins](/de/extensions/skins) änderst du die Oberfläche, mit [Plugins](/de/extensions/plugins) fügst du Apps hinzu. Hier findest du Kataloge, Community-Projekte und Kontaktmöglichkeiten.
 
 ## Offizielle Verteilungskataloge & Agent Skills
 
 | Erweiterungstyp | Katalog-Repository | Leitfaden | Agent Skill |
 | --- | --- | --- | --- |
-| **Skin-Pakete (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [Skins-Übersicht](/de/extensions/skins) · [Vollständige Referenz](/de/reference/skin-development) | [Skin-Entwicklungs-Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
-| **Funktionale Plugins (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [Plugins-Übersicht](/de/extensions/plugins) · [Vollständige Referenz](/de/reference/plugin-development) | [Plugin-Entwicklungs-Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
+| **Skin-Pakete (`.wskin`)** | [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) | [Skins auswählen und verwalten](/de/extensions/skins) · [Referenz zur Skin-Entwicklung](/de/reference/skin-development) | [Skin-Entwicklungs-Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md) |
+| **Funktionale Plugins (`.wplugin`)** | [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) | [Plugins installieren und einrichten](/de/extensions/plugins) · [Referenz zur Plugin-Entwicklung](/de/reference/plugin-development) | [Plugin-Entwicklungs-Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md) |
 
 Bei der Entwicklung mit den offiziellen Agent Skills übernimmt der Coding-Agent Paketbau, Validierung, Veröffentlichung unveränderlicher Pakete samt SHA-256-Integritätsmetadaten im eigenen Repository sowie das Erstellen eines sauberen Katalog-PRs für das Maintainer-Review.
 

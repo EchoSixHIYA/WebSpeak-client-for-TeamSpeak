@@ -40,6 +40,8 @@ home:
           link: /config/audio-and-calls
         - text: 共享画面和声音
           link: /config/screen-sharing
+        - text: 选择皮肤与使用应用
+          link: /extensions/skins
         - text: 连接与声音排障
           link: /faq/
     - title: 部署与管理

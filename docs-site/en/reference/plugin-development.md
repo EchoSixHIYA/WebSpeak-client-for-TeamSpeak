@@ -1,8 +1,10 @@
-# Functional Plugins (`.wplugin`) Full Development Reference
+# Plugin development reference
 
-Complete specification consolidating `docs/PLUGIN_DEVELOPMENT.md` and the `webspeak-plugin-development` Agent Skill: isolated application origin, scopes, packaging limits, API v2/v3 context and host RPC, optional Node.js backend limits, shared workspace stage and catalog submission workflow.
+Before building a `.wplugin`, decide where the app runs, which permissions it needs and how it is configured. For an existing plugin, see [Install and configure plugins](/en/extensions/plugins).
 
-## 1. Runtime Model & Deployment
+[PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md) · [Agent Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
+
+## Runtime Model & Deployment {#_1-runtime-model-deployment}
 
 Functional plugins are independent web applications (HTML/CSS/JS frontend + optional Node.js backend), completely separate from `.wskin` skins. The host provides authenticated context, configuration, lifecycle isolation and a separate origin—not feature-specific business APIs or `room.read/write` tables.
 
@@ -26,14 +28,14 @@ The plugin runtime listens on `0.0.0.0:3042` by default:
 - Optional Node backends execute in a child process with the **WebSpeak OS service account's privileges**; process separation and the `256 MiB` JS heap ceiling provide lifecycle/fault control, **not a hostile-code sandbox**.
 - Every install or update revokes trust and disables the app until an administrator reviews code/dependencies and re-enables it.
 
-## 2. Scopes (`server` / `instance`) & Identity
+## Scopes (`server` / `instance`) & Identity {#_2-scopes-server-instance-identity}
 
 - **`server`**: groups visitors by the actual resolved TeamSpeak `host:port` (including SRV/Nickname resolution) and channel; switching channels requires reopening the panel.
 - **`instance`**: shares context across connected visitors on the same voice gateway and streams channel changes via context updates.
 - Scope provides admission and a grouping key (`scope.key`) only—**it does not synchronize room state**. Backends should key authorization on host-verified `req.webspeak.scope.key` and never treat it as a raw filesystem path.
 - Disconnect, reconnect, update, disable, restart, config change or uninstall immediately revokes tokens and terminates HTTP/SSE/WS sessions.
 
-## 3. Package Layout, Icons, Limits & Builder
+## Package Layout, Icons, Limits & Builder {#_3-package-layout-icons-limits-builder}
 
 Copy `docs/templates/plugin-app/` as your starting point:
 
@@ -59,7 +61,7 @@ node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
 - `.wplugin` is UTF-8 JSON `{ manifest, files }` mapping relative paths to `{ encoding: "utf8" | "base64", data }`.
 - **Hard validation limits**: archive `≤ 48 MiB`, decoded content `≤ 32 MiB`, single file `≤ 16 MiB`, max `4096` files, max `50` installed plugins per instance; forbids traversal, symlinks, Windows device names and case collisions; entries must be UTF-8; host requires Node `22.12+`.
 
-## 4. Browser Context & API v2 / v3
+## Browser Context & API v2 / v3 {#_4-browser-context-api-v2-v3}
 
 Injected before app scripts execute via `window.webspeak`:
 
@@ -90,7 +92,7 @@ Invoked via `await window.webspeak.invoke(capability, args)` with strict origin,
 | `host.audio.control` | `{ action: "toggleMicrophone" \| "toggleOutputMute" \| "openSettings" }` | **Yes** |
 | `host.chat.send` | `{ text }` sends plain text to current channel as active user | **Yes** |
 
-## 5. Optional Node Backend & Resource Ceilings
+## Optional Node Backend & Resource Ceilings {#_5-optional-node-backend-resource-ceilings}
 
 Export default `activate({ dataDir, config, publicConfig, events, signal, log })` returning `{ handle(req, res), upgrade(req, socket, head), stop() }` (or a direct `(req, res) => ...` handler):
 
@@ -109,17 +111,17 @@ Export default `activate({ dataDir, config, publicConfig, events, signal, log })
 | Concurrent proxy connections / context SSE per session | `32` / `4` |
 | HTTP idle timeout / no-SSE session reap | `120 s` / `90 s` |
 
-## 6. Windows, Shared Stage & Admin Configuration
+## Windows, Shared Stage & Admin Configuration {#_6-windows-shared-stage-admin-configuration}
 
-- **Minimizing is not exiting**: minimizing or switching tabs preserves the live iframe and backend session; only closing the tab/window, opening another app or host revocation ends the session (1 active frontend app at a time).
-- **Shared workspace stage**: built-in Day/Night skins and opt-in open skins host the iframe edge-to-edge inside a workspace tab with zero manifest changes—use responsive CSS and `ResizeObserver` and avoid duplicating host title bars.
+- The host keeps the active `iframe` when users return to chat or minimize the app. Release resources when users close the app, launch another app or revoke access.
+- Track available space with `ResizeObserver`. The host clips docked windows to the [corner radius defined by the skin](/en/reference/skin-development#startup). Check controls with the side pane open and closed. Avoid duplicating the title bar.
 - **Admin configuration**: provide a copyable `config.example.json` separating `config` (public) and `serverConfig` (private); `/admin/plugins` ships dedicated forms for P2P File Transfer, Watch Together and TSMusicBot and a generic typed editor for all other apps.
 
-## 7. Store Distribution & Automatic Catalog PR Workflow
+## Store Distribution & Automatic Catalog PR Workflow {#_7-store-distribution-automatic-catalog-pr-workflow}
 
 Official catalog: [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) (`schemaVersion: 2`):
 
 1. Host source, license, tests and the `.wplugin` artifact (versioned filenames like `dist/community.my-app-1.2.0.wplugin` supported; safe path chars, `≤ 160` chars) in an independent public GitHub repository.
-2. Commit and push the final `.wplugin` first, capture its **full 40-char commit SHA** and raw-byte **64-char lowercase SHA-256**, then publish default-branch `plugin.json` (`manifest` + `package: { ref, path, sha256 }`).
+2. Push the final package to the repository. Calculate SHA-256 over the entire archive and store the 64 lowercase hexadecimal characters in `package.sha256`. Publish `plugin.json` on the default branch with `manifest` and `package: { ref, path, sha256 }`. Pin `ref` to the 40-character ID of the commit containing the package.
 3. Instances read GitHub Raw first and automatically fall back to the GitHub Contents API on rate limits or drops (5 min cache, 30 min offline grace).
 4. For new listings, add `{ id, repository, metadataPath: "plugin.json" }` to `index.json`, pass `npm run verify` and `npm run verify:remote` in the catalog, and open a PR; version-only releases only require updating `plugin.json` in your repository.

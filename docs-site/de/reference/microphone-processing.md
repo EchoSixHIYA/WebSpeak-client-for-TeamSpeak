@@ -1,6 +1,8 @@
-# Referenz: Mikrofon-Rauschunterdrückung (GTCRN / RNNoise) & AGC
+# Rauschunterdrückung und Mikrofonverstärkung
 
-Vollständige technische Spezifikation aus `MICROPHONE_DENOISE.md` und `MICROPHONE_AGC.md`: lokale Signalkette, vier Stufen der Rauschunterdrückung samt Fallback-Codes, adaptiver `-20 dBFS`-AGC-Algorithmus, Latenzbudget und Betriebsvoraussetzungen. Alles läuft lokal im Browser ohne Audio-Uploads oder externe CDNs.
+Der Browser verarbeitet das Mikrofonsignal vor dem Senden. Hier erfährst du, wie die Rauschunterdrückung ausgewählt wird, wann sie umschaltet und wie die automatische Verstärkungsregelung (AGC) Lautstärke und Latenz beeinflusst.
+
+[MICROPHONE_DENOISE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_DENOISE.md) · [MICROPHONE_AGC.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_AGC.md)
 
 ## Einheitliche Signalkette
 
@@ -18,7 +20,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
 - **Kein Wet/Dry-Mix und kein zusätzliches Noise Gate**: GTCRN besitzt keine API für eine Dämpfungsobergrenze (eine phasenrichtige Trockenmischung bräuchte eine exakte 768-Sample-Verzögerung), und das bestehende VOX übernimmt bereits das Gating.
 - **Position von AGC**: Sitzt vor der Aufteilung in WebRTC/Kompatibilität und vor dem manuellen `inputVolume`-Regler (`0 %` bleibt stumm). `dryStream` greift vor Hochpass/Rauschunterdrückung/AGC ab, sodass die „Original“-Spur im Mikrofontest unbearbeitet bleibt, während „Verarbeitet“ sowohl Rauschunterdrückung als auch AGC enthält (ohne manuelle Lautstärke und ohne Begleitton).
 
-## 1. Vierstufige Mikrofon-Rauschunterdrückung & Fallback
+## Vierstufige Mikrofon-Rauschunterdrückung & Fallback {#_1-vierstufige-mikrofon-rauschunterdruckung-fallback}
 
 | Engine | Modell & Größe | Frame & Zusatzlatenz | Hinweise |
 | --- | --- | --- | --- |
@@ -39,7 +41,7 @@ Neuronale Modelle werden **vor** `getUserMedia` vorgeladen, damit Fehler sauber 
 | Preload erfolgreich, aber Knoten-Init fehlgeschlagen | `off` | `load-failed` | Überspringt das Modell für das laufende Gespräch; neuer Versuch bei Reconnect |
 | Browser/OS ignoriert `noiseSuppression:false` | Gewählter Modus | Überlappungswarnung | Typisch, wenn OS-Audioverbesserungen AEC/NS/AGC bündeln |
 
-## 2. Clientseitige AGC-Spezifikation (inspiriert von WebRTC AGC2)
+## Clientseitige AGC-Spezifikation (inspiriert von WebRTC AGC2) {#_2-clientseitige-agc-spezifikation-inspiriert-von-webrtc-agc2}
 
 `mic-agc-worklet` gleicht den 10-ms-Kurzzeit-RMS jedes Sprechers senderseitig auf rund **`-20 dBFS`** an (standardmäßig aktiv, in den Audioeinstellungen abschaltbar), ohne Protokoll- oder Empfängeränderungen:
 
@@ -69,7 +71,7 @@ Neuronale Modelle werden **vor** `getUserMedia` vorgeladen, damit Fehler sauber 
 - Für Sprache entworfen; durchgehende Musik über ein Mikrofon kann leicht pumpen – AGC beim Übertragen akustischer Instrumente per Mikrofon abschalten.
 - Der mobile Hintergrundwechsel auf die Rohspur umgeht sowohl Rauschunterdrückung als auch AGC und stellt die Einstellung bei Rückkehr in den Vordergrund wieder her.
 
-## 3. Architektur-Referenzen
+## Architektur-Referenzen {#_3-architektur-referenzen}
 
 | Projekt | Übernommene Konzepte / Abwägungen |
 | --- | --- |
@@ -79,7 +81,7 @@ Neuronale Modelle werden **vor** `getUserMedia` vorgeladen, damit Fehler sauber 
 | **WorkAdventure / DeepFilterNet3** | Dual-Engines & 48-kHz-Vertrag; DFN3 wegen ~11 MB Größe und 30–71 ms Latenz zurückgestellt |
 | **LiveKit / Krisp** | Kommerzielle Lizenzierung/Größe ungeeignet für Self-Hosting |
 
-## 4. Bereitstellung & manuelle Prüfcheckliste
+## Bereitstellung & manuelle Prüfcheckliste {#_4-bereitstellung-manuelle-prufcheckliste}
 
 - **Statische Assets**: `gtcrn-*.wasm` und `workletProcessor-*.js` liegen in `web/dist/assets`; `mic-agc-worklet.js` liegt in `web/public`. Keine zusätzlichen Umgebungsvariablen erforderlich.
 - **Reverse-Proxy-CSP**: Bei einer strengen `Content-Security-Policy` müssen `wasm-unsafe-eval` und `worker-src 'self' blob:` zugelassen werden.

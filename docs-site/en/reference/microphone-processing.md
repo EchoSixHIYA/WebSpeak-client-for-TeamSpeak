@@ -1,6 +1,8 @@
-# Microphone Denoising (GTCRN / RNNoise) & AGC Reference
+# Microphone noise suppression and gain control
 
-Full technical specification combining `MICROPHONE_DENOISE.md` and `MICROPHONE_AGC.md`: local signal chain, four denoising tiers and fallback codes, `-20 dBFS` adaptive AGC algorithm, latency budget and deployment requirements. Everything runs locally in the browser with no audio uploads or external CDNs.
+The browser processes microphone audio before sending it. Learn how noise suppression modes are selected, when they fall back and how automatic gain control (AGC) affects volume and latency.
+
+[MICROPHONE_DENOISE.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_DENOISE.md) · [MICROPHONE_AGC.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/MICROPHONE_AGC.md)
 
 ## Unified Signal Chain
 
@@ -18,7 +20,7 @@ getUserMedia (EC=on, AGC=off, NS=mode-exclusive)
 - **No wet/dry blend or extra noise gate**: GTCRN has no attenuation cap API (dry alignment would require an exact 768-sample delay), and existing VOX already owns gating.
 - **AGC placement**: sits before the WebRTC/compat split and before manual `inputVolume` (`0%` stays silent). `dryStream` taps ahead of high-pass/denoising/AGC so the mic test's "Raw" take is untouched while "Processed" includes both denoising and AGC (excluding manual trim and accompaniment).
 
-## 1. Four-Mode Microphone Denoising & Fallback
+## Four-Mode Microphone Denoising & Fallback {#_1-four-mode-microphone-denoising-fallback}
 
 | Engine | Model & Size | Frame & Added Latency | Notes |
 | --- | --- | --- | --- |
@@ -39,7 +41,7 @@ Neural models preload **before** `getUserMedia` so failures fall back smoothly w
 | Preload succeeded but node init failed | `off` | `load-failed` | Skips model for current call; retries on reconnect |
 | Browser/OS ignores `noiseSuppression:false` | Selected mode | Overlap warning | Common when OS audio enhancements bundle AEC/NS/AGC |
 
-## 2. Client-Side AGC Specification (WebRTC AGC2-Inspired)
+## Client-Side AGC Specification (WebRTC AGC2-Inspired) {#_2-client-side-agc-specification-webrtc-agc2-inspired}
 
 `mic-agc-worklet` equalizes each speaker's 10 ms short-term RMS to roughly **`-20 dBFS`** at the sender (enabled by default, toggleable in audio settings) with zero protocol or receiver changes:
 
@@ -69,7 +71,7 @@ Neural models preload **before** `getUserMedia` so failures fall back smoothly w
 - Designed for speech; continuous music played into a microphone may pump slightly—disable AGC when sharing acoustic instruments via mic.
 - Mobile background raw-track switching bypasses both denoising and AGC and restores the toggle upon returning to the foreground.
 
-## 3. Architectural References
+## Architectural References {#_3-architectural-references}
 
 | Project | Adopted Concepts / Trade-Offs |
 | --- | --- |
@@ -79,7 +81,7 @@ Neural models preload **before** `getUserMedia` so failures fall back smoothly w
 | **WorkAdventure / DeepFilterNet3** | Dual engines & 48 kHz contract; DFN3 deferred due to ~11 MB size and 30–71 ms latency |
 | **LiveKit / Krisp** | Commercial licensing/size unsuitable for self-hosting |
 
-## 4. Deployment & Manual Verification Checklist
+## Deployment & Manual Verification Checklist {#_4-deployment-manual-verification-checklist}
 
 - **Static assets**: `gtcrn-*.wasm` and `workletProcessor-*.js` ship inside `web/dist/assets`; `mic-agc-worklet.js` ships in `web/public`. No extra environment variables required.
 - **Reverse-proxy CSP**: if injecting a strict `Content-Security-Policy`, allow `wasm-unsafe-eval` and `worker-src 'self' blob:`.

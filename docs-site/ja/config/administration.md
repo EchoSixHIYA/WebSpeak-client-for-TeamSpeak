@@ -1,6 +1,6 @@
-# 管理コンソールと TS 管理
+# 管理画面と TeamSpeak の設定
 
-WebSpeak は日々の運用操作を `/admin` Web コンソールに集約しています。保存された設定は SQLite（`webspeak.db`）に格納され、シークレットは `master.key` で暗号化されます。
+`/admin` にログインすると、ゲートウェイの設定、アクセス権の管理、セッションの確認ができます。移行前に `webspeak.db` と `master.key` を含むデータディレクトリ全体をバックアップしてください。
 
 ## 管理コンソールのルート一覧
 
@@ -8,8 +8,8 @@ WebSpeak は日々の運用操作を `/admin` Web コンソールに集約して
 | --- | --- |
 | `/admin` | 概要、サーバーとアクセス方針、WebRTC／ネットワーク／音声および中継設定、招待、アクティブセッション、ログ、診断、バックアップ、リリース確認 |
 | `/admin/sounds` | チャンネル通知音の管理（中国語・英語の既定プリセット、または入室・退室・切断のカスタム音声） |
-| `/admin/skins` | 内蔵およびインスタンス導入済みスキン、デフォルトスキン選択、GitHub スキンストア |
-| `/admin/plugins` | 機能プラグインのインストール、コード審査、信頼／有効化切替、公開・非公開設定、固定ショートカット、アプリランタイムオリジン |
+| [`/admin/skins`](/ja/extensions/skins#manage) | 内蔵およびインスタンス導入済みスキン、デフォルトスキン選択、GitHub スキンストア |
+| [`/admin/plugins`](/ja/extensions/plugins#setup) | 機能プラグインのインストール、コード審査、信頼／有効化切替、公開・非公開設定、固定ショートカット、アプリランタイムオリジン |
 | `/admin/ts-admin` | 任意の TeamSpeak 管理接続（固定サーバーモード専用） |
 
 ## アクセス方式と接続先の名前解決
@@ -88,7 +88,7 @@ WebSpeak の管理画面や訪問者の音声セッションには、Query 認�
 | `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY` | `all`（直接 UDP 優先）または `relay`（切り分け専用） | `all` |
 | `WEBSPEAK_SCREEN_SHARE_ICE_SERVERS` | 画面共有向け外部 ICE/TURN サーバーの JSON 配列 | TeamSpeak STUN |
 | `WEBSPEAK_SCREEN_SFU` | `0` を指定して再起動すると自動ゲートウェイ SFU フォールバックを無効化 | WebRTC 有効時に有効 |
-| `WEBSPEAK_PLUGIN_PORT` / `HOST` | 機能プラグインランタイムの待ち受けポートとホスト | `3042` / `0.0.0.0` |
+| `WEBSPEAK_PLUGIN_PORT` / `WEBSPEAK_PLUGIN_HOST` | 機能プラグインランタイムの待ち受けポートとホスト | `3042` / `0.0.0.0` |
 | `WEBSPEAK_PLUGIN_PUBLIC_ORIGIN` | プラグイン用の初期独立 HTTPS オリジン | 空 |
 | `WEBSPEAK_MODE` | `relay` を指定して分散中継ノードとして起動 | ゲートウェイモード |
 

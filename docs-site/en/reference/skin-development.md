@@ -1,10 +1,12 @@
-# Skin System (`.wskin`) Full Development & Examples Reference
+# Skin development reference
 
-Complete specification consolidating `docs/SKIN_DEVELOPMENT.md`, all repository reference skin guides and the `webspeak-skin-development` Agent Skill.
+Use this page to check `.wskin` files, workspace options and publishing requirements. To change the skin you use, see [choosing and managing skins](/en/extensions/skins).
 
-## 1. Portability & Package Layout
+[Developer guide](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/SKIN_DEVELOPMENT.md) · [Pro source and build commands]([Both Pro skins](/en/extensions/skins) are now at 1.0.2 and appear first in the selector. Skin IDs, personal choices and instance defaults stay the same.) · [Agent Skill](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-skin-development/SKILL.md)
 
-A `.wskin` is a standard ZIP archive bundling CSS, localized copy, layouts, images, fonts and optional bounded Wasm logic—requiring **zero edits to WebSpeak core code**. `/admin/**` is always excluded from skinning.
+## Portability & Package Layout {#_1-portability-package-layout}
+
+A `.wskin` is a ZIP archive. Put `manifest.json` and the entry stylesheet at its root. Styles apply to public pages only. The admin console keeps its own theme.
 
 ```text
 manifest.json                   # Required: identity, version, schemaVersion & entries
@@ -22,15 +24,58 @@ plugins/<id>/assets/            # v4 plugin-private images / fonts
 ```
 
 - Paths use `/`, are case-sensitive and relative to the archive root; external URLs, symlinks and undeclared files (`README.md`) are rejected.
-- **Workspace API v1**: v3/v4 skins can declare `"workspace": { "apiVersion": 1, "mode": "persistent" }` (keeps visitors in the workspace after disconnect/reload using `voice.connection-status` + `voice.connect`) and `"stage": "tabs"` for shared window tabs.
 
-### Split workspace and compact form
+To stay in the workspace after a disconnect or reload, set `"mode": "persistent"` inside `workspace` in a v3 or v4 manifest. Include `voice.connection-status` and `voice.connect` so visitors can check their status and reconnect.
 
-Use this manifest fragment with v3/v4. The split layout requires `stage` set to `tabs`. You can opt into the compact form independently. Omit both options to keep the existing layout. Verify support in the target client.
+### Build a first package {#workspace}
+
+Save this as `manifest.json` and create `skin.css` alongside it. This example uses a distinct ID and the [Pro workspace settings](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master/docs/examples/modern).
 
 ```json
-{ "workspace": { "apiVersion": 1, "stage": "tabs", "layout": "split", "joinForm": "compact" } }
+{
+  "schemaVersion": 3,
+  "packageType": "open-skin",
+  "id": "sample.workspace",
+  "name": "Sample Workspace",
+  "version": "1.0.0",
+  "minAppVersion": "0.3.8",
+  "author": "Example",
+  "license": "MIT",
+  "entry": "skin.css",
+  "workspace": {
+    "apiVersion": 1,
+    "stage": "tabs",
+    "layout": "split",
+    "joinForm": "compact"
+  }
+}
 ```
+
+```css
+:root [data-ws-part="home.join-card"] {
+  border-radius: 20px;
+}
+
+[data-ws-part="host.plugins.stage"] {
+  border-radius: 0 0 17px 17px;
+}
+```
+
+`layout: "split"` requires `stage: "tabs"`. You can use `joinForm: "compact"` on its own. At a viewport width of 740 CSS pixels or less, mobile navigation replaces the split panes.
+
+Zip the two files without a parent folder and rename the archive `sample-workspace.wskin`. Upload and enable it in `/admin/skins` on a test instance. Select it on the home page. Replace the sample ID, author and license before publishing.
+
+### First paint and docked windows {#startup}
+
+[Unreleased](/en/guide/changelog#unreleased) · [06cc76e](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)
+
+**First paint.** The frontend build validates registered style-only packages and emits a separate file for each. The browser preloads the likely choice. If the file is unavailable, WebSpeak tries an installed copy or downloads the `.wskin` archive. Third-party authors only distribute the `.wskin` file.
+
+**Docked windows.** Set `border-radius` on `[data-ws-part="host.plugins.stage"]`. The host copies the computed corners to the docked window and its `iframe`. Floating windows keep their own shape. When a pane touches the right edge, round only the bottom left corner.
+
+**Test.** Disable caching, throttle the network and load the home and demo pages with each Pro skin. Use a fresh browser profile to check the instance default. The first visible connection form should already use the selected colors.
+
+Disable the browser cache and reload the home page at 740 and 741 pixels wide. In a room, open an app, switch to chat and collapse and expand the right pane. Check that the app keeps its state, its corners fit and the library stays accessible.
 
 ### `manifest.json` Rules
 
@@ -38,7 +83,7 @@ Use this manifest fragment with v3/v4. The split layout requires `stage` set to 
 - Required fields: `schemaVersion` (`1` / `2` / `3` / `4`), `id`, `name`, `author`, `license`, `version`, `minAppVersion`, `entry`; `packageType` is `"layout-skin"` for v2 and `"open-skin"` for v3/v4.
 - Minimum runtime milestones: `voice.plugin-launcher` (`≥ 0.3.2`), `chrome.json` `mode: "toolbar"` & `voice.plugin-rail` (`≥ 0.3.4-dev`), `theme.json` & `voice.stage*` (`≥ 0.3.6`).
 
-## 2. Schema Evolution (v1 – v4) & Hard Ceilings
+## Schema Evolution (v1 – v4) & Hard Ceilings {#_2-schema-evolution-v1-–-v4-hard-ceilings}
 
 | Schema | Capabilities | CSS Scope & Rules | Key Limits |
 | --- | --- | --- | --- |
@@ -57,7 +102,7 @@ Accepts `color` (`canvas`, `surface`, `surfaceRaised`, `field`, `textPrimary`, `
 - **Voice**: `voice.channel-panel`, `voice.channel-tree` (`layout: "server-sidebar"`, `options.memberActions`, `options.memberDragDrop`, TeamSpeak spacers via `voice.channel-spacer`), `voice.member-cards` (`options.memberActions`, `options.screenShare`), `voice.chat-panel`, `voice.audio-controls`, `voice.screen-share-player`, `voice.screen-share-start` (must start capture on trusted click), `voice.whisper-controls`, `voice.performance-panel`, `voice.connection-controls`, `voice.disconnect-control`, `voice.server-header`, `voice.server-banner`, `voice.server-switcher`.
 - **Plugins & Stage**: `voice.plugin-launcher` (`options.pluginPresentation`: `dialog` / `drawer-below` / `drawer-side`), `voice.plugin-rail`, combined `voice.stage` or split `voice.stage-tabs` + `voice.stage-content` (mount only one stage per voice surface; never combine with an extra `voice.screen-share-player`).
 
-## 3. Data Permissions, Local Storage & Host Actions
+## Data Permissions, Local Storage & Host Actions {#_3-data-permissions-local-storage-host-actions}
 
 Server addresses, passwords, identity keys, cookies, private messages, raw audio and screen streams **never enter skin data**. Approvals are bound per skin/plugin version, page and digest:
 
@@ -78,7 +123,7 @@ Server addresses, passwords, identity keys, cookies, private messages, raw audio
 
 v4 Wasm KV ABI: synchronous `storage_get` / `storage_set` / `storage_delete` execute against a per-job snapshot and commit atomically on clean exit (`ui-state:` keys remain reserved for declarative state).
 
-## 4. Host Chrome Theming, Protected Controls & `chrome.json`
+## Host Chrome Theming, Protected Controls & `chrome.json` {#_4-host-chrome-theming-protected-controls-chrome-json}
 
 ### Closed Shadow DOM & Unblockable Recovery
 
@@ -116,7 +161,7 @@ v4 Wasm KV ABI: synchronous `storage_get` / `storage_set` / `storage_delete` exe
   - Global `--skin-host-{accent,background,foreground,border,radius,font,size}` with per-control overrides `--skin-recovery-*`, `--skin-permission-*`, `--skin-load-recovery-*`, plus toolbar tokens `--skin-recovery-toolbar-*` / `--skin-host-toolbar-*` (`hover-background`, `hover-border`, `surface`, `font-size`, `padding`, `height`, `shadow`, `gap`, `icon-size`).
   - Host verifies WCAG contrast (`≥ 4.5` text, `≥ 3.0` accent/border) and ignores skin `@font-face` fonts on protected controls to prevent blank-glyph spoofing, falling back cleanly to host defaults on failure.
 
-## 5. Archive Ceilings & Local Editors
+## Archive Ceilings & Local Editors {#_5-archive-ceilings-local-editors}
 
 | Limit | Cap | Limit | Cap |
 | --- | ---: | --- | ---: |
@@ -127,7 +172,7 @@ v4 Wasm KV ABI: synchronous `storage_get` / `storage_set` / `storage_delete` exe
 
 - Signing in to `/admin` in the same browser unlocks the local layout and component-structure editors on public pages; edits stay local per skin ID/version and pass the exact same schema/permission validator.
 
-## 6. Reference Skin Examples in the Repository
+## Reference Skin Examples in the Repository {#_6-reference-skin-examples-in-the-repository}
 
 | Example Skin | Schema & Min Version | What It Demonstrates | Build Command |
 | --- | --- | --- | --- |
@@ -138,10 +183,11 @@ v4 Wasm KV ABI: synchronous `storage_get` / `storage_set` / `storage_delete` exe
 | **Stage Surface** | v3 (`≥ 0.3.6`) | `theme.json` + split `voice.stage-tabs` & `voice.stage-content` three-column workspace | `npm run skin:stage:build` |
 | **Host Chrome Toolbar** | v3 (`≥ 0.3.4-dev.0`) | Minimal `chrome.json` `mode: "toolbar"`, `appearance: "icon"`, anchor candidates & capsule fallback | `npm run skin:host-chrome:build` |
 | **Discord Voice** | v3 (`≥ 0.3.2`) | Independent community reference (`Huddle-Up-Forge/webspeak-skin-discord-voice`) | `node web/scripts/build-discord-voice-skin.mjs` |
-| **Open Voice Surface / Harbor Voice** | v3 | Full declarative page scaffold and pure component-surface test package | `npm run skin:open-voice:build` / `skin:harbor:build` |
+| **Open Voice Surface / Harbor Voice** | v3 | Full declarative page scaffold and pure component-surface test package | `npm run skin:open-voice:build` / `npm run skin:harbor:build` |
 
-## 7. Publishing to the Skin Store & Agent Skill Workflow
+## Publishing to the Skin Store & Agent Skill Workflow {#_7-publishing-to-the-skin-store-agent-skill-workflow}
 
 1. Build and validate your `.wskin` with both client and server importers (verify desktop/mobile layouts, all 5 UI languages, contrast, keyboard focus, `prefers-reduced-motion` and `Ctrl+Alt+Shift+R`).
-2. Commit and push the `.wskin`, compute its raw-byte **64-char lowercase SHA-256**, and publish root `skin.json` (`schemaVersion: 1`, matching `id`, `name`, `version`, `author`, `license`, `description`, `minAppVersion` and `package: { ref, path, sha256 }` pinned to an immutable tag or full 40-char commit SHA).
+2. Push the final package to the repository. Calculate SHA-256 over the entire archive and store the 64 lowercase hexadecimal characters in `package.sha256`. Publish `skin.json` at the root of the default branch. Pin `ref` to a release tag or the 40-character ID of the commit containing the package.
+   - Metadata fields · `schemaVersion: 1`, `id`, `name`, `version`, `author`, `license`, `description`, `minAppVersion`, `package: { ref, path, sha256 }`
 3. For a new listing, open a PR adding `{ id, repository }` to `index.json` in [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins). Future updates only need `skin.json` updated in your own repository. Using `.agents/skills/webspeak-skin-development/SKILL.md` automates validation and catalog PR creation.

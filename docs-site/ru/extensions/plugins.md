@@ -1,8 +1,8 @@
-# Функциональные плагины (`.wplugin`)
+# Установка и настройка плагинов
 
-Функциональные плагины (`.wplugin`) — это независимые приложения, отделённые от скинов. Созданные на стандартном фронтенде HTML/CSS/JS с необязательным бэкендом Node.js, они реализуют музыкальные пульты, P2P-передачу файлов, комнаты совместного просмотра и интерактивные доски.
+Плагины добавляют в голосовые комнаты приложения для передачи файлов и совместного просмотра видео. Администратор устанавливает пакеты `.wplugin` и настраивает среду выполнения. Участники запускают приложения из библиотеки. См. [разработку плагинов](/ru/reference/plugin-development).
 
-## 1. Требование развёртывания: отдельный HTTPS-источник приложений
+## Требование развёртывания: отдельный HTTPS-источник приложений {#_1-требование-развертывания-отдельныи-https-источник-приложении}
 
 Среда выполнения плагинов по умолчанию слушает `0.0.0.0:3042`. **Публичные развёртывания обязаны предоставлять плагины на отдельном HTTPS-источнике** — никогда не на том же источнике, что основной сайт WebSpeak — для изоляции cookie, хранилища и DOM.
 
@@ -26,7 +26,7 @@ apps.example.com {
 - **Ручная проверка кода**: администраторы обязаны проверить код и зависимости, назначить область действия и явно отметить плагин как **Доверенный** перед включением. **Каждое обновление плагина сбрасывает доверие и отключает приложение** до повторной проверки.
 :::
 
-## 2. Установка, настройка и запуск приложений
+## Установка, настройка и запуск приложений {#setup}
 
 1. Откройте `/admin/plugins` и установите приложение из [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) либо загрузите локальный архив `.wplugin`.
 2. Изучите репозиторий и заявленные возможности, затем выберите область действия:
@@ -37,10 +37,11 @@ apps.example.com {
    - Для P2P-передачи файлов, Совместного просмотра и TSMusicBot встроены специализированные формы; остальные приложения используют универсальный редактор полей.
 4. При желании отметьте **Закрепить на голосовой панели**, отметьте плагин как **Доверенный** и включите его.
 5. В голосовой комнате в пределах этой области откройте приложение из библиотеки приложений или закреплённой панели:
-   - **Общая сцена рабочей области (Shared Workspace Stage)**: встроенные скины Дневной/Ночной и поддерживающие открытые скины открывают приложение во вкладке на всю центральную панель. Переключение обратно на вкладку голоса сохраняет живой iframe и сессию; закрытие вкладки завершает её.
+   - [Pro](/ru/extensions/skins#apps) · Если правая панель открыта, выберите «Управление закреплёнными», затем «Открыть библиотеку». Если свернуть панель, кнопка библиотеки появится на верхней панели инструментов.
+   - Открыв приложение, можно перейти на вкладку чата. При сворачивании и раскрытии боковой панели встроенное приложение не перезагружается.
    - **Запросы подтверждения API v3**: приложения, заявляющие `host.audio.control` или `host.chat.send`, запрашивают явное подтверждение пользователя при каждом открытии.
 
-## 3. Структура пакета и API v2 / v3
+## Структура пакета и API v2 / v3 {#_3-структура-пакета-и-api-v2-v3}
 
 Начните с шаблона в [docs/templates/plugin-app/](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master/docs/templates/plugin-app):
 
@@ -69,7 +70,7 @@ my-app/
   "license": "MIT",
   "description": "An independently implemented WebSpeak application",
   "scopes": ["server", "instance"],
-  "capabilities": ["host.theme.read", "host.window.control"],
+  "capabilities": ["host.window.control"],
   "client": { "entry": "client/index.html" },
   "server": { "entry": "server/main.mjs" }
 }
@@ -91,37 +92,70 @@ my-app/
 
 ### Пример фронтенда и необязательного бэкенда Node
 
+Сохраните манифест и три файла ниже в `my-app`. Для приложения без серверной части удалите поле `server` из манифеста и пропустите `server/main.mjs`. Кнопка проверки сервера будет недоступна.
+
 ::: code-group
 
+```html [client/index.html]
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8">
+  <title>My Application</title>
+  <button id="check" disabled>Проверить сервер</button>
+  <button id="minimize" disabled>Свернуть</button>
+  <output id="result"></output>
+  <script type="module" src="./main.js"></script>
+</html>
+```
+
 ```js [client/main.js]
-const ctx = await window.webspeak.ready
-const unsubscribe = window.webspeak.onContextChange((next) => {
-  // Реагируйте на смену темы, языка, канала или состава участников
-})
+const host = window.webspeak
+const context = await host.ready
+const check = document.querySelector('#check')
+const minimize = document.querySelector('#minimize')
+const result = document.querySelector('#result')
 
-// Обращение к необязательному бэкенду Node (для чисто клиентских приложений ctx.serverUrl равен null)
-const res = await fetch(`${ctx.serverUrl}/ping`, {
-  signal: window.webspeak.signal,
-})
+function render(ctx) {
+  check.disabled = !ctx.serverUrl
+  result.textContent = ctx.self.nickname
+}
 
-if (window.webspeak.capabilities.includes('host.window.control')) {
-  await window.webspeak.invoke('host.window.control', { action: 'minimize' })
+render(context)
+const unsubscribe = host.onContextChange(render)
+host.signal.addEventListener('abort', unsubscribe, { once: true })
+
+check.onclick = async () => {
+  const { serverUrl } = host.getContext()
+  if (!serverUrl) return
+  try {
+    const response = await fetch(serverUrl + '/ping', { signal: host.signal })
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    result.textContent = (await response.json()).user
+  } catch (error) {
+    if (!host.signal.aborted) result.textContent = error.message
+  }
+}
+
+minimize.disabled = !host.capabilities.includes('host.window.control')
+minimize.onclick = async () => {
+  try {
+    await host.invoke('host.window.control', { action: 'minimize' })
+  } catch (error) {
+    result.textContent = error.message
+  }
 }
 ```
 
 ```js [server/main.mjs]
-export default async function activate({ dataDir, config, publicConfig, events, signal, log }) {
+export default function activate() {
   return {
     handle(req, res) {
-      // req.webspeak проверен хостом (self / connection / scope)
-      res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ ok: true, user: req.webspeak.self.id }))
-    },
-    upgrade(req, socket, head) {
-      // Пользовательский обработчик WebSocket
-    },
-    async stop() {
-      // Сброс постоянного состояния и очистка ресурсов
+      if (req.method !== 'GET' || req.url !== '/ping') {
+        res.writeHead(404)
+        return res.end()
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ user: req.webspeak.self.id }))
     },
   }
 }
@@ -131,12 +165,12 @@ export default async function activate({ dataDir, config, publicConfig, events, 
 
 ### Упаковка и ссылки для разработчиков
 
-Упаковывайте с помощью автономного скрипта сборки (его можно скопировать в репозиторий вашего плагина):
+Выполните команду в корне репозитория WebSpeak. Вместо `my-app` укажите путь к каталогу плагина.
 
 ```bash
-node scripts/build-plugin.mjs docs/templates/plugin-app /tmp/application.wplugin
+node scripts/build-plugin.mjs my-app application.wplugin
 ```
 
-- **Полная спецификация (на сайте)**: [Полный справочник по разработке функциональных плагинов (`.wplugin`)](/ru/reference/plugin-development) (исходник в репозитории: [docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md))
+- [Разработка плагинов](/ru/reference/plugin-development) · [docs/PLUGIN_DEVELOPMENT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/PLUGIN_DEVELOPMENT.md)
 - **Agent Skill**: [.agents/skills/webspeak-plugin-development/SKILL.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/.agents/skills/webspeak-plugin-development/SKILL.md)
-- **Официальный каталог**: [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin) (требует полный 40-символьный SHA коммита в `package.ref` и 64-символьный SHA-256)
+- [Huddle-Up-Forge/webspeak-plugin](https://github.com/Huddle-Up-Forge/webspeak-plugin)

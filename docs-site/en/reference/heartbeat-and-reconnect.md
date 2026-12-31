@@ -1,6 +1,8 @@
-# Heartbeats, Grace & Browser Reconnection Reference
+# Heartbeats, timeouts and reconnection
 
-Complete specification (from `HEARTBEAT_AND_RECONNECT.md`) of WebSpeak's three liveness layers, unbounded media-uplink grace window, browser close-code actions, foreground probe recovery and diagnostic logs.
+WebRTC audio can continue during a brief WebSocket interruption. Compare heartbeats, media activity and close codes to see when the gateway retains a session and when the browser reconnects.
+
+[HEARTBEAT_AND_RECONNECT.md](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/blob/master/docs/HEARTBEAT_AND_RECONNECT.md)
 
 ## Three Liveness Layers
 

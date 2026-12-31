@@ -68,7 +68,7 @@ npm run dev
 npm run web:dev
 ```
 
-プルリクエストを作成する前に、1,200 件以上の自動テスト、バックエンド TypeScript ビルド、フロントエンド `vue-tsc` + Vite ビルドを含む全検証スイートを実行してください：
+変更を提出する前にリポジトリのルートで `npm run verify` を実行します。テスト、バックエンドのコンパイル、フロントエンドの型チェックとビルドの順に処理されます。
 
 ```bash
 npm run verify
@@ -77,5 +77,5 @@ npm run verify
 ### 便利なスクリプト
 
 - `npm run plugin:build` — `scripts/build-plugin.mjs` で `.wplugin` アーカイブをビルド
-- `npm run skin:classic:build` / `skin:kaak:build` / `skin:illusia:build` / `skin:stage:build` — 同梱およびサンプルスキンパッケージを再ビルド
+- `npm run skin:modern:build` / `npm run skin:classic:build` / `npm run skin:kaak:build` / `npm run skin:illusia:build` / `npm run skin:stage:build` — 同梱およびサンプルスキンパッケージを再ビルド
 - `npm run acceleration:relay` — 中継（リレー）エントリーポイントを起動

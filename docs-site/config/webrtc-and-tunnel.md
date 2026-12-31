@@ -1,10 +1,10 @@
 # WebRTC、Cloudflare Tunnel 与 TURN
 
-WebSpeak 默认支持两条语音路径：**WebRTC 低延迟媒体路径**（推荐，同时解锁桌面端伴奏与移动端后台通话）与**自适应兼容 WebSocket 路径**（兜底保障）。
+能打开网页只说明 HTTPS 可用。语音还需要一条可用的媒体路径。先检查 WebRTC 的连接状态，再决定是否配置 TURN 中继。
 
-本页重点说明如何在公网直连、反向代理、Cloudflare Tunnel 以及受限移动网络下正确配置媒体链路。全量环境变量、自适应 v4/v3 兼容协议、验收清单与回滚步骤见站内 [Cloudflare Tunnel 与 coturn 完整参考](/reference/cloudflare-tunnel-voice)。
+启用 WebRTC 时，网关优先尝试通过 WebRTC 传输语音。连接失败后可回退到 WebSocket 兼容路径。部署和回滚步骤见[Cloudflare Tunnel 与 coturn 部署验证](/reference/cloudflare-tunnel-voice)。
 
-## 核心拓扑：信令走隧道、媒体直连 UDP、TURN 仅做后备
+## 信令与媒体的传输路径 {#核心拓扑-信令走隧道、媒体直连-udp、turn-仅做后备}
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
 2. **WebRTC 媒体优先直连 UDP**：浏览器直接往网关公网 IP 的 `40000–40099/UDP` 发包，不依赖域名或 CDN 回源。
 3. **TURN 只做后备，不默认全程 `relay`**：保持 `WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all`，只有在手机流量或企业防火墙拦截 UDP 时才自动切到 TURN；若直连与 TURN 均失败，会话会自动走兼容 WebSocket 语音（v4/v3 自适应下行 + Opus）。
 
-## 1. 开启 WebRTC 低延迟语音
+## 开启 WebRTC 低延迟语音 {#_1-开启-webrtc-低延迟语音}
 
 1. 登录 `/admin`，打开 **服务器 → 高级参数**。
 2. 在 WebRTC 处于关闭状态时确认 UDP 端口范围（默认 `40000–40099`）。
@@ -33,7 +33,7 @@ flowchart LR
 WebRTC 启用后端口范围会被锁定。如需更改范围，先关闭 WebRTC 并保存 → 修改起止端口 → 更新防火墙规则 → 重新开启。
 :::
 
-## 2. 接入方式与媒体地址设置
+## 接入方式与媒体地址设置 {#_2-接入方式与媒体地址设置}
 
 管理台 **服务器 → 网络** 顶部提供三选一的 **接入方式**（`voiceIngressMode`，对应环境变量 `WEBSPEAK_VOICE_INGRESS_MODE`）：
 
@@ -50,7 +50,7 @@ WebRTC 启用后端口范围会被锁定。如需更改范围，先关闭 WebRTC
 - **语音 STUN 服务**：可填 IPv4 可达的 UDP STUN 地址（如 `stun:turn.teamspeak.com:3478`），让浏览器与网关共用同一地址发现服务；留空沿用默认行为。注意 STUN 只发现公网映射，不中继音频。
 - **可信代理（`WEBSPEAK_TRUSTED_PROXIES`）**：默认信任本机回环；如果 `cloudflared` 或反向代理跑在另一台机器上，把其来源 IP/CIDR 加入该变量即可正确识别客户端真实 IP 与 Tunnel 请求头。
 
-## 3. 仅公网 IP + Cloudflare Tunnel 的免域名落地组合
+## 使用公网 IP 传输媒体 {#_3-仅公网-ip-cloudflare-tunnel-的免域名落地组合}
 
 如果你有带公网 IP 的主机，希望网页走 Cloudflare Tunnel，而媒体链路不依赖域名和证书：
 
@@ -61,7 +61,7 @@ WebRTC 启用后端口范围会被锁定。如需更改范围，先关闭 WebRTC
    - `turn:203.0.113.10:3478?transport=tcp`（若 3478/TCP 被拦，可将 coturn 监听端口改为 `443/TCP`）
    - 注意 coturn 的中继 UDP 范围 `49160–49200/UDP` 必须与 WebSpeak 的 WebRTC 范围 `40000–40099/UDP` **严格分开**，切勿重叠。
 
-## 4. 在后台配置外部 TURN 后备
+## 在后台配置外部 TURN 后备 {#_4-在后台配置外部-turn-后备}
 
 无需改环境变量或重启网关，直接在管理台 **服务器 → 语音** 中填写即可对新连接生效：
 
@@ -71,7 +71,7 @@ WebRTC 启用后端口范围会被锁定。如需更改范围，先关闭 WebRTC
 
 直连 UDP 失败且已配置 TURN 时，浏览器会自动发起一次 `relay-only` 重试（约 3 秒后），期间兼容音频无缝持续播放；若直连与 TURN 均不可用，会话报告 `NO_MEDIA_PATH` 并停留在兼容传输上。
 
-## 5. 自适应音频模式与兼容传输调优
+## 自适应音频模式与兼容传输调优 {#_5-自适应音频模式与兼容传输调优}
 
 在管理台 **服务器 → 语音** 中可调整以下参数（无需重启，新连接生效）：
 

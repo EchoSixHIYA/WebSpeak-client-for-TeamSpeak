@@ -70,7 +70,7 @@ npm run dev
 npm run web:dev
 ```
 
-提交改动前，在仓库根目录运行全量验证（包含 1200+ 项单元测试、后端 TypeScript 编译和前端 `vue-tsc` + Vite 构建）：
+提交前，在仓库根目录运行 `npm run verify`。该命令依次执行自动化测试、后端编译、前端类型检查和构建。
 
 ```bash
 npm run verify
@@ -79,5 +79,5 @@ npm run verify
 ### 常用辅助脚本
 
 - `npm run plugin:build`：调用 `scripts/build-plugin.mjs` 打包 `.wplugin`
-- `npm run skin:classic:build` / `skin:kaak:build` / `skin:illusia:build` / `skin:stage:build`：重建仓库内置或示例皮肤包
+- `npm run skin:modern:build` / `npm run skin:classic:build` / `npm run skin:kaak:build` / `npm run skin:illusia:build` / `npm run skin:stage:build`：重建仓库内置或示例皮肤包
 - `npm run acceleration:relay`：启动中继模式入口

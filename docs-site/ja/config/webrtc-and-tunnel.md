@@ -1,8 +1,8 @@
-# WebRTC・Cloudflare Tunnel・TURN
+# WebRTC、Cloudflare Tunnel、TURN
 
-WebSpeak は 2 種類の音声トランスポートを備えています。低遅延な **WebRTC メディア経路**（推奨。デスクトップ伴奏共有とモバイルのバックグラウンド通話を有効化）と、自動フォールバック先の**適応型互換 WebSocket 経路**です。
+HTTPS でページを開けても、音声用の経路は別に確認が必要です。まず WebRTC の接続状態を確認し、必要に応じて TURN リレーを設定してください。
 
-このページでは、リバースプロキシ、Cloudflare Tunnel、制限の厳しいモバイル回線環境で直接 UDP メディアを活かすための設定方法を解説します。環境変数一覧、適応型 v4/v3 の内部仕様、検証チェックリスト、ロールバック手順の詳細は [Cloudflare Tunnel と coturn 完全リファレンス](/ja/reference/cloudflare-tunnel-voice) を参照してください。
+WebRTC が有効な場合は音声伝送に優先して使い、接続できない場合は WebSocket に切り替えられます。[動作確認とロールバック](/ja/reference/cloudflare-tunnel-voice)を参照してください。
 
 ## 基本トポロジー：シグナリングは Tunnel、メディアは直接 UDP 優先、TURN はフォールバック
 
@@ -22,7 +22,7 @@ flowchart LR
 2. **直接 UDP を最優先**：ブラウザーは CDN 経路や証明書に依存せず、`40000–40099/UDP` でゲートウェイのパブリック IP と直接 WebRTC メディアを送受信します。
 3. **TURN はフォールバック専用**：`WEBSPEAK_VOICE_ICE_TRANSPORT_POLICY=all` を維持し、最初に直接 UDP を試行します。モバイル回線や UDP 遮断環境では TURN にフォールバックし、どちらも成立しない場合は適応型互換 WebSocket 音声にフォールバックします。
 
-## 1. WebRTC 低遅延音声を有効にする
+## WebRTC 低遅延音声を有効にする {#_1-webrtc-低遅延音声を有効にする}
 
 1. `/admin` → **サーバー → 詳細設定**を開きます。
 2. WebRTC が無効の状態で、UDP ポート範囲（既定 `40000–40099`）を確認します。
@@ -33,7 +33,7 @@ flowchart LR
 WebRTC が有効な間は UDP 範囲がロックされます。先に WebRTC を無効にして保存し、範囲とファイアウォール規則を更新してから再度有効にしてください。
 :::
 
-## 2. 接続方式と公開メディアアドレス
+## 接続方式と公開メディアアドレス {#_2-接続方式と公開メディアアドレス}
 
 **管理コンソール → サーバー → ネットワーク**の上部で**接続方式**（`voiceIngressMode` / `WEBSPEAK_VOICE_INGRESS_MODE`）を選択します：
 
@@ -50,7 +50,7 @@ WebRTC が有効な間は UDP 範囲がロックされます。先に WebRTC を
 - **音声 STUN サーバー**：ブラウザーとゲートウェイで共有する任意の IPv4 到達可能 UDP STUN URL（例：`stun:turn.teamspeak.com:3478`）。STUN は NAT マッピングを検出するだけで、音声自体は中継しません。
 - **信頼できるプロキシ（`WEBSPEAK_TRUSTED_PROXIES`）**：既定ではループバックのみ信頼されます。別ホストのリバースプロキシや `cloudflared` から接続する場合は、その送信元 IP/CIDR を登録することで実クライアント IP（`X-Forwarded-For` / `CF-Connecting-IP`）と Tunnel 検出が正しく機能します。
 
-## 3. 裸のパブリック IP メディア + Cloudflare Tunnel
+## 裸のパブリック IP メディア + Cloudflare Tunnel {#_3-裸のパブリック-ip-メディア-cloudflare-tunnel}
 
 サーバーにパブリック IP があり、HTTPS/WSS は Cloudflare Tunnel に任せつつ、メディア経路をドメインルーティングから切り離したい場合の手順です：
 
@@ -61,7 +61,7 @@ WebRTC が有効な間は UDP 範囲がロックされます。先に WebRTC を
    - `turn:203.0.113.10:3478?transport=tcp`（3478/TCP が遮断される環境では coturn の待ち受けを `443/TCP` に変更）
    - coturn のリレー範囲（`49160–49200/UDP`）と WebSpeak の WebRTC 範囲（`40000–40099/UDP`）は絶対に重複させないでください。
 
-## 4. `/admin` で TURN フォールバックを設定する
+## `/admin` で TURN フォールバックを設定する {#_4-admin-で-turn-フォールバックを設定する}
 
 **管理コンソール → サーバー → 音声**から、ゲートウェイを再起動せずに TURN を設定できます（保存されたコンソール値が環境変数より優先されます）：
 
@@ -71,7 +71,7 @@ WebRTC が有効な間は UDP 範囲がロックされます。先に WebRTC を
 
 直接 UDP が失敗して TURN が設定されている場合、ブラウザーは互換音声を継続再生したまま約 3 秒後に `relay-only` の自動再試行を 1 回行います。直接 UDP と TURN のどちらもメディア経路を確立できない場合、セッションは `NO_MEDIA_PATH` を報告し、互換トランスポートで通話を継続します。
 
-## 5. 適応音声と互換チューニング
+## 適応音声と互換チューニング {#_5-適応音声と互換チューニング}
 
 **管理コンソール → サーバー → 音声**で調整できます：
 
