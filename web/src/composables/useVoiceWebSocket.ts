@@ -32,6 +32,7 @@ import { createScreenShareController } from "../voice/screen-share.js";
 import type { VoiceIceServer, VoiceIceTransportPolicy } from "../../../src/shared/voice-ice.js";
 import { hasVoiceTurnServer } from "../../../src/shared/voice-ice.js";
 import { createOpusUplink } from "../voice/opus-uplink.js";
+import { computeFrameRms, createVoiceActivation } from "../voice/voice-activation.js";
 import { requestMediaBeforeAudioResume } from "../services/microphone-start.js";
 import {
   classifyMicrophonePermissionFailure,
@@ -516,6 +517,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   let voxRelease = 0;
   const VOX_HOLD = 15;
   const VOX_ATTACK_FRAMES = 1;
+  const voxActivation = createVoiceActivation({ threshold: voxThreshold.value });
+  let adaptiveGateOpen = false;
+  watch(voxThreshold, value => voxActivation.setThreshold(value), { flush: "sync" });
   let convBuf = new Int16Array(1024);
   let accumBuf = new Int16Array(2048);
   let accumLen = 0;
@@ -535,6 +539,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   let maxAudioBufferedFrames = LEGACY_AUDIO_BUFFERED_FRAMES;
   let maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
   const MAX_OPUS_BUFFERED_BYTES = 4_096;
+  const OPUS_HINT_MAX_AGE_MS = 30_000;
+  let lastOpusNetworkHintAt: number | null = null;
   let voiceProfile: "legacy" | "adaptive" = "legacy";
   let audioJitterMaxMs = 80;
   let audioFrameMs: 20 | 40 = 20;
@@ -656,6 +662,19 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       syncAutomaticCallInput();
     },
     onConnectionState(stateName) { sessionTrace.record("webrtc.connection", { state: stateName }); },
+    qualityStatsEnabled: () => voiceProfile === "adaptive",
+    onQualityStats(snapshot) {
+      const loss = snapshot.remoteInbound?.packetLossPercent ?? snapshot.inbound?.packetLossPercent ?? null;
+      opusUplink.setNetworkHints({ packetLossPct: loss });
+      lastOpusNetworkHintAt = loss === null ? null : performance.now();
+    },
+    onReconnecting() {
+      state.webrtcReconnecting = true;
+      resumeCompatibilityAudio();
+      clearAudioNotice("WEBRTC_FAILED");
+      setAudioNotice("WEBRTC_RETRYING", "实时语音连接中断，正在重新连接；兼容语音会继续工作");
+      sessionTrace.record("webrtc.reconnect", { reason: "disconnected" });
+    },
     onIceCandidateError(errorCode, url) {
       sessionTrace.record("webrtc.icecandidateerror", { errorCode, ...(url ? { url: url.slice(0, 300) } : {}) });
     },
@@ -1009,12 +1028,44 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   const opusUplink = createOpusUplink({
     send(frame) {
       const socket = ws.value;
-      if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > MAX_OPUS_BUFFERED_BYTES) return false;
+      if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > MAX_OPUS_BUFFERED_BYTES
+        || microphoneMuted.value || microphoneTestActive.value || inputVolume.value === 0 || webRtcCarriesAudio()) return false;
       try { socket.send(frame); return true; } catch { return false; }
     },
     onDrop: () => audioDiagnostics.count("framesDropped"),
     onFallback: reason => sessionTrace.record("audio.opus.fallback", { reason: reason.slice(0, 120) }),
   });
+
+  function initOpusUplink(): void {
+    const connection = voiceConnection.generation;
+    void opusUplink.init().then(active => {
+      if (connection === voiceConnection.generation && voiceProfile === "adaptive" && audioUplinkCodecs.includes("opus")) {
+        sessionTrace.record("audio.opus", { state: active ? "active" : "pcm-fallback" });
+      }
+    });
+  }
+
+  function resetAdaptiveUplink(): void {
+    if (voiceProfile !== "adaptive") return;
+    voxActivation.reset();
+    adaptiveGateOpen = false;
+    accumLen = 0;
+    if (opusStreamOpen) {
+      opusStreamOpen = false;
+      opusUplink.resetStream();
+    }
+  }
+
+  // Mute/self-test and routing changes retire locally queued audio before any
+  // command can change its destination at the gateway.
+  watch([
+    microphoneMuted,
+    microphoneTestActive,
+    () => inputVolume.value === 0,
+    () => whisperActive.value ? [...whisperTargetIds].sort((a, b) => a - b).join(",") : "",
+  ], resetAdaptiveUplink, { flush: "sync" });
+  watch(() => channels.find(channel => channel.members?.some(member => member.id === state.tsClientId))?.id ?? null,
+    (channel, previous) => { if (channel && previous && channel !== previous) resetAdaptiveUplink(); });
 
   async function saveAudioPreferences(): Promise<void> {
     await saveLocalPreferences({
@@ -1284,18 +1335,26 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
 
   function handleCaptureChunk(input: Float32Array, rms?: number): void {
     if (!input.length) return;
-    micLevel.value = Math.min(1, (rms ?? Math.sqrt(input.reduce((sum, sample) => sum + sample * sample, 0) / input.length)) * 6);
+    const measuredRms = typeof rms === "number" && Number.isFinite(rms) && rms >= 0 ? rms : computeFrameRms(input);
+    micLevel.value = Math.min(1, measuredRms * 6);
     const socket = ws.value;
-    const shouldSend = !microphoneMuted.value
-      && !microphoneTestActive.value
-      && !webRtcCarriesAudio()
-      && socket?.readyState === WebSocket.OPEN
-      && voxGate(input);
-    if (!shouldSend) {
+    const canSend = !microphoneMuted.value && !microphoneTestActive.value
+      && !webRtcCarriesAudio() && socket?.readyState === WebSocket.OPEN;
+
+    if (voiceProfile === "adaptive") {
+      if (!canSend || !socket || inputVolume.value === 0) {
+        resetAdaptiveUplink();
+        return;
+      }
+      handleAdaptiveCaptureChunk(socket, input, measuredRms);
+      return;
+    }
+
+    if (!canSend || !socket || !voxGate(input)) {
       accumLen = 0;
       if (opusStreamOpen) {
-        opusUplink.resetStream();
         opusStreamOpen = false;
+        opusUplink.resetStream();
       }
       if (microphoneMuted.value) {
         voxAttack = 0;
@@ -1303,22 +1362,63 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       }
       return;
     }
-    if (!socket) {
+    sendCompatibilitySamples(socket, input);
+  }
+
+  function handleAdaptiveCaptureChunk(socket: WebSocket, input: Float32Array, rms: number): void {
+    const result = voxActivation.push(input, undefined, rms);
+    const opening = result.active && !adaptiveGateOpen;
+    adaptiveGateOpen = result.active;
+    if (opening) {
       accumLen = 0;
-      if (opusStreamOpen) {
-        opusUplink.resetStream();
-        opusStreamOpen = false;
+      if (lastOpusNetworkHintAt !== null && performance.now() - lastOpusNetworkHintAt > OPUS_HINT_MAX_AGE_MS) {
+        lastOpusNetworkHintAt = null;
+        opusUplink.setNetworkHints(null);
       }
+      // Apply a new Opus profile once, at the start of a talk spurt.
+      // A previous delayed stream may still be draining after normal VOX close.
+      opusUplink.resetStream();
+      opusStreamOpen = false;
+      sendAdaptivePreRoll(socket, result.preRollFrames, input.length);
+    }
+    if (result.send) {
+      sendCompatibilitySamples(socket, input);
       return;
     }
+    accumLen = 0;
+    // Let the encoder finish already-submitted tail frames after normal silence.
+    // A new talk spurt, a mute or an audience change retires the old stream.
+  }
+
+  function sendAdaptivePreRoll(socket: WebSocket, frames: Float32Array[], currentSamples: number): void {
     if (opusUplink.active) {
-      if (!opusStreamOpen) opusStreamOpen = true;
+      if (socket.bufferedAmount > MAX_OPUS_BUFFERED_BYTES) return;
+      for (const frame of frames) sendCompatibilitySamples(socket, frame);
+      return;
+    }
+
+    // Preserve the current speech frame and as much recent history as fits
+    // within the negotiated WebSocket budget, without adding a larger burst cap.
+    const availableFrames = Math.max(0, Math.floor((maxAudioBufferedBytes - socket.bufferedAmount) / audioFrameBytes));
+    const historyBudget = Math.max(0, availableFrames * audioFrameSamples - currentSamples);
+    const historySamples = frames.reduce((sum, frame) => sum + frame.length, 0);
+    let skip = Math.max(0, historySamples - historyBudget);
+    for (const frame of frames) {
+      const offset = Math.min(skip, frame.length);
+      skip -= offset;
+      if (offset < frame.length) sendCompatibilitySamples(socket, frame.subarray(offset));
+    }
+  }
+
+  function sendCompatibilitySamples(socket: WebSocket, input: Float32Array): void {
+    if (!input.length || socket.readyState !== WebSocket.OPEN) return;
+    if (opusUplink.active) {
+      opusStreamOpen = true;
       accumLen = 0;
       if (opusUplink.push(input)) markSpeaking(state.tsClientId);
       return;
     }
-    const bufferedBytes = socket.bufferedAmount;
-    if (bufferedBytes > maxAudioBufferedBytes) {
+    if (socket.bufferedAmount > maxAudioBufferedBytes) {
       accumLen = 0;
       return;
     }
@@ -1335,13 +1435,23 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     accumLen = need;
 
     let offset = 0;
-    while (offset + audioFrameSamples <= accumLen && socket.readyState === WebSocket.OPEN && socket.bufferedAmount <= maxAudioBufferedBytes) {
-      socket.send(accumBuf.slice(offset, offset + audioFrameSamples).buffer);
+    const reserve = voiceProfile === "adaptive" ? audioFrameBytes : 0;
+    while (offset + audioFrameSamples <= accumLen && socket.readyState === WebSocket.OPEN
+      && socket.bufferedAmount + reserve <= maxAudioBufferedBytes) {
+      try { socket.send(accumBuf.slice(offset, offset + audioFrameSamples).buffer); }
+      catch { accumLen = 0; return; }
       offset += audioFrameSamples;
     }
     if (offset > 0) markSpeaking(state.tsClientId);
     accumLen -= offset;
-    if (offset > 0) accumBuf.set(accumBuf.subarray(offset, offset + accumLen), 0);
+    if (offset > 0) accumBuf.copyWithin(0, offset, offset + accumLen);
+    if (voiceProfile === "adaptive" && accumLen >= audioFrameSamples) {
+      // Complete frames that miss the real-time socket budget are stale;
+      // retain only the partial tail for the next callback.
+      const partial = accumLen % audioFrameSamples;
+      accumBuf.copyWithin(0, accumLen - partial, accumLen);
+      accumLen = partial;
+    }
   }
 
   async function startMicrophone(): Promise<void> {
@@ -1762,11 +1872,25 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
 
   async function startWebRtcTransport(sequence: number, socket: WebSocket): Promise<void> {
     if (!webRtcEnabled.value) return;
-    await webrtc.start({
+    const starting = webrtc.start({
       isCurrent: () => sequence === voiceConnection.generation && ws.value === socket
         && socket.readyState === WebSocket.OPEN && state.connected,
       send: message => socket.send(JSON.stringify(message)),
     });
+    const attempt = webrtc.generation;
+    try {
+      await starting;
+    } catch (error) {
+      // The previous gateway peer may still exist when microphone preparation
+      // fails before a replacement offer. Release it and restore both directions.
+      if (attempt !== webrtc.generation || sequence !== voiceConnection.generation
+        || ws.value !== socket || socket.readyState !== WebSocket.OPEN || !state.connected) return;
+      if (!webrtc.active && !webrtc.peer) {
+        webrtc.stop(true);
+        resumeCompatibilityAudio();
+      }
+      throw error;
+    }
   }
 
   function stopCaptureGraph(): void {
@@ -1775,6 +1899,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     opusUplink.resetStream();
     voxAttack = 0;
     voxRelease = 0;
+    voxActivation.reset();
+    adaptiveGateOpen = false;
     micLevel.value = 0;
     microphoneCapture?.stopCapture();
   }
@@ -2355,6 +2481,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     audioFrameMs = 20;
     audioUplinkCodecs = ["pcm"];
     opusUplink.disable();
+    opusUplink.setNetworkHints(null);
+    lastOpusNetworkHintAt = null;
     opusStreamOpen = false;
     stopMicrophone();
     clearSpeakingState();
@@ -2415,7 +2543,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         cancelWebRtcRetry();
         preferredRetryUsed = false;
         clearAudioNotice("WEBRTC_RETRYING");
+        resetAdaptiveUplink();
         voiceProfile = msg.voiceProfile ?? "legacy";
+        opusUplink.setNetworkHints(null);
+        lastOpusNetworkHintAt = null;
         const adaptiveProfile = voiceProfile === "adaptive";
         maxAudioBufferedFrames = adaptiveProfile ? ADAPTIVE_AUDIO_BUFFERED_FRAMES : LEGACY_AUDIO_BUFFERED_FRAMES;
         audioFrameSamples = AUDIO_FRAME_SAMPLES_20;
@@ -2449,7 +2580,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
           });
         }
         if (adaptiveProfile && audioUplinkCodecs.includes("opus")) {
-          void opusUplink.init().then(active => sessionTrace.record("audio.opus", { state: active ? "active" : "pcm-fallback" }));
+          initOpusUplink();
         } else {
           opusUplink.disable();
           opusStreamOpen = false;
@@ -2471,16 +2602,28 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         break;
       case "channelSwitched": {
         const channelId = String(msg.channelId);
-        if (commands.settle(msg.requestId ?? "", undefined, channelId)) state.channelSwitchedChannelId = channelId;
+        if (commands.settle(msg.requestId ?? "", undefined, channelId)) {
+          resetAdaptiveUplink();
+          state.channelSwitchedChannelId = channelId;
+        }
         break;
       }
       case "audioConfig": {
-        audioFrameMs = msg.frameMs === 40 ? 40 : 20;
+        const nextFrameMs = msg.frameMs === 40 ? 40 : 20;
+        if (audioFrameMs !== nextFrameMs) resetAdaptiveUplink();
+        audioFrameMs = nextFrameMs;
         audioFrameSamples = audioFrameMs * 48;
         audioFrameBytes = audioFrameSamples * 2;
         maxAudioBufferedBytes = audioFrameBytes * maxAudioBufferedFrames;
         audioJitterMaxMs = msg.jitterMaxMs;
+        const wasOpusAllowed = voiceProfile === "adaptive" && audioUplinkCodecs.includes("opus");
         audioUplinkCodecs = msg.uplinkCodecs;
+        const opusAllowed = voiceProfile === "adaptive" && audioUplinkCodecs.includes("opus");
+        if (wasOpusAllowed !== opusAllowed) {
+          resetAdaptiveUplink();
+          if (opusAllowed) initOpusUplink();
+          else opusUplink.disable();
+        }
         const wasCompatDownlink = isCompatAudioDownlinkVersion(compatAudioDownlinkVersion);
         compatAudioDownlinkVersion = msg.downlinkVersion;
         const usesCompatDownlink = isCompatAudioDownlinkVersion(compatAudioDownlinkVersion);
@@ -2803,9 +2946,11 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       if (compatAudioSocket !== socket) return;
       compatAudioSocket = null;
       clearCompatAudioHeartbeat();
-      // A delayed WEBRTC_ACTIVE close can belong to an earlier peer. Keep
-      // the fallback alive until the current peer actually carries audio.
-      if (event.code === 4009 && webRtcCarriesAudio()) return;
+      // During the initial WebRTC handshake the gateway may establish media
+      // first. Avoid reissuing tickets until that peer connects or fails.
+      // During explicit retries the fallback stays available for the new attempt.
+      if (event.code === 4009 && (webRtcCarriesAudio() ||
+        (webRtcEnabled.value && !webRtcFailed && !state.webrtcReconnecting && webrtc.peer))) return;
       if (event.code === 4003 || event.code === 4004) return;
       if (state.connected && voiceProfile === "adaptive" && isCompatAudioDownlinkVersion(compatAudioDownlinkVersion)) {
         scheduleCompatAudioReconnect();
@@ -2837,10 +2982,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     state.error = "";
     state.errorCode = "";
     state.channelSwitchedChannelId = "";
+    resetAdaptiveUplink();
     return sendCommandAndWait("switchChannel", { channelId, ...(password ? { password } : {}) }, CHANNEL_SWITCH_REPLY_TIMEOUT_MS);
   }
 
   function moveClient(clientId: number, channelId: string, password = ""): Promise<void> {
+    if (clientId === state.tsClientId) resetAdaptiveUplink();
     return sendCommandAndWait("moveClient", { clientId, channelId, ...(password ? { password } : {}) });
   }
 
@@ -2897,10 +3044,17 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     sendCmd("setAway", { away, message: message.trim().slice(0, 200) });
   }
 
+  function replaceWhisperTargets(targets: readonly number[]): void {
+    const next = new Set(targets);
+    for (const id of whisperTargetIds) {
+      if (!next.has(id)) whisperTargetIds.delete(id);
+    }
+    for (const id of next) whisperTargetIds.add(id);
+  }
+
   function setWhisperTargets(clientIds: number[]): void {
     const targets = [...new Set(clientIds)].filter((clientId) => Number.isInteger(clientId) && clientId > 0 && clientId <= 65535 && clientId !== state.tsClientId).slice(0, 8);
-    whisperTargetIds.clear();
-    for (const clientId of targets) whisperTargetIds.add(clientId);
+    replaceWhisperTargets(targets);
     if (!targets.length) whisperActive.value = false;
     sendCmd("setWhisperTargets", { targetIds: targets });
   }
@@ -2912,12 +3066,9 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   function applyWhisperState(targetIds: unknown, active: unknown): void {
-    whisperTargetIds.clear();
-    if (Array.isArray(targetIds)) {
-      for (const clientId of targetIds) {
-        if (typeof clientId === "number" && Number.isInteger(clientId) && clientId > 0 && clientId <= 65535 && clientId !== state.tsClientId) whisperTargetIds.add(clientId);
-      }
-    }
+    const targets = Array.isArray(targetIds) ? targetIds.filter((clientId): clientId is number =>
+      typeof clientId === "number" && Number.isInteger(clientId) && clientId > 0 && clientId <= 65535 && clientId !== state.tsClientId) : [];
+    replaceWhisperTargets(targets);
     whisperActive.value = active === true && whisperTargetIds.size > 0;
   }
 

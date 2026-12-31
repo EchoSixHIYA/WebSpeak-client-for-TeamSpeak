@@ -5,6 +5,7 @@ import { createMicrophoneMeter, type MicrophoneMeter } from "./microphone-meter.
 import { createWebRtcPlayback, type WebRtcPlaybackOptions } from "./webrtc-playback.js";
 import { addOpusFmtpParameters } from "../../../src/shared/opus-sdp.js";
 import { createWebRtcInputRoute } from "./webrtc-input-route.js";
+import { parseWebRtcStats, type WebRtcMediaStatsSnapshot } from "./webrtc-stats.js";
 
 interface Microphone {
   context: AudioContext | null;
@@ -31,9 +32,17 @@ interface TransportOptions {
   releaseAccompaniment(): void;
   onLevel(rms: number | null, track: MediaStreamTrack): void;
   onReady(): void;
+  onReconnecting?(): void;
   onConnectionState?(state: RTCPeerConnectionState): void;
   onIceCandidateError?(errorCode: number, url?: string): void;
   onFailure(reason: string, isCurrent: () => boolean): Promise<void>;
+  /** Latest parsed aggregate snapshot; never contains IPs, candidates or raw ids. */
+  onQualityStats?(snapshot: WebRtcMediaStatsSnapshot): void;
+  qualityStatsEnabled?(): boolean;
+  /** Grace period before a `disconnected` peer is failed; defaults to 5000 ms. */
+  disconnectedGraceMs?: number;
+  /** Interval between getStats() polls while connected; defaults to 2500 ms. */
+  qualityPollIntervalMs?: number;
   playback: WebRtcPlaybackOptions;
 }
 
@@ -50,7 +59,28 @@ interface Attempt {
   connectionTimer: number | null;
   cancelIce: (() => void) | null;
   inputRoute: ReturnType<typeof createWebRtcInputRoute> | null;
+  disconnectedTimer: number | null;
+  qualityTimer: TimerHandle | null;
+  lastQualitySnapshot: WebRtcMediaStatsSnapshot | null;
+  qualityPending: boolean;
 }
+
+type TimerHandle = number | ReturnType<typeof setInterval>;
+
+function startInterval(callback: () => void, ms: number): TimerHandle {
+  const host = window as unknown as { setInterval?: (handler: () => void, timeout: number) => TimerHandle };
+  if (typeof host.setInterval === "function") return host.setInterval(callback, ms);
+  return setInterval(callback, ms);
+}
+
+function stopInterval(handle: TimerHandle): void {
+  const host = window as unknown as { clearInterval?: (id: TimerHandle) => void };
+  if (typeof host.clearInterval === "function") host.clearInterval(handle);
+  else clearInterval(handle as ReturnType<typeof setInterval>);
+}
+
+const DEFAULT_DISCONNECTED_GRACE_MS = 5_000;
+const DEFAULT_QUALITY_POLL_INTERVAL_MS = 2_500;
 
 // One attempt owns peer negotiation, input, metering and remote playback. The
 // caller continues to own microphone acquisition, PCM and the control socket.
@@ -64,7 +94,17 @@ export function createWebRtcTransport(options: TransportOptions) {
   function responseAttempt(requestId?: string): Attempt | null {
     return requestId === undefined || requestId === current?.requestId ? current : null;
   }
-  const clean = (operation: () => void): void => { try { operation(); } catch { /* release remaining resources */ } };
+  function clean(operation: () => void): void { try { operation(); } catch { /* release remaining resources */ } }
+
+  function clearDisconnectedTimer(record: Attempt): void {
+    if (record.disconnectedTimer !== null) window.clearTimeout(record.disconnectedTimer);
+    record.disconnectedTimer = null;
+  }
+
+  function clearQualityTimer(record: Attempt): void {
+    if (record.qualityTimer !== null) stopInterval(record.qualityTimer);
+    record.qualityTimer = null;
+  }
 
   function releaseInput(record = current): void {
     clean(options.releaseAccompaniment);
@@ -91,6 +131,9 @@ export function createWebRtcTransport(options: TransportOptions) {
       previous.answerTimer = null;
       if (previous.connectionTimer !== null) window.clearTimeout(previous.connectionTimer);
       previous.connectionTimer = null;
+      clearDisconnectedTimer(previous);
+      clearQualityTimer(previous);
+      previous.lastQualitySnapshot = null;
       const cancelIce = previous.cancelIce;
       previous.cancelIce = null;
       if (cancelIce) clean(cancelIce);
@@ -109,6 +152,8 @@ export function createWebRtcTransport(options: TransportOptions) {
 
   async function failAttempt(record: Attempt, reason: string): Promise<void> {
     if (!isCurrent(record)) return;
+    clearDisconnectedTimer(record);
+    clearQualityTimer(record);
     stop(true);
     const failureGeneration = generation;
     const isFailureCurrent = (): boolean => generation === failureGeneration && record.connection.isCurrent();
@@ -122,6 +167,30 @@ export function createWebRtcTransport(options: TransportOptions) {
     record.connectionTimer = null;
     record.active = true;
     options.onReady();
+    if (record.peer) startQualityMonitoring(record, record.peer);
+  }
+
+  async function pollQuality(record: Attempt, peer: RTCPeerConnection): Promise<void> {
+    if (record.qualityPending || !isCurrent(record) || record.peer !== peer
+      || !record.active || peer.connectionState !== "connected") return;
+    record.qualityPending = true;
+    try {
+      const report = await peer.getStats();
+      if (!isCurrent(record) || record.peer !== peer || peer.connectionState !== "connected") return;
+      const snapshot = parseWebRtcStats(report, record.lastQualitySnapshot);
+      record.lastQualitySnapshot = snapshot;
+      clean(() => options.onQualityStats?.(snapshot));
+    } catch {
+      // A rejected stats sample must never break the call.
+    } finally {
+      record.qualityPending = false;
+    }
+  }
+
+  function startQualityMonitoring(record: Attempt, peer: RTCPeerConnection): void {
+    if (record.qualityTimer !== null || !options.onQualityStats || options.qualityStatsEnabled?.() === false) return;
+    const interval = Math.max(1, options.qualityPollIntervalMs ?? DEFAULT_QUALITY_POLL_INTERVAL_MS);
+    record.qualityTimer = startInterval(() => { void pollQuality(record, peer); }, interval);
   }
 
   async function waitForIce(record: Attempt, peer: RTCPeerConnection, relay: boolean): Promise<void> {
@@ -157,18 +226,31 @@ export function createWebRtcTransport(options: TransportOptions) {
     });
   }
 
-  async function start(connection: Connection): Promise<void> {
-    stop();
+  async function start(connection: Connection, reconnecting = false): Promise<void> {
+    // A disconnected active peer no longer owns either direction. Notify the
+    // gateway before asking for compatibility audio and preparing a fresh peer.
+    stop(reconnecting);
     const record: Attempt = { connection, requestId: `rtc-${generation}`, peer: null, input: null, meter: null,
-      active: false, closed: false, relay: false, answerTimer: null, connectionTimer: null, cancelIce: null, inputRoute: null };
+      active: false, closed: false, relay: false, answerTimer: null, connectionTimer: null, cancelIce: null, inputRoute: null,
+      disconnectedTimer: null, qualityTimer: null, lastQualitySnapshot: null, qualityPending: false };
     current = record;
+    if (reconnecting) clean(() => options.onReconnecting?.());
     let microphone: Microphone | null;
-    try { microphone = await options.prepareMicrophone(); }
-    catch (error) { if (isCurrent(record)) throw error; return; }
-    if (!isCurrent(record) || !microphone) return;
+    let track: MediaStreamTrack;
+    try {
+      if (!isCurrent(record)) return;
+      microphone = await options.prepareMicrophone();
+      if (!isCurrent(record)) return;
+      const candidate = microphone?.stream.getAudioTracks()[0];
+      if (!microphone || !candidate || candidate.readyState !== "live") throw new Error("没有可用的麦克风音轨");
+      track = candidate;
+    } catch (error) {
+      if (!isCurrent(record)) return;
+      if (!reconnecting) throw error;
+      await failAttempt(record, "WEBRTC_DISCONNECTED");
+      return;
+    }
     const { context, stream, processedStream } = microphone;
-    const track = stream.getAudioTracks()[0];
-    if (!track || track.readyState !== "live") throw new Error("没有可用的麦克风音轨");
 
     try {
       const stunServer = options.stunServer?.();
@@ -187,6 +269,7 @@ export function createWebRtcTransport(options: TransportOptions) {
       });
       record.peer = peer;
       peer.onicecandidateerror = event => {
+        if (record.peer !== peer || !isCurrent(record)) return;
         options.onIceCandidateError?.(event.errorCode, event.url);
       };
       track.enabled = !options.muted();
@@ -213,14 +296,50 @@ export function createWebRtcTransport(options: TransportOptions) {
         try { playback.attach(event.streams[0] ?? new MediaStream([event.track])); }
         catch { void failAttempt(record, "WEBRTC_PLAYBACK_FAILED"); }
       };
-      if (context) record.meter = createMicrophoneMeter(context, processedStream, rms => options.onLevel(rms, track));
+      if (context) record.meter = createMicrophoneMeter(context, processedStream, rms => {
+        if (isCurrent(record)) options.onLevel(rms, track);
+      });
       peer.onconnectionstatechange = () => {
+        // A late callback from a replaced/closed peer must never mutate or
+        // fail the attempt that replaced it.
+        if (record.peer !== peer || !isCurrent(record)) return;
         options.onConnectionState?.(peer.connectionState);
-        if (isCurrent(record) && peer.connectionState === "failed") void failAttempt(record, "WEBRTC_CONNECTION_FAILED");
-        else ready(record);
+        const state = peer.connectionState;
+        if (state === "failed" || state === "closed") {
+          clearDisconnectedTimer(record);
+          void failAttempt(record, "WEBRTC_CONNECTION_FAILED");
+          return;
+        }
+        if (state === "disconnected") {
+          // Keep the current audio route active during the grace window so
+          // the compatibility downlink does not start in parallel (echo).
+          if (record.disconnectedTimer === null) {
+            const graceMs = Math.max(0, options.disconnectedGraceMs ?? DEFAULT_DISCONNECTED_GRACE_MS);
+            record.disconnectedTimer = window.setTimeout(() => {
+              record.disconnectedTimer = null;
+              if (!isCurrent(record) || record.peer !== peer) return;
+              if (peer.connectionState === "connected") return;
+              if (!record.active) {
+                // An attempt that never connected uses the existing failure
+                // and retry policy, keeping unsuccessful handshakes bounded.
+                void failAttempt(record, "WEBRTC_DISCONNECTED");
+                return;
+              }
+              // The gateway replaces its peer on an offer. Re-establish a
+              // whole peer with new request ownership while compatibility audio runs.
+              void start(record.connection, true);
+            }, graceMs);
+          }
+          return;
+        }
+        if (state === "connected") {
+          clearDisconnectedTimer(record);
+        }
+        ready(record);
       };
       options.onConnectionState?.(peer.connectionState);
 
+      if (!isCurrent(record)) return;
       const offer = await peer.createOffer();
       if (!isCurrent(record)) return;
       await peer.setLocalDescription({ ...offer, sdp: addOpusFmtpParameters(offer.sdp ?? "", ["stereo=1"]) });
