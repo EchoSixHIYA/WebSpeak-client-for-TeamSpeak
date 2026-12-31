@@ -4120,6 +4120,55 @@ test("adaptive capture resets its untransmitted history when switching channels"
   assert.deepEqual(sentPcm(socket).map(frame => frame[0]), [Math.trunc(0.3 * 32767), Math.trunc(0.4 * 32767)]);
 });
 
+test("adaptive Opus keeps the newest speech that fits when the socket fills during encoding", async () => {
+  const socket = await connectAdaptiveVoice({ opus: true });
+  const encoder = AudioEncoderStub.instances.at(-1);
+  encoder.deferOutput = true;
+  const sent = [];
+  const send = socket.send.bind(socket);
+  socket.send = raw => {
+    send(raw);
+    if (raw instanceof Uint8Array) {
+      sent.push(raw[1]);
+      socket.bufferedAmount += raw.byteLength;
+    }
+  };
+
+  feedCapture(0, 12);
+  feedCapture(0.25);
+  feedCapture(0.5);
+  // Only two tagged frames fit by the time the async encoder drains.
+  socket.bufferedAmount = 4096 - 8;
+  while (encoder.pending.length) encoder.completeOne();
+  assert.deepEqual(sent, [50, 100]);
+  assert.equal(socket.bufferedAmount, 4096);
+
+  // Reject a packet that exceeds the remaining bytes, then resume live audio
+  // without replaying anything that missed its deadline.
+  socket.bufferedAmount = 4096 - 3;
+  feedCapture(0.6);
+  encoder.completeOne();
+  assert.equal(socket.bufferedAmount, 4096 - 3);
+  socket.bufferedAmount = 0;
+  feedCapture(0.7);
+  encoder.completeOne();
+  assert.deepEqual(sent, [50, 100, 140]);
+});
+
+test("adaptive Opus discards a partially encoded opening on mute", async () => {
+  const socket = await connectAdaptiveVoice({ opus: true });
+  const encoder = AudioEncoderStub.instances.at(-1);
+  encoder.deferOutput = true;
+  feedCapture(0, 3);
+  feedCapture(0.25, 2);
+  encoder.completeOne();
+  voice.setMicrophoneMuted(true);
+  voice.setMicrophoneMuted(false);
+  feedCapture(0.5, 2);
+  while (encoder.pending.length) encoder.completeOne();
+  assert.deepEqual(socket.messages.filter(m => m instanceof Uint8Array).map(m => m[1]), [100, 100]);
+});
+
 test("adaptive Opus buffers are retired when the gateway renegotiates PCM", async () => {
   const socket = await connectAdaptiveVoice({ opus: true });
   feedCapture(0.2, 2);

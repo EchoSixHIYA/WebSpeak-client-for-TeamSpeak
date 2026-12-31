@@ -10,6 +10,7 @@ async function publish(result) {
 }
 const fallback = [];
 const sent = [];
+const encoded = [];
 const decodedTimestamps = [];
 const submittedTimestamps = [];
 const decoder = new AudioDecoder({
@@ -19,7 +20,14 @@ const decoder = new AudioDecoder({
 decoder.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 1 });
 let encoder;
 const uplink = createOpusUplink({
-  createEncoder(output, error) { encoder = new AudioEncoder({ output, error }); return encoder; },
+  createEncoder(output, error) {
+    encoder = new AudioEncoder({
+      output(chunk) { encoded.push(chunk.byteLength + 1); output(chunk); },
+      error,
+    });
+    return encoder;
+  },
+  availableBytes() { return encoded.at(-1) + encoded.at(-2); },
   send(frame) {
     sent.push(frame.length);
     const timestamp = sent.length * 20_000;
@@ -38,9 +46,16 @@ try {
   uplink.resetStream();
   uplink.push(new Float32Array(960));
   await encoder.flush();
+  const after = { active: uplink.active, frames: sent.length };
+  // Limit a new talk spurt to the last two tagged packets at actual WebCodecs sizes.
+  encoded.length = 0;
+  uplink.resetStream(2 * 960);
+  uplink.push(new Float32Array(2 * 960));
+  uplink.push(Float32Array.from({ length: 960 }, (_, i) => 0.25 * Math.sin(i / 10)));
+  await encoder.flush();
   await decoder.flush();
   await publish({
-    initialized, before, after: { active: uplink.active, frames: sent.length }, fallback,
+    initialized, before, after, fallback, opening: { encoded, sent: sent.slice(after.frames) },
     submittedTimestamps, decodedTimestamps,
   });
 } catch (error) {

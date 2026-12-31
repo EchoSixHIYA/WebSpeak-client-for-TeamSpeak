@@ -21,6 +21,8 @@ interface AudioEncoderLike {
 }
 
 interface OpusUplinkOptions {
+  /** Space for tagged packets when the encoder produces the first live frame. */
+  availableBytes?(): number;
   /** Return false when the socket is closed or above its outbound budget. */
   send(frame: Uint8Array): boolean;
   onDrop(): void;
@@ -97,6 +99,7 @@ export function createOpusUplink(options: OpusUplinkOptions) {
   let pending = new Float32Array(VOICE_FRAME_SAMPLES);
   let pendingLength = 0;
   let encodingPending = false;
+  let opening: { historyCount: number; frames: Uint8Array[] } | null = null;
   // The encoder is only ever configured at `init` or `resetStream` boundaries.
   // Hints received mid-utterance only update `pendingProfile`; the active
   // encoder stays untouched until the next stream boundary so speech is never
@@ -110,6 +113,27 @@ export function createOpusUplink(options: OpusUplinkOptions) {
 
   function emit(frame: Uint8Array): void {
     if (!active || closed) return;
+    if (opening) {
+      const { frames, historyCount } = opening;
+      if (frames.length < historyCount) {
+        frames.push(frame);
+        return;
+      }
+      opening = null;
+      // Opus packets vary in size, and the socket can fill while WebCodecs
+      // drains. Reserve the live packet first, then send the newest contiguous
+      // suffix of history in playback order. Never queue stale audio for retry.
+      let remaining = (options.availableBytes?.() ?? Infinity) - frame.byteLength;
+      let first = frames.length;
+      while (first > 0 && frames[first - 1]!.byteLength <= remaining) {
+        first--;
+        remaining -= frames[first]!.byteLength;
+      }
+      for (let i = 0; i < first; i++) options.onDrop();
+      for (let i = first; i < frames.length; i++) {
+        if (!options.send(frames[i]!)) options.onDrop();
+      }
+    }
     if (!options.send(frame)) options.onDrop();
   }
 
@@ -144,6 +168,7 @@ export function createOpusUplink(options: OpusUplinkOptions) {
   function deactivate(): void {
     lifecycle++;
     active = false;
+    opening = null;
     try { encoder?.close(); } catch { /* already closed */ }
     encoder = null;
     pendingLength = 0;
@@ -253,10 +278,14 @@ export function createOpusUplink(options: OpusUplinkOptions) {
     return active;
   }
 
-  /** Called when VOX closes or the input graph restarts; keeps the encoder configured. */
-  function resetStream(): void {
+  /** Begin a stream, optionally followed by pre-roll and the triggering samples. */
+  function resetStream(preRollSamples = 0): void {
     pendingLength = 0;
     timestampUs = 0;
+    // Capture callbacks need not align to 20 ms. A packet straddling the
+    // boundary already contains live speech, so only whole frames are history.
+    const historyCount = Math.min(MAX_PENDING_ENCODE_FRAMES, Math.floor(preRollSamples / VOICE_FRAME_SAMPLES));
+    opening = active && historyCount > 0 ? { historyCount, frames: [] } : null;
     try {
       // WebCodecs reset clears configuration as well as pending output, so the
       // boundary always re-applies the latest pending profile (default when the

@@ -74,6 +74,9 @@ test("real WebCodecs Opus encoding survives a VOX pause and reset", { skip: !chr
   assert.ok(result.before.frames > 0, JSON.stringify(result));
   assert.equal(result.after.active, true);
   assert.ok(result.after.frames > result.before.frames, JSON.stringify(result));
+  assert.ok(result.opening.encoded.length >= 3, JSON.stringify(result.opening));
+  assert.deepEqual(result.opening.sent, result.opening.encoded.slice(1),
+    "the live packet and nearest pre-roll packet take priority over the oldest silence");
   assert.deepEqual(result.fallback, []);
   assert.deepEqual(result.decodedTimestamps, result.submittedTimestamps,
     "real Opus decoder output preserves the timestamp used to reserve its adaptive playback slot");

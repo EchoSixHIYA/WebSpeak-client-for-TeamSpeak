@@ -1026,9 +1026,10 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   });
   let opusStreamOpen = false;
   const opusUplink = createOpusUplink({
+    availableBytes: () => MAX_OPUS_BUFFERED_BYTES - (ws.value?.bufferedAmount ?? MAX_OPUS_BUFFERED_BYTES),
     send(frame) {
       const socket = ws.value;
-      if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > MAX_OPUS_BUFFERED_BYTES
+      if (!socket || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount + frame.byteLength > MAX_OPUS_BUFFERED_BYTES
         || microphoneMuted.value || microphoneTestActive.value || inputVolume.value === 0 || webRtcCarriesAudio()) return false;
       try { socket.send(frame); return true; } catch { return false; }
     },
@@ -1375,11 +1376,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         lastOpusNetworkHintAt = null;
         opusUplink.setNetworkHints(null);
       }
-      // Apply a new Opus profile once, at the start of a talk spurt.
-      // A previous delayed stream may still be draining after normal VOX close.
-      opusUplink.resetStream();
-      opusStreamOpen = false;
-      sendAdaptivePreRoll(socket, result.preRollFrames, input.length);
+      startAdaptiveUtterance(socket, result.preRollFrames, input.length);
     }
     if (result.send) {
       sendCompatibilitySamples(socket, input);
@@ -1390,9 +1387,12 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     // A new talk spurt, a mute or an audience change retires the old stream.
   }
 
-  function sendAdaptivePreRoll(socket: WebSocket, frames: Float32Array[], currentSamples: number): void {
+  function startAdaptiveUtterance(socket: WebSocket, frames: Float32Array[], currentSamples: number): void {
+    const historySamples = frames.reduce((sum, frame) => sum + frame.length, 0);
+    // Apply the pending profile once and retire any previous delayed output.
+    opusUplink.resetStream(historySamples);
+    opusStreamOpen = false;
     if (opusUplink.active) {
-      if (socket.bufferedAmount > MAX_OPUS_BUFFERED_BYTES) return;
       for (const frame of frames) sendCompatibilitySamples(socket, frame);
       return;
     }
@@ -1401,7 +1401,6 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     // within the negotiated WebSocket budget, without adding a larger burst cap.
     const availableFrames = Math.max(0, Math.floor((maxAudioBufferedBytes - socket.bufferedAmount) / audioFrameBytes));
     const historyBudget = Math.max(0, availableFrames * audioFrameSamples - currentSamples);
-    const historySamples = frames.reduce((sum, frame) => sum + frame.length, 0);
     let skip = Math.max(0, historySamples - historyBudget);
     for (const frame of frames) {
       const offset = Math.min(skip, frame.length);

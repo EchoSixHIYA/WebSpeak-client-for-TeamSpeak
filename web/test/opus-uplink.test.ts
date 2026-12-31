@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createOpusUplink, resolveOpusUplinkProfile } from "../src/voice/opus-uplink.ts";
 
-function fakeUplink() {
+function fakeUplink(packetSizes?: number[], availableBytes?: () => number) {
   let output: ((chunk: { byteLength: number; copyTo(target: Uint8Array): void }) => void) | null = null;
   const encoded: AudioData[] = [];
   const sent: Uint8Array[] = [];
@@ -15,12 +15,14 @@ function fakeUplink() {
     encode(data: AudioData) {
       if (this.state !== "configured") throw new DOMException("Encoder is not configured", "InvalidStateError");
       encoded.push(data);
-      output?.({ byteLength: 3, copyTo(target: Uint8Array) { target.set([1, 2, 3]); } });
+      const byteLength = packetSizes?.[encoded.length - 1] ?? 3;
+      output?.({ byteLength, copyTo(target: Uint8Array) { target.set([1, 2, 3]); } });
     },
     reset() { this.state = "unconfigured"; },
     close() { this.state = "closed"; },
   };
   const uplink = createOpusUplink({
+    availableBytes,
     send(frame) { sent.push(frame); return true; },
     onDrop() { dropped++; },
     onFallback() {},
@@ -47,6 +49,20 @@ test("Opus uplink accumulates 960 samples, emits tagged frames and resets on VOX
   assert.equal(f.encoded.length, 3);
   f.uplink.disable();
   assert.equal(f.uplink.active, false);
+});
+
+test("Opus reserves the first mixed live packet by encoded size across 1024-sample capture chunks", async () => {
+  // Two 1024-sample history chunks leave 128 samples in the first live packet.
+  const f = fakeUplink([30, 54, 92, 47], () => 55 + 93);
+  assert.equal(await f.uplink.init(), true);
+  f.uplink.resetStream(2 * 1024);
+  f.uplink.push(new Float32Array(2 * 1024));
+  assert.equal(f.sent.length, 0);
+  f.uplink.push(new Float32Array(1024));
+  assert.deepEqual(f.sent.map(packet => packet.byteLength), [55, 93]);
+  assert.equal(f.dropped(), 1);
+  f.uplink.push(new Float32Array(1024));
+  assert.deepEqual(f.sent.map(packet => packet.byteLength), [55, 93, 48]);
 });
 
 test("an encoder error partway through a large capture chunk exits the loop and falls back", async () => {
