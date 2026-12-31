@@ -3793,6 +3793,12 @@
   gap: 12px;
 }
 
+:deep(.ts-admin-fields.ts-flood-fields) {
+  padding-top: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: end;
+}
+
 :deep(.ts-admin-fields label),
 :deep(.ts-admin-password-row label) {
   display: grid;

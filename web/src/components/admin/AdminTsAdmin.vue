@@ -55,14 +55,19 @@
         <template v-if="overview">
           <nav class="admin-section-nav" :aria-label="tr('tsAdminTitle')"><button v-for="section in sections" :key="section.id" type="button" :aria-current="activeSection === section.id ? 'page' : undefined" @click="activeSection = section.id">{{ section.label }}<span v-if="section.count !== undefined" class="admin-tab-count">{{ section.count }}</span></button></nav>
           <article v-if="editor.action" ref="editorPanel" class="operation-card ts-admin-editor" :aria-label="actionTitle">
-          <header><div><h3>{{ actionTitle }}</h3><p>{{ tr('tsAdminActionHelp') }}</p></div></header>
+          <header>
+            <div>
+              <h3>{{ actionTitle }}</h3>
+              <p v-if="editor.action === 'server.antiflood'"><strong>{{ overview.serverName }}</strong> · {{ tr('tsFloodHelp') }}</p>
+              <p v-else>{{ tr('tsAdminActionHelp') }}</p>
+            </div>
+          </header>
           <form class="ts-admin-form" @submit.prevent="runAction"><fieldset :disabled="acting || saving || settingsDirty || loading">
             <p v-if="editor.targetName" class="ts-admin-selected-target">{{ editor.targetName }} <small>#{{ editor.id }}</small></p>
-            <div class="ts-admin-fields">
+            <div class="ts-admin-fields" :class="{ 'ts-flood-fields': editor.action === 'server.antiflood' }">
               <label v-if="['server.update','channel.create','channel.update'].includes(editor.action)"><span>{{ editor.action === 'server.update' ? tr('tsAdminServer') : tr('tsAdminChannelName') }}</span><input v-model="editor.name" :maxlength="editor.action === 'server.update' ? 64 : 40" required /></label>
               <template v-if="editor.action === 'server.update'"><label><span>{{ tr('tsAdminSlots') }}</span><input v-model.number="editor.maxClients" type="number" min="1" max="65535" required /></label><label class="ts-admin-wide"><span>{{ tr('tsAdminWelcome') }}</span><textarea v-model="editor.welcomeMessage" maxlength="4096" rows="3"></textarea></label></template>
               <template v-if="editor.action === 'server.antiflood' && overview.antiFlood">
-                <p class="ts-admin-wide field-help"><strong>{{ overview.serverName }}</strong> · {{ tr('tsFloodHelp') }}</p>
                 <label v-for="field in floodFields" :key="field.key">
                   <span>{{ tr(field.label) }} · {{ tr('tsFloodCurrent') }} {{ overview.antiFlood[field.key] }}</span>
                   <input v-model.number="editor.antiFlood[field.key]" type="number" min="0" max="2147483647" step="1" required />
