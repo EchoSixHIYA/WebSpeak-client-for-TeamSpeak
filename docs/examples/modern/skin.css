@@ -1314,11 +1314,17 @@
   align-items: center;
   gap: 4px;
   margin-left: auto;
-  margin-inline-end: 4px;
   flex: 0 0 auto;
 }
-:root .ws-split-shell .ws-tree-member.ws-tree-self .member-flags {
-  margin-inline-end: 10px;
+:root .ws-split-shell .ws-tree-member .member-flags > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+:root .ws-split-shell .ws-tree-member.ws-tree-self::after {
+  content: "";
+  width: 23px;
+  flex: 0 0 auto;
 }
 :root .ws-split-shell .ws-tree-self-status {
   color: var(--ws-color-success);
@@ -3078,6 +3084,9 @@
     width: 34px;
     height: 34px;
     border-radius: 9px;
+  }
+  :root .ws-split-shell .ws-tree-member.ws-tree-self::after {
+    width: 34px;
   }
 
   /* Workspace / Chat tab: full-bleed surface + pill tabs + bubbles */
