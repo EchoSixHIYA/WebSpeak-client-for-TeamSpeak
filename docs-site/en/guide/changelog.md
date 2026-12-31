@@ -2,6 +2,15 @@
 
 Key highlights and upgrade notes across WebSpeak releases. Full downloadable artifacts and `SHA256SUMS.txt` files are published on [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
 
+## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
+
+**Keep the same TeamSpeak UID after a refresh when remembering an identity is enabled by default**
+
+- Returning to the same site now restores saved and imported identities even if you never touched the checkbox. Turning it off still uses a temporary identity.
+- **Upgrading** · The original identity is restored automatically if it is still in your browser. Keep the box checked and leave site data intact until you upgrade. If the identity was already overwritten, import a previously exported backup.
+
+[Issue #96](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/96) · [halcyonmage](https://github.com/halcyonmage)
+
 ## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
 
 **Day mode Pro is now the default. Manage TeamSpeak client anti-flood from the console.**

@@ -2,6 +2,15 @@
 
 Wichtige Neuerungen und Upgrade-Hinweise über alle WebSpeak-Versionen hinweg. Vollständige Download-Artefakte und `SHA256SUMS.txt`-Dateien werden unter [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) veröffentlicht.
 
+## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
+
+**Die TeamSpeak-UID bleibt beim Neuladen auch mit der voreingestellten Identitätsspeicherung erhalten**
+
+- Beim erneuten Öffnen derselben Website werden gespeicherte und importierte Identitäten auch dann wiederverwendet, wenn das Kontrollkästchen nie geändert wurde. Wer es deaktiviert, verwendet weiterhin eine temporäre Identität.
+- **Update** · Eine noch im Browser vorhandene Identität wird automatisch wiederhergestellt. Lassen Sie das Kontrollkästchen bis zum Update aktiviert und behalten Sie die Websitedaten. Wurde die Identität bereits überschrieben, importieren Sie eine zuvor exportierte Sicherung.
+
+[Issue #96](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/96) · [halcyonmage](https://github.com/halcyonmage)
+
 ## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
 
 **Tagesmodus Pro als Standard und TeamSpeak-Floodschutz in der Verwaltung**

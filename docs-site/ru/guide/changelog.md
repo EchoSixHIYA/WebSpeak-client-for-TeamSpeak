@@ -2,6 +2,15 @@
 
 Ключевые изменения и примечания по обновлению версий WebSpeak. Полные загружаемые архивы и файлы `SHA256SUMS.txt` публикуются в [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
 
+## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
+
+**Исправлена смена UID TeamSpeak после обновления страницы при включённом по умолчанию сохранении идентификатора**
+
+- При повторном открытии того же сайта браузер использует сохранённый или импортированный идентификатор, даже если вы не меняли настройку. При отключённом сохранении по-прежнему используется временный идентификатор.
+- **Обновление** · Если исходный идентификатор остался в браузере, он восстановится автоматически. До обновления не снимайте флажок и не очищайте данные сайта. Если идентификатор уже перезаписан, импортируйте ранее экспортированную резервную копию.
+
+[Issue #96](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/96) · [halcyonmage](https://github.com/halcyonmage)
+
 ## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
 
 **Дневной режим Pro по умолчанию и управление защитой TeamSpeak от флуда**

@@ -2,6 +2,15 @@
 
 以下汇总 WebSpeak 各正式版本的核心特性与升级提醒，完整构建包与校验和文件请前往 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) 获取。
 
+## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
+
+**修复默认勾选「记住此设备的 TeamSpeak 身份」时，刷新后 UID 可能变化的问题**
+
+- 即使从未切换过记住身份选项，重新打开同一站点时也会复用已保存的身份，包括手动导入的身份。明确关闭该选项后，仍使用临时身份。
+- **升级提示**　如果原身份仍在当前浏览器中，升级后会自动恢复。升级前请勿清除站点数据或取消勾选。如果原身份已被覆盖，需要重新导入之前导出的身份备份。
+
+[Issue #96](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/96) · [halcyonmage](https://github.com/halcyonmage)
+
 ## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
 
 **日间模式Pro 成为默认皮肤，控制台新增 TeamSpeak 客户端防洪设置**

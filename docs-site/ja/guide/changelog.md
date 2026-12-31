@@ -2,6 +2,15 @@
 
 各 WebSpeak リリースの主な変更点とアップグレード時の注意点です。配布アーカイブ全体と `SHA256SUMS.txt` は [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) で公開しています。
 
+## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
+
+**TeamSpeak の ID 保存を初期設定のまま使うと、再読み込み後に UID が変わる問題を修正**
+
+- チェックボックスを一度も操作していなくても、同じサイトを開き直すと保存済みの ID を再利用します。インポートした ID も対象です。保存をオフにすると、従来どおり一時的な ID を使用します。
+- **更新時の注意**　元の ID がブラウザーに残っていれば、更新後に自動で復元されます。更新前にチェックを外したり、サイトデータを消去したりしないでください。すでに上書きされた場合は、以前エクスポートしたバックアップをインポートしてください。
+
+[Issue #96](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/issues/96) · [halcyonmage](https://github.com/halcyonmage)
+
 ## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
 
 **昼モード Pro を標準に変更し、管理画面に TeamSpeak のフラッド設定を追加**
