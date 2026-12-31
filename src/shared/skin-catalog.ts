@@ -36,7 +36,7 @@ export const FIRST_PARTY_SKIN_PACKAGES = [
 ].map(entry => ({
   ...entry,
   author: "OddTurtleHead & WebSpeak Project",
-  version: "1.0.2",
+  version: "1.0.3",
   license: "AGPL-3.0-only",
   minAppVersion: "0.3.8",
 }));
