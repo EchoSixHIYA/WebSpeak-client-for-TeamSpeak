@@ -1,3 +1,4 @@
+import { DEFAULT_SKIN_ID } from "../../../src/shared/skin-catalog.js";
 import { computed, onScopeDispose, ref } from "vue";
 import type { copy } from "../i18n/admin.js";
 import { AdminApiError, isAdminRequestCancelled, type AdminApi } from "../services/admin-api.js";
@@ -11,14 +12,14 @@ export function useAdminSkins(options: Options) {
   const requests = createAdminRequests();
   const skinEntries = ref<SkinCatalogEntry[]>([]);
   const skinLoading = ref(false), skinUploading = ref(false), skinDefaultSaving = ref(false);
-  const removingSkinId = ref(""), updatingSkinId = ref(""), skinDefaultId = ref("builtin.light");
+  const removingSkinId = ref(""), updatingSkinId = ref(""), skinDefaultId = ref(DEFAULT_SKIN_ID);
   const skinManagerError = ref(""), skinManagerNotice = ref("");
   const skinTab = ref<"installed" | "store">("installed");
   const storeCatalog = ref<SkinStoreCatalog | null>(null), storeLoading = ref(false), storeInstallingId = ref("");
   const storeError = ref("");
   const skinBusy = computed(() => skinUploading.value || skinDefaultSaving.value || Boolean(removingSkinId.value || updatingSkinId.value || storeInstallingId.value));
   const enabledSkinEntries = computed(() => skinEntries.value.filter(skin => skin.builtIn || skin.enabled !== false));
-  let savedDefault = "builtin.light";
+  let savedDefault: string = DEFAULT_SKIN_ID;
   function cancelRequests() {
     requests.reset();
     skinLoading.value = false; skinUploading.value = false; skinDefaultSaving.value = false;
@@ -26,7 +27,7 @@ export function useAdminSkins(options: Options) {
     storeLoading.value = false; storeInstallingId.value = ""; storeError.value = ""; skinTab.value = "installed";
     skinManagerError.value = ""; skinManagerNotice.value = "";
   }
-  function reset() { cancelRequests(); skinEntries.value = []; storeCatalog.value = null; savedDefault = skinDefaultId.value = "builtin.light"; }
+  function reset() { cancelRequests(); skinEntries.value = []; storeCatalog.value = null; savedDefault = skinDefaultId.value = DEFAULT_SKIN_ID; }
   onScopeDispose(reset);
   function report(error: unknown, upload = false) {
     if (!isAdminRequestCancelled(error)) skinManagerError.value = upload && error instanceof Error ? error.message : options.tr("operationFailed");

@@ -192,7 +192,7 @@ test("the directory deadline includes a hanging JSON body and aborts its request
   await assert.rejects(catalog.listPublicSkins({ timeoutMs: 10 }), { name: "TimeoutError" });
   assert.equal(signal.aborted, true);
   body.resolve({ skins: [], defaultSkinId: "builtin.dark" }); await nextTurn();
-  assert.equal(catalog.getPublicDefaultSkinId(), "builtin.light");
+  assert.equal(catalog.getPublicDefaultSkinId(), "official.modern-light");
 });
 test("the package deadline includes a hanging archive body", async () => {
   const body = deferred(); let signal;

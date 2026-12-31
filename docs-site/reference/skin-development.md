@@ -133,7 +133,7 @@ v4 Wasm 本地偏好 KV ABI：同步函数 `storage_get` / `storage_set` / `stor
 
 | 示例皮肤 | 协议与最低版本 | 核心演示能力 | 重建命令 |
 | --- | --- | --- | --- |
-| **Modern Light / Modern Dark** | v3 (`dev`) | 桌面双侧调宽、聊天与语音互换、移动端切服 | `npm run skin:modern:build` |
+| **日间模式Pro / 夜间模式Pro** | v3 (`≥ 0.3.8`) | 桌面双侧调宽、聊天与语音互换、移动端切服 | `npm run skin:modern:build` |
 | **Classic (`ts3-classic-console`)** | v3 / 内置官方皮肤 | 经典浅色风格、顶栏 `mode: "toolbar"` 恢复按钮、`drawer-below` 应用库与 `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / 内置官方皮肤 | 轻透玻璃美术、本地吉祥物素材、频道状态卡与屏幕共享播放器黑边适配 | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / 内置示例皮肤 | 左侧 86px 服务器栏 + 290px 频道树 + 中央宽幅成员舞台 + 右侧可折聊天 + 绿色主题 | `npm run skin:kaak:build` |

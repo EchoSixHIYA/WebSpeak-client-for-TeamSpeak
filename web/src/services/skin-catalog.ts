@@ -1,5 +1,5 @@
 import { gatewayUrl } from "./gateway.js";
-import { FIRST_PARTY_SKIN_PACKAGES, type SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
+import { DEFAULT_SKIN_ID, FIRST_PARTY_SKIN_PACKAGES, type SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
 import { createSkinOperation, type SkinLoadOptions } from "./skin-operation.js";
 export type { SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
 
@@ -14,7 +14,7 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
     version: "1.0.2",
     author: "WebSpeak",
     license: "AGPL-3.0-only",
-    description: "The default light appearance.",
+    description: "Original day mode.",
     minAppVersion: "0.2.6",
     installedAt: 0,
     builtIn: true,
@@ -26,7 +26,7 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
     version: "1.0.2",
     author: "WebSpeak",
     license: "AGPL-3.0-only",
-    description: "The default dark appearance.",
+    description: "Original night mode.",
     minAppVersion: "0.2.6",
     installedAt: 0,
     builtIn: true,
@@ -48,11 +48,11 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
   {
     id: BUILTIN_KAAK_SKIN_ID,
     name: "KAAK",
-    version: "3.1.134",
+    version: "3.1.135",
     author: "WebSpeak Project",
     license: "AGPL-3.0-only",
     description: "A KOOK-inspired WebSpeak skin with a split-screen connection home, searchable server header, TeamSpeak banner, nested channel members, unified chat with local history, and a compact audio dock.",
-    minAppVersion: "0.3.2",
+    minAppVersion: "0.3.8",
     installedAt: 0,
     builtIn: true,
   },
@@ -75,11 +75,11 @@ const BUILTIN_KAAK_PACKAGE_URL = "/skins/kaak-voice.wskin";
 const BUILTIN_CLASSIC_PACKAGE_URL = "/skins/ts3-classic-console.wskin";
 let publicDirectoryLoaded = false;
 let publicEnabledSkinIds = new Set<string>(BUILTIN_SKIN_CATALOG.map((skin) => skin.id));
-let publicDefaultSkinId = "builtin.light";
+let publicDefaultSkinId: string = DEFAULT_SKIN_ID;
 let pendingDirectory: ReturnType<typeof createSkinOperation> | null = null;
 
 export function getPublicDefaultSkinId(): string {
-  return isPublicSkinEnabled(publicDefaultSkinId) ? publicDefaultSkinId : "builtin.light";
+  return isPublicSkinEnabled(publicDefaultSkinId) ? publicDefaultSkinId : DEFAULT_SKIN_ID;
 }
 
 export function isPublicSkinEnabled(id: string): boolean {
@@ -131,13 +131,13 @@ export async function listPublicSkins(options: SkinLoadOptions = {}): Promise<Sk
       ...directorySkins.filter((skin) => skin.enabled).map((skin) => skin.id),
     ]);
     const requestedDefault = (payload as { defaultSkinId?: unknown }).defaultSkinId;
-    publicDefaultSkinId = typeof requestedDefault === "string" && publicEnabledSkinIds.has(requestedDefault) ? requestedDefault : "builtin.light";
+    publicDefaultSkinId = typeof requestedDefault === "string" && publicEnabledSkinIds.has(requestedDefault) ? requestedDefault : DEFAULT_SKIN_ID;
     return [...BUILTIN_SKIN_CATALOG, ...directorySkins.filter((skin) => skin.enabled)];
   } catch {
     operation.check();
     publicDirectoryLoaded = false;
     publicEnabledSkinIds = new Set(BUILTIN_SKIN_CATALOG.map((skin) => skin.id));
-    publicDefaultSkinId = "builtin.light";
+    publicDefaultSkinId = DEFAULT_SKIN_ID;
     return BUILTIN_SKIN_CATALOG;
   } finally {
     operation.finish();

@@ -83,7 +83,7 @@ test("invalid or disabled instance defaults safely fall back to the protected da
   try {
     const skins = await listPublicSkins();
     assert.equal(skins.length, BUILTIN_SKIN_CATALOG.length);
-    assert.equal(getPublicDefaultSkinId(), "builtin.light");
+    assert.equal(getPublicDefaultSkinId(), "official.modern-light");
   } finally {
     globalThis.fetch = originalFetch;
   }

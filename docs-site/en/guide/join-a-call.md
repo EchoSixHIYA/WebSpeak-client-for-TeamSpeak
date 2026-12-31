@@ -14,6 +14,8 @@ Leave the port blank to use the domain’s SRV record. Typing `9987` skips disco
 
 ## 2. Enter the channel {#join}
 
+![Home with a fixed server](/screenshots/webspeak-en-home.png)
+
 1. Pick a recognizable nickname. Enter the server password if required. A protected channel asks for its own password separately.
 2. Leave the channel blank to start in the default channel. Select **Enter voice space** and allow microphone access when prompted.
 3. Find yourself in the member list. Select another channel by name to move there. On a phone, open the channel list first and tap the destination.

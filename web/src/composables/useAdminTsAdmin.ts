@@ -18,6 +18,7 @@ const emptyForm = () => ({ enabled: false, transport: "web" as "web" | "ssh" | "
 type Form = ReturnType<typeof emptyForm>;
 const emptyEditor = () => ({ action: "" as TsAdminAction["action"] | "", id: "", uid: "", targetName: "", name: "", description: "",
   parentId: "0", channelId: "", groupId: "", password: "", permanent: true, remove: false, reason: "", durationSeconds: 3600,
+  antiFlood: { tickReduce: 0, commandBlock: 0, ipBlock: 0 },
   welcomeMessage: "", maxClients: 32 });
 
 export function useAdminTsAdmin(options: Options) {
@@ -98,7 +99,10 @@ export function useAdminTsAdmin(options: Options) {
     if (loading.value || connecting.value || saving.value || acting.value || settingsDirty.value || !settings.enabled || !settings.fixedMode) return;
     const request = requests.begin("overview");
     connecting.value = true; options.errorMessage.value = ""; refreshWarning.value = "";
-    try { const value = await options.api.tsAdminOverview(request.signal); if (request.isCurrent()) overview.value = value; }
+    try { const value = await options.api.tsAdminOverview(request.signal); if (request.isCurrent()) {
+      if (editor.action === "server.antiflood") closeAction();
+      overview.value = value;
+    } }
     catch (error) {
       if (request.isCurrent() && !isAdminRequestCancelled(error)) {
         if (afterAction) refreshWarning.value = options.tr("tsAdminRefreshError", { error: listErrorText((error as { code?: string }).code) });
@@ -109,15 +113,20 @@ export function useAdminTsAdmin(options: Options) {
   }
   function beginAction(action: TsAdminAction["action"], target?: { id: number | string; uid?: string; nickname?: string; name?: string; channelID?: string }) {
     if (acting.value || saving.value || loading.value || settingsDirty.value || !settings.enabled || !settings.fixedMode || !overview.value) return;
+    if (action === "server.antiflood" && (!overview.value.antiFlood || connecting.value)) return;
     Object.assign(editor, emptyEditor(), { action, id: String(target?.id ?? ""), uid: target?.uid ?? "",
       targetName: target?.nickname || target?.name || target?.uid || String(target?.id ?? ""), name: target?.name ?? "",
       channelId: target?.channelID ?? overview.value.channels[0]?.id ?? "", groupId: overview.value.groups[0]?.id ?? "",
+      ...(action === "server.antiflood" ? { antiFlood: { ...overview.value.antiFlood } } : {}),
       ...(action === "server.update" ? { name: overview.value.serverName, welcomeMessage: overview.value.welcomeMessage, maxClients: overview.value.maxClients } : {}),
     });
   }
   function closeAction() { if (!acting.value) Object.assign(editor, emptyEditor()); }
   function actionPayload(): TsAdminAction {
     const action = editor.action;
+    if (action === "server.antiflood" && overview.value?.antiFlood) {
+      return { action, previous: { ...overview.value.antiFlood }, values: { ...editor.antiFlood } };
+    }
     if (action === "server.update") return { action, name: editor.name, welcomeMessage: editor.welcomeMessage, maxClients: Number(editor.maxClients) };
     if (action === "channel.create") return { action, name: editor.name, description: editor.description, parentId: editor.parentId,
       permanent: editor.permanent, ...(editor.password ? { password: editor.password } : {}) };

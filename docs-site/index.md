@@ -19,15 +19,15 @@ home:
     - text: 部署 WebSpeak
       link: /guide/getting-started
   previews:
-    - text: 语音房间
+    - text: 日间模式Pro
       src: /screenshots/webspeak-zh.png
-      alt: WebSpeak · 语音房间
+      alt: WebSpeak · 日间模式Pro
     - text: 音频设置
       src: /screenshots/webspeak-zh-audio.png
       alt: WebSpeak · 音频设置
-    - text: 夜间模式
-      src: /screenshots/skin-night.png
-      alt: WebSpeak · 夜间模式
+    - text: 夜间模式Pro
+      src: /screenshots/webspeak-zh-night.png
+      alt: WebSpeak · 夜间模式Pro
     - text: Discord Voice
       src: /screenshots/skin-discord.png
       alt: WebSpeak · Discord Voice

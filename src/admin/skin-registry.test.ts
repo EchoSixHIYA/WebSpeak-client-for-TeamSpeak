@@ -70,21 +70,21 @@ test("custom skins can be enabled, disabled, and selected as the instance defaul
 
   const skin = await registry.save(archive, "sample-skin");
   assert.equal(skin.enabled, true);
-  assert.equal(await registry.getDefaultSkinId(), "builtin.light");
+  assert.equal(await registry.getDefaultSkinId(), "official.modern-light");
   await registry.setDefaultSkin("sample-skin");
   assert.equal(await registry.getDefaultSkinId(), "sample-skin");
 
   const disabled = await registry.setEnabled("sample-skin", false);
   assert.equal(disabled.enabled, false);
   assert.equal(await registry.readArchive("sample-skin"), null);
-  assert.equal(await registry.getDefaultSkinId(), "builtin.light");
+  assert.equal(await registry.getDefaultSkinId(), "official.modern-light");
   await assert.rejects(registry.setDefaultSkin("sample-skin"), (error: unknown) => error instanceof SkinRegistryError && error.code === "SKIN_DEFAULT_INVALID");
 
   await registry.setEnabled("sample-skin", true);
   assert.deepEqual(await registry.readArchive("sample-skin"), archive);
   await registry.setDefaultSkin("sample-skin");
   assert.equal(await registry.remove("sample-skin"), true);
-  assert.equal(await registry.getDefaultSkinId(), "builtin.light");
+  assert.equal(await registry.getDefaultSkinId(), "official.modern-light");
 });
 
 test("the bundled KAAK skin can be selected as the instance default without a custom installation", async (context) => {

@@ -69,6 +69,7 @@ Da jede Browsersitzung das Sprach-Gateway über dieselbe Host-IP verlässt, kön
 - **Vertrauenswürdige / private Server**: Die TeamSpeak-Administration bitten, den **Flood-Schutz für Clients zu deaktivieren**.
 - **Öffentliche Server**: Den Schutz aktiviert lassen und bei Bedarf den Schwellenwert für IP-Sperren im Client-Anti-Flood anheben.
 - Ein Eintrag der Gateway-IP in der ServerQuery-Ausnahmeliste schützt Sprachverbindungen nicht.
+- **0.3.8+** · [TeamSpeak-Floodschutz für Clients](/de/config/administration#client-antiflood)
 :::
 
 ## 5. Mit zwei Geräten testen {#verify}

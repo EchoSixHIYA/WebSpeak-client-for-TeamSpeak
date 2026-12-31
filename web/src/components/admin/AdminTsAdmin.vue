@@ -61,6 +61,13 @@
             <div class="ts-admin-fields">
               <label v-if="['server.update','channel.create','channel.update'].includes(editor.action)"><span>{{ editor.action === 'server.update' ? tr('tsAdminServer') : tr('tsAdminChannelName') }}</span><input v-model="editor.name" :maxlength="editor.action === 'server.update' ? 64 : 40" required /></label>
               <template v-if="editor.action === 'server.update'"><label><span>{{ tr('tsAdminSlots') }}</span><input v-model.number="editor.maxClients" type="number" min="1" max="65535" required /></label><label class="ts-admin-wide"><span>{{ tr('tsAdminWelcome') }}</span><textarea v-model="editor.welcomeMessage" maxlength="4096" rows="3"></textarea></label></template>
+              <template v-if="editor.action === 'server.antiflood' && overview.antiFlood">
+                <p class="ts-admin-wide field-help"><strong>{{ overview.serverName }}</strong> · {{ tr('tsFloodHelp') }}</p>
+                <label v-for="field in floodFields" :key="field.key">
+                  <span>{{ tr(field.label) }} · {{ tr('tsFloodCurrent') }} {{ overview.antiFlood[field.key] }}</span>
+                  <input v-model.number="editor.antiFlood[field.key]" type="number" min="0" max="2147483647" step="1" required />
+                </label>
+              </template>
               <template v-if="editor.action === 'channel.create'">
                 <label><span>{{ tr('tsAdminParent') }}</span><select v-model="editor.parentId"><option value="0">{{ tr('tsAdminRoot') }}</option><option v-for="channel in overview?.channels" :key="channel.id" :value="channel.id">{{ channel.name }}</option></select></label>
                 <label class="ts-admin-wide"><span>{{ tr('tsAdminDescription') }}</span><textarea v-model="editor.description" maxlength="8192" rows="3"></textarea></label>
@@ -79,7 +86,10 @@
                       <div class="metric-grid ts-admin-metrics"><article><small>{{ tr('tsAdminServer') }}</small><strong>{{ overview.serverName || '—' }}</strong><em>{{ overview.serverVersion || overview.serverFamily }}</em></article>
             <article><small>{{ tr('tsAdminChannels') }}</small><strong>{{ overview.channelCount }}</strong></article><article><small>{{ tr('tsAdminClients') }}</small><strong>{{ overview.clientCount }} / {{ overview.maxClients || '—' }}</strong></article></div>
 
-            <div class="ts-admin-toolbar"><button type="button" class="secondary-button" :disabled="loading || saving || acting || settingsDirty" @click="beginAction('server.update')">{{ tr('tsAdminServerSettings') }}</button></div>
+            <div class="ts-admin-toolbar"><button type="button" class="secondary-button" :disabled="loading || saving || acting || settingsDirty" @click="beginAction('server.update')">{{ tr('tsAdminServerSettings') }}</button>
+              <button type="button" class="secondary-button" :disabled="!overview.antiFlood || loading || saving || acting || connecting || settingsDirty" @click="beginAction('server.antiflood')">{{ tr('tsFloodTitle') }}</button>
+            </div>
+            <p v-if="!overview.antiFlood" class="field-help">{{ tr('tsFloodUnavailable') }}</p>
           </section>
           <div v-show="activeSection === 'channels'" data-admin-section="channels" class="admin-ts-section">
             <div class="ts-admin-toolbar"><button type="button" class="primary-button" :disabled="loading || saving || acting || settingsDirty" @click="beginAction('channel.create')"><Icon name="plus" :size="16"/>{{ tr('tsAdminCreateChannel') }}</button></div>
@@ -128,7 +138,12 @@ const sections = computed(() => [
 ]);
 const channelNames = computed(() => new Map((overview.value?.channels ?? []).map(channel => [channel.id, channel.name])));
 const groupNames = computed(() => new Map((overview.value?.groups ?? []).map(group => [group.id, group.name])));
-const titles: Record<TsAdminAction['action'], AdminTranslationKey> = { 'server.update': 'tsAdminServerSettings', 'channel.create': 'tsAdminCreateChannel', 'channel.update': 'tsAdminRenameChannel', 'channel.delete': 'tsAdminDeleteChannel', 'client.move': 'tsAdminMove', 'client.kick': 'tsAdminKick', 'client.ban': 'tsAdminBan', 'client.group': 'tsAdminGroupAction', 'ban.delete': 'remove' };
+const floodFields = [
+  { key: 'tickReduce', label: 'tsFloodReduce' },
+  { key: 'commandBlock', label: 'tsFloodCommand' },
+  { key: 'ipBlock', label: 'tsFloodIp' },
+] as const;
+const titles: Record<TsAdminAction['action'], AdminTranslationKey> = { 'server.antiflood': 'tsFloodTitle', 'server.update': 'tsAdminServerSettings', 'channel.create': 'tsAdminCreateChannel', 'channel.update': 'tsAdminRenameChannel', 'channel.delete': 'tsAdminDeleteChannel', 'client.move': 'tsAdminMove', 'client.kick': 'tsAdminKick', 'client.ban': 'tsAdminBan', 'client.group': 'tsAdminGroupAction', 'ban.delete': 'remove' };
 const actionTitle = computed(() => editor.action ? tr(titles[editor.action]) : '');
 const editorPanel = ref<HTMLElement | null>(null);
 watch(() => editor.action, async action => { if (!action) return; await nextTick(); editorPanel.value?.scrollIntoView?.({block: 'nearest'}); editorPanel.value?.querySelector<HTMLElement>('input,select,textarea,button')?.focus(); });

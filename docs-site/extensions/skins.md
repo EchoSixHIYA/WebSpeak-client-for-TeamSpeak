@@ -4,13 +4,19 @@ WebSpeak 内置了一套可移植的外挂皮肤系统（`.wskin`），无需修
 
 ## 内置皮肤与实例管理
 
+从 0.3.8 起，未指定实例默认皮肤时使用**日间模式Pro**。已保存的个人选择优先，其次是管理员指定的默认皮肤。可随时从皮肤选择器切回原日间或夜间模式。
+
+![皮肤选择器](/screenshots/webspeak-zh-menu.png)
+
 管理员在 `/admin/skins` 中可以管理当前实例的所有皮肤：
 
-- 日间、夜间、ILLUSIA、Classic、Modern Light、Modern Dark 和 KAAK 均为受保护的内置皮肤，不能替换、停用或删除。其中 KAAK 需要第三方授权。
+- 日间、夜间、ILLUSIA、Classic、日间模式Pro、夜间模式Pro 和 KAAK 均为受保护的内置皮肤，不能替换、停用或删除。其中 KAAK 需要第三方授权。
 - **GitHub 皮肤商店**：在 `/admin/skins` 的「皮肤商店」页直接浏览并一键安装官方目录 [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) 收录的社区皮肤（如 [Discord Voice](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice)）。商店优先读取 GitHub Raw，遇到限流或断连时自动回退 GitHub Contents API，安装前强制校验 `SHA-256` 摘要与包清单。
 - **默认皮肤与用户选择**：管理员可指定访客首次访问时的默认皮肤；访客手动切换过皮肤后保存在浏览器本地，不会被后续实例默认值覆盖。
 - **实例级统一授权**：访客首次进入包含第三方皮肤或功能插件的实例时，宿主会统一弹窗征求授权（不包含任何连接凭据）；拒绝时仅展示六款官方皮肤，且随时可在皮肤菜单末尾的「授权」项里撤回。
 - **受保护的恢复入口**：无论第三方皮肤如何重排页面，宿主始终保留安全恢复入口与快捷键，让用户随时一键切回内置皮肤；`/admin/**` 管理后台始终使用 WebSpeak 固定样式，不受皮肤影响。
+
+![KAAK 的语音指标](/screenshots/skin-kaak-metrics.png)
 
 ## 皮肤协议能力演进（v1 – v4）
 

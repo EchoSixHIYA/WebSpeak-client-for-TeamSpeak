@@ -25,7 +25,8 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
   const candidate = getStoredSkinId();
   const stored = candidate && canUseSkin(candidate) ? candidate : null;
   const activeSkinId = ref(stored ?? fallbackId());
-  const skinReady = ref(Boolean(stored && builtin(stored)));
+  // An automatically applied skin may have changed with the instance default.
+  const skinReady = ref(Boolean(stored && builtin(stored) && readChoice() === stored));
   const skinLoadError = shallowRef<{ skinId: string } | null>(null);
   const installedSkins = ref<InstalledSkin[]>([]);
   const catalogSkins = ref<SkinCatalogEntry[]>([...BUILTIN_SKIN_CATALOG]);
@@ -121,7 +122,10 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     const builtInMode = isDarkTheme(mode) ? "dark" : "light";
     activeSkinId.value = builtInMode === "dark" ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN;
     skinReady.value = true;
-    try { catalogSkins.value = await operation.wait(listPublicSkins({ signal: operation.signal })); }
+    try {
+      catalogSkins.value = await operation.wait(listPublicSkins({ signal: operation.signal }));
+      await apply(getPublicDefaultSkinId(), operation, false);
+    }
     catch { /* Reset remains usable even if refreshing the optional catalog fails. */ }
     finally { operation.finish(); }
   }

@@ -131,7 +131,7 @@ v4 Wasm KV ABI: synchronous `storage_get` / `storage_set` / `storage_delete` exe
 
 | Example Skin | Schema & Min Version | What It Demonstrates | Build Command |
 | --- | --- | --- | --- |
-| **Modern Light / Modern Dark** | v3 (`dev`) | Adjust both panes, swap chat and voice, switch servers on mobile | `npm run skin:modern:build` |
+| **Day mode Pro / Night mode Pro** | v3 (`≥ 0.3.8`) | Adjust both panes, swap chat and voice, switch servers on mobile | `npm run skin:modern:build` |
 | **Classic (`ts3-classic-console`)** | v3 / built-in official | Light classic style, header `mode: "toolbar"` recovery, `drawer-below` library & `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / built-in official | Translucent glass artwork, local mascot assets, channel status card & letterboxed screen player | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / built-in sample | 86px server rail + 290px channel tree + wide participant stage + collapsible chat + green palette | `npm run skin:kaak:build` |

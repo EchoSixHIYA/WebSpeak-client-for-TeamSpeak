@@ -31,15 +31,15 @@
 <details>
 <summary>More skins & interface screenshots · 展开皮肤预览</summary>
 
-| Day | Night |
+| Day mode Pro · 日间模式Pro | Night mode Pro · 夜间模式Pro |
 | --- | --- |
+| ![Day mode Pro](./docs/screenshots/webspeak-en.png) | ![Night mode Pro](./docs/screenshots/webspeak-en-night.png) |
+| **Day** | **Night** |
 | ![Day](./docs/screenshots/skin-day.png) | ![Night](./docs/screenshots/skin-night.png) |
 | **ILLUSIA** | **KAAK** |
 | ![ILLUSIA](./docs/screenshots/skin-illusia.png) | ![KAAK](./docs/screenshots/skin-kaak.png) |
-
-[Discord Voice](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice) · Community skin
-
-![Discord Voice](./docs/screenshots/skin-discord.png)
+| **Classic** | **[Discord Voice](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice)** · Community skin |
+| ![Classic](./docs/screenshots/skin-classic.png) | ![Discord Voice](./docs/screenshots/skin-discord.png) |
 
 </details>
 
@@ -89,7 +89,7 @@ Thanks to all [contributors](https://github.com/EchoSixHIYA/WebSpeak-client-for-
 - [TimmySheep](https://github.com/TimmySheep) — [Merged PRs #13, #15–#24](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pulls?q=is%3Apr+is%3Amerged+author%3ATimmySheep) (TS6 share discovery, mobile UX, PWA, chat history & audio states).
 - [yichen11818](https://github.com/yichen11818) — Registered nickname targets ([#25](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/25)), KAAK reconnect ([#51](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/51)) and original Discord skin ([#27](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/27), [#52](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/52)).
 - [Jh_Harry](https://github.com/JhHarry) — [Persona 3](https://github.com/JhHarry/webspeak-skin-persona3), [Persona 4](https://github.com/JhHarry/webspeak-skin-persona4) and [Persona 5](https://github.com/JhHarry/webspeak-skin-persona5) skins.
-- [OddTurtleHead](https://github.com/OddTurtleHead) — Host chrome & recovery ([#57](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/57)), Classic ([#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73)), channel sounds ([#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74)), background voice ([#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75)) gateway recovery ([#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)) and adaptive audio mixing ([#90](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/90)).
+- [OddTurtleHead](https://github.com/OddTurtleHead) — Host chrome & recovery ([#57](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/57)), Classic ([#73](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/73)), channel sounds ([#74](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/74)), background voice ([#75](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/75)), gateway recovery ([#77](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/77)), adaptive audio mixing ([#90](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/90)), voice activation ([#94](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/94)) and the design behind the Pro skins ([#95](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/95)).
 
 </details>
 

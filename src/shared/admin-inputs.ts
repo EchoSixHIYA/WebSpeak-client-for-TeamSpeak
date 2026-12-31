@@ -70,7 +70,14 @@ export interface TsAdminSettingsInput {
   hostKeyFingerprint: string;
 }
 
+export interface TsAntiFlood {
+  tickReduce: number;
+  commandBlock: number;
+  ipBlock: number;
+}
+
 export type TsAdminAction =
+  | { action: "server.antiflood"; previous: TsAntiFlood; values: TsAntiFlood }
   | { action: "server.update"; name: string; welcomeMessage: string; maxClients: number }
   | { action: "channel.create"; name: string; parentId: string; description: string; permanent: boolean; password?: string }
   | { action: "channel.update"; channelId: string; name: string }

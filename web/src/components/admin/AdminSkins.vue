@@ -166,12 +166,13 @@ import { ref } from "vue";
 import Icon from "../Icon.vue";
 import AdminSkinStore from "./AdminSkinStore.vue";
 import type { useAdminSkins } from "../../composables/useAdminSkins.js";
+import { bundledSkinLabel } from "../../i18n/bundled-skins.js";
 import type { useAdminI18n } from "../../composables/useAdminI18n.js";
 import type { SkinCatalogEntry } from "../../services/skin-catalog.js";
 
 const props = defineProps<{
   model: ReturnType<typeof useAdminSkins>;
-  i18n: Pick<ReturnType<typeof useAdminI18n>, "tr">;
+  i18n: Pick<ReturnType<typeof useAdminI18n>, "tr" | "language">;
 }>();
 const skinFileInput = ref<HTMLInputElement | null>(null);
 const { skinEntries, skinLoading, skinUploading, removingSkinId, skinDefaultId, skinBusy,
@@ -183,12 +184,13 @@ function skinName(skin: SkinCatalogEntry): string {
   if (skin.id === "builtin.light") return tr("skinDay");
   if (skin.id === "builtin.dark") return tr("skinNight");
   if (skin.id === "community.illusia-voice") return tr("skinIllusia");
-  return skin.name;
+  return bundledSkinLabel(skin.id, props.i18n.language.value) ?? skin.name;
 }
 function skinDescription(skin: SkinCatalogEntry): string {
   if (skin.id === "builtin.light") return tr("skinDayDescription");
   if (skin.id === "builtin.dark") return tr("skinNightDescription");
   if (skin.id === "community.illusia-voice") return tr("skinIllusiaDescription");
+  if (bundledSkinLabel(skin.id, props.i18n.language.value)) return tr("skinProDescription");
   return skin.description || "";
 }
 </script>

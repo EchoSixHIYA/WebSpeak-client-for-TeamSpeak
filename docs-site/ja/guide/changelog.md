@@ -2,6 +2,16 @@
 
 各 WebSpeak リリースの主な変更点とアップグレード時の注意点です。配布アーカイブ全体と `SHA256SUMS.txt` は [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) で公開しています。
 
+## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
+
+**昼モード Pro を標準に変更し、管理画面に TeamSpeak のフラッド設定を追加**
+
+- **スキン**　昼モード Pro と夜モード Pro ではサイドバーの幅調整、チャットと音声パネルの入れ替え、モバイルでのサーバー切り替えが可能です。従来の両モードと、個人・管理者が選んだ設定も維持します。
+- **ダーク配色**　KAAK と Pro の音声指標、診断イベント、マイク状態、自動ゲイン調整に明るい背景が混ざる問題を修正しました。
+- **管理**　初回ログイン時にゲートウェイの共有 IP について案内します。接続先を固定し Query の書き込み権限があれば、TS 管理で減点とコマンド・IP 制限のしきい値を調整できます。更新時に TeamSpeak の設定は変わりません。
+- **音声**　話し始めの音声、混雑時のリアルタイム音声の優先処理、WebRTC の再接続、TS6 のチャンネル移動を改善しました。無音時の RTP 連番の飛びを修正し、互換モードは連番付き v5 の受信に対応しました。
+- **運用とガイド**　信頼済みゲートウェイと Web 画面を別々に配信できます。Android は引き続き内蔵ゲートウェイを使います。5 言語のガイドと実際の音声ルームの画像を更新しました。
+
 ## [v0.3.7](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.7) · 2026-12-27
 
 **画面共有での視聴者自動中継とゲートウェイ SFU フォールバック**

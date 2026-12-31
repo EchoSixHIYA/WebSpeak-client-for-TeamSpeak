@@ -69,6 +69,7 @@ Because every browser session leaves your gateway from the same host IP, several
 - **Trusted / private servers**: ask the TeamSpeak administrator to **disable client flood protection**.
 - **Public servers**: keep protection enabled and raise the client Anti-Flood IP block threshold as needed.
 - Adding the gateway IP to the ServerQuery allowlist does not exempt voice connections.
+- **0.3.8+** · [TeamSpeak client anti-flood](/en/config/administration#client-antiflood)
 :::
 
 ## 5. Test with a second device {#verify}

@@ -4039,6 +4039,17 @@
 :deep(.page-heading > button) { flex: none; }
 :deep(.admin-scope-banner) { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 20px; padding: 14px 17px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-accent-soft); color: var(--admin-accent); }
 :deep(.admin-scope-banner > .ui-icon) { flex: none; margin-top: 2px; }
+.admin-main > .flood-notice {
+  flex: none;
+  max-height: 34dvh;
+  overflow: auto;
+  margin: 12px clamp(18px, 2.4vw, 44px) 0;
+  overflow-wrap: anywhere;
+}
+.flood-actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.flood-actions a, .flood-actions button { color: var(--admin-accent); font-size: 12px; font-weight: 650; }
+.flood-actions button { border: 0; padding: 0; cursor: pointer; background: transparent; }
+.flood-actions :is(a, button):hover { text-decoration: underline; }
 :deep(.admin-scope-banner strong) { font-size: 12px; }
 :deep(.admin-scope-banner p) { margin: 4px 0 0; color: var(--admin-muted); font-size: 11px; line-height: 1.65; }
 :deep(.admin-section-nav) { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 20px; padding: 5px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-raised); }

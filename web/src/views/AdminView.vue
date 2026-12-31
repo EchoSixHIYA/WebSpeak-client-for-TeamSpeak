@@ -225,6 +225,17 @@
           class="alert error page-alert"
           >{{ errorMessage }}</div
         >
+        <aside v-if="showFloodNotice" class="admin-scope-banner page-alert flood-notice" aria-labelledby="flood-title">
+          <Icon name="shield" :size="20" />
+          <div>
+            <strong id="flood-title">{{ tr("tsFloodTitle") }}</strong>
+            <p>{{ tr("tsFloodNotice") }}</p>
+            <div class="flood-actions">
+              <RouterLink v-if="route.path !== '/admin/ts-admin'" to="/admin/ts-admin" @click="acknowledgeFlood">{{ tr("tsAdminTitle") }} →</RouterLink>
+              <button type="button" @click="acknowledgeFlood">{{ tr("tsFloodDismiss") }}</button>
+            </div>
+          </div>
+        </aside>
         <AdminServerSettings
           v-if="route.path === '/admin/server'"
           :model="serverSettings"
@@ -386,6 +397,12 @@ type Screen = "login" | "change-password" | "admin";
 
 const route = useRoute();
 const router = useRouter();
+const floodNoticeKey = "webspeak:admin:client-antiflood:v1";
+const showFloodNotice = ref(preferenceStorage.getItem(floodNoticeKey) !== "seen");
+function acknowledgeFlood() {
+  showFloodNotice.value = false;
+  preferenceStorage.setItem(floodNoticeKey, "seen");
+}
 const storedLanguage = preferenceStorage.getItem("webspeak:language");
 const language = ref<SiteLanguage>(storedLanguage === "en" || storedLanguage === "de" || storedLanguage === "ru" || storedLanguage === "ja" ? storedLanguage : typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ru") ? "ru" : typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ja") ? "ja" : "zh");
 const i18n = useAdminI18n(language);

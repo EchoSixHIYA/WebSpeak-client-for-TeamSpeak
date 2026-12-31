@@ -71,6 +71,7 @@ import "../styles/skin-plugin.css";
 import SkinPluginOutlet from "../components/SkinPluginOutlet.js";
 import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 import SkinLoadRecoveryNotice from "../components/SkinLoadRecoveryNotice.vue";
+import { bundledSkinLabel } from "../i18n/bundled-skins.js";
 import SkinSwitcher, { type SkinOption } from "../components/SkinSwitcher.vue";
 import { saveLocalPreferences } from "../services/local-persistence.js";
 import { resolveSkinMessages } from "../services/skin-content.js";
@@ -91,7 +92,7 @@ const { activeSkin, activeSkinId, skinReady, installedSkins, catalogSkins,
 const skinOptions = computed<SkinOption[]>(() => [
   ...catalogSkins.value.map((skin) => ({
     value: skin.id,
-    label: skin.id === BUILTIN_LIGHT_SKIN ? copy.value.skinDay : skin.id === BUILTIN_DARK_SKIN ? copy.value.skinNight : skin.id === BUILTIN_ILLUSIA_SKIN_ID ? illusiaSkinLabels[language.value] : skin.name,
+    label: skin.id === BUILTIN_LIGHT_SKIN ? copy.value.skinDay : skin.id === BUILTIN_DARK_SKIN ? copy.value.skinNight : skin.id === BUILTIN_ILLUSIA_SKIN_ID ? illusiaSkinLabels[language.value] : bundledSkinLabel(skin.id, language.value) ?? skin.name,
     icon: skin.id === BUILTIN_LIGHT_SKIN ? "sun" : skin.id === BUILTIN_DARK_SKIN ? "moon" : "compass",
   })),
   ...installedSkins.value.filter((skin) => !catalogSkins.value.some((item) => item.id === skin.id) && isPublicSkinEnabled(skin.id)).map((skin) => ({ value: skin.id, label: skin.name, icon: "compass" })),

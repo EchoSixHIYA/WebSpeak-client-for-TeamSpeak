@@ -69,6 +69,7 @@ ssh -N -L 13040:127.0.0.1:3040 user@server.example.com
 - **可信/亲友服务器**：请让 TeamSpeak 管理员**关闭客户端防洪**。
 - **公共服务器**：保留防洪保护，按需调高客户端防洪的 IP 封禁阈值。
 - 修改 ServerQuery 白名单对普通语音连接无效。
+- **0.3.8+** · [TeamSpeak 客户端防洪](/config/administration#client-antiflood)
 :::
 
 ## 5. 用两台设备验收 {#verify}

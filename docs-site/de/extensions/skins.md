@@ -4,9 +4,13 @@ Das portable Skin-Paketsystem (`.wskin`) von WebSpeak ermöglicht die Anpassung 
 
 ## Integrierte Skins & Instanzverwaltung
 
+Ab 0.3.8 gilt **Tagesmodus Pro**, wenn kein Instanzstandard festgelegt wurde. Die persönliche Auswahl hat Vorrang. Beide bisherigen Modi bleiben in der Skin-Auswahl verfügbar.
+
+![Skin-Auswahl](/screenshots/webspeak-de-menu.png)
+
 Skins werden unter `/admin/skins` verwaltet:
 
-- Tag, Nacht, ILLUSIA, Classic, Modern Light, Modern Dark und KAAK sind geschützte integrierte Skins. Sie lassen sich weder ersetzen noch deaktivieren oder löschen. KAAK erfordert die Zustimmung zu Drittanbieterinhalten.
+- Tag, Nacht, ILLUSIA, Classic, Tagesmodus Pro, Nachtmodus Pro und KAAK sind geschützte integrierte Skins. Sie lassen sich weder ersetzen noch deaktivieren oder löschen. KAAK erfordert die Zustimmung zu Drittanbieterinhalten.
 - **GitHub-Skin-Store**: Community-Pakete aus dem offiziellen Katalog [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins) (wie [Discord Voice](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice)) durchsuchen und installieren. Der Store liest zuerst über GitHub Raw, weicht bei Abbrüchen oder Ratenlimits auf die GitHub Contents API aus und prüft vor der Installation `SHA-256`-Prüfsummen sowie Paket-Manifeste.
 - **Standard-Skin vs. Besucherauswahl**: Administratoren legen den Standard-Skin für Erstbesucher fest; eine ausdrückliche Wahl des Nutzers wird lokal gespeichert und nicht durch spätere Standardänderungen überschrieben.
 - **Instanzweite Zustimmung**: Erstbesucher bestätigen Drittanbieter-Skins und -Plugins einmal pro Origin (Verbindungszugangsdaten werden niemals offengelegt). Bei Ablehnung stehen nur die geschützten offiziellen Skins zur Verfügung; die Zustimmung lässt sich jederzeit über **Berechtigung** im Skin-Menü ändern.

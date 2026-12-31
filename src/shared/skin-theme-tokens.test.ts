@@ -104,3 +104,13 @@ test("theme compiler refuses unsafe skin ids", () => {
   }));
   assert.throws(() => compileSkinThemeCss('x"]{}', theme), SkinThemeTokenError);
 });
+
+test("explicit field and state tokens also reach legacy controls without changing raised surfaces", () => {
+  const css = compileSkinThemeCss("community.demo", parseSkinThemeJson(JSON.stringify({
+    schemaVersion: 1, color: { field: "#26272a", textSecondary: "#a0a2a8", border: "#363739", warning: "#ffa846" },
+  })));
+  for (const alias of ["--ws-color-field", "--ws-surface-2", "--surface-2"]) assert.ok(css.includes(alias + ": #26272a;"));
+  assert.match(css, /--border: #363739;/);
+  assert.match(css, /--warning: #ffa846;/);
+  assert.doesNotMatch(css, /--surface-raised:/);
+});

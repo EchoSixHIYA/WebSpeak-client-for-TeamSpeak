@@ -4,9 +4,13 @@ WebSpeak のポータブルスキンパッケージシステム（`.wskin`）を
 
 ## 内蔵スキンとインスタンス管理
 
+0.3.8 から、管理者がデフォルトを指定していない場合は「**昼モード Pro**」を使用します。保存済みの個人設定が最優先です。従来の昼・夜モードも引き続き選べます。
+
+![スキンの選択](/screenshots/webspeak-ja-menu.png)
+
 スキンは `/admin/skins` で管理します：
 
-- 昼、夜、ILLUSIA、Classic、Modern Light、Modern Dark、KAAK は保護された内蔵スキンです。置き換え、無効化、削除はできません。KAAK にはサードパーティの利用許可が必要です。
+- 昼、夜、ILLUSIA、Classic、昼モード Pro、夜モード Pro、KAAK は保護された内蔵スキンです。置き換え、無効化、削除はできません。KAAK にはサードパーティの利用許可が必要です。
 - **GitHub スキンストア**：公式インデックス [Huddle-Up-Forge/webspeak-skins](https://github.com/Huddle-Up-Forge/webspeak-skins)（[Discord Voice](https://github.com/Huddle-Up-Forge/webspeak-skin-discord-voice) など）からコミュニティパッケージを閲覧・導入できます。ストアは最初に GitHub Raw を読み込み、切断やレート制限時は GitHub Contents API へフォールバックし、導入前に `SHA-256` ダイジェストとマニフェストを検証します。
 - **デフォルトスキンと利用者の選択**：管理者は初回訪問者向けのデフォルトスキンを設定できます。利用者が明示的に選んだスキンはローカルに保存され、後からデフォルトを変更しても上書きされません。
 - **インスタンス単位の同意**：初回訪問者はオリジンごとにサードパーティ製のスキンとプラグインを一括承認します（接続用の認証情報は一切渡しません）。同意しない場合は保護された公式スキンのみ表示され、スキンメニューの**許可**からいつでも設定を変更できます。

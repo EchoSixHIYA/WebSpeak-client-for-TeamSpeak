@@ -27,6 +27,7 @@ Das Gateway hat versucht, TeamSpeak beizutreten. Prüfe das Serverprotokoll zum 
   1. Manuelle Neuversuche pausieren, bis die vorübergehende Sperre abgelaufen ist.
   2. Auf vertrauenswürdigen/privaten TeamSpeak-Servern die TS-Administration bitten, den **Flood-Schutz für Clients zu deaktivieren**. Auf öffentlichen Servern den Schutz aktiviert lassen und den Schwellenwert für IP-Sperren im Client-Anti-Flood anheben.
   3. **Hinweis**: Das Eintragen der Gateway-IP in der TeamSpeak-**ServerQuery-Ausnahmeliste** hat keinen Einfluss auf reguläre Sprachclient-Verbindungen.
+  4. **0.3.8+** · [TeamSpeak-Floodschutz für Clients](/de/config/administration#client-antiflood)
 
 ### 2. Ziel wird als lokale oder private Adresse abgelehnt
 

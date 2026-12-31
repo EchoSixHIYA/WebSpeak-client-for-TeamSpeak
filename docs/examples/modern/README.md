@@ -1,4 +1,4 @@
-# Modern Light / Modern Dark
+# 日间模式Pro / 夜间模式Pro
 
 两款内置皮肤改编自 OddTurtleHead 提交的 [PR #95](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/95)（`18dcd64`），以 AGPL-3.0-only 随 WebSpeak 发布。选择器中保留原日间和夜间模式。
 

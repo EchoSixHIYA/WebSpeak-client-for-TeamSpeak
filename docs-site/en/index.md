@@ -19,15 +19,15 @@ home:
     - text: Host WebSpeak
       link: /en/guide/getting-started
   previews:
-    - text: Voice room
+    - text: Day mode Pro
       src: /screenshots/webspeak-en.png
-      alt: WebSpeak · Voice room
+      alt: WebSpeak · Day mode Pro
     - text: Audio settings
       src: /screenshots/webspeak-en-audio.png
       alt: WebSpeak · Audio settings
-    - text: Night mode
-      src: /screenshots/skin-night.png
-      alt: WebSpeak · Night mode
+    - text: Night mode Pro
+      src: /screenshots/webspeak-en-night.png
+      alt: WebSpeak · Night mode Pro
     - text: Discord Voice
       src: /screenshots/skin-discord.png
       alt: WebSpeak · Discord Voice

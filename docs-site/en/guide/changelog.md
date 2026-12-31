@@ -2,6 +2,16 @@
 
 Key highlights and upgrade notes across WebSpeak releases. Full downloadable artifacts and `SHA256SUMS.txt` files are published on [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
 
+## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
+
+**Day mode Pro is now the default. Manage TeamSpeak client anti-flood from the console.**
+
+- **Skins** · Day mode Pro and Night mode Pro add resizable sidebars, swappable chat and voice panels and mobile server switching. Both original modes remain available. Saved user choices and administrator defaults are preserved.
+- **Dark colors** · Updated KAAK and Pro packages remove light patches from voice metrics, diagnostics, microphone status and automatic gain controls.
+- **Administration** · The first visit explains shared gateway IPs. In fixed-target mode, TS admin can adjust point reduction and command and IP thresholds with appropriate Query write permissions. Upgrading does not change TeamSpeak settings.
+- **Voice** · Improved speech onset, live audio priority under congestion, WebRTC recovery and TS6 channel changes. Silent intervals no longer create RTP sequence gaps. Compatibility audio supports sequenced v5 downlink.
+- **Deployment and guides** · Host the web client separately from a trusted gateway. Android keeps its embedded gateway. Updated the five-language documentation, live room screenshots and skin authoring guide.
+
 ## [v0.3.7](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.7) · 2026-12-27
 
 **Automatic Viewer Relay & Gateway SFU Fallback for Screen Sharing**

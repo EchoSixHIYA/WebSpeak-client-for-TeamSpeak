@@ -1,3 +1,4 @@
+import { DEFAULT_SKIN_ID } from "../shared/skin-catalog.js";
 import express from "express";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -47,7 +48,7 @@ app.get("/api/public-config", (_request, response) => {
 });
 app.get("/api/skins", (_request, response) => {
   response.setHeader("Cache-Control", "no-cache");
-  response.json({ skins: [], defaultSkinId: "builtin.light" });
+  response.json({ skins: [], defaultSkinId: DEFAULT_SKIN_ID });
 });
 // The embedded gateway ships the bundled prompts and has no admin console.
 app.get("/api/channel-sounds", (_request, response) => {

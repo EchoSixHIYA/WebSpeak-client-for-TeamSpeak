@@ -131,7 +131,7 @@ v4-Wasm-KV-ABI: Synchrones `storage_get` / `storage_set` / `storage_delete` arbe
 
 | Beispiel-Skin | Schema & Mindestversion | Demonstrierte Funktionen | Build-Befehl |
 | --- | --- | --- | --- |
-| **Modern Light / Modern Dark** | v3 (`dev`) | Seitenbreiten anpassen, Chat und Sprache tauschen, mobil den Server wechseln | `npm run skin:modern:build` |
+| **Tagesmodus Pro / Nachtmodus Pro** | v3 (`≥ 0.3.8`) | Seitenbreiten anpassen, Chat und Sprache tauschen, mobil den Server wechseln | `npm run skin:modern:build` |
 | **Classic (`ts3-classic-console`)** | v3 / integriert offiziell | Heller klassischer Stil, Header-Wiederherstellung `mode: "toolbar"`, `drawer-below`-Bibliothek & `voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / integriert offiziell | Transluzentes Glas-Design, lokale Maskottchen-Assets, Kanalstatus-Karte & Letterbox-Bildschirmplayer | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / integriertes Beispiel | 86-px-Serverleiste + 290-px-Kanalbaum + breite Teilnehmerbühne + einklappbarer Chat + grüne Palette | `npm run skin:kaak:build` |

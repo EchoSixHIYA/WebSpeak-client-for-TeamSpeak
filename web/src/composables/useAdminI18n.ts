@@ -56,6 +56,7 @@ const errorLabels: Record<string, AdminTranslationKey> = {
   INVALID_TS_ADMIN_URL: "tsAdminUrlError", INVALID_TS_ADMIN_API_KEY: "tsAdminKeyError", INVALID_TS_ADMIN_HOST: "tsAdminHostError",
   INVALID_TS_ADMIN_SERVER_ID: "tsAdminServerIdError", INVALID_TS_ADMIN_SETTINGS: "tsAdminActionError", INVALID_TS_ADMIN_ACTION: "tsAdminActionError",
   TS_ADMIN_PERMISSION_DENIED: "tsAdminPermissionError", TS_ADMIN_AUTH_FAILED: "tsAdminAuthError", TS_ADMIN_OPERATION_FAILED: "tsAdminActionError",
+  TS_ADMIN_FLOOD_CHANGED: "tsFloodChanged", TS_ADMIN_FLOOD_UNAVAILABLE: "tsFloodUnavailable",
   TS_ADMIN_CLIENT_CHANGED: "tsAdminClientChanged", TS_ADMIN_CONFIG_CHANGED: "tsAdminConfigChanged", TS_ADMIN_PARTIAL_SUCCESS: "tsAdminPartialError",
   TS_ADMIN_RATE_LIMITED: "tsAdminRateError", TS_ADMIN_TLS_FAILED: "tsAdminTlsError",
   TS_ADMIN_READ_FAILED: "tsAdminReadError", TS_ADMIN_TIMEOUT: "tsAdminTimeoutError",
@@ -114,5 +115,5 @@ export function useAdminI18n(language: Ref<SiteLanguage>) {
   }
   function errorText(code?: string) { return tr(keyFor(errorLabels, code || "") ?? "requestFailed"); }
   function connectionFailureText(code?: string) { const key = keyFor(connectionErrors, code || ""); return key ? tr(key) : errorText(code); }
-  return { tr, formatDate, formatUptime, formatAge, sessionStateLabel, connectionStatusLabel, inviteStatusLabel, eventName, errorText, connectionFailureText };
+  return { tr, language, formatDate, formatUptime, formatAge, sessionStateLabel, connectionStatusLabel, inviteStatusLabel, eventName, errorText, connectionFailureText };
 }

@@ -63,6 +63,14 @@ Once connected, inspect and manage server settings, channels (create/rename/dele
 - Bans are created by member **UID**—WebSpeak never bans the shared gateway IP.
 - Credentials are encrypted on the server and never returned to the browser.
 
+### TeamSpeak client anti-flood {#client-antiflood}
+
+The first sign-in explains the shared gateway IP. Acknowledging the notice dismisses it in this browser. Opening the console changes nothing on TeamSpeak.
+
+1. In fixed-target mode, open `/admin/ts-admin`. Connect a Query account with anti-flood write permission and select **TeamSpeak client anti-flood** in the overview.
+2. Record the current values. Tick reduction drains points, the command threshold limits client actions and the IP threshold limits new connections. Keep protection enabled on public servers. Raise the IP threshold gradually only if normal joins or reconnects fail.
+3. Confirmation writes only changed values for the entire virtual server. Incomplete data disables editing. Refresh if another administrator changed the settings. ServerQuery rate limits and allowlists stay unchanged.
+
 ## Environment Variables Reference
 
 Console settings stored in SQLite take precedence over environment variables for most options. Common startup variables include:

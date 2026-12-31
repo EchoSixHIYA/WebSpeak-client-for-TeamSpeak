@@ -1,3 +1,4 @@
+import { DEFAULT_SKIN_ID } from "../shared/skin-catalog.js";
 import express from "express";
 import { acceptsOrigin, frontendCors, needsFirstPartyContext } from "./frontend-origin.js";
 import { deploymentOrigin } from "../shared/deployment-origin.js";
@@ -154,7 +155,7 @@ export function createWebServer(options: WebServerOptions): WebServer {
     response.setHeader("Cache-Control", "no-cache");
     response.json({
       skins: await options.skinRegistry?.list() ?? [],
-      defaultSkinId: await options.skinRegistry?.getDefaultSkinId() ?? "builtin.light",
+      defaultSkinId: await options.skinRegistry?.getDefaultSkinId() ?? DEFAULT_SKIN_ID,
     });
   });
 

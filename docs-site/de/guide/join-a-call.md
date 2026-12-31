@@ -14,6 +14,8 @@ Lass den Port leer, damit das Gateway den SRV-Eintrag der Domain abfragt. Auch d
 
 ## 2. Dem Kanal beitreten {#join}
 
+![Startseite mit festem Server](/screenshots/webspeak-de-home.png)
+
 1. Wähle einen Spitznamen und gib bei Bedarf das Serverpasswort ein. Geschützte Kanäle fragen separat nach einem Kanalpasswort.
 2. Lass das Kanalfeld für den Standardkanal leer. Wähle **Sprachbereich betreten** und erlaube den Mikrofonzugriff.
 3. Suche dich in der Mitgliederliste. Klicke auf den Namen eines anderen Kanals, um zu wechseln. Öffne auf dem Smartphone zuerst die Kanalliste.

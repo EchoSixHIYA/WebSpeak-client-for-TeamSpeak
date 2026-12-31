@@ -63,6 +63,14 @@ Nach erfolgreicher Verbindung lassen sich Servereinstellungen, Kanäle (erstelle
 - Sperren gelten anhand der **UID** des Mitglieds – WebSpeak sperrt niemals die gemeinsame Gateway-IP.
 - Zugangsdaten werden serverseitig verschlüsselt und nie an den Browser zurückgegeben.
 
+### TeamSpeak-Floodschutz für Clients {#client-antiflood}
+
+Bei der ersten Anmeldung erscheint ein Hinweis zur gemeinsamen Gateway-IP. Nach Bestätigung wird er in diesem Browser ausgeblendet. Der Aufruf der Konsole ändert keine Serverwerte.
+
+1. Öffnen Sie bei festem Ziel `/admin/ts-admin`. Verbinden Sie ein Query-Konto mit Schreibrechten für den Floodschutz und wählen Sie in der Übersicht **TeamSpeak-Floodschutz für Clients**.
+2. Notieren Sie die aktuellen Werte. Pro Tick werden Punkte abgebaut. Die Grenzwerte regeln Befehle und neue IP-Verbindungen. Lassen Sie den Schutz auf öffentlichen Servern aktiv und erhöhen Sie den IP-Grenzwert bei Fehlalarmen schrittweise.
+3. Nach der Bestätigung gelten nur die geänderten Werte für den gesamten virtuellen Server. Bei unvollständigen Daten ist die Bearbeitung gesperrt. Laden Sie nach fremden Änderungen die Ansicht neu. ServerQuery-Limits und Ausnahmelisten bleiben unverändert.
+
 ## Referenz der Umgebungsvariablen
 
 In SQLite gespeicherte Konsoleneinstellungen haben für die meisten Optionen Vorrang vor Umgebungsvariablen. Wichtige Startvariablen sind:

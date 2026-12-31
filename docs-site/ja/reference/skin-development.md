@@ -131,7 +131,7 @@ v4 Wasm KV ABI：同期型の `storage_get` / `storage_set` / `storage_delete` �
 
 | サンプルスキン | スキーマと最低バージョン | デモしている機能 | ビルドコマンド |
 | --- | --- | --- | --- |
-| **Modern Light / Modern Dark** | v3 (`dev`) | 左右の幅調整、チャットと通話の入れ替え、モバイルでのサーバー切り替え | `npm run skin:modern:build` |
+| **昼モード Pro / 夜モード Pro** | v3 (`≥ 0.3.8`) | 左右の幅調整、チャットと通話の入れ替え、モバイルでのサーバー切り替え | `npm run skin:modern:build` |
 | **Classic（`ts3-classic-console`）** | v3 / 公式内蔵 | 明るいクラシック調、ヘッダー `mode: "toolbar"` 復元、`drawer-below` ライブラリ、`voice.plugin-rail` | `npm run skin:classic:build` |
 | **ILLUSIA Voice** | v3 / 公式内蔵 | 半透明ガラス表現、ローカルマスコット素材、チャンネル状態カード、レターボックス付き画面プレーヤー | `npm run skin:illusia:build` |
 | **KAAK Voice** | v3 / 公式サンプル内蔵 | 86px サーバーレール＋290px チャンネルツリー＋ワイド参加者ステージ＋折りたたみチャット＋グリーン配色 | `npm run skin:kaak:build` |

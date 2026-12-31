@@ -1405,6 +1405,9 @@
   padding: 8px 4px 16px;
 }
 
+[data-ws-plugin-part="kaak-workspace"][data-ws-plugin-surface="voice"] [data-ws-part="voice.chat.empty"] strong { color: var(--skin-kaak-text); }
+[data-ws-plugin-part="kaak-workspace"][data-ws-plugin-surface="voice"] [data-ws-part="voice.chat.empty"] span { color: var(--skin-kaak-muted); }
+
 [data-ws-plugin-part="kaak-workspace.chat-empty"] {
   align-self: stretch;
   margin: 28px 0 0;
@@ -4765,3 +4768,34 @@
   [data-ws-plugin-part="kaak-workspace.plugin-launcher"] { --skin-kaak-app-button-size: 44px; }
   [data-ws-plugin-part="kaak-workspace.plugin-launcher"] [data-ws-part="voice.plugin-launcher"][data-presentation="drawer-side"] > button { border-radius: 14px; }
 }
+
+/* Diagnostics and audio controls introduced after the original voice surface. */
+[data-ws-part="voice.performance.panel"] :is(.performance-tabs, .performance-event-row, .performance-event-copy, select, .webrtc-stats-capture, .webrtc-stats-peer) {
+  background: var(--skin-kaak-raised);
+  color: var(--skin-kaak-text);
+  border-color: #414249;
+}
+[data-ws-part="voice.performance.panel"] .performance-tabs button[data-active="true"] {
+  background: #3c4831;
+  color: #a5e957;
+}
+[data-ws-part="voice.performance.panel"] .performance-event-row { border-left-color: var(--skin-kaak-accent); }
+[data-ws-part="voice.performance.panel"] .performance-event-row[data-level="warning"] { border-left-color: #ffa958; }
+[data-ws-part="voice.performance.panel"] .performance-event-row[data-level="debug"] { border-left-color: #636571; }
+[data-ws-part="voice.performance.panel"] :is(.performance-event-copy:hover, .performance-tabs button:hover) { background: #383b41; color: white; }
+[data-ws-part="voice.performance.panel"] :is(.voice-transport-field small, .voice-status-summary small, .performance-event-row span, .performance-event-row time, .performance-auto-scroll) { color: #bcc0c9; }
+[data-ws-part="voice.performance.panel"] .performance-auto-scroll input { accent-color: var(--skin-kaak-accent); }
+[data-ws-part="voice.audio-settings"] .background-call-setting {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0;
+}
+[data-ws-part="voice.audio-settings"] .settings-form-row > span > small,
+[data-ws-part="voice.audio-settings"] .settings-hint { color: #b6b9c3; }
+[data-ws-part="voice.audio-settings"] .noise-suppression-level {
+  background: #292a30;
+  color: #f0f1f3;
+  border-color: #494b53;
+}
+[data-ws-part="voice.audio-settings"] input[type="checkbox"] { accent-color: var(--skin-kaak-accent); }
+[data-ws-part="voice.audio-settings"] .permission-granted { color: #62d99c !important; }
+[data-ws-part="voice.audio-settings"] .permission-denied { color: #ff9191 !important; }

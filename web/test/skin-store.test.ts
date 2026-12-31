@@ -75,7 +75,7 @@ test("store installs exact verified packages and preserves enabled/default state
   const next = (await store.list(true)).entries[0];
   await store.install(skins, { ...input, revision: next.revision, installedVersion: "1.1.0" });
   assert.equal((await skins.list())[0].enabled, false);
-  assert.equal(await skins.getDefaultSkinId(), "builtin.light");
+  assert.equal(await skins.getDefaultSkinId(), "official.modern-light");
 });
 test("store blocks changed catalogs, concurrent replacements, downgrades and incompatible apps", async t => {
   const f = fixture(), store = new SkinStore("0.2.8", f.fetcher), skins = await registry(t);

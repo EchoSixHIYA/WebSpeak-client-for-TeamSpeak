@@ -27,6 +27,7 @@ The gateway tried to join TeamSpeak. Check the target server logs at the time of
   1. Pause manual retries until the temporary block clears.
   2. On trusted/private TeamSpeak servers, ask the TS admin to **disable client flood protection**. On public servers, keep protection enabled and raise the client Anti-Flood IP ban threshold.
   3. **Note**: adding the gateway IP to the TeamSpeak **ServerQuery allowlist** does not affect ordinary voice client connections.
+  4. **0.3.8+** · [TeamSpeak client anti-flood](/en/config/administration#client-antiflood)
 
 ### 2. Target rejected as a local or private address
 

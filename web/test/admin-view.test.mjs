@@ -39,7 +39,7 @@ const session = nickname => ({ id: nickname, nickname, target: "voice.example:99
 const tsSettings = (extra = {}) => ({ enabled: true, fixedMode: true, transport: "web", queryHost: "", webQueryUrl: "https://query.example", serverId: 1,
   configurationRevision: "reviewed-configuration",
   queryPort: 10022, username: "", hasPassword: false, hasApiKey: true, hostKeyFingerprint: "", updatedAt: "2026-10-01T00:00:00Z", ...extra });
-const tsOverview = () => ({ configurationRevision: "reviewed-configuration", serverName: "TS fixture", serverVersion: "6.0.0", serverFamily: "ts6", welcomeMessage: "Welcome", maxClients: 32, uptimeSeconds: 1,
+const tsOverview = () => ({ antiFlood: { tickReduce: 5, commandBlock: 150, ipBlock: 250 }, configurationRevision: "reviewed-configuration", serverName: "TS fixture", serverVersion: "6.0.0", serverFamily: "ts6", welcomeMessage: "Welcome", maxClients: 32, uptimeSeconds: 1,
   channelCount: 1, clientCount: 1, channels: [{ id: "1", parentID: "0", name: "Lobby", description: "", totalClients: 1, hasPassword: false }],
   clients: [{ id: 42, uid: "selected-uid", nickname: "Selected user", channelID: "1", serverGroups: ["6"], away: false, inputMuted: false, outputMuted: false }],
   groups: [{ id: "6", name: "Member" }], bans: [], groupsAvailable: true, bansAvailable: true, observedAt: "2026-10-01T00:00:00Z" });
@@ -735,6 +735,36 @@ test("prompt sound language switches the bundled defaults through the admin API"
   assert.ok(model.notice);
 });
 
+test("client anti-flood onboarding is dismissed once and the editor saves a separate reviewed snapshot", async () => {
+  let submitted;
+  handler = (path, init) => {
+    if (path === "/ts-admin/action") {
+      submitted = JSON.parse(init.body);
+      return Promise.resolve(json({ ok: true }));
+    }
+    return Promise.resolve(json(defaults(path)));
+  };
+  await mount();
+  assert.equal(state.showFloodNotice, true);
+  state.acknowledgeFlood();
+  app.unmount();
+  await mount("/admin/ts-admin");
+  assert.equal(state.showFloodNotice, false);
+  const model = reactive(state.adminTsAdmin);
+  await model.connectAndRefresh();
+  model.beginAction("server.antiflood");
+  model.editor.antiFlood.ipBlock = 300;
+  assert.equal(model.overview.antiFlood.ipBlock, 250);
+  assert.equal(submitted, undefined);
+  await model.runAction();
+  assert.deepEqual(submitted, { configurationRevision: "reviewed-configuration", operation: {
+    action: "server.antiflood", previous: tsOverview().antiFlood, values: { ...tsOverview().antiFlood, ipBlock: 300 },
+  } });
+  model.overview.antiFlood = null;
+  model.beginAction("server.antiflood");
+  assert.equal(model.editor.action, "");
+});
+
 test("TS administration actually renders transport forms, operations and all five translations", async () => {
   const { createSSRApp } = await import("vue");
   const { renderToString } = await import("vue/server-renderer");
@@ -748,6 +778,10 @@ test("TS administration actually renders transport forms, operations and all fiv
     assert.ok(html.includes("WebQuery")); assert.ok(html.includes("https://query.example"));
     assert.ok(html.includes("Selected user")); assert.ok(html.includes("Lobby"));
     assert.ok(!html.includes("undefined"));
+    readable.beginAction("server.antiflood");
+    const flood = await renderToString(createSSRApp(Component, { model, i18n: state.i18n, targetAddress: "voice.example", targetPort: "9987" }));
+    for (const key of ["tsFloodTitle", "tsFloodReduce", "tsFloodCommand", "tsFloodIp"]) assert.ok(flood.includes(state.i18n.tr(key)));
+    readable.closeAction();
     readable.beginAction("channel.create");
     const creating = await renderToString(createSSRApp(Component, { model, i18n: state.i18n, targetAddress: "voice.example", targetPort: "9987" }));
     assert.ok(creating.includes(state.i18n.tr("tsAdminChannelPassword")));

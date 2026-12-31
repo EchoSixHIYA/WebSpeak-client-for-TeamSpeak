@@ -2,6 +2,16 @@
 
 Wichtige Neuerungen und Upgrade-Hinweise über alle WebSpeak-Versionen hinweg. Vollständige Download-Artefakte und `SHA256SUMS.txt`-Dateien werden unter [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) veröffentlicht.
 
+## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
+
+**Tagesmodus Pro als Standard und TeamSpeak-Floodschutz in der Verwaltung**
+
+- **Skins** · Tagesmodus Pro und Nachtmodus Pro bieten verstellbare Seitenleisten, austauschbare Chat- und Sprachbereiche sowie Serverwechsel auf Mobilgeräten. Die bisherigen Modi, persönliche Einstellungen und Instanzvorgaben bleiben erhalten.
+- **Dunkle Farben** · KAAK und die Pro-Skins zeigen Sprachstatistik, Diagnose, Mikrofonstatus und automatische Verstärkung ohne helle Flecken.
+- **Verwaltung** · Beim ersten Aufruf erscheint ein Hinweis zur gemeinsamen Gateway-IP. Bei festem Ziel und passenden Query-Schreibrechten lassen sich Punkteabbau sowie Befehls- und IP-Grenzwerte in der TS-Verwaltung anpassen. Das Update ändert keine TeamSpeak-Einstellungen.
+- **Sprache** · Verbesserter Sprachbeginn, Vorrang für Live-Audio bei Überlastung, zuverlässigere WebRTC-Wiederverbindung und TS6-Kanalwechsel. Sprechpausen erzeugen keine RTP-Sequenzlücken mehr. Der Kompatibilitätsmodus unterstützt den v5-Downlink mit Sequenznummern.
+- **Betrieb und Dokumentation** · Weboberfläche und vertrauenswürdiges Gateway können getrennt betrieben werden. Android verwendet weiterhin das integrierte Gateway. Neue Screenshots aus echten Sprachräumen und aktualisierte Anleitungen in fünf Sprachen.
+
 ## [v0.3.7](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.7) · 2026-12-27
 
 **Automatisches Zuschauer-Relay & Gateway-SFU-Fallback für die Bildschirmfreigabe**

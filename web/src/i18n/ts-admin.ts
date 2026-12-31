@@ -1,5 +1,15 @@
 /** Optional TeamSpeak administration, translated independently of the public skins. */
 const zh = {
+  tsFloodTitle: "TeamSpeak 客户端防洪",
+  tsFloodNotice: "多人通过同一网关加入或重连时，共用的出口 IP 可能触发防洪限制（FLOOD_PROTECTION）。公共服务器建议保留保护。若正常连接受阻，可在固定目标模式下连接 TS 管理，按需调高 IP 拦截阈值。",
+  tsFloodDismiss: "我知道了",
+  tsFloodHelp: "这些参数影响整台虚拟服务器的所有客户端。请记下原值，逐步调整。需要具备修改防洪设置权限的 Query 账户。",
+  tsFloodReduce: "每个周期扣减的积分",
+  tsFloodCommand: "命令拦截阈值（积分）",
+  tsFloodIp: "IP 连接拦截阈值（积分）",
+  tsFloodCurrent: "当前",
+  tsFloodUnavailable: "服务器未返回完整的防洪参数，请检查 Query 权限和服务器版本。",
+  tsFloodChanged: "服务器防洪设置已更改，请刷新后重新确认。",
   tsAdminTransport: "连接方式",
   tsAdminWeb: "WebQuery（推荐）",
   tsAdminSsh: "ServerQuery SSH",
@@ -65,6 +75,16 @@ const zh = {
 } as const;
 
 const en = {
+  tsFloodTitle: "TeamSpeak client anti-flood",
+  tsFloodNotice: "People joining or reconnecting through one gateway share an IP and may trigger FLOOD_PROTECTION. Keep protection on for public servers. If normal joins fail, use TS admin in fixed-target mode to raise the IP threshold as needed.",
+  tsFloodDismiss: "Got it",
+  tsFloodHelp: "These limits apply to every client on this virtual server. Record the original values and adjust gradually. Your Query account needs permission to edit anti-flood settings.",
+  tsFloodReduce: "Points removed per tick",
+  tsFloodCommand: "Command block threshold (points)",
+  tsFloodIp: "IP connection block threshold (points)",
+  tsFloodCurrent: "Current",
+  tsFloodUnavailable: "Incomplete anti-flood data. Check Query permissions and the server version.",
+  tsFloodChanged: "Anti-flood settings have changed. Refresh and check the current values.",
   tsAdminTransport: "Connection",
   tsAdminWeb: "WebQuery (recommended)",
   tsAdminSsh: "ServerQuery SSH",
@@ -130,6 +150,16 @@ const en = {
 } as const satisfies Record<keyof typeof zh, string>;
 
 const de = {
+  tsFloodTitle: "TeamSpeak-Floodschutz für Clients",
+  tsFloodNotice: "Bei gleichzeitigen Verbindungen über ein Gateway kann die gemeinsame IP den Floodschutz auslösen (FLOOD_PROTECTION). Lassen Sie den Schutz auf öffentlichen Servern aktiv. Bei Fehlalarmen können Sie in der TS-Verwaltung mit festem Ziel den IP-Grenzwert erhöhen.",
+  tsFloodDismiss: "Verstanden",
+  tsFloodHelp: "Die Werte gelten für alle Clients auf diesem virtuellen Server. Notieren Sie die bisherigen Werte und passen Sie sie schrittweise an. Das Query-Konto benötigt Schreibrechte für den Floodschutz.",
+  tsFloodReduce: "Punkteabbau pro Tick",
+  tsFloodCommand: "Befehlssperre ab (Punkte)",
+  tsFloodIp: "IP-Verbindungssperre ab (Punkte)",
+  tsFloodCurrent: "Aktuell",
+  tsFloodUnavailable: "Unvollständige Angaben zum Floodschutz. Prüfen Sie Query-Rechte und Serverversion.",
+  tsFloodChanged: "Die Werte haben sich geändert. Aktualisieren Sie die Ansicht und prüfen Sie die Werte.",
   tsAdminTransport: "Verbindung",
   tsAdminWeb: "WebQuery (empfohlen)",
   tsAdminSsh: "ServerQuery SSH",
@@ -195,6 +225,16 @@ const de = {
 } as const satisfies Record<keyof typeof zh, string>;
 
 const ru = {
+  tsFloodTitle: "Защита клиентов TeamSpeak от флуда",
+  tsFloodNotice: "У пользователей одного шлюза общий IP. При одновременном входе или переподключении возможна ошибка FLOOD_PROTECTION. На публичных серверах оставьте защиту включённой. При ложных срабатываниях повысьте порог блокировки IP в разделе администрирования TS в режиме фиксированного сервера.",
+  tsFloodDismiss: "Понятно",
+  tsFloodHelp: "Параметры действуют на всех клиентов виртуального сервера. Запишите исходные значения и меняйте их постепенно. Нужны права Query на изменение защиты от флуда.",
+  tsFloodReduce: "Списание баллов за такт",
+  tsFloodCommand: "Порог блокировки команд (баллы)",
+  tsFloodIp: "Порог блокировки подключений по IP (баллы)",
+  tsFloodCurrent: "Сейчас",
+  tsFloodUnavailable: "Сервер вернул не все параметры защиты. Проверьте права Query и версию сервера.",
+  tsFloodChanged: "Параметры защиты изменились. Обновите страницу и проверьте значения.",
   tsAdminTransport: "Подключение",
   tsAdminWeb: "WebQuery (рекомендуется)",
   tsAdminSsh: "ServerQuery SSH",
@@ -260,6 +300,16 @@ const ru = {
 } as const satisfies Record<keyof typeof zh, string>;
 
 const ja = {
+  tsFloodTitle: "TeamSpeak クライアントのフラッド対策",
+  tsFloodNotice: "同じゲートウェイから複数の人が接続・再接続すると、共有 IP が制限される場合があります（FLOOD_PROTECTION）。公開サーバーでは保護を維持してください。誤検知が続く場合は、接続先を固定し、TS 管理で IP 制限のしきい値を調整できます。",
+  tsFloodDismiss: "確認しました",
+  tsFloodHelp: "この仮想サーバーの全クライアントが対象です。元の値を控え、少しずつ変更してください。フラッド設定を変更できる Query 権限が必要です。",
+  tsFloodReduce: "1 ティックあたりの減点",
+  tsFloodCommand: "コマンド制限のしきい値（点）",
+  tsFloodIp: "IP 接続制限のしきい値（点）",
+  tsFloodCurrent: "現在値",
+  tsFloodUnavailable: "設定をすべて取得できません。Query 権限とサーバーのバージョンを確認してください。",
+  tsFloodChanged: "設定が変更されました。更新して現在の値を確認してください。",
   tsAdminTransport: "接続方式",
   tsAdminWeb: "WebQuery（推奨）",
   tsAdminSsh: "ServerQuery SSH",

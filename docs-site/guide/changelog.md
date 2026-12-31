@@ -2,6 +2,16 @@
 
 以下汇总 WebSpeak 各正式版本的核心特性与升级提醒，完整构建包与校验和文件请前往 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) 获取。
 
+## [v0.3.8](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.8) · 2026-12-31
+
+**日间模式Pro 成为默认皮肤，控制台新增 TeamSpeak 客户端防洪设置**
+
+- **外观**　新增日间模式Pro、夜间模式Pro，支持调整侧栏宽度、交换聊天和语音面板、在手机上切换服务器。保留原版日间和夜间入口。已有的个人选择和管理员指定的默认皮肤继续生效。
+- **深色配色**　更新 KAAK 和 Pro 皮肤包，修复语音指标、诊断事件、麦克风状态和自动增益控件混入浅色背景的问题。
+- **防洪管理**　首次进入后台会提示多人共用网关 IP 的影响。固定目标实例可在「TS 管理」的概览中查看和修改积分衰减、命令与 IP 拦截阈值。需要相应 Query 写权限，升级不会自动修改服务器。
+- **语音与连接**　改进语音激活时的开头补音、拥塞时的实时语音优先级和 WebRTC 重连。修正静音停发时的 RTP 序号跳跃，兼容通道支持带序号的 v5 下行，改善 TS6 切换频道后的状态同步。
+- **部署与文档**　支持将前端与受信任的网关分开部署，Android 继续使用本机网关。更新五种语言的文档、真实语音房间截图和皮肤开发指南。
+
 ## [v0.3.7](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.7) · 2026-12-27
 
 **屏幕共享支持自动互助转发与网关 SFU 兜底**

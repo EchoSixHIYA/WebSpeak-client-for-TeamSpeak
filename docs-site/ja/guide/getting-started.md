@@ -69,6 +69,7 @@ ssh -N -L 13040:127.0.0.1:3040 user@server.example.com
 - **信頼できるメンバー専用／プライベートサーバー**：TeamSpeak 管理者に**クライアントのフラッド対策を無効にする**よう依頼してください。
 - **公開サーバー**：保護を維持したまま、必要に応じてクライアント Anti-Flood の IP ブロックしきい値を引き上げてください。
 - ゲートウェイ IP を ServerQuery の許可リストに追加しても、音声接続は免除されません。
+- **0.3.8+** · [TeamSpeak クライアントのフラッド対策](/ja/config/administration#client-antiflood)
 :::
 
 ## 5. 2 台の端末で通話を確認する {#verify}

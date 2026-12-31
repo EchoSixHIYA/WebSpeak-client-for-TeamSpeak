@@ -9,6 +9,7 @@ import { WebSpeakDatabase } from "../../src/persistence/database.js";
 import type { Logger } from "../../src/logger.js";
 import { AdminService } from "../../src/admin/admin-service.js";
 import { AdminSessionStore } from "../../src/admin/admin-session.js";
+import { SkinRegistry } from "../../src/admin/skin-registry.js";
 import { createAdminRouter } from "../../src/admin/admin-router.js";
 import { createAdminApi } from "../src/services/admin-api.js";
 import { adminResponses } from "../../src/shared/admin-responses.js";
@@ -100,7 +101,10 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
     serverVersion: "6.0.0-beta-test",
     serverFamily: "ts6",
     async send(request: { command: string }) {
-      if (request.command === "serverinfo") return [{ virtualserver_name: "Test TeamSpeak" }];
+      if (request.command === "serverinfo") return [{ virtualserver_name: "Test TeamSpeak",
+        virtualserver_antiflood_points_tick_reduce: "5", virtualserver_antiflood_points_needed_command_block: "150",
+        virtualserver_antiflood_points_needed_ip_block: "250" }];
+      if (request.command === "serveredit") return [];
       if (request.command === "channellist") return [{
         cid: "1", cpid: "0", channel_name: "Lobby", channel_flag_password: "0", channel_flag_default: "1",
         channel_flag_permanent: "1", channel_flag_semi_permanent: "0", channel_codec: "4", channel_codec_quality: "6",
@@ -119,7 +123,7 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   await service.changePassword("test-only-admin-password");
   const app = express();
   app.use(express.json());
-  app.use("/api/admin", createAdminRouter({ service, sessions: new AdminSessionStore(), logger, getActiveSessions: () => 0, getPeakSessions: () => 0, startedAt: Date.now(), version: "test-version" }));
+  app.use("/api/admin", createAdminRouter({ service, skinRegistry: new SkinRegistry(join(directory, "skins")), sessions: new AdminSessionStore(), logger, getActiveSessions: () => 0, getPeakSessions: () => 0, startedAt: Date.now(), version: "test-version" }));
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>(resolve => server.once("listening", resolve));
   t.after(() => { server.closeAllConnections(); return new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); });
@@ -213,6 +217,11 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   await assert.rejects(api.tsAdminOverview(), (error: any) => error.code === "TS_ADMIN_HOST_KEY_MISMATCH");
   mismatchHostKey = false;
   const tsAdminOverview = await api.tsAdminOverview();
+  const previous = { tickReduce: 5, commandBlock: 150, ipBlock: 250 };
+  assert.deepEqual(tsAdminOverview.antiFlood, previous);
+  await api.tsAdminAction({ configurationRevision: tsAdminOverview.configurationRevision, operation: {
+    action: "server.antiflood", previous, values: { ...previous, ipBlock: 400 },
+  } });
   assert.equal(tsAdminOverview.serverName, "Test TeamSpeak");
   assert.equal(tsAdminOverview.serverFamily, "ts6");
   assert.equal(tsAdminOverview.channels[0].name, "Lobby");
@@ -309,6 +318,8 @@ test("browser admin API consumes the actual HTTP router and preserves keep/repla
   assert.equal((await api.diagnostics()).gateway.version, "test-version");
   assert.equal((await api.logs()).available, false);
   assert.ok((await api.audit()).events.length > 0);
+  assert.equal((await api.skins()).defaultSkinId, "official.modern-light");
+  await api.setDefaultSkin("builtin.light");
   assert.equal((await api.skins()).defaultSkinId, "builtin.light");
   const backup = Buffer.from(await (await api.backup()).arrayBuffer());
   assert.equal(backup.subarray(0, 16).toString(), "SQLite format 3\0");

@@ -10,7 +10,7 @@ import { QueryClient, WebQueryHttpError, type QueryClientOptions } from "@honeyb
 import type { Logger } from "../logger.js";
 import { WebSpeakDatabase } from "../persistence/database.js";
 import { encryptSecret, decryptSecret } from "../security/secret-crypto.js";
-import type { TsAdminAction, TsAdminSettingsInput } from "../shared/admin-inputs.js";
+import type { TsAdminAction, TsAdminSettingsInput, TsAntiFlood } from "../shared/admin-inputs.js";
 import { resolveTeamSpeakSrv } from "../server/teamspeak-resolver.js";
 import { resolveTeamSpeakTarget } from "../server/teamspeak-alias.js";
 import { AdminInputError } from "./admin-errors.js";
@@ -91,6 +91,7 @@ export class TsAdminService {
       this.database.addAudit("TS_ADMIN_OVERVIEW_READ", { channels: channels.length, clients: voiceClients.length });
       return {
         configurationRevision: this.configuration(),
+        antiFlood: serverAntiFlood(server),
         serverName: server.virtualserver_name ?? "", serverVersion: client.serverVersion, serverFamily: client.serverFamily,
         welcomeMessage: server.virtualserver_welcomemessage ?? "", maxClients: numeric(server.virtualserver_maxclients),
         uptimeSeconds: numeric(server.virtualserver_uptime), channelCount: channels.length, clientCount: voiceClients.length,
@@ -120,6 +121,19 @@ export class TsAdminService {
     const operation = this.actions.then(() => this.withClient(async (client, options, assertCurrent) => {
       assertCurrent();
       switch (action.action) {
+        case "server.antiflood": {
+          // Do not overwrite changes made by another administrator since the overview was opened.
+          const current = serverAntiFlood(await getServerInfo(client, options));
+          assertCurrent();
+          if (!current) fail("TS_ADMIN_FLOOD_UNAVAILABLE");
+          const changes: Record<string, string> = {};
+          for (const key of floodKeys) {
+            if (current[key] !== action.previous[key]) fail("TS_ADMIN_FLOOD_CHANGED");
+            if (current[key] !== action.values[key]) changes[floodFields[key]] = String(action.values[key]);
+          }
+          if (Object.keys(changes).length) await editServer(client, changes, options);
+          break;
+        }
         case "server.update":
           await editServer(client, { virtualserver_name: action.name, virtualserver_welcomemessage: action.welcomeMessage,
             virtualserver_maxclients: String(action.maxClients) }, options); break;
@@ -258,10 +272,43 @@ function id(value: unknown, zero = false): string {
   if (!/^\d+$/.test(v) || BigInt(v) > 18_446_744_073_709_551_615n || !zero && BigInt(v) === 0n) fail("INVALID_TS_ADMIN_ACTION");
   return v;
 }
+// These are per-virtual-server client limits, independent of ServerQuery rate limits.
+const floodFields = {
+  tickReduce: "virtualserver_antiflood_points_tick_reduce",
+  commandBlock: "virtualserver_antiflood_points_needed_command_block",
+  ipBlock: "virtualserver_antiflood_points_needed_ip_block",
+} as const;
+const floodKeys = Object.keys(floodFields) as (keyof TsAntiFlood)[];
+
+function parseAntiFlood(raw: unknown): TsAntiFlood | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const values = raw as Record<string, unknown>;
+  const result = {} as TsAntiFlood;
+  for (const key of floodKeys) {
+    const value = values[key];
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 2_147_483_647) return null;
+    result[key] = value;
+  }
+  return result;
+}
+
+function serverAntiFlood(server: Awaited<ReturnType<typeof getServerInfo>>): TsAntiFlood | null {
+  // Missing values must never turn into zero when Query omits restricted fields.
+  return parseAntiFlood(Object.fromEntries(floodKeys.map(key => {
+    const value = server[floodFields[key]];
+    return [key, typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value];
+  })));
+}
+
 function readAction(raw: unknown): TsAdminAction {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("INVALID_TS_ADMIN_ACTION");
   const r = raw as Record<string, unknown>;
   const action = r.action;
+  if (action === "server.antiflood") {
+    const previous = parseAntiFlood(r.previous), values = parseAntiFlood(r.values);
+    if (!previous || !values) fail("INVALID_TS_ADMIN_ACTION");
+    return { action, previous, values };
+  }
   if (action === "server.update") {
     if (!Number.isInteger(r.maxClients) || Number(r.maxClients) < 1 || Number(r.maxClients) > 65535) fail("INVALID_TS_ADMIN_ACTION");
     return { action, name: text(r.name, 64, true), welcomeMessage: text(r.welcomeMessage, 4096), maxClients: Number(r.maxClients) };

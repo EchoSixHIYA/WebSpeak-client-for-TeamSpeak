@@ -19,15 +19,15 @@ home:
     - text: WebSpeak einrichten
       link: /de/guide/getting-started
   previews:
-    - text: Sprachraum
+    - text: Tagesmodus Pro
       src: /screenshots/webspeak-de.png
-      alt: WebSpeak · Sprachraum
+      alt: WebSpeak · Tagesmodus Pro
     - text: Audio
       src: /screenshots/webspeak-de-audio.png
       alt: WebSpeak · Audio
-    - text: Nachtmodus
-      src: /screenshots/skin-night.png
-      alt: WebSpeak · Nachtmodus
+    - text: Nachtmodus Pro
+      src: /screenshots/webspeak-de-night.png
+      alt: WebSpeak · Nachtmodus Pro
     - text: Discord Voice
       src: /screenshots/skin-discord.png
       alt: WebSpeak · Discord Voice

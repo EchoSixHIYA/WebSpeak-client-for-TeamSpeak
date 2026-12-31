@@ -1,3 +1,4 @@
+import { DEFAULT_SKIN_ID } from "../shared/skin-catalog.js";
 import { acceptsOrigin, needsFirstPartyContext } from "../server/frontend-origin.js";
 import { Router, raw as expressRaw, type NextFunction, type Request, type Response } from "express";
 import { existsSync, readFileSync } from "node:fs";
@@ -258,7 +259,7 @@ export function createAdminRouter(options: AdminRouterOptions): Router {
   router.get("/skins", async (_request, response) => {
     response.json({
       skins: await options.skinRegistry?.list() ?? [],
-      defaultSkinId: await options.skinRegistry?.getDefaultSkinId() ?? "builtin.light",
+      defaultSkinId: await options.skinRegistry?.getDefaultSkinId() ?? DEFAULT_SKIN_ID,
     });
   });
 

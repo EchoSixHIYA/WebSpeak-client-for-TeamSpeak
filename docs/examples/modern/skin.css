@@ -5234,3 +5234,40 @@
   :root .join-footer [data-ws-part="home.footer.decoration"]:not(:first-of-type) { display: none; }
   :root .join-footer .clear-local-button { margin-left: auto; white-space: nowrap; }
 }
+
+/* Use the selected palette for host dialogs and their native controls. */
+:root .settings-section + .settings-section { margin-top: 18px; }
+:root .settings-form-row > span > small { color: var(--ws-color-text-secondary); font-size: 12px; }
+:root .settings-form-row > span > strong { font-size: 14px; }
+:root .settings-modal :is(.settings-select, .settings-select-menu, .microphone-control, .mic-test, .noise-suppression-toggle, .noise-suppression-level, .test-audio),
+:root .performance-panel :is(.performance-refresh, .performance-event-copy, .performance-event-row, .performance-tabs, select, .webrtc-stats-peer, .webrtc-stats-capture) {
+  background: var(--ws-color-field);
+  color: var(--ws-color-text-primary);
+  border-color: var(--ws-color-border);
+}
+:root .performance-panel .performance-event-row { border-left-color: var(--ws-color-accent); }
+:root .performance-panel .performance-event-row[data-level="warning"] { border-left-color: var(--ws-color-warning); }
+:root .performance-panel .performance-event-row[data-level="debug"] { border-left-color: var(--ws-color-border-strong); }
+:root .settings-modal :is(.settings-range-row strong, .settings-section h3 .ui-icon),
+:root .performance-panel .performance-refresh { color: var(--ws-color-accent); }
+:root .settings-modal :is(.settings-select-option, .mic-test-header strong, .settings-form-row strong, .audio-diagnostic, .microphone-control label, .settings-select-label) { color: var(--ws-color-text-primary); }
+:root .settings-modal :is(.meter-labels, .audio-level-row, .mic-test small, .microphone-control small, .noise-suppression-toggle small) { color: var(--ws-color-text-secondary); }
+:root .settings-modal .permission-granted { color: var(--ws-color-success) !important; }
+:root .settings-modal .permission-denied { color: var(--ws-color-danger) !important; }
+:root .settings-modal :is(.mic-test-header button, .mic-test-tabs button, .settings-select-option:hover, .settings-select-option.active),
+:root .performance-panel .performance-tabs button[data-active="true"] {
+  color: var(--ws-color-accent);
+  background: var(--ws-color-accent-soft);
+  border-color: var(--ws-color-border-strong);
+}
+:root .settings-modal :is(.mic-test-tabs button.active, .microphone-toggle:not(.muted), .save-button) {
+  background: var(--ws-color-accent);
+  color: var(--ws-color-on-accent);
+  border-color: transparent;
+}
+:root .settings-modal .settings-footer .save-button { align-self: center; min-height: 38px; height: auto; padding: 8px 22px; border-radius: 10px; }
+:root :is(.settings-modal, .performance-panel) input[type="checkbox"] { accent-color: var(--ws-color-accent); }
+:root .screen-share-settings-modal { background: var(--ws-color-surface); color: var(--ws-color-text-primary); border-color: var(--ws-color-border); }
+:root .screen-share-settings-modal select { color: var(--ws-color-text-primary); background: var(--ws-color-field); border-color: var(--ws-color-border); }
+:root .screen-share-settings-modal :is(h2, label) { color: var(--ws-color-text-primary); }
+:root .screen-share-settings-modal :is(small, .screen-share-settings-note) { color: var(--ws-color-text-secondary); }

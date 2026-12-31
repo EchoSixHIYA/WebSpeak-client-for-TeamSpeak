@@ -101,6 +101,43 @@ for (const family of ["ts3", "ts6"] as const) test(`WebQuery ${family} selects t
   assert.ok(f.calls.every(call => call.path.startsWith("/query/byport/9987/")));
 });
 
+const antiFlood = { tickReduce: 5, commandBlock: 150, ipBlock: 250 };
+const serverFloodInfo = {
+  virtualserver_antiflood_points_tick_reduce: "5",
+  virtualserver_antiflood_points_needed_command_block: "150",
+  virtualserver_antiflood_points_needed_ip_block: "250",
+};
+
+for (const family of ["ts3", "ts6"] as const) test(`client anti-flood edits only changed virtual server fields on ${family}`, async t => {
+  const f = await fixture(t, family), original = f.reply;
+  f.reply = (command, params) => command === "serverinfo" ? ok([serverFloodInfo]) : original(command, params);
+  const overview = await f.service.overview();
+  assert.deepEqual(overview.antiFlood, antiFlood);
+  const operation = { action: "server.antiflood", previous: overview.antiFlood, values: { ...antiFlood, ipBlock: 350, virtualserver_name: "ignored" } };
+  await f.action(operation);
+  assert.deepEqual(f.calls.filter(c => c.command === "serveredit").map(c => c.params), [
+    { virtualserver_antiflood_points_needed_ip_block: "350" },
+  ]);
+  f.reply = (command, params) => command === "serveredit" ? denied()
+    : command === "serverinfo" ? ok([serverFloodInfo]) : original(command, params);
+  await assert.rejects(f.action(operation), hasCode("TS_ADMIN_PERMISSION_DENIED"));
+});
+
+test("anti-flood blocks missing, stale and malformed snapshots before sending any writes", async t => {
+  const f = await fixture(t), original = f.reply;
+  const operation = { action: "server.antiflood", previous: antiFlood, values: { ...antiFlood, tickReduce: 10 } };
+  assert.equal((await f.service.overview()).antiFlood, null);
+  await assert.rejects(f.action(operation), hasCode("TS_ADMIN_FLOOD_UNAVAILABLE"));
+  for (const tickReduce of [null, "", "5", -1, 0.5, 2 ** 31, true]) {
+    assert.throws(() => f.action({ ...operation, values: { ...antiFlood, tickReduce } }), hasCode("INVALID_TS_ADMIN_ACTION"));
+  }
+  f.reply = (command, params) => command === "serverinfo"
+    ? ok([{ ...serverFloodInfo, virtualserver_antiflood_points_needed_command_block: "0" }]) : original(command, params);
+  assert.equal((await f.service.overview()).antiFlood?.commandBlock, 0);
+  await assert.rejects(f.action(operation), hasCode("TS_ADMIN_FLOOD_CHANGED"));
+  assert.ok(!f.calls.some(c => c.command === "serveredit"));
+});
+
 test("WebQuery by port follows voice SRV without changing the configured Query endpoint", async t => {
   const f = await fixture(t);
   f.policy.target = "voice.example";
