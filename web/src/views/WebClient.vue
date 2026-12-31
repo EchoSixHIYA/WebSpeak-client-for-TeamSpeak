@@ -2108,7 +2108,7 @@ import { useWebClientRailCustomization } from "../composables/useWebClientRailCu
 import { useRailSortable, type RailMenuPoint } from "../composables/useRailSortable.js";
 import { usePublicSkin } from "../composables/usePublicSkin.js";
 import { useSkinEditorMode } from "../services/skin-editor-mode.js";
-import { useWebClientIdentity } from "../composables/useWebClientIdentity.js";
+import { REMEMBER_IDENTITY_KEY, useWebClientIdentity } from "../composables/useWebClientIdentity.js";
 import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 import { bundledSkinLabel } from "../i18n/bundled-skins.js";
 import SkinSwitcher, { type SkinOption } from "../components/SkinSwitcher.vue";
@@ -2132,7 +2132,7 @@ import { useWebClientI18n } from "../composables/useWebClientI18n.js";
 import { useWebClientPublicConfig } from "../composables/useWebClientPublicConfig.js";
 import { useWebClientServerHistory } from "../composables/useWebClientServerHistory.js";
 import { getInitialLanguage, type Language } from "../i18n/web-client.js";
-import { clearLocalData as clearStoredLocalData, isLocalPersistenceAvailable, loadLocalPreferences, loadStoredIdentity, removeStoredIdentity, saveLocalPreferences, saveStoredIdentity, type FavoriteServer } from "../services/local-persistence.js";
+import { clearLocalData as clearStoredLocalData, isLocalPersistenceAvailable, loadLocalPreferences, removeStoredIdentity, saveLocalPreferences, saveStoredIdentity, type FavoriteServer } from "../services/local-persistence.js";
 import { isQuickServerAddressLabel, quickServerTargetKey, quickServerTargetsEqual, type QuickServer } from "../services/quick-servers.js";
 import { orderRailPluginOptions, orderRailServers, railPluginOptionEffectivePinned, type RailPluginOption } from "../services/rail-layout.js";
 import { requestIdentityProviderLogin as dispatchIdentityProviderLogin } from "../services/identity-provider.js";
@@ -2282,7 +2282,6 @@ const channel = ref(initialChannel);
 const serverHost = ref(initialTarget.address);
 const serverPort = ref(initialTarget.port);
 const serverPassword = ref("");
-const rememberIdentity = ref(preferenceStorage.getItem("webspeak:remember-identity") !== "0");
 const accelerationRelayId = ref("");
 const browserError = ref("");
 const memberQuery = ref("");
@@ -2368,11 +2367,11 @@ function t(key: string, variables: Record<string, string | number> = {}) {
   return Object.entries(variables).reduce((value, [name, replacement]) => value.replaceAll(`{{${name}}}`, String(replacement)), template);
 }
 const {
-  open: identityImportOpen, text: identityImportText, error: identityImportError,
+  rememberIdentity, open: identityImportOpen, text: identityImportText, error: identityImportError,
   busy: identityImportBusy, reading: identityFileReading, exporting: identityExportBusy,
   show: openIdentityImport, close: closeIdentityImport, reset: resetIdentityOperations, restore: restoreIdentity,
   readFile: readIdentityFile, submit: importIdentity, exportIdentity,
-} = useWebClientIdentity({ identityMaterial, rememberIdentity, t, showToast });
+} = useWebClientIdentity({ identityMaterial, t, showToast });
 const {
   favoriteServers,
   recentServers,
@@ -3783,7 +3782,7 @@ watch(() => channelActivity[channelActivity.length - 1], (latest, previous) => {
   playNotification(latest.kind, latest.cause);
 });
 watch(rememberIdentity, (remember) => {
-  preferenceStorage.setItem("webspeak:remember-identity", remember ? "1" : "0");
+  preferenceStorage.setItem(REMEMBER_IDENTITY_KEY, remember ? "1" : "0");
   if (!remember) {
     identityMaterial.value = "";
     void removeStoredIdentity();
@@ -3869,10 +3868,7 @@ onMounted(() => {
       if (latest) selectLocalServer(latest.address, latest.nickname, latest.lastChannelHint?.name);
     }
   });
-  void restoreIdentity(async () => {
-    const stored = await loadStoredIdentity();
-    return stored && preferenceStorage.getItem("webspeak:remember-identity") === "1" ? stored.privateMaterial : null;
-  }).finally(() => {
+  void restoreIdentity().finally(() => {
     identityReady.value = true;
   });
   deviceChangeHandler = () => { void refreshAudioDevices().catch(() => undefined); };
@@ -3929,7 +3925,7 @@ async function clearBrowserData(): Promise<void> {
   railPluginApps.value = [];
   railManageOpen.value = false;
   serverRailMenu.value = null;
-  for (const key of ["webspeak:nickname", "webspeak:language", "webspeak:theme", "webspeak:active-skin", "webspeak:skin-choice", "webspeak:input-device", "webspeak:output-device", "webspeak:remember-identity"]) preferenceStorage.removeItem(key);
+  for (const key of ["webspeak:nickname", "webspeak:language", "webspeak:theme", "webspeak:active-skin", "webspeak:skin-choice", "webspeak:input-device", "webspeak:output-device", REMEMBER_IDENTITY_KEY]) preferenceStorage.removeItem(key);
   await publicSkin.reset();
   identityMaterial.value = "";
   rememberIdentity.value = false;

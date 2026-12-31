@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { effectScope, ref } from "vue";
 
-let vite, useWebClientIdentity, scope, identity, material, remember, notices;
+let vite, useWebClientIdentity, preferenceStorage, scope, identity, material, remember, notices;
 const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
 const deferred = () => {
   let resolve, reject;
@@ -18,9 +18,10 @@ before(async () => {
   vite = await createServer({ configFile: false, root: fileURLToPath(new URL("../", import.meta.url)),
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom" });
+  ({ preferenceStorage } = await vite.ssrLoadModule("/src/services/preference-storage.ts"));
   ({ useWebClientIdentity } = await vite.ssrLoadModule("/src/composables/useWebClientIdentity.ts"));
 });
-beforeEach(() => { material = ref("previous-material"); remember = ref(false); notices = []; });
+beforeEach(() => { material = ref("previous-material"); notices = []; });
 afterEach(() => {
   scope?.stop();
   if (documentDescriptor) Object.defineProperty(globalThis, "document", documentDescriptor);
@@ -29,8 +30,9 @@ afterEach(() => {
 after(async () => { await vite?.close(); });
 function mount(extra = {}) {
   scope = effectScope();
-  identity = scope.run(() => useWebClientIdentity({ identityMaterial: material, rememberIdentity: remember,
+  identity = scope.run(() => useWebClientIdentity({ identityMaterial: material,
     t: key => key, showToast: message => notices.push(message), ...extra }));
+  remember = identity.rememberIdentity;
   identity.show();
 }
 
@@ -83,6 +85,7 @@ test("unmount prevents a pending file from writing back", async () => {
 test("unmount prevents a pending parse from replacing identity or notifying", async () => {
   const parsed = deferred(); mount({ parse: () => parsed.promise });
   identity.text.value = "submitted";
+  remember.value = false;
   const pending = identity.submit(); scope.stop();
   parsed.resolve("new-material"); await pending;
   assert.equal(material.value, "previous-material");
@@ -92,6 +95,7 @@ test("unmount prevents a pending parse from replacing identity or notifying", as
 test("normal import commits once and keeps the busy close guard", async () => {
   const parsed = deferred(); let calls = 0;
   mount({ parse: value => { assert.equal(value, "submitted"); calls++; return parsed.promise; } });
+  remember.value = false;
   identity.text.value = "submitted";
   const pending = identity.submit();
   await identity.submit(); identity.close();
@@ -252,9 +256,34 @@ test("restoring optional identity preserves a newer remember preference", async 
   assert.equal(remember.value, false);
   assert.equal(material.value, "previous-material");
 });
-test("current startup identity restoration still succeeds", async () => {
-  mount(); await identity.restore(async () => "stored-material");
-  assert.equal(remember.value, true); assert.equal(material.value, "stored-material");
+for (const [preference, enabled] of [[null, true], ["1", true], ["0", false]]) {
+  test(`#96: startup and the remember checkbox agree for stored preference ${preference}`, async t => {
+    t.mock.method(preferenceStorage, "getItem", key => {
+      assert.equal(key, "webspeak:remember-identity");
+      return preference;
+    });
+    material.value = "";
+    mount();
+    assert.equal(remember.value, enabled);
+    const load = t.mock.fn(async () => "stored-material");
+    await identity.restore(load);
+    assert.equal(load.mock.callCount(), enabled ? 1 : 0);
+    assert.equal(material.value, enabled ? "stored-material" : "");
+    assert.equal(remember.value, enabled);
+  });
+}
+
+test("#96: importing while already checked keeps the same identity across a fresh mount", async t => {
+  t.mock.method(preferenceStorage, "getItem", () => null);
+  mount({ parse: async () => "imported-material" });
+  identity.text.value = "import";
+  await identity.submit();
+  const stored = material.value;
+  scope.stop();
+  material = ref("");
+  mount();
+  await identity.restore(async () => stored);
+  assert.equal(material.value, "imported-material");
 });
 test("optional storage failure leaves the current identity usable", async () => {
   mount(); await identity.restore(async () => { throw new Error("storage unavailable"); });

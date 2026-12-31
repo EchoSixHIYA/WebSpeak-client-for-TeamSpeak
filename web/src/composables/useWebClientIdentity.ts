@@ -1,9 +1,12 @@
 import { onScopeDispose, ref, watch, type Ref } from "vue";
 import { exportTeamSpeakIdentity, IdentityImportError, importIdentityText } from "../services/identity-import.js";
+import { loadStoredIdentity } from "../services/local-persistence.js";
+import { preferenceStorage } from "../services/preference-storage.js";
+
+export const REMEMBER_IDENTITY_KEY = "webspeak:remember-identity";
 
 interface IdentityOptions {
   identityMaterial: Ref<string>;
-  rememberIdentity: Ref<boolean>;
   t: (key: string) => string;
   showToast: (message: string) => void;
   parse?: (text: string) => Promise<string>;
@@ -11,8 +14,10 @@ interface IdentityOptions {
 }
 
 /** Page-owned identity operations; the dialog only renders state and emits input. */
-export function useWebClientIdentity({ identityMaterial, rememberIdentity, t, showToast,
+export function useWebClientIdentity({ identityMaterial, t, showToast,
   parse = importIdentityText, serialize = exportTeamSpeakIdentity }: IdentityOptions) {
+  // A missing preference is the default checked state, including on older installations.
+  const rememberIdentity = ref(preferenceStorage.getItem(REMEMBER_IDENTITY_KEY) !== "0");
   const open = ref(false);
   const text = ref("");
   const error = ref("");
@@ -143,17 +148,16 @@ export function useWebClientIdentity({ identityMaterial, rememberIdentity, t, sh
     downloads.delete(url);
     try { URL.revokeObjectURL(url); } catch { /* Continue releasing other owned URLs. */ }
   }
-  async function restore(load: () => Promise<string | null>) {
-    if (disposed) return;
+  async function restore(load: () => Promise<string | null> = async () => (await loadStoredIdentity())?.privateMaterial ?? null) {
+    if (disposed || !rememberIdentity.value) return;
     const revision = ++identityRevision;
     try {
       const stored = await load();
       if (!disposed && revision === identityRevision && stored) {
-        rememberIdentity.value = true;
         identityMaterial.value = stored;
       }
     } catch { /* Optional local storage cannot prevent a new browser session. */ }
   }
   onScopeDispose(() => { disposed = true; reset(); });
-  return { open, text, error, busy, reading, exporting, show, close, reset, restore, readFile, submit, exportIdentity };
+  return { rememberIdentity, open, text, error, busy, reading, exporting, show, close, reset, restore, readFile, submit, exportIdentity };
 }
