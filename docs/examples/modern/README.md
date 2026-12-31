@@ -1,6 +1,6 @@
 # 日间模式Pro / 夜间模式Pro
 
-两款内置皮肤改编自 OddTurtleHead 提交的 [PR #95](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/95)（`18dcd64`），以 AGPL-3.0-only 随 WebSpeak 发布。选择器中保留原日间和夜间模式。
+两款内置皮肤改编自 OddTurtleHead 提交的 [PR #95](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/95)（`18dcd64`），以 AGPL-3.0-only 随 WebSpeak 发布。选择器中保留原日间和夜间模式。感谢 OddTurtleHead 在 [PR #97](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/97) 中提出首屏、插件入口和停靠圆角的改进。
 
 ## 修改和验证
 
@@ -11,6 +11,10 @@
 npm run skin:modern:build
 node --import tsx --test web/src/services/skin-pack.test.ts src/admin/skin-registry.test.ts
 ```
+
+前端构建会用同一导入器校验随包的纯样式皮肤，并为每个包生成独立的按需加载文件。首次渲染优先使用这个文件，加载失败时仍能读取原 `.wskin`。预加载只提前取回资源。用户明确选择的皮肤优先，未选择时遵循实例默认设置。第三方皮肤仍需通过原有授权与校验。
+
+验证首屏时，在浏览器中关闭缓存，分别测试日间和夜间 Pro、空白偏好、管理员修改默认皮肤和慢速网络。检查最早可见的连接卡片及演示页是否已使用目标配色，再验证插件停靠时收起、展开右栏的圆角。
 
 提交源码和 `web/public/skins/modern-{light,dark}.wskin`。已发布包有变化时同步递增目录版本，便于浏览器更新缓存。
 

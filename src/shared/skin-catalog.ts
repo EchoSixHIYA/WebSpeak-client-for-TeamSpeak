@@ -24,17 +24,19 @@ export const FIRST_PARTY_SKIN_PACKAGES = [
     name: "日间模式Pro",
     description: "A light split workspace with adjustable panels and a compact connection form.",
     file: "modern-light.wskin",
+    previewKind: "day" as const,
   },
   {
     id: "official.modern-dark",
     name: "夜间模式Pro",
     description: "A dark split workspace with adjustable panels and a compact connection form.",
     file: "modern-dark.wskin",
+    previewKind: "night" as const,
   },
 ].map(entry => ({
   ...entry,
   author: "OddTurtleHead & WebSpeak Project",
-  version: "1.0.1",
+  version: "1.0.2",
   license: "AGPL-3.0-only",
   minAppVersion: "0.3.8",
 }));

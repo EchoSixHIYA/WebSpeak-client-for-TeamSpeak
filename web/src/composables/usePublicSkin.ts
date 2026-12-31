@@ -22,15 +22,20 @@ const fallbackId = () => isDarkTheme(getStoredTheme()) ? BUILTIN_DARK_SKIN : BUI
 /** One page owns initialization, choices and their late responses, including persistence. */
 export function usePublicSkin(options: PublicSkinOptions = {}) {
   const activeSkin = options.activeSkin ?? shallowRef<InstalledSkin | null>(null);
-  const candidate = getStoredSkinId();
+  const candidate = readChoice() ?? getStoredSkinId();
   const stored = candidate && canUseSkin(candidate) ? candidate : null;
   const activeSkinId = ref(stored ?? fallbackId());
-  // An automatically applied skin may have changed with the instance default.
-  const skinReady = ref(Boolean(stored && builtin(stored) && readChoice() === stored));
+  // Even a remembered palette must be attached to this route’s new DOM first.
+  const skinReady = ref(false);
+  // The HTML hint is temporary. Remove it in the same frame as the final
+  // layout, including fallback and navigation away while still loading.
+  const clearPaintHint = () => document.documentElement.style?.removeProperty("background-color");
+  watch(skinReady, ready => { if (ready) clearPaintHint(); }, { flush: "post" });
   const skinLoadError = shallowRef<{ skinId: string } | null>(null);
   const installedSkins = ref<InstalledSkin[]>([]);
   const catalogSkins = ref<SkinCatalogEntry[]>([...BUILTIN_SKIN_CATALOG]);
   let current: ReturnType<typeof createSkinOperation> | undefined;
+  let directory: AbortController | undefined;
   let disposed = false;
   const owns = (operation: ReturnType<typeof createSkinOperation>) => !disposed && current === operation;
   function cancel() { current?.cancel(); current = undefined; }
@@ -38,7 +43,12 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     cancel();
     return current = createSkinOperation({ timeoutMs });
   }
-  onScopeDispose(() => { disposed = true; cancel(); });
+  onScopeDispose(() => {
+    disposed = true;
+    clearPaintHint();
+    directory?.abort();
+    cancel();
+  });
   // Host decorations depend on the active skin's chrome.json opt-in. Built-in
   // skins leave `activeSkin` empty, which keeps host chrome hidden by default.
   // Only `visibleParts` opts in: chrome.json hiddenParts/icons generate host
@@ -58,6 +68,12 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     activeSkin.value = skin;
     activeSkinId.value = skin?.id ?? (builtin(id) ? id : fallbackId());
     if (clearLoadError) skinLoadError.value = null;
+    const canvas = skin?.themeData?.color?.canvas;
+    if (canvas && /^#[0-9a-f]{6}$/i.test(canvas)) {
+      preferenceStorage.setItem("webspeak:skin-canvas", JSON.stringify({ id, color: canvas }));
+    } else {
+      preferenceStorage.removeItem("webspeak:skin-canvas");
+    }
     const mode = activeSkinId.value === BUILTIN_LIGHT_SKIN ? "light"
       : activeSkinId.value === BUILTIN_DARK_SKIN ? "dark" : isDarkTheme(getStoredTheme()) ? "dark" : "light";
     if (options.themeMode && updateTheme) {
@@ -82,17 +98,31 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     const operation = begin();
     let requestedSkinId = fallbackId();
     try {
-      const [preferences, installed, available] = await operation.wait(Promise.all([
-        loadLocalPreferences(), listInstalledSkins(), listPublicSkins({ signal: operation.signal }),
-      ]));
-      installedSkins.value = installed;
-      catalogSkins.value = available;
+      // The optional lists must not hold up a known release skin. Keep the
+      // catalog refresh alive if the user changes skin before it completes.
+      directory?.abort();
+      directory = new AbortController();
+      const { signal } = directory;
+      const available = listPublicSkins({ signal }).then(entries => {
+        if (!signal.aborted) catalogSkins.value = entries;
+      });
+      void listInstalledSkins().then(entries => {
+        if (!signal.aborted) installedSkins.value = entries;
+      }).catch(() => undefined);
       if (options.themeMode && !preferenceStorage.getItem("webspeak:theme")) {
-        if (preferences.theme) options.themeMode.value = preferences.theme;
-        saveTheme(options.themeMode.value);
+        void loadLocalPreferences().then(preferences => {
+          if (!owns(operation) || !options.themeMode || preferenceStorage.getItem("webspeak:theme")) return;
+          if (preferences.theme) options.themeMode.value = preferences.theme;
+          preferenceStorage.setItem("webspeak:theme", options.themeMode.value);
+        }).catch(() => undefined);
       }
-      // Only an explicit user choice overrides the instance default.
       const choice = readChoice();
+      if (choice && BUILTIN_SKIN_CATALOG.some(skin => skin.id === choice)) {
+        void available.catch(() => undefined);
+      } else {
+        // Never flash a cached automatic choice or re-enable a disabled pack.
+        await operation.wait(available);
+      }
       requestedSkinId = choice && isPublicSkinEnabled(choice) ? choice : getPublicDefaultSkinId();
       await apply(requestedSkinId, operation);
     } catch (error) { await recover(error, operation, requestedSkinId); }
@@ -111,6 +141,8 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
   async function reset() {
     if (disposed) return;
     const operation = begin();
+    directory?.abort();
+    skinReady.value = false;
     skinLoadError.value = null;
     clearCustomSkinStyle();
     activeSkin.value = null;
@@ -121,13 +153,12 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
     saveTheme(mode);
     const builtInMode = isDarkTheme(mode) ? "dark" : "light";
     activeSkinId.value = builtInMode === "dark" ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN;
-    skinReady.value = true;
     try {
       catalogSkins.value = await operation.wait(listPublicSkins({ signal: operation.signal }));
       await apply(getPublicDefaultSkinId(), operation, false);
     }
     catch { /* Reset remains usable even if refreshing the optional catalog fails. */ }
-    finally { operation.finish(); }
+    finally { if (owns(operation)) skinReady.value = true; operation.finish(); }
   }
   async function switchToBuiltInAfterLoadError(): Promise<void> {
     if (!skinLoadError.value) return;
@@ -139,7 +170,7 @@ export function usePublicSkin(options: PublicSkinOptions = {}) {
 
   watch(thirdPartyAllowed, allowed => {
     if (disposed) return;
-    if (allowed) { void initialize(); return; }
+    if (allowed || !skinReady.value) { void initialize(); return; }
     cancel();
     // Revocation retires third-party work, but official skins (Day/Night,
     // ILLUSIA, Classic) stay applied. Only a skin that no longer passes

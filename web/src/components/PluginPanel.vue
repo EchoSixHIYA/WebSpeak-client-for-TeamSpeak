@@ -215,6 +215,8 @@ watch([() => props.stageTarget, visible], ([target, shown], _, cleanup) => {
     applyDockStyle({
       left: box.left + 'px', top: box.top + 'px',
       width: box.width + 'px', height: box.height + 'px',
+      // The dock is teleported to body. Mirror the stage corners independently of scroll clipping.
+      borderRadius: targetStyle.borderRadius,
       clipPath: `inset(${top - box.top}px ${box.right - right}px ${box.bottom - bottom}px ${left - box.left}px)`,
     });
   }

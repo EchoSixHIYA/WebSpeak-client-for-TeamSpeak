@@ -192,6 +192,7 @@ import {
   hostChromeActiveSkinId,
   isHostPartHidden,
   isHostPartVisuallyReachable,
+  isLibraryMenuReachable,
   isMobileRecoveryMenuReachable,
   isRecoveryShortcut,
   openPluginLibrary,
@@ -713,7 +714,7 @@ function onKeydown(event: KeyboardEvent) {
 
 let reachabilityTimer: ReturnType<typeof setInterval> | undefined;
 function refreshLauncherReachability() {
-  launcherReachable.value = isHostPartVisuallyReachable("host.plugins.launcher");
+  launcherReachable.value = isHostPartVisuallyReachable("host.plugins.launcher") || isLibraryMenuReachable();
   skinSwitcherReachable.value = isHostPartVisuallyReachable("skin.trigger");
   mobileRecoveryMenuReachable.value = Boolean(props.mobileMenuSection) && !props.skinSurfaceActive
     && isMobileRecoveryMenuReachable(props.mobileMenuSection === "more");

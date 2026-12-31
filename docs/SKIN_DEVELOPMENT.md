@@ -354,6 +354,7 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 
 - `layout: "split"` 要求 `stage: "tabs"`。桌面端左侧是频道树，中间是聊天或当前窗口，右侧是可收起的语音面板。可拖动分隔线，或聚焦后按方向键调整宽度。双击语音标题可交换聊天和语音的位置。分栏宽度单独保存。自定义语音 surface 生效时由作者负责布局。
 - `joinForm: "compact"` 可单独配合 `apiVersion: 1` 使用。紧凑表单保留 `home.field` 和宿主身份、密码、收藏及连接逻辑。折叠的选项不会收到键盘焦点。仅需要分栏时可省略此字段。
+- 分栏与标准内置工作区共用原生头像渲染。无头像或加载失败时，首字母底色按昵称与皮肤表面色混合，个人头像使用固定的首个色值。
 - 宿主在根节点标记 `data-ws-layout="split"` 和 `data-ws-form="compact"`。宽度不超过 740px 时，分栏改用移动导航。可通过 `voice.mobile-server-trigger`、`voice.mobile-server-sheet`、`voice.mobile-server-sheet-backdrop` 分别设置服务器入口、面板和遮罩的外观。
 - 视觉规则、颜色与素材保存在包内。宿主控制插件授权、布局状态和音视频会话。保持共享错误、音频缺失和降档提示可见，切回其他皮肤时检查菜单、窗口、默认表单与原有面板宽度。
 - 早期导入器会拒绝未知策略字段。请用目标版本导入并测试，发行时把 `minAppVersion` 设为实际支持这些字段的最低发行版本。开发版可能与旧版共用版本号。
@@ -401,7 +402,7 @@ widget 的可选 `mount` 只接受这些公开锚点：`home.header.after`、`ho
 | `voice.stage-close` | 位于插件标签内的宿主关闭按钮（包括未选中的插件标签） |
 | `voice.stage` | 整个内容舞台 |
 | `voice.stage-panel` | 单个面板，`data-ws-stage` 为 voice、preview、screen 或 plugin |
-| `host.plugins.stage` | 插件预留的内容区域，由宿主对齐 iframe |
+| `host.plugins.stage` | 插件预留的内容区域，由宿主对齐 iframe。工作区 v1 的停靠窗口跟随此区域的 CSS `border-radius`，默认直角。旧客户端只同步位置和尺寸。浮窗不受影响。 |
 | `[data-ws-part="host.plugins.overlay"][data-ws-state="docked"]` | 嵌入式插件内容宿主，仍遵循宿主外壳样式约束 |
 
 标签按钮仍是标签列表的直接子元素，关闭按钮是独立的相邻按钮。如果自定义标签间距或关闭按钮大小，可在 `voice.stage-tabs` 上设置 `--stage-tab-gap` 和 `--stage-close-size` 以保持关闭按钮与标签对齐。

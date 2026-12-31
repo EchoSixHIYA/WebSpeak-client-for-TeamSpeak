@@ -3,6 +3,8 @@ import { createPinia } from "pinia";
 import { createRouter, createWebHistory } from "vue-router";
 import { bootstrapPlatform } from "./platform/bootstrap.js";
 import App from "./App.vue";
+import bundledSkins from "virtual:webspeak-skins";
+import { registerBundledSkins } from "./services/skin-preload.js";
 import "./styles/design-tokens.css";
 import "./styles/builtin-polish.css";
 import "./styles/official-ui.css";
@@ -50,6 +52,7 @@ router.afterEach(to => {
 void bootstrapPlatform(mountApp);
 
 function mountApp(): void {
+  registerBundledSkins(bundledSkins, router.resolve(location.pathname).name !== "admin");
   const app = createApp(App);
   app.use(createPinia());
   app.use(router);

@@ -15,7 +15,7 @@ localStorage.setItem("webspeak:instance-authorization:v1", JSON.stringify({ sche
 import { createApp, computed, h, nextTick, ref, shallowRef } from "vue";
 import "/src/styles/official-ui.css";
 import PluginPanel from "/src/components/PluginPanel.vue";
-import { setSkinHostChromeParts } from "/src/services/host-chrome.ts";
+import { isLibraryMenuReachable, setSkinHostChromeParts } from "/src/services/host-chrome.ts";
 import { parseSkinChromeDocument } from "../../../src/shared/skin-chrome.ts";
 import { resolvePluginRailTarget } from "/src/services/plugin-rail-target.ts";
 
@@ -46,6 +46,19 @@ window.fetch = (input, init) => {
 };
 
 try {
+  const shell = document.createElement("div");
+  shell.className = "app-shell";
+  shell.style.cssText = "position:fixed;top:20px;left:20px;z-index:9999;width:96px;height:40px";
+  shell.innerHTML = '<button data-ws-library-menu style="width:100%;height:100%">Apps</button><div role="dialog" data-ws-part="voice.performance.panel" style="position:absolute;inset:0"></div>';
+  document.querySelector(".ws-skin-root").append(shell);
+  expect(isLibraryMenuReachable(), "opening performance should not create a duplicate launcher");
+  shell.lastElementChild.removeAttribute("data-ws-part");
+  expect(!isLibraryMenuReachable(), "an unrelated cover must keep recovery available");
+  shell.lastElementChild.remove();
+  expect(isLibraryMenuReachable(), "accessible library menu not detected");
+  shell.firstElementChild.hidden = true;
+  expect(!isLibraryMenuReachable(), "hidden menu suppressed recovery");
+  shell.remove();
   setSkinHostChromeParts(parseSkinChromeDocument(JSON.stringify({ schemaVersion: 1, hiddenParts: ["host.plugins.launcher"] })));
   const skin = shallowRef(document.querySelector("#skin-rail"));
   const fallback = document.querySelector("#default-rail");
@@ -100,6 +113,14 @@ try {
       const iframeBox = frame.getBoundingClientRect();
       expect(Math.abs(iframeBox.width - box.width) < 1 && Math.abs(iframeBox.height - box.height) < 1, "plugin iframe doesn't fill the complete stage");
       expect(getComputedStyle(panel).borderRadius === "0px" && getComputedStyle(panel).boxShadow === "none", "docked plugin still has floating window chrome");
+      for (const radius of ["0px 0px 0px 17px", "0px 0px 17px 17px"]) {
+        host.style.borderRadius = radius;
+        window.dispatchEvent(new Event("resize"));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        expect(getComputedStyle(panel).borderRadius === radius && getComputedStyle(frame).borderRadius === radius,
+          "docked plugin must follow the stage corners without reloading");
+        expect(frame.contentWindow === initialWindow, "corner update reloaded the plugin");
+      }
     } else {
       expect(shown(title), "floating skin lost the original draggable titlebar");
     }

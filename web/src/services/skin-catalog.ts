@@ -8,6 +8,7 @@ export const BUILTIN_KAAK_SKIN_ID = "community.kaak-voice";
 export const BUILTIN_CLASSIC_SKIN_ID = "community.ts3-classic-console";
 
 export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
+  ...FIRST_PARTY_SKIN_PACKAGES.map(({ file, ...entry }) => ({ ...entry, builtIn: true, installedAt: 0 })),
   {
     id: "builtin.light",
     name: "Day mode",
@@ -67,7 +68,6 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
     installedAt: 0,
     builtIn: true,
   },
-  ...FIRST_PARTY_SKIN_PACKAGES.map(({ file, ...entry }) => ({ ...entry, builtIn: true, installedAt: 0 })),
 ];
 
 const BUILTIN_ILLUSIA_PACKAGE_URL = "/skins/illusia-voice.wskin";

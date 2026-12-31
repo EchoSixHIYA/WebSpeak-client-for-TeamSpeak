@@ -878,6 +878,8 @@
                       <button
                         type="button"
                         class="ws-icon-button ws-pin-control"
+                        data-ws-library-menu
+                        aria-haspopup="dialog"
                         :title="t('managePinnedApps')"
                         :aria-label="t('managePinnedApps')"
                         :aria-expanded="pinPopoverOpen && pinPopoverAppId === app.id"
@@ -888,6 +890,8 @@
                       v-if="!pinnedVoicePanelApps.length"
                       type="button"
                       class="ws-add-pin"
+                      data-ws-library-menu
+                      aria-haspopup="dialog"
                       :aria-label="t('managePinnedApps')"
                       :aria-expanded="pinPopoverOpen"
                       @click.stop="togglePinPopover($event.currentTarget as HTMLElement)"
@@ -2139,7 +2143,7 @@ import { requestIdentityProviderLogin as dispatchIdentityProviderLogin } from ".
 import type { InstalledSkin, SkinHomeCopy } from "../services/skin-pack.js";
 import { isPublicSkinEnabled } from "../services/skin-catalog.js";
 import { BUILTIN_DARK_SKIN, BUILTIN_LIGHT_SKIN } from "../services/skin-runtime.js";
-import { applyTheme, getStoredTheme, type ThemeMode } from "../services/theme.js";
+import { getStoredTheme, type ThemeMode } from "../services/theme.js";
 import { createScreenWakeLockController, getScreenWakeLockApi, type ScreenWakeLockController, type ScreenWakeLockSnapshot } from "../services/screen-wake-lock.js";
 import { createMobileAwayController, type MobileAwayController } from "../services/mobile-away.js";
 import { resolvePlatform, readPlatformSignals, type PlatformProfile } from "../services/platform-profile.js";
@@ -2408,7 +2412,6 @@ watch(mobileMode, () => {
   platformProfile.value = resolvePlatform(readPlatformSignals({ publicConfigMobile: mobileMode.value }));
 });
 const themeMode = ref<ThemeMode>(getStoredTheme());
-applyTheme(themeMode.value);
 const publicSkin = usePublicSkin({ activeSkin, themeMode, appVersion: () => appVersion.value });
 const { activeSkinId, skinReady, skinLoadError, installedSkins, catalogSkins,
   select: onSkinChange, initialize: initializeSkin, switchToBuiltIn, switchToBuiltInAfterLoadError } = publicSkin;
@@ -2420,7 +2423,8 @@ const splitWorkspace = computed(() => activeSkin.value?.workspace?.layout === "s
 const compactForm = computed(() => activeSkin.value?.workspace?.joinForm === "compact");
 const splitDesktop = computed(() => splitWorkspace.value && !isMobileViewport.value);
 const splitMembers = computed(() => [...currentMembers.value].sort((a, b) => Number(Boolean(b.isSelf)) - Number(Boolean(a.isSelf))));
-provide(nativeMemberAvatars, computed(() => builtinWorkspace.value || splitWorkspace.value));
+const useNativeAvatars = computed(() => builtinWorkspace.value || splitWorkspace.value);
+provide(nativeMemberAvatars, useNativeAvatars);
 const workspaceShell = ref<HTMLElement | null>(null);
 const mobileAudioHostTarget = ref<HTMLElement | null>(null);
 const mobileDiagHostTarget = ref<HTMLElement | null>(null);
@@ -2521,7 +2525,7 @@ const skinOptions = computed<SkinOption[]>(() => [
   ...catalogSkins.value.map((skin) => ({
     value: skin.id,
     label: skin.id === BUILTIN_LIGHT_SKIN ? t("skinDay") : skin.id === BUILTIN_DARK_SKIN ? t("skinNight") : skin.id === "community.illusia-voice" ? t("skinIllusia") : bundledSkinLabel(skin.id, language.value) ?? skin.name,
-    icon: skin.id === BUILTIN_LIGHT_SKIN ? "sun" : skin.id === BUILTIN_DARK_SKIN ? "moon" : "compass",
+    icon: skin.previewKind === "day" ? "sun" : skin.previewKind === "night" ? "moon" : "compass",
   })),
   ...installedSkins.value.filter((skin) => !catalogSkins.value.some((item) => item.id === skin.id) && isPublicSkinEnabled(skin.id)).map((skin) => ({ value: skin.id, label: skin.name, icon: "compass" })),
 ]);
@@ -3850,8 +3854,6 @@ onMounted(() => {
   screenWakeLockController = createScreenWakeLockController(getScreenWakeLockApi(), document, state => { screenWakeLockState.value = state; });
   if (shouldKeepScreenAwake.value) screenWakeLockController.enable();
   stopViewportObservation = observeMobileViewport(window, value => Object.assign(mobileViewport, value));
-  // The selected skin is applied to this public root, never to the admin DOM.
-  applyTheme(themeMode.value);
   browserError.value = checkSupport() ?? "";
   void voiceWorkspace.restore(async () => {
     const [, , , preferences] = await Promise.all([loadPublicConfig(), initializeSkin(), loadSavedServers(), loadLocalPreferences()]);
@@ -3925,7 +3927,7 @@ async function clearBrowserData(): Promise<void> {
   railPluginApps.value = [];
   railManageOpen.value = false;
   serverRailMenu.value = null;
-  for (const key of ["webspeak:nickname", "webspeak:language", "webspeak:theme", "webspeak:active-skin", "webspeak:skin-choice", "webspeak:input-device", "webspeak:output-device", REMEMBER_IDENTITY_KEY]) preferenceStorage.removeItem(key);
+  for (const key of ["webspeak:nickname", "webspeak:language", "webspeak:theme", "webspeak:active-skin", "webspeak:skin-choice", "webspeak:skin-canvas", "webspeak:input-device", "webspeak:output-device", REMEMBER_IDENTITY_KEY]) preferenceStorage.removeItem(key);
   await publicSkin.reset();
   identityMaterial.value = "";
   rememberIdentity.value = false;
@@ -3956,7 +3958,7 @@ function avatarStyle(name: string, isSelf = false, avatar = ""): Record<string, 
   let hash = 0;
   for (let index = 0; index < name.length; index++) hash = name.charCodeAt(index) + ((hash << 5) - hash);
   const color = isSelf ? avatarColors[0] : avatarColors[Math.abs(hash) % avatarColors.length];
-  if (builtinWorkspace.value) {
+  if (useNativeAvatars.value) {
     return {
       background: `color-mix(in srgb, ${color} 14%, var(--ws-color-surface))`,
       color: `color-mix(in srgb, ${color} 65%, var(--ws-color-text-primary))`,

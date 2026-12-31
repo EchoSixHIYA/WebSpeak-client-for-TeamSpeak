@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
 import { effectScope, ref } from "vue";
 
-let vite, runtime, catalog, authorization, handler, installed, writes, storage, elements, root, usePublicSkin, useWebClientPublicConfig, scope;
+let vite, runtime, catalog, preload, authorization, handler, installed, writes, storage, elements, root, usePublicSkin, useWebClientPublicConfig, scope;
 const { version: appVersion } = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
 const globals = new Map();
 function global(name, value) {
@@ -45,6 +45,7 @@ before(async () => {
         export const saveLocalPreferences = (...args) => globalThis.skinStorage.persist(...args);`; },
     }], server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom" });
+  preload = await vite.ssrLoadModule("/src/services/skin-preload.ts");
   runtime = await vite.ssrLoadModule("/src/services/skin-runtime.ts");
   catalog = await vite.ssrLoadModule("/src/services/skin-catalog.ts");
   authorization = await vite.ssrLoadModule('/src/services/instance-authorization.ts');
@@ -70,7 +71,7 @@ beforeEach(async () => {
   handler = async () => { throw new Error("offline"); };
   await catalog.listPublicSkins();
 });
-afterEach(() => { scope?.stop(); scope = undefined; runtime.clearCustomSkinStyle(); });
+afterEach(() => { preload.registerBundledSkins(new Map(), false); scope?.stop(); scope = undefined; runtime.clearCustomSkinStyle(); });
 after(async () => {
   await vite?.close();
   for (const [name, descriptor] of globals) {
@@ -89,7 +90,7 @@ test('without instance consent, cached third-party packages are never read or in
   assert.equal(reads, 0);
   assert.equal(view.activeSkinId.value, 'builtin.light');
   assert.equal(view.activeSkin.value, null);
-  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console', 'official.modern-light', 'official.modern-dark']);
+  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['official.modern-light', 'official.modern-dark', 'builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console']);
   assert.equal(view.skinLoadError.value, null, 'declining is not a skin loading error');
 });
 
@@ -361,4 +362,73 @@ test("a failed DOM installation releases the candidate's compiled asset URLs", a
     assert.equal(elements.has("webspeak-active-custom-skin-base"), false);
     assert.equal(runtime.getStoredSkinId(), "builtin.light");
   } finally { URL.revokeObjectURL = original; }
+});
+
+test("a protected choice paints before the directory, storage and optional lists resolve", async () => {
+  const id = "official.modern-dark";
+  const entry = catalog.BUILTIN_SKIN_CATALOG.find(item => item.id === id);
+  const prepared = { ...skin(id), version: entry.version, themeData: { color: { canvas: "#161616" } } };
+  preload.registerBundledSkins(new Map([[id, async () => prepared]]), false);
+  storage.set("webspeak:skin-choice", id);
+  storage.set("webspeak:active-skin", "builtin.light");
+  const results = deferred();
+  handler = () => results.promise;
+  let reads = 0;
+  globalThis.skinStorage.get = async () => { reads++; return null; };
+  globalThis.skinStorage.list = globalThis.skinStorage.preferences = () => new Promise(() => {});
+  const view = page({ themeMode: ref("light") });
+  await view.initialize();
+  assert.equal(view.skinReady.value, true);
+  assert.equal(root.dataset.wsSkin, id);
+  assert.equal(elements.get("webspeak-active-custom-skin").textContent, prepared.css);
+  assert.equal(reads, 0);
+  results.resolve(json({ skins: [], defaultSkinId: "builtin.light" }));
+  await nextTurn();
+  assert.equal(view.activeSkinId.value, id);
+  assert.equal(JSON.parse(storage.get("webspeak:skin-canvas")).color, "#161616");
+});
+
+test("a stale automatic choice stays hidden until the authoritative directory resolves", async () => {
+  const result = deferred();
+  handler = () => result.promise;
+  storage.set("webspeak:active-skin", "official.modern-light");
+  const view = page({ timeoutMs: 1000 });
+  const init = view.initialize();
+  await nextTurn();
+  assert.equal(view.skinReady.value, false);
+  result.resolve(json({ skins: [], defaultSkinId: "builtin.dark" }));
+  await init;
+  assert.equal(view.activeSkinId.value, "builtin.dark");
+  assert.equal(root.dataset.wsSkin, "builtin.dark");
+  assert.equal(storage.has("webspeak:skin-choice"), false);
+});
+
+test("missing, wrong-ID and outdated release chunks fall back to the normal validated package path", async () => {
+  const id = "official.modern-light";
+  const current = { ...skin(id), version: catalog.BUILTIN_SKIN_CATALOG.find(item => item.id === id).version };
+  installed.set(id, current);
+  for (const load of [
+    async () => { throw new Error("old chunk"); },
+    async () => ({ ...current, id: "sample.other" }),
+    async () => ({ ...current, version: "0.0.1" }),
+  ]) {
+    preload.registerBundledSkins(new Map([[id, load]]), false);
+    assert.equal(await runtime.activateSkin(id, current.version), current);
+  }
+});
+
+test("a slow release chunk cannot undo a newer manual choice", async () => {
+  const id = "official.modern-dark", result = deferred();
+  storage.set("webspeak:skin-choice", id);
+  preload.registerBundledSkins(new Map([[id, () => result.promise]]), false);
+  const view = page({ timeoutMs: 1000 });
+  const pending = view.initialize();
+  await nextTurn();
+  await view.select("builtin.light");
+  result.resolve({ ...skin(id), version: catalog.BUILTIN_SKIN_CATALOG.find(item => item.id === id).version });
+  await pending;
+  assert.equal(root.dataset.wsSkin, "builtin.light");
+  assert.equal(view.skinReady.value, true);
+  assert.equal(storage.get("webspeak:skin-choice"), "builtin.light");
+  assert.equal(elements.has("webspeak-active-custom-skin"), false);
 });

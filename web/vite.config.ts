@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { deploymentOrigin } from "../src/shared/deployment-origin.js";
 import vue from "@vitejs/plugin-vue";
+import { bundledSkins } from "./build/bundled-skins.js";
 
 export default defineConfig(({ mode }) => ({
   // Android serves this bundle from its embedded gateway. Never import web deployment variables.
@@ -10,6 +11,7 @@ export default defineConfig(({ mode }) => ({
   resolve: { dedupe: ["postcss", "postcss-selector-parser", "postcss-value-parser"] },
   plugins: [
     vue(),
+    bundledSkins(),
     {
       name: "validate-gateway-origin",
       configResolved(config) {

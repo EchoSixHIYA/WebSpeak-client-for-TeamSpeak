@@ -74,26 +74,39 @@ export function isHostPartVisuallyReachable(part: string): boolean {
   return false;
 }
 
+function isReachableButton(element: HTMLButtonElement | null, transientPanel?: string): boolean {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  if (!element || element.disabled || element.closest("[inert]")) return false;
+  if (typeof element.checkVisibility === "function" && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  const style = window.getComputedStyle(element);
+  const rect = element.getBoundingClientRect();
+  if (!isHostPartReachable({ display: style.display, visibility: style.visibility, opacity: style.opacity,
+    pointerEvents: style.pointerEvents, clipPath: style.clipPath, clip: style.clip, rect, viewport })) return false;
+  const x = (Math.max(0, rect.left) + Math.min(viewport.width, rect.right)) / 2;
+  const y = (Math.max(0, rect.top) + Math.min(viewport.height, rect.bottom)) / 2;
+  // A dismissible host popover can temporarily cover the menu. Check
+  // beneath it so opening a panel does not summon a second launcher.
+  const hit = transientPanel
+    ? document.elementsFromPoint(x, y).find(node => !node.closest(transientPanel))
+    : document.elementFromPoint(x, y);
+  return Boolean(hit && element.contains(hit));
+}
+
+/** A visible host menu that opens the library is an alternative to the toolbar.
+ * A clipped or covered button must not suppress the recovery entry. */
+export function isLibraryMenuReachable(): boolean {
+  if (typeof document === "undefined" || typeof window === "undefined") return false;
+  return [...document.querySelectorAll<HTMLButtonElement>(".ws-skin-root .app-shell button[data-ws-library-menu]")]
+    .some(button => isReachableButton(button, '[role="dialog"]:is([data-ws-part="voice.performance.panel"], .ws-pin-popover)'));
+}
+
 /** The normal mobile shell offers reset and library through More > Skin.
  * Check only host-rendered controls, and fail closed if a skin covers them.
  * Once More is open, also check its actual skin trigger so a broken skin does
  * not strand the user after navigating there. */
 export function isMobileRecoveryMenuReachable(moreOpen: boolean): boolean {
   if (typeof document === "undefined" || typeof window === "undefined") return false;
-  const viewport = { width: window.innerWidth, height: window.innerHeight };
-  function reachable(selector: string): boolean {
-    const element = document.querySelector<HTMLButtonElement>(selector);
-    if (!element || element.disabled || element.closest("[inert]")) return false;
-    if (typeof element.checkVisibility === "function" && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const style = window.getComputedStyle(element);
-    const rect = element.getBoundingClientRect();
-    if (!isHostPartReachable({ display: style.display, visibility: style.visibility, opacity: style.opacity,
-      pointerEvents: style.pointerEvents, clipPath: style.clipPath, clip: style.clip, rect, viewport })) return false;
-    const x = (Math.max(0, rect.left) + Math.min(viewport.width, rect.right)) / 2;
-    const y = (Math.max(0, rect.top) + Math.min(viewport.height, rect.bottom)) / 2;
-    const hit = document.elementFromPoint(x, y);
-    return Boolean(hit && element.contains(hit));
-  }
+  const reachable = (selector: string) => isReachableButton(document.querySelector<HTMLButtonElement>(selector));
   if (!reachable('.ws-skin-root .app-shell .mobile-nav button[data-ws-mobile-more]')) return false;
   return !moreOpen || reachable('.ws-skin-root .app-shell .mobile-more-panel button[data-ws-part="skin.trigger"]');
 }

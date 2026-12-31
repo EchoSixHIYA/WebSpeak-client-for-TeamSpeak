@@ -1,5 +1,6 @@
 import { gatewayUrl } from "./gateway.js";
 import { getInstalledSkin, saveInstalledSkin } from "./local-persistence.js";
+import { loadPrecompiledSkin } from "./skin-preload.js";
 import { APP_VERSION } from "./app-version.js";
 import type { InstalledSkin } from "./skin-pack.js";
 import { applyTheme, getBuiltinSkinCss, getStoredTheme, isDarkTheme } from "./theme.js";
@@ -69,7 +70,8 @@ async function prepareAndActivate(id: string, expectedVersion: string | undefine
     return fallBackToBuiltin();
   }
 
-  let skin = await operation.wait(getInstalledSkin(id));
+  const prepared = await operation.wait(loadPrecompiledSkin(id, expectedVersion));
+  let skin = prepared ?? await operation.wait(getInstalledSkin(id));
   if (!skin || (expectedVersion && skin.version !== expectedVersion)) {
     try {
       const packageUrl = getBundledSkinPackageUrl(id) ?? `/api/skins/${encodeURIComponent(id)}/package`;
@@ -93,8 +95,8 @@ async function prepareAndActivate(id: string, expectedVersion: string | undefine
 
   let candidateUrls: string[] = [];
   try {
-    const { resolveSkinCssAssets } = await operation.wait(import("./skin-pack.js"));
-    const compiled = resolveSkinCssAssets(skin.css, skin.assets);
+    const compiled = prepared ? { css: prepared.css, objectUrls: [] }
+      : (await operation.wait(import("./skin-pack.js"))).resolveSkinCssAssets(skin.css, skin.assets);
     candidateUrls = compiled.objectUrls;
     operation.check();
     if (!canUseSkin(id)) { candidateUrls.forEach(url => URL.revokeObjectURL(url)); return fallBackToBuiltin(); }
@@ -102,7 +104,7 @@ async function prepareAndActivate(id: string, expectedVersion: string | undefine
     // previously selected day/night skin. Keep the document theme (used by the
     // independent admin appearance) but give unstyled public parts a light,
     // neutral fallback. A custom skin can opt into dark colors itself.
-    applyTheme(getStoredTheme());
+    applyTheme(getStoredTheme(), { preserveCustomSkins: true });
     let baseStyle = document.getElementById(CUSTOM_BASE_STYLE_ID) as HTMLStyleElement | null;
     if (!baseStyle) {
       baseStyle = document.createElement("style");

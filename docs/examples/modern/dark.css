@@ -9,8 +9,8 @@
   --skin-sidebar: color-mix(in srgb, var(--ws-color-field) 36%, var(--ws-color-surface));
   --skin-segment-active: var(--skin-color-field-hover);
   --skin-channel-selection: var(--skin-color-field-hover);
-  --skin-speaking-surface: color-mix(in srgb, var(--ws-color-success) 9%, var(--ws-color-surface));
-  --skin-speaking-border: color-mix(in srgb, var(--ws-color-success) 34%, var(--ws-color-border));
+  --skin-speaking-surface: var(--ws-color-field);
+  --skin-speaking-border: var(--ws-color-border-strong);
   --skin-knob: #1d1d1f;
   --skin-menu-danger-hover: color-mix(in srgb, var(--ws-color-danger) 12%, var(--ws-color-surface));
 
@@ -19,13 +19,21 @@
   --skin-shadow-raised: 0 12px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.12);
   --skin-shadow-overlay: 0 12px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.12);
   --skin-focus-ring: 0 0 0 2px var(--ws-color-accent);
-  --skin-color-success-soft: color-mix(in srgb, var(--ws-color-success) 12%, transparent);
-  --skin-color-warning-soft: color-mix(in srgb, var(--ws-color-warning) 12%, transparent);
-  --skin-color-danger-soft: color-mix(in srgb, var(--ws-color-danger) 12%, transparent);
+  --skin-welcome-canvas: #101918;
+  --skin-welcome-title: #f3fffb;
+  --skin-welcome-emphasis: #7dffae;
+  --skin-welcome-accent: #69d2c7;
+  --skin-welcome-description: #c4d9d3;
+  --skin-welcome-surface: #172321;
+  --skin-welcome-feature: #f0fff9;
+  --skin-welcome-caption: #a9c6be;
+  --skin-welcome-border: #30413d;
+  --skin-welcome-shadow: #e8f3f0;
+  --skin-welcome-footer: #9bb0aa;
+  --skin-welcome-divider: #30413d;
   color-scheme: dark;
   background-color: var(--ws-color-canvas);
   color: var(--ws-color-text-primary);
-  font-family: system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif
 }
 
 :root[data-ws-page="home"] .join-card {
@@ -50,4 +58,22 @@
 }
 :root[data-ws-page="home"] .join-card .compact-switch-track::after {
   background: #f5f5f7;
+}
+
+:root [data-ws-part="home.hero.title"] {
+  text-shadow: 0 1px 0 #07100f, 0 0 9px rgba(243, 255, 251, .16);
+}
+:root [data-ws-part="home.hero.title"] em {
+  text-shadow: 0 0 10px rgba(125, 255, 174, .38), 0 0 22px rgba(105, 210, 199, .18);
+}
+:root [data-ws-part="home.hero.description"] { text-shadow: 0 0 8px rgba(196, 217, 211, .12); }
+:root [data-ws-part="home.feature"] b { text-shadow: 0 0 7px rgba(240, 255, 249, .14); }
+:root .join-page .promise-icon { box-shadow: 0 0 12px rgba(105, 210, 199, .14); }
+
+:root .join-header .version-badge {
+  min-height: 30px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
 }

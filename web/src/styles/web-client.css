@@ -23,8 +23,9 @@
   color: var(--text-primary);
 }
 
+/* Mount controls with their final styles so transitions cannot start from the base palette. */
 .web-client.skin-initializing {
-  visibility: hidden;
+  display: none;
 }
 
 :global(html[data-ws-route="webclient"] .web-client .rail-avatar),
