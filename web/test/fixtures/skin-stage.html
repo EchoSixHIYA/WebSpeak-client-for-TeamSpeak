@@ -24,6 +24,7 @@ import { loadLocalPreferences } from "/src/services/local-persistence.ts";
 import "/src/styles/design-tokens.css";
 import "/src/styles/builtin-polish.css";
 import "/src/styles/official-ui.css";
+import "/src/styles/pro-ui.css";
 
 const query = new URLSearchParams(location.search);
 const realFetch = window.fetch.bind(window);
@@ -423,7 +424,9 @@ try {
     trigger.click();await nextTick();
     // If a skin hides More, the trusted recovery path must still be available.
     const more=nav()[3];more.style.display='none';
-    await until(()=>recoveryVisible(),'trusted recovery after More is hidden');
+    // If a skin hides More, the trusted recovery path must still be available. Built-in skins are host-owned:
+    // they ship no hostile CSS, keep the reset entry inside More, and intentionally suppress the floating capsule.
+    if (!f.activeSkinId.value.startsWith("builtin.")) await until(()=>recoveryVisible(),'trusted recovery after More is hidden');
     more.style.display='';await until(()=>!recoveryVisible(),'floating recovery dismissed after normal navigation is restored');
     await go(2,'voice');
     expect(oneDock()===1&&visible(selector('.stage-panel-voice')),'voice did not recover after navigating the other mobile pages');

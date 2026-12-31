@@ -2,7 +2,7 @@ import { gatewayUrl } from "./gateway.js";
 import { getInstalledSkin, saveInstalledSkin } from "./local-persistence.js";
 import { APP_VERSION } from "./app-version.js";
 import type { InstalledSkin } from "./skin-pack.js";
-import { applyTheme, getBuiltinSkinCss, getStoredTheme, isDarkTheme } from "./theme.js";
+import { applyTheme, defaultProSkinId, getBuiltinSkinCss, getStoredTheme } from "./theme.js";
 import { scopeBuiltinThemeForCustomSkin } from "./skin-cascade.js";
 import { getBundledSkinPackageUrl, isPublicSkinEnabled } from "./skin-catalog.js";
 import { createSkinOperation, type SkinLoadOptions } from "./skin-operation.js";
@@ -20,6 +20,13 @@ export function isBuiltInSkinId(id: string): boolean {
   return id === BUILTIN_LIGHT_SKIN || id === BUILTIN_DARK_SKIN
     || id === BUILTIN_PRO_LIGHT_SKIN || id === BUILTIN_PRO_DARK_SKIN;
 }
+
+/** 0.3.8 shipped the Pro skins as official.modern-* packages; stored choices migrate to the built-in IDs. */
+export function normalizeStoredSkinId(id: string | null): string | null {
+  if (id === "official.modern-light") return BUILTIN_PRO_LIGHT_SKIN;
+  if (id === "official.modern-dark") return BUILTIN_PRO_DARK_SKIN;
+  return id;
+}
 const CUSTOM_STYLE_ID = "webspeak-active-custom-skin";
 const CUSTOM_BASE_STYLE_ID = "webspeak-active-custom-skin-base";
 
@@ -28,7 +35,7 @@ let criticalControlObserver: MutationObserver | null = null;
 let pendingActivation: ReturnType<typeof createSkinOperation> | null = null;
 
 export function getStoredSkinId(): string | null {
-  try { return typeof localStorage === "undefined" ? null : localStorage.getItem(ACTIVE_SKIN_KEY); }
+  try { return normalizeStoredSkinId(typeof localStorage === "undefined" ? null : localStorage.getItem(ACTIVE_SKIN_KEY)); }
   catch { return null; }
 }
 
@@ -39,8 +46,7 @@ export function storeSkinId(id: string): void {
 
 export async function activateStoredSkin(): Promise<InstalledSkin | null> {
   const storedId = getStoredSkinId();
-  const legacyTheme = getStoredTheme();
-  const selectedId = storedId || (isDarkTheme(legacyTheme) ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN);
+  const selectedId = storedId || defaultProSkinId();
   storeSkinId(selectedId);
   return activateSkin(selectedId);
 }
@@ -150,10 +156,10 @@ async function prepareAndActivate(id: string, expectedVersion: string | undefine
 }
 
 function fallBackToBuiltin(): null {
-  const fallback = isDarkTheme(getStoredTheme()) ? BUILTIN_DARK_SKIN : BUILTIN_LIGHT_SKIN;
+  const fallback = defaultProSkinId();
   removeCustomSkinStyle();
   setSkinLayoutPackage(fallback, null);
-  applyTheme(fallback === BUILTIN_DARK_SKIN ? "dark" : "light", { builtinSkinId: fallback });
+  applyTheme(fallback === BUILTIN_PRO_DARK_SKIN ? "dark" : "light", { builtinSkinId: fallback });
   storeSkinId(fallback);
   return null;
 }
@@ -162,7 +168,7 @@ export function clearCustomSkinStyle(): void {
   pendingActivation?.cancel();
   pendingActivation = null;
   removeCustomSkinStyle();
-  setSkinLayoutPackage(getStoredSkinId() ?? BUILTIN_LIGHT_SKIN, null);
+  setSkinLayoutPackage(getStoredSkinId() ?? defaultProSkinId(), null);
 }
 
 function removeCustomSkinStyle(): void {

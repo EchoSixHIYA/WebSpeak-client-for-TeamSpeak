@@ -87,9 +87,9 @@ test('without instance consent, cached third-party packages are never read or in
   storage.set('webspeak:active-skin', 'community.kaak-voice');
   const view = page(); await view.initialize(); await view.select('community.kaak-voice');
   assert.equal(reads, 0);
-  assert.equal(view.activeSkinId.value, 'builtin.light');
+  assert.equal(view.activeSkinId.value, 'builtin.pro-light');
   assert.equal(view.activeSkin.value, null);
-  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console', 'builtin.pro-light', 'builtin.pro-dark']);
+  assert.deepEqual(view.catalogSkins.value.map(skin => skin.id), ['builtin.pro-light', 'builtin.pro-dark', 'builtin.light', 'builtin.dark', 'community.illusia-voice', 'community.ts3-classic-console']);
   assert.equal(view.skinLoadError.value, null, 'declining is not a skin loading error');
 });
 
@@ -103,7 +103,7 @@ test('revoking consent cancels an in-flight custom load and removes an already a
   await loading; await nextTurn();
   read.resolve(skin('sample.b')); await nextTurn();
   assert.equal(view.activeSkin.value, null);
-  assert.equal(view.activeSkinId.value, 'builtin.light');
+  assert.equal(view.activeSkinId.value, 'builtin.pro-light');
   assert.equal(elements.has('webspeak-active-custom-skin'), false);
   assert.equal(elements.has('webspeak-active-custom-skin-base'), false);
 });
@@ -180,6 +180,12 @@ function page(options = {}) {
   scope = effectScope();
   return scope.run(() => usePublicSkin({ timeoutMs: 40, ...options }));
 }
+function prefersDark(value) {
+  const previous = typeof globalThis.window === "undefined" ? undefined : globalThis.window;
+  global("window", value ? { matchMedia: query => ({ matches: query.includes("dark") }),
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} } : undefined);
+  return () => global("window", previous);
+}
 test("a skin load deadline settles a hung local read and rejects its late result", async () => {
   const read = deferred(); globalThis.skinStorage.get = () => read.promise;
   await assert.rejects(runtime.activateSkin("sample.a", undefined, "0.2.6", { timeoutMs: 10 }), { name: "TimeoutError" });
@@ -218,7 +224,7 @@ test("first paint becomes usable when the directory never answers", async () => 
   const view = page(); assert.equal(view.skinReady.value, false);
   await view.initialize();
   assert.equal(view.skinReady.value, true);
-  assert.equal(view.activeSkinId.value, "builtin.light");
+  assert.equal(view.activeSkinId.value, "builtin.pro-light");
   await view.select("builtin.dark");
   response.resolve(json({ skins: [], defaultSkinId: "builtin.light" })); await nextTurn();
   assert.equal(view.activeSkinId.value, "builtin.dark");
@@ -229,8 +235,38 @@ test("a persisted custom choice cannot keep first paint hidden on a hung package
   handler = async url => url === "/api/skins" ? json({ skins: [{ ...skin("sample.a"), author: "test", license: "MIT" }] }) : new Promise(() => {});
   const view = page(); await view.initialize();
   assert.equal(view.skinReady.value, true);
-  assert.equal(view.activeSkinId.value, "builtin.light");
+  assert.equal(view.activeSkinId.value, "builtin.pro-light");
   assert.equal(storage.get("webspeak:skin-choice"), "sample.a", "fallback preserves the deliberate choice for a future retry");
+});
+test("a dark system theme defaults new visitors to the built-in night Pro skin", async () => {
+  const restore = prefersDark(true);
+  try {
+    const view = page(); await view.initialize();
+    assert.equal(view.activeSkinId.value, "builtin.pro-dark");
+    assert.equal(root.dataset.wsSkin, "builtin.pro-dark");
+  } finally { restore(); }
+});
+test("an explicit instance default overrides the dark system theme", async () => {
+  const restore = prefersDark(true);
+  try {
+    handler = async () => json({ skins: [], defaultSkinId: "builtin.light" });
+    const view = page(); await view.initialize();
+    assert.equal(view.activeSkinId.value, "builtin.light");
+  } finally { restore(); }
+});
+test("stored 0.3.8 Pro package choices migrate to the matching built-in Pro skins", async () => {
+  storage.set("webspeak:skin-choice", "official.modern-dark");
+  storage.set("webspeak:active-skin", "official.modern-dark");
+  const view = page(); await view.initialize();
+  assert.equal(view.activeSkinId.value, "builtin.pro-dark");
+  assert.equal(runtime.getStoredSkinId(), "builtin.pro-dark");
+});
+test("reset follows the system theme between the built-in Pro skins", async () => {
+  const view = page();
+  const restore = prefersDark(true);
+  try { await view.reset(); } finally { restore(); }
+  assert.equal(view.activeSkinId.value, "builtin.pro-dark");
+  assert.equal(root.dataset.wsSkin, "builtin.pro-dark");
 });
 test("disposing a page settles its pending skin without publishing or persisting", async () => {
   const read = deferred(); globalThis.skinStorage.get = () => read.promise;
@@ -306,7 +342,7 @@ test("using the running build version still rejects a skin requiring a newer run
   handler = async () => json({ skins: [item], defaultSkinId: item.id });
   const view = page({ timeoutMs: 1_000 });
   await view.initialize();
-  assert.equal(view.activeSkinId.value, "builtin.light");
+  assert.equal(view.activeSkinId.value, "builtin.pro-light");
   assert.equal(view.skinLoadError.value.skinId, item.id);
   assert.equal(storage.get("webspeak:skin-choice"), item.id);
 });
@@ -329,13 +365,13 @@ test("a failed skin choice falls back, exposes recovery, and remembers the built
   const view = page();
 
   await view.select("sample.a");
-  assert.equal(view.activeSkinId.value, "builtin.light");
+  assert.equal(view.activeSkinId.value, "builtin.pro-light");
   assert.deepEqual(view.skinLoadError.value, { skinId: "sample.a" });
 
   await view.switchToBuiltInAfterLoadError();
   assert.equal(view.skinLoadError.value, null);
-  assert.equal(storage.get("webspeak:skin-choice"), "builtin.light");
-  assert.equal(runtime.getStoredSkinId(), "builtin.light");
+  assert.equal(storage.get("webspeak:skin-choice"), "builtin.pro-light");
+  assert.equal(runtime.getStoredSkinId(), "builtin.pro-light");
 });
 
 test("an already aborted caller cannot cancel the next page's activation", async () => {
@@ -359,6 +395,6 @@ test("a failed DOM installation releases the candidate's compiled asset URLs", a
     assert.equal(await runtime.activateSkin("sample.a"), null);
     assert.equal(revoked.length, 1);
     assert.equal(elements.has("webspeak-active-custom-skin-base"), false);
-    assert.equal(runtime.getStoredSkinId(), "builtin.light");
+    assert.equal(runtime.getStoredSkinId(), "builtin.pro-light");
   } finally { URL.revokeObjectURL = original; }
 });

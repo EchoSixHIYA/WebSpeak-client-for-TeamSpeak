@@ -1,5 +1,6 @@
 import { gatewayUrl } from "./gateway.js";
-import { DEFAULT_SKIN_ID, FIRST_PARTY_SKIN_PACKAGES, type SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
+import { FIRST_PARTY_SKIN_PACKAGES, type SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
+import { defaultProSkinId } from "./theme-mode.js";
 import { createSkinOperation, type SkinLoadOptions } from "./skin-operation.js";
 export type { SkinCatalogEntry } from "../../../src/shared/skin-catalog.js";
 
@@ -8,6 +9,30 @@ export const BUILTIN_KAAK_SKIN_ID = "community.kaak-voice";
 export const BUILTIN_CLASSIC_SKIN_ID = "community.ts3-classic-console";
 
 export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
+  {
+    id: "builtin.pro-light",
+    name: "日间模式Pro",
+    version: "1.0.2",
+    author: "OddTurtleHead & WebSpeak Project",
+    license: "AGPL-3.0-only",
+    description: "A light split workspace with adjustable panels and a compact connection form.",
+    minAppVersion: "0.3.8",
+    installedAt: 0,
+    builtIn: true,
+    previewKind: "day",
+  },
+  {
+    id: "builtin.pro-dark",
+    name: "夜间模式Pro",
+    version: "1.0.2",
+    author: "OddTurtleHead & WebSpeak Project",
+    license: "AGPL-3.0-only",
+    description: "A dark split workspace with adjustable panels and a compact connection form.",
+    minAppVersion: "0.3.8",
+    installedAt: 0,
+    builtIn: true,
+    previewKind: "night",
+  },
   {
     id: "builtin.light",
     name: "Day mode",
@@ -67,30 +92,6 @@ export const BUILTIN_SKIN_CATALOG: SkinCatalogEntry[] = [
     installedAt: 0,
     builtIn: true,
   },
-  {
-    id: "builtin.pro-light",
-    name: "日间模式Pro",
-    version: "1.0.2",
-    author: "OddTurtleHead & WebSpeak Project",
-    license: "AGPL-3.0-only",
-    description: "A light split workspace with adjustable panels and a compact connection form.",
-    minAppVersion: "0.3.8",
-    installedAt: 0,
-    builtIn: true,
-    previewKind: "day",
-  },
-  {
-    id: "builtin.pro-dark",
-    name: "夜间模式Pro",
-    version: "1.0.2",
-    author: "OddTurtleHead & WebSpeak Project",
-    license: "AGPL-3.0-only",
-    description: "A dark split workspace with adjustable panels and a compact connection form.",
-    minAppVersion: "0.3.8",
-    installedAt: 0,
-    builtIn: true,
-    previewKind: "night",
-  },
   ...FIRST_PARTY_SKIN_PACKAGES.map(({ file, ...entry }) => ({ ...entry, builtIn: true, installedAt: 0 })),
 ];
 
@@ -99,11 +100,13 @@ const BUILTIN_KAAK_PACKAGE_URL = "/skins/kaak-voice.wskin";
 const BUILTIN_CLASSIC_PACKAGE_URL = "/skins/ts3-classic-console.wskin";
 let publicDirectoryLoaded = false;
 let publicEnabledSkinIds = new Set<string>(BUILTIN_SKIN_CATALOG.map((skin) => skin.id));
-let publicDefaultSkinId: string = DEFAULT_SKIN_ID;
+let publicDefaultSkinId: string | null = null;
 let pendingDirectory: ReturnType<typeof createSkinOperation> | null = null;
 
+/** Explicit instance default when set; otherwise the built-in Pro skin matching the visitor's theme. */
 export function getPublicDefaultSkinId(): string {
-  return isPublicSkinEnabled(publicDefaultSkinId) ? publicDefaultSkinId : DEFAULT_SKIN_ID;
+  if (publicDefaultSkinId && isPublicSkinEnabled(publicDefaultSkinId)) return publicDefaultSkinId;
+  return defaultProSkinId();
 }
 
 export function isPublicSkinEnabled(id: string): boolean {
@@ -155,13 +158,13 @@ export async function listPublicSkins(options: SkinLoadOptions = {}): Promise<Sk
       ...directorySkins.filter((skin) => skin.enabled).map((skin) => skin.id),
     ]);
     const requestedDefault = (payload as { defaultSkinId?: unknown }).defaultSkinId;
-    publicDefaultSkinId = typeof requestedDefault === "string" && publicEnabledSkinIds.has(requestedDefault) ? requestedDefault : DEFAULT_SKIN_ID;
+    publicDefaultSkinId = typeof requestedDefault === "string" && publicEnabledSkinIds.has(requestedDefault) ? requestedDefault : null;
     return [...BUILTIN_SKIN_CATALOG, ...directorySkins.filter((skin) => skin.enabled)];
   } catch {
     operation.check();
     publicDirectoryLoaded = false;
     publicEnabledSkinIds = new Set(BUILTIN_SKIN_CATALOG.map((skin) => skin.id));
-    publicDefaultSkinId = DEFAULT_SKIN_ID;
+    publicDefaultSkinId = null;
     return BUILTIN_SKIN_CATALOG;
   } finally {
     operation.finish();

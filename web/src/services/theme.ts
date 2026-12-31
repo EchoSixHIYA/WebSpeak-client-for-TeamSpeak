@@ -1,5 +1,6 @@
 import { preferenceStorage } from "./preference-storage.js";
-export type ThemeMode = "system" | "light" | "dark";
+import { getStoredTheme, isDarkTheme, type ThemeMode } from "./theme-mode.js";
+export { getStoredTheme, isDarkTheme, defaultProSkinId, type ThemeMode } from "./theme-mode.js";
 
 import lightManifest from "../skins/builtin/light/manifest.json";
 import lightCss from "../skins/builtin/light/skin.css?inline";
@@ -19,13 +20,6 @@ const builtinSkins = {
 
 export function getBuiltinSkinCss(theme: Exclude<ThemeMode, "system">): string {
   return theme === "dark" ? builtinSkins.dark.css : builtinSkins.light.css;
-}
-
-export function getStoredTheme(): ThemeMode {
-  let value: string | null = null;
-  try { value = typeof localStorage === "undefined" ? null : localStorage.getItem(THEME_KEY); }
-  catch { /* A restricted browser still has a usable system theme. */ }
-  return value === "light" || value === "dark" || value === "system" ? value : "system";
 }
 
 const BUILTIN_SKIN_IDS = new Set([
@@ -83,14 +77,6 @@ export function applyTheme(theme: ThemeMode, options: { preserveCustomSkins?: bo
 export function saveTheme(theme: ThemeMode, options: { preserveCustomSkins?: boolean; builtinSkinId?: string } = {}): void {
   preferenceStorage.setItem(THEME_KEY, theme);
   applyTheme(theme, options);
-}
-
-export function isDarkTheme(theme: ThemeMode): boolean {
-  if (theme === "dark") return true;
-  if (theme === "light") return false;
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-color-scheme: dark)").matches
-    : false;
 }
 
 export function nextTheme(theme: ThemeMode): ThemeMode {

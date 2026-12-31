@@ -51,13 +51,13 @@ test("skin catalog always includes protected built-ins and exposes only enabled 
   try {
     const skins = await listPublicSkins();
     assert.deepEqual(skins.map((skin) => skin.id), [
+      "builtin.pro-light",
+      "builtin.pro-dark",
       "builtin.light",
       "builtin.dark",
       "community.illusia-voice",
       "community.kaak-voice",
       "community.ts3-classic-console",
-      "builtin.pro-light",
-      "builtin.pro-dark",
       "sample-skin",
     ]);
     assert.deepEqual(BUILTIN_SKIN_CATALOG.map((skin) => skin.id), skins.slice(0, BUILTIN_SKIN_CATALOG.length).map((skin) => skin.id));

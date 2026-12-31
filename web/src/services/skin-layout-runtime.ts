@@ -1,4 +1,5 @@
 import layoutRuntimeCss from "../skins/layout-runtime.css?inline";
+import { defaultProSkinId } from "./theme-mode.js";
 import {
   canEditSkinLayoutComponent,
   getSkinLayoutComponentId,
@@ -56,7 +57,7 @@ export function getActiveSkinLayoutContext(): ActiveSkinLayoutContext | null {
   if (!root || !isLayoutPage(root.dataset.wsPage)) return null;
   return {
     root,
-    skinId: root.dataset.wsSkin || activePackageSkinId || "builtin.light",
+    skinId: root.dataset.wsSkin || activePackageSkinId || defaultProSkinId(),
     page: root.dataset.wsPage,
     profile: currentProfile(),
   };
@@ -114,7 +115,7 @@ function trustedAncestorIds(element: HTMLElement, root: HTMLElement): string[] {
 function applyRoot(root: HTMLElement): void {
   const pageValue = root.dataset.wsPage;
   if (!isLayoutPage(pageValue)) return;
-  const skinId = root.dataset.wsSkin || activePackageSkinId || "builtin.light";
+  const skinId = root.dataset.wsSkin || activePackageSkinId || defaultProSkinId();
   const context: ActiveSkinLayoutContext = { root, skinId, page: pageValue, profile: currentProfile() };
   const placements = effectivePlacements(context);
   const nodes = [
