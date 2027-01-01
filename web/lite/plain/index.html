@@ -11,13 +11,16 @@
   <body>
     <div id="app" class="shell">
       <header>
-        <strong class="brand">WebSpeak <span>HTML</span></strong>
-        <a id="back" href="/lite/">WebSpeak Lite ↗</a>
+        <strong class="brand">WebSpeak <span data-t="liteMode"></span></strong>
         <strong class="server" id="server-name" hidden></strong>
+        <a id="back" href="/" data-t="backToNormalMode">返回普通模式</a>
         <button id="switch" data-t="mobileSwitchServer" hidden></button>
         <button id="leave" class="danger" data-t="exitVoice" hidden></button>
       </header>
-      <div id="notice" class="notice" role="alert" hidden></div>
+      <div id="notice" class="notice" role="alert" hidden>
+        <span id="notice-text"></span>
+        <a id="compat" href="/lite/" data-t="compatibilityMode" hidden></a>
+      </div>
       <main id="home" class="join">
         <form id="join">
           <h1 id="site">WebSpeak</h1>

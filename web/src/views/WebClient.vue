@@ -81,6 +81,7 @@
         :app-version="appVersion"
         :mobile="mobileMode"
         :skin-options="skinOptions"
+        :lite-mode="liteMode"
         :t="t"
         @open-qq="qqModalOpen = true"
         @skin-change="onSkinChange"
@@ -284,7 +285,6 @@
         <span data-ws-part="home.footer.decoration">WebSpeak</span><span class="footer-separator" data-ws-part="home.footer.decoration">·</span
         ><span data-ws-part="home.footer.decoration">{{ t("teamSpeakClient") }}</span
         ><span class="footer-spacer"></span
-        ><a :href="liteUrl">WebSpeak Lite</a><span class="footer-separator" aria-hidden="true">·</span
         ><button
           type="button"
           class="clear-local-button"
@@ -489,6 +489,7 @@
             class="workspace-skin-switcher"
             :menu-label="t('skinSelector')"
             :options="skinOptions"
+            :lite-mode="liteMode"
             :plugin-library-available="pluginLibraryAvailable"
             @change="onSkinChange"
           />
@@ -1031,6 +1032,7 @@
             class="mobile-skin-switcher"
             :menu-label="t('skinSelector')"
             :options="skinOptions"
+            :lite-mode="liteMode"
             :plugin-library-available="pluginLibraryAvailable"
             @change="onSkinChange"
           />
@@ -1374,6 +1376,7 @@
               class="workspace-skin-switcher"
               :menu-label="t('skinSelector')"
               :options="skinOptions"
+              :lite-mode="liteMode"
               :plugin-library-available="voiceState.connected && Boolean(pluginSession)"
               @change="onSkinChange"
             />
@@ -1798,6 +1801,7 @@
           class="mobile-skin-switcher"
           :menu-label="t('skinSelector')"
           :options="skinOptions"
+          :lite-mode="liteMode"
           :plugin-library-available="pluginLibraryAvailable"
           @change="onSkinChange"
         />
@@ -2116,6 +2120,7 @@ import { useSkinEditorMode } from "../services/skin-editor-mode.js";
 import { REMEMBER_IDENTITY_KEY, useWebClientIdentity } from "../composables/useWebClientIdentity.js";
 import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 import { bundledSkinLabel } from "../i18n/bundled-skins.js";
+import { clientModePath } from "../services/client-mode.js";
 import SkinSwitcher, { type SkinOption } from "../components/SkinSwitcher.vue";
 import { useWebClientChat } from "../composables/useWebClientChat.js";
 import { useWebClientAudioControls } from "../composables/useWebClientAudioControls.js";
@@ -2279,7 +2284,6 @@ const { panelOpen: performancePanelOpen } = performance;
 const pluginLibraryAvailable = computed(() => voiceState.connected && Boolean(pluginSession.value));
 
 const query = new URLSearchParams(location.search);
-const liteUrl = "/lite/" + location.search;
 const initialChannel = query.get("channel") ?? "";
 const inviteToken = ref(query.get("invite") ?? "");
 const initialTarget = initialServerTarget();
@@ -2523,6 +2527,16 @@ const sidebarDockActive = computed(() => builtinWorkspace.value && wideWorkspace
 function closeStagePlugin() {
   pluginPanelRef.value?.close();
 }
+const liteMode = computed(() => ({
+  label: t("liteMode"),
+  enter() {
+    const busy = voiceState.connected || voiceConnectionBusy.value;
+    if (busy && !window.confirm(t("modeChangeConfirm"))) return;
+    const url = clientModePath("/lite/plain/", query, Boolean(inviteToken.value) && !busy && !voiceState.reconnectFailed);
+    doDisconnect(false);
+    window.location.assign(url);
+  },
+}));
 const skinOptions = computed<SkinOption[]>(() => [
   ...catalogSkins.value.map((skin) => ({
     value: skin.id,
@@ -3561,6 +3575,7 @@ const skinPluginWidgets = {
     class: "skin-switcher",
     menuLabel: t("skinSelector"),
     options: skinOptions.value,
+    liteMode: liteMode.value,
     onChange: onSkinChange,
   }),
   "app.language-switcher": () => h(LanguageSwitcher, {
@@ -3804,6 +3819,7 @@ watch(() => voiceState.connected, (connected) => {
   favoriteSwitchPending.value = false;
   favoriteSwitchFailed.value = false;
   favoriteSwitchError.value = "";
+  query.delete("invite"); // Do not carry a used invitation into another client.
   playNotification("connected");
   preloadChannelSounds();
   recordCurrentServer();

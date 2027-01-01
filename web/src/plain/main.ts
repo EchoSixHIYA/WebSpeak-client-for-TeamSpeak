@@ -1,4 +1,5 @@
 import { parseServerMessage } from "../../../src/shared/server-messages.js";
+import { clientModePath } from "../services/client-mode.js";
 import { fetchPublicConfig } from "../services/public-config.js";
 import { preferenceStorage } from "../services/preference-storage.js";
 import { loadLocalPreferences, saveLocalPreferences, loadStoredIdentity, saveStoredIdentity,
@@ -24,7 +25,18 @@ const channel = input("channel");
 const inputs = el("inputs") as HTMLFieldSetElement;
 const remember = preferenceStorage.getItem("webspeak:remember-identity") !== "0";
 const back = el("back") as HTMLAnchorElement;
-back.href = "/lite/" + location.search;
+const compat = el("compat") as HTMLAnchorElement;
+back.href = clientModePath("/", query, true);
+compat.href = clientModePath("/lite/", query, true);
+function switchMode(event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (!active && !joining)) return;
+  if (!window.confirm(t("modeChangeConfirm"))) {
+    event.preventDefault();
+    return;
+  }
+  leave();
+}
+back.onclick = compat.onclick = switchMode;
 let identity = "";
 let open = false;
 let mobile = false;
@@ -38,14 +50,15 @@ let retry = 0;
 let socket: WebSocket | null = null;
 let ticket: { target: string; channel: string; nickname: string; serverPassword: string } | undefined;
 
-function report(message: string) {
-  el("notice").textContent = message;
+function report(message: string, offerCompatibility = false) {
+  compat.hidden = !offerCompatibility;
+  el("notice-text").textContent = message;
   el("notice").hidden = !message;
 }
 function layout() {
   el("app").classList.toggle("room", active);
   for (const id of ["workspace", "controls", "leave", "server-name"]) el(id).hidden = !active;
-  el("home").hidden = back.hidden = active;
+  el("home").hidden = active;
   button("switch").hidden = !active || !open;
   inputs.disabled = !ready || joining;
   button("cancel").hidden = !joining;
@@ -134,9 +147,12 @@ function receive(raw: unknown) {
   if (!msg || !socket) return;
   switch (msg.type) {
     case "connected": {
+      // Invitations may only be used once, even if media negotiation fails.
+      back.href = clientModePath("/", query, false);
+      compat.href = clientModePath("/lite/", query, false);
       if (msg.webrtcAvailable !== true) {
         leave();
-        report("WebRTC " + (msg.webrtcUnavailableReason || "UNAVAILABLE") + " · WebSpeak Lite ↗");
+        report("WebRTC " + (msg.webrtcUnavailableReason || "UNAVAILABLE"), true);
         return;
       }
       if (active) release();
@@ -234,7 +250,7 @@ async function init() {
   ]);
   if (!config?.initialized) { report(t("notConfigured")); return; }
   if (typeof RTCPeerConnection === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    report("WebRTC · HTTPS · WebSpeak Lite ↗");
+    report("WebRTC · HTTPS", true);
     return;
   }
   if (typeof config.siteName === "string" && config.siteName.trim()) el("site").textContent = config.siteName;

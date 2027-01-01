@@ -5,7 +5,7 @@ import { button, input, t } from "./dom.js";
 
 type Connected = Extract<ServerMessage, { type: "connected" }>;
 
-export function createAudio(report: (message: string) => void, sendMute: (muted: boolean) => void) {
+export function createAudio(report: (message: string, offerCompatibility?: boolean) => void, sendMute: (muted: boolean) => void) {
   const mic = button("mic");
   const sound = button("sound");
   const volume = input("volume");
@@ -32,11 +32,11 @@ export function createAudio(report: (message: string) => void, sendMute: (muted:
     }
     capture = undefined;
   }
-  function fail(message: string) {
+  function fail(message: string, offerCompatibility = false) {
     stopCapture();
     failed = true;
     paint();
-    report(message);
+    report(message, offerCompatibility);
   }
   const rtc = createWebRtcTransport({
     async prepareMicrophone() {
@@ -66,7 +66,7 @@ export function createAudio(report: (message: string) => void, sendMute: (muted:
     releaseAccompaniment() {},
     onLevel() {},
     onReady() { paint(); },
-    async onFailure(reason, current) { if (current()) fail(reason + " · WebSpeak Lite ↗"); },
+    async onFailure(reason, current) { if (current()) fail(reason, true); },
     playback: {
       volume: level, context: () => null, onEndpoint() {}, onPlaying() {},
       onBlocked(value) { blocked = value; paint(); },

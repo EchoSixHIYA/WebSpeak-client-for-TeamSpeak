@@ -58,6 +58,15 @@ header { border-bottom: 1px solid var(--border); padding-top: max(10px, env(safe
 .brand span, .brand svg { color: var(--accent); }
 .brand svg { margin-right: 4px; }
 header a { margin-left: auto; }
+header { flex-wrap: wrap; }
+.room header { flex-wrap: nowrap; }
+.room header a, .room header button { flex: 0 1 auto; }
+.room .server { min-width: 0; }
+@media (max-width: 620px) {
+  header a { font-size: 14px; }
+  .room header { flex-wrap: wrap; }
+  .room .server { flex-basis: 100%; }
+}
 .notice { padding: 6px 16px; text-align: center; max-height: 20dvh; overflow: auto; }
 .join { width: min(100%, 440px); padding: 30px 22px; margin: auto; }
 dialog { width: min(380px, 94vw); color: inherit; background: var(--surface); border: 1px solid var(--border); }

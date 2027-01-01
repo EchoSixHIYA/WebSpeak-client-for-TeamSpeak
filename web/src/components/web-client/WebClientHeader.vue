@@ -100,6 +100,7 @@
         class="join-skin-switcher"
         :menu-label="t('skinSelector')"
         :options="skinOptions"
+        :lite-mode="liteMode"
         @change="emit('skinChange', $event)"
       />
       <LanguageSwitcher skin-icon
@@ -115,7 +116,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import Icon from "../Icon.vue";
-import SkinSwitcher, { type SkinOption } from "../SkinSwitcher.vue";
+import SkinSwitcher, { type SkinOption, type LiteModeAction } from "../SkinSwitcher.vue";
 import LanguageSwitcher from "../LanguageSwitcher.vue";
 import type { Language } from "../../i18n/web-client.js";
 
@@ -124,6 +125,7 @@ const props = defineProps<{
   appVersion: string;
   mobile: boolean;
   skinOptions: SkinOption[];
+  liteMode?: LiteModeAction;
   t: (key: string, variables?: Record<string, string | number>) => string;
 }>();
 const language = defineModel<Language>("language", { required: true });

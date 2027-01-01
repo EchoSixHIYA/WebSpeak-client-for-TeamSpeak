@@ -6,6 +6,7 @@ import { useWebClientChannels } from "../composables/useWebClientChannels.js";
 import { useWebClientChat } from "../composables/useWebClientChat.js";
 import { useWebClientConnection } from "../composables/useWebClientConnection.js";
 import { useWebClientI18n } from "../composables/useWebClientI18n.js";
+import { clientModePath } from "../services/client-mode.js";
 import { preferenceStorage } from "../services/preference-storage.js";
 import { fetchPublicConfig } from "../services/public-config.js";
 import { loadLocalPreferences, saveLocalPreferences, loadStoredIdentity, saveStoredIdentity, listRecentServers, recordRecentServer } from "../services/local-persistence.js";
@@ -18,12 +19,9 @@ import LiteMember from "./LiteMember.vue";
 const language = ref(getInitialLanguage());
 const { t, localizedMessage } = useWebClientI18n(language);
 watch(language, code => { document.documentElement.lang = code; }, { immediate: true });
-const fullLabel = computed(() => ({
-  zh: "完整版", en: "Full client", de: "Vollversion", ru: "Полная версия", ja: "通常版",
-})[language.value]);
 const query = new URLSearchParams(location.search);
-const plainUrl = "/lite/plain/" + location.search;
-const fullUrl = ref("/" + location.search);
+const plainUrl = ref(clientModePath("/lite/plain/", query, true));
+const fullUrl = ref(clientModePath("/", query, true));
 const inviteToken = ref(query.get("invite") ?? "");
 const initialized = ref(false);
 const loading = ref(true);
@@ -142,9 +140,22 @@ function leave() {
   channel.value = "";
   inviteToken.value = "";
   fullUrl.value = "/";
+  plainUrl.value = "/lite/plain/";
   if (location.search) window.history.replaceState(null, "", location.pathname);
 }
+function switchMode(event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (!inRoom.value && !state.connecting)) return;
+  if (!window.confirm(t("modeChangeConfirm"))) {
+    event.preventDefault();
+    return;
+  }
+  doDisconnect(false);
+}
 watch(connected, joined => {
+  if (joined) {
+    fullUrl.value = clientModePath("/", query, false);
+    plainUrl.value = clientModePath("/lite/plain/", query, false);
+  }
   if (joined && open.value) void recordCurrentServer();
   if (!joined) nextServer.value = "";
 });
@@ -222,12 +233,12 @@ onUnmounted(() => window.removeEventListener("pagehide", resetSession));
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"/>
         </svg>
-        WebSpeak <span>Lite</span>
+        WebSpeak <span>{{ t("compatibilityMode") }}</span>
       </strong>
-      <a v-if="!inRoom && desktop" :href="plainUrl">HTML · WebRTC</a>
-      <a v-if="!inRoom" :href="fullUrl">{{ fullLabel }} ↗</a>
-      <template v-else>
-        <strong class="server">{{ serverInfo?.name || serverHost || site }}</strong>
+      <strong v-if="inRoom" class="server">{{ serverInfo?.name || serverHost || site }}</strong>
+      <a v-if="!inRoom && desktop" :href="plainUrl" @click="switchMode">{{ t("liteMode") }}</a>
+      <a :href="fullUrl" @click="switchMode">{{ t("backToNormalMode") }}</a>
+      <template v-if="inRoom">
         <button v-if="open" id="switch" @click="pickServer">{{ t("mobileSwitchServer") }}</button>
         <button class="danger" @click="leave">{{ t("exitVoice") }}</button>
       </template>

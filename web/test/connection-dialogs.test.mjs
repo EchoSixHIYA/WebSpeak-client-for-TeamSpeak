@@ -13,6 +13,19 @@ before(async () => {
   ({ useWebClientConnection } = await vite.ssrLoadModule("/src/composables/useWebClientConnection.ts"));
 });
 after(async () => { await vite?.close(); });
+test("mode switches preserve explicit join links without forwarding credentials or reusing invitations", async () => {
+  const { clientModePath } = await vite.ssrLoadModule("/src/services/client-mode.ts");
+  const query = new URLSearchParams({
+    tsHost: "example.org", tsPort: "9987", channel: "Team A & B",
+    invite: "single-use", serverPassword: "private", identity: "private", redirect: "https://other.example",
+  });
+  const home = "/?tsHost=example.org&tsPort=9987&channel=Team+A+%26+B";
+  assert.equal(clientModePath("/lite/plain/", query, true), "/lite/plain" + home + "&invite=single-use");
+  assert.equal(clientModePath("/", query, false), home);
+  assert.equal(clientModePath("/lite/", new URLSearchParams("invite=used"), false), "/lite/");
+  assert.equal(clientModePath("/", new URLSearchParams(), true), "/");
+});
+
 function mount(t, { connected: initiallyConnected = false, channelDialog = false } = {}) {
   const scope = effectScope(), errors = ref(""), connected = ref(initiallyConnected), connecting = ref(false), calls = [], requests = [], connectCalls = [], disconnectCalls = [], toasts = [];
   const dialog = reactive({ open: channelDialog, channelId: channelDialog ? "2" : "", password: channelDialog ? "draft" : "", error: "", submitting: false });

@@ -3,7 +3,8 @@ import { webClientTranslations } from "../src/i18n/web-client.js";
 
 // Project only the labels used by the HTML client out of the main dictionaries.
 // Neither the complete catalog nor the Vue application should boot in this tab.
-const keys = `serverAddress serverPort serverPassword targetChannel nickname enterVoice
+const keys = `liteMode backToNormalMode modeChangeConfirm compatibilityMode
+  serverAddress serverPort serverPassword targetChannel nickname enterVoice
   serverPasswordTitle serverPasswordInvalidLead passwordDialogConfirm mobileSwitchServer
   channelPasswordTitle channelPasswordSubmit connecting cancel exitVoice reconnectNow
   voiceChannels voiceLobby serverChat chatTabs chatStart chatTargetUnavailable chatSendFailed

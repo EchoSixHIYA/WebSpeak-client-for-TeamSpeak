@@ -4,7 +4,7 @@
       type="button"
       class="skin-trigger"
       data-ws-part="skin.trigger"
-      :disabled="options.length === 0"
+      :disabled="options.length === 0 && !liteMode"
       :aria-label="menuLabel"
       :title="`${menuLabel}: ${selectedOption.label}`"
       aria-haspopup="listbox"
@@ -41,6 +41,10 @@
       <button v-if="thirdPartyAllowed && pluginLibraryAvailable" type="button" class="skin-option skin-library" data-ws-part="skin.library" role="option" :aria-selected="false" @click="openLibrary">
         <Icon name="grid" :size="16" /><span>{{ libraryLabel }}</span>
       </button>
+      <button v-if="liteMode" type="button" class="skin-option skin-lite" role="option" :aria-selected="false"
+        @click="close(); liteMode.enter()">
+        <Icon name="monitor" :size="16" /><span>{{ liteMode.label }}</span><Icon name="chevron-right" :size="14" />
+      </button>
     </div>
   </div>
 </template>
@@ -53,6 +57,11 @@ import { instanceAuthorizationCopy } from '../i18n/instance-authorization.js';
 import { hostChromeCopy } from '../i18n/host-chrome.js';
 import { openPluginLibrary } from '../services/host-chrome.js';
 
+export interface LiteModeAction {
+  label: string;
+  enter(): void;
+}
+
 export interface SkinOption {
   value: string;
   label: string;
@@ -64,6 +73,7 @@ const props = defineProps<{
   menuLabel: string;
   options: SkinOption[];
   pluginLibraryAvailable?: boolean;
+  liteMode?: LiteModeAction;
 }>();
 
 const emit = defineEmits<{
@@ -149,6 +159,9 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
   display: grid;
   gap: 3px;
   min-width: 176px;
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   color: #123849;
   background: linear-gradient(145deg, rgba(250, 255, 255, .99), rgba(232, 249, 250, .98));
