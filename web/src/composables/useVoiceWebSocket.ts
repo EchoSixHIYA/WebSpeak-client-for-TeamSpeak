@@ -18,7 +18,7 @@ import { createWebRtcTransport } from "../voice/webrtc-transport.js";
 import { createCallMediaSession } from "../services/call-media-session.js";
 import { createVoiceConnection } from "../voice/connection.js";
 import { createVoiceCommands } from "../voice/commands.js";
-import { createVoiceSessionState } from "../voice/session-state.js";
+import { createVoiceSessionState, sessionData } from "../voice/session-state.js";
 import {
   CHANNEL_SOUND_SLOTS, DEFAULT_CHANNEL_SOUND_MANIFEST, channelSoundSlotFor, channelSoundUrlFor, loadChannelSoundManifest,
   type ChannelSoundSlot,
@@ -68,7 +68,7 @@ import type { ChatMessage, ChannelEventCause } from "../../../src/shared/voice-m
 import { CHANNEL_SWITCH_REPLY_TIMEOUT_MS, type ClientCommandPayloads, type ClientCommandType } from "../../../src/shared/client-commands.js";
 export type { ScreenShareStreamDescription as ScreenShareStream, ScreenShareViewerDescription as ScreenShareViewer, ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
 export type { ChannelMember, ChannelInfo, ChatMessage, ServerEvent, VoiceAudioBridgeStats } from "../../../src/shared/voice-models.js";
-import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
+import { computed, onScopeDispose, reactive, ref, shallowReactive, shallowRef, watch } from "vue";
 import { loadLocalPreferences, saveLocalPreferences, type VoiceTransportPreference } from "../services/local-persistence.js";
 
 export interface VoiceState {
@@ -274,6 +274,8 @@ export function useVoiceWebSocket(options?: {
   const serverInfo = shallowRef<VoiceServerInfo | null>(null);
   const state = reactive<VoiceState>({ connected: false, connecting: false, reconnecting: false, reconnectAttempt: 0, reconnectFailed: false, tsClientId: 0, error: "", errorCode: "", microphoneError: "", microphoneErrorCode: "", audioNotice: "", audioNoticeCode: "", webrtcReconnecting: false, channelSwitchedChannelId: "" });
   const pluginSession = ref("");
+  const data = reactive(sessionData());
+  const sessionEpoch = ref(0);
   const sessionState = createVoiceSessionState({
     compact: options?.compactSession,
     selfId: () => state.tsClientId,
@@ -285,6 +287,9 @@ export function useVoiceWebSocket(options?: {
       if (!whisperTargetIds.size) whisperActive.value = false;
     },
     onMembersChanged: syncKnownMemberVolumes,
+  }, {
+    ...data, epoch: sessionEpoch,
+    chatMessages: options?.compactSession ? shallowReactive<ChatMessage[]>([]) : data.chatMessages,
   });
   const { members, channels, chatMessages, serverEvents, channelActivity, pokeNotifications } = sessionState;
   let chatGeneration = 0;
@@ -3378,7 +3383,7 @@ export function useVoiceWebSocket(options?: {
     ws,
     state,
     serverInfo,
-    sessionEpoch: sessionState.epoch,
+    sessionEpoch,
     memberConversationKey: sessionState.memberConversationKey,
     members,
     channels,

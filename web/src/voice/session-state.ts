@@ -1,4 +1,3 @@
-import { reactive, ref, shallowReactive } from "vue";
 import type { ServerMessage } from "../../../src/shared/server-messages.js";
 import type { ChannelEventCause, ChannelInfo, ChannelMember, ChatMessage, ServerEvent } from "../../../src/shared/voice-models.js";
 
@@ -7,24 +6,30 @@ export const COMPACT_CHAT_LIMIT = 50;
 interface SessionStateOptions {
   /** No image, event, or poke backlog. Bound the live conversation across all tabs. */
   compact?: boolean;
+  onChatFlushed?(): void;
   selfId(): number;
   onMemberRemoved(id: number): void;
   onMembersChanged(): void;
 }
 
-export function createVoiceSessionState(options: SessionStateOptions) {
-  const epoch = ref(0);
-  const members = reactive<ChannelMember[]>([]);
-  const channels = reactive<ChannelInfo[]>([]);
-  // Chat records are immutable in the compact view. Only the array must be observable.
-  const chatMessages = options.compact ? shallowReactive<ChatMessage[]>([]) : reactive<ChatMessage[]>([]);
+export function sessionData() {
+  return {
+    epoch: { value: 0 },
+    members: [] as ChannelMember[],
+    channels: [] as ChannelInfo[],
+    chatMessages: [] as ChatMessage[],
+    serverEvents: [] as ServerEvent[],
+    channelActivity: [] as { id: string; kind: "channelEnter" | "channelExit"; timestamp: number; cause?: ChannelEventCause }[],
+    pokeNotifications: [] as { id: string; invokerId: number; invokerUid: string; invokerName: string; message: string; timestamp: number }[],
+    memberKeys: new Map<number, string>(),
+  };
+}
+
+export function createVoiceSessionState(options: SessionStateOptions, data = sessionData()) {
+  const { members, channels, chatMessages, serverEvents, channelActivity, pokeNotifications, memberKeys, epoch } = data;
   const incoming: ChatMessage[] = [];
-  const serverEvents = reactive<ServerEvent[]>([]);
-  const channelActivity = reactive<{ id: string; kind: "channelEnter" | "channelExit"; timestamp: number; cause?: ChannelEventCause }[]>([]);
-  const pokeNotifications = reactive<{ id: string; invokerId: number; invokerUid: string; invokerName: string; message: string; timestamp: number }[]>([]);
   const CHANNEL_ACTIVITY_LIMIT = 20;
   let sequence = 0;
-  const memberKeys = reactive(new Map<number, string>());
   const unknownSenders = new Map<number, string>();
   const nextId = (kind: string) => `${kind}-${epoch.value}-${sequence++}`;
   const normalize = (member: ChannelMember): ChannelMember => ({
@@ -36,6 +41,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     if (excess > 0) chatMessages.splice(0, excess);
     chatMessages.push(...incoming);
     incoming.length = 0;
+    options.onChatFlushed?.();
   }
   function appendChat(message: ChatMessage) {
     if (!options.compact) { chatMessages.push(message); return; }

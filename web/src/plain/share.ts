@@ -1,0 +1,82 @@
+import { createScreenShareEngine, screenShareState } from "../voice/screen-share-engine.js";
+import { readPlatformSignals, resolvePlatform } from "../services/platform-profile.js";
+import { action, button, el, oncePerTurn, t } from "./dom.js";
+import type { ServerMessage } from "../../../src/shared/server-messages.js";
+
+export function createShare(report: (message: string) => void) {
+  const list = el("streams");
+  const start = button("share");
+  const stop = button("stop-share");
+  let player: HTMLVideoElement | undefined;
+  let socket: WebSocket | undefined;
+  let self = 0;
+  const schedule = oncePerTurn(render);
+  // The peer can change asynchronously (a track ends or ICE fails), outside
+  // message handling. Observe just the top-level presentation properties.
+  const state = new Proxy(screenShareState(), {
+    set(target, key, value) {
+      if (Reflect.get(target, key) !== value) schedule();
+      return Reflect.set(target, key, value);
+    },
+  });
+  const engine = createScreenShareEngine({
+    isOpen: () => socket?.readyState === WebSocket.OPEN,
+    send: message => socket?.send(JSON.stringify(message)),
+  }, state);
+  const api = engine.api;
+  function render() {
+    const sharing = state.screenShareActive || state.screenShareStarting;
+    start.hidden = !socket || sharing || typeof navigator.mediaDevices?.getDisplayMedia !== "function";
+    stop.hidden = !sharing;
+    if (state.screenShareError) report(state.screenShareError);
+    const items = [];
+    for (const s of state.screenShareStreams) {
+      if (s.source !== "browser" || s.ownerClientId === self || s.streamId === state.screenShareActiveStreamId) continue;
+      const item = action(t("watchScreenShare") + " · " + s.ownerNickname, () => api.joinScreenShare(s.streamId));
+      item.disabled = state.screenShareViewingStreamId === s.streamId;
+      items.push(item);
+    }
+    if (state.screenShareViewingStreamId) items.push(action(t("leaveScreenShare"), api.leaveScreenShare));
+    list.hidden = !items.length;
+    list.replaceChildren(...items);
+    const stream = state.screenShareRemoteStream;
+    if (player && player.srcObject !== stream) {
+      player.pause();
+      player.srcObject = null;
+      player.remove();
+      player = undefined;
+    }
+    if (!player && stream) {
+      player = document.createElement("video");
+      player.controls = player.autoplay = player.playsInline = true;
+      player.srcObject = stream;
+      list.after(player);
+    }
+  }
+  start.onclick = () => {
+    report("");
+    void api.startScreenShare(true, {
+      maxWidth: 1280, maxHeight: 720, maxFrameRate: 30, preference: "motion", autoDowngrade: true,
+    });
+  };
+  stop.onclick = () => api.stopScreenShare();
+  return {
+    connect(ws: WebSocket, msg: Extract<ServerMessage, { type: "connected" }>, mobile: boolean) {
+      if (resolvePlatform(readPlatformSignals({ publicConfigMobile: mobile })) !== "desktop") return;
+      socket = ws;
+      self = msg.tsClientId;
+      engine.setIceServers(msg.screenShareIceServers, msg.screenShareGateway === true);
+      engine.refreshStreams();
+      render();
+    },
+    handle(msg: ServerMessage) {
+      if (socket && engine.handleMessage(msg)) schedule();
+    },
+    stop() {
+      engine.stopTransport(socket?.readyState === WebSocket.OPEN);
+      socket = undefined;
+      state.screenShareError = "";
+      render();
+    },
+  };
+}

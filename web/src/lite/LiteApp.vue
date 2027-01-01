@@ -22,6 +22,7 @@ const fullLabel = computed(() => ({
   zh: "完整版", en: "Full client", de: "Vollversion", ru: "Полная версия", ja: "通常版",
 })[language.value]);
 const query = new URLSearchParams(location.search);
+const plainUrl = "/lite/plain/" + location.search;
 const fullUrl = ref("/" + location.search);
 const inviteToken = ref(query.get("invite") ?? "");
 const initialized = ref(false);
@@ -223,6 +224,7 @@ onUnmounted(() => window.removeEventListener("pagehide", resetSession));
         </svg>
         WebSpeak <span>Lite</span>
       </strong>
+      <a v-if="!inRoom && desktop" :href="plainUrl">HTML · WebRTC</a>
       <a v-if="!inRoom" :href="fullUrl">{{ fullLabel }} ↗</a>
       <template v-else>
         <strong class="server">{{ serverInfo?.name || serverHost || site }}</strong>

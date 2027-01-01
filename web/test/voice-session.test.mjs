@@ -1079,6 +1079,30 @@ async function connectWebRtc({ negotiateOnly = false } = {}) {
   return { socket, peer: TestPeer.instances.at(-1) };
 }
 
+test("plain HTML batches chat, bounds retained rows and cancels queued writes on server switch", async () => {
+  const { createVoiceSessionState } = await vite.ssrLoadModule("/src/voice/session-state.ts");
+  let updates = 0;
+  const session = createVoiceSessionState({
+    compact: true, selfId: () => 1, onMembersChanged() {}, onMemberRemoved() {},
+    onChatFlushed() { updates++; },
+  });
+  const receive = message => session.receive({ type: "chatMessage", invokerId: 2, invokerName: "Guest", scope: "channel", message });
+  for (let i = 0; i < 1000; i++) receive(String(i));
+  await nextTurn();
+  assert.equal(updates, 1);
+  assert.equal(session.chatMessages.length, 50);
+  assert.equal(session.chatMessages[0].message, "950");
+  receive("discard me");
+  session.reset();
+  await nextTurn();
+  assert.equal(updates, 1);
+  assert.equal(session.chatMessages.length, 0);
+  receive("new session");
+  await nextTurn();
+  assert.deepEqual(session.chatMessages.map(m => m.message), ["new session"]);
+  assert.equal(updates, 2);
+});
+
 test("Lite sends the PC microphone directly, honors mute and releases the native track", async () => {
   createVoiceWithPlatform("desktop", { minimalAudio: true, compactSession: true });
   const stream = microphoneStream();

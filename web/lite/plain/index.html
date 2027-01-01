@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="data:,">
+    <title>WebSpeak Lite · HTML</title>
+    <link rel="stylesheet" href="/src/lite/lite.css">
+  </head>
+  <body>
+    <div id="app" class="shell">
+      <header>
+        <strong class="brand">WebSpeak <span>HTML</span></strong>
+        <a id="back" href="/lite/">WebSpeak Lite ↗</a>
+        <strong class="server" id="server-name" hidden></strong>
+        <button id="switch" data-t="mobileSwitchServer" hidden></button>
+        <button id="leave" class="danger" data-t="exitVoice" hidden></button>
+      </header>
+      <div id="notice" class="notice" role="alert" hidden></div>
+      <main id="home" class="join">
+        <form id="join">
+          <h1 id="site">WebSpeak</h1>
+          <fieldset id="inputs" disabled>
+            <div id="target" class="target" hidden>
+              <label><span data-t="serverAddress"></span><input id="server" autocomplete="off" list="recent" spellcheck="false"></label>
+              <label><span data-t="serverPort"></span><input id="port" maxlength="5" placeholder="Auto" inputmode="numeric"></label>
+            </div>
+            <label id="secret-field" hidden><span data-t="serverPassword"></span>
+              <input id="password" type="password" autocomplete="current-password">
+            </label>
+            <label><span data-t="nickname"></span><input id="nickname" autocomplete="nickname" required spellcheck="false"></label>
+            <label id="channel-field"><span data-t="targetChannel"></span><input id="channel" autocomplete="off"></label>
+            <button id="connect" class="primary" data-t="enterVoice"></button>
+          </fieldset>
+          <button id="cancel" type="button" data-t="cancel" hidden></button>
+          <small>WebRTC · 720p / 30 fps</small>
+        </form>
+      </main>
+      <datalist id="recent"></datalist>
+      <dialog id="dialog" aria-labelledby="prompt-title">
+        <form id="prompt">
+          <label><span id="prompt-title"></span>
+            <input id="answer" autocomplete="off" required autofocus>
+          </label>
+          <button class="primary" id="confirm" data-t="passwordDialogConfirm"></button>
+          <button id="dismiss" type="button" data-t="cancel"></button>
+        </form>
+      </dialog>
+      <main class="workspace" id="workspace" hidden>
+        <aside>
+          <h2 data-t="voiceChannels"></h2>
+          <div id="tree"></div>
+        </aside>
+        <article>
+          <nav id="tabs"></nav>
+          <div class="streams" id="streams" hidden></div>
+          <div role="log" id="messages" class="messages"></div>
+          <small id="chat-status" role="status" hidden></small>
+          <form class="composer" id="composer">
+            <input id="text" maxlength="500" required autocomplete="off">
+            <button id="send" class="primary" data-t="send"></button>
+          </form>
+        </article>
+      </main>
+      <footer id="controls" hidden>
+        <button id="mic" data-t="muteMic"></button>
+        <button id="sound" data-t="muteOutput"></button>
+        <input id="volume" type="range" min="0" max="1" step=".01">
+        <button id="share" data-t="startScreenShare" hidden></button>
+        <button id="stop-share" class="danger" data-t="stopScreenShare" hidden></button>
+      </footer>
+    </div>
+    <script type="module" src="/src/plain/main.ts"></script>
+  </body>
+</html>

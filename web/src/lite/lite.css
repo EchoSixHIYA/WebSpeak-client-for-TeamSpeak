@@ -26,6 +26,7 @@
     --alert: #ffaba9;
   }
 }
+[hidden] { display: none !important; }
 * { box-sizing: border-box; min-width: 0; }
 body, h1, h2, p, fieldset { margin: 0; }
 button, input, select {
