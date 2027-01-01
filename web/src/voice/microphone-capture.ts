@@ -38,6 +38,8 @@ export interface MicrophoneCapture {
 interface CaptureOptions {
   context: AudioContext;
   stream: MediaStream;
+  /** A deferred compatibility graph can borrow a live WebRTC track. */
+  borrowedStream?: boolean;
   plan: DenoisePlan;
   volume: number;
   agc: boolean;
@@ -161,7 +163,7 @@ export function createMicrophoneCaptureFactory() {
         clean(() => destination!.disconnect());
         for (const track of destination.stream.getTracks()) clean(() => track.stop());
       }
-      for (const track of stream.getTracks()) clean(() => track.stop());
+      if (!options.borrowedStream) for (const track of stream.getTracks()) clean(() => track.stop());
     }
     const onSamples = (samples: Float32Array, rms?: number) => {
       if (active && !disposed) options.onSamples(samples, rms);

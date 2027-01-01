@@ -12,8 +12,11 @@ interface PrivateConversation {
 }
 
 interface UseWebClientChatOptions {
+  /** Keep only the active session, with a bounded set of drafts and failed sends. */
+  ephemeral?: boolean;
   messages: ChatMessage[];
   members: ChannelMember[];
+  memberConversationKey: (id: number) => string | undefined;
   currentChannel: Readonly<Ref<ChannelInfo | undefined>>;
   currentChannelName: Readonly<Ref<string>>;
   selectedChannelId: Ref<string>;
@@ -32,8 +35,10 @@ interface UseWebClientChatOptions {
 }
 
 export function useWebClientChat({
+  ephemeral,
   messages,
   members,
+  memberConversationKey,
   currentChannel,
   currentChannelName,
   selectedChannelId,
@@ -66,7 +71,9 @@ export function useWebClientChat({
   let scrollGeneration = 0;
   let historyGeneration = 0;
   const persistedMessageIds = new Set<string>();
-  const memberKey = (member: ChannelMember) => member.uid ? `uid:${member.uid}` : `client:${JSON.stringify([member.id, member.nickname])}`;
+  // Match sendPrivateMessage's live identity check, even when TeamSpeak omits the UID.
+  const memberKey = (member: ChannelMember) => memberConversationKey(member.id) ??
+    (member.uid ? `uid:${member.uid}` : `client:${JSON.stringify([member.id, member.nickname])}`);
   const recipient = computed(() => members.find(member => member.id === privateClientId.value && memberKey(member) === privateConversationKey.value));
   const destination = computed(() => `${sessionEpoch.value}:${tab.value}:${tab.value === "private" ? privateConversationKey.value : tab.value === "channel" ? currentChannel.value?.id ?? selectedChannelId.value : ""}`);
   const canSend = computed(() => connected.value && !sending.value && tab.value !== "events" && (tab.value !== "private" || Boolean(recipient.value)));
@@ -74,7 +81,7 @@ export function useWebClientChat({
     : !connected.value ? t("chatNotConnected") : tab.value === "private" && !recipient.value ? t("chatTargetUnavailable") : "");
   const messageKey = (message: ChatMessage) => {
     if (message.scope !== "private") return `legacy:${message.id}`;
-    if (message.conversationKey?.startsWith("uid:")) return message.conversationKey;
+    if (message.conversationKey && (!message.isHistory || message.conversationKey.startsWith("uid:"))) return message.conversationKey;
     if (message.senderUid && !message.isSelf) return `uid:${message.senderUid}`;
     const id = Number(message.conversationId) || message.senderId || 0;
     const name = message.conversationName || (message.isSelf ? "" : message.invokerName);
@@ -199,6 +206,7 @@ export function useWebClientChat({
       if (isCurrent()) {
         const code = (error as { code?: string } | null)?.code;
         const feedback = code === "CLIENT_NOT_FOUND" ? "chatTargetUnavailable" : code === "CHANNEL_CHANGED" ? "chatChannelChanged" : "chatSendFailed";
+        if (ephemeral && errors.size >= 8) errors.delete(errors.keys().next().value!);
         errors.set(key, feedback);
         if (destination.value === key) sendError.value = feedback;
       }
@@ -214,7 +222,10 @@ export function useWebClientChat({
     scrollGeneration++;
     followingLatest = true;
     scrollIfFollowing();
-    drafts.set(previous, messageDraft.value);
+    if (!ephemeral || messageDraft.value) {
+      if (ephemeral && drafts.size >= 8) drafts.delete(drafts.keys().next().value!);
+      drafts.set(previous, messageDraft.value);
+    } else drafts.delete(previous);
     messageDraft.value = drafts.get(next) ?? "";
     sending.value = pending.has(next);
     sendError.value = errors.get(next) ?? "";
@@ -242,7 +253,7 @@ export function useWebClientChat({
   watch([connected, sessionEpoch, serverKey], async ([isConnected, _epoch, target]) => {
     const generation = ++historyGeneration;
     persistedMessageIds.clear();
-    if (!isConnected || !target) return;
+    if (ephemeral || !isConnected || !target) return;
     const normalizedKey = normalizeChatHistoryServerKey(target);
     const history = await loadChatHistory(normalizedKey);
     if (disposed || generation !== historyGeneration || !connected.value || normalizeChatHistoryServerKey(serverKey.value) !== normalizedKey) return;
@@ -253,7 +264,7 @@ export function useWebClientChat({
   }, { immediate: true });
 
   watch(() => messages.length, () => {
-    if (!connected.value || !serverKey.value) return;
+    if (ephemeral || !connected.value || !serverKey.value) return;
     const key = normalizeChatHistoryServerKey(serverKey.value);
     for (const message of messages) {
       if (message.isHistory || message.scope === "system" || persistedMessageIds.has(message.id)) continue;

@@ -284,6 +284,7 @@
         <span data-ws-part="home.footer.decoration">WebSpeak</span><span class="footer-separator" data-ws-part="home.footer.decoration">·</span
         ><span data-ws-part="home.footer.decoration">{{ t("teamSpeakClient") }}</span
         ><span class="footer-spacer"></span
+        ><a :href="liteUrl">WebSpeak Lite</a><span class="footer-separator" aria-hidden="true">·</span
         ><button
           type="button"
           class="clear-local-button"
@@ -2278,6 +2279,7 @@ const { panelOpen: performancePanelOpen } = performance;
 const pluginLibraryAvailable = computed(() => voiceState.connected && Boolean(pluginSession.value));
 
 const query = new URLSearchParams(location.search);
+const liteUrl = "/lite/" + location.search;
 const initialChannel = query.get("channel") ?? "";
 const inviteToken = ref(query.get("invite") ?? "");
 const initialTarget = initialServerTarget();
@@ -2730,6 +2732,7 @@ const memberControls = useWebClientMembers({
 });
 const { away, memberMenu, clearWhisperTargets, isSpeaking, openMemberMenu, openMemberActions, setAutomaticAway } = memberControls;
 const chat = useWebClientChat({
+  memberConversationKey,
   messages: chatMessages,
   members,
   currentChannel,

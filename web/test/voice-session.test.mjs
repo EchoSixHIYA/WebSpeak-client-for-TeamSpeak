@@ -281,13 +281,13 @@ function applyPlatformSignals(profile) {
   Object.assign(navigator, PLATFORM_SIGNALS[profile]);
 }
 
-function createVoiceWithPlatform(profile) {
+function createVoiceWithPlatform(profile, options = {}) {
   testPlatform = profile;
   voice?.stopMicrophoneTest();
   voice?.disconnect();
   voiceScope?.stop();
   voiceScope = effectScope();
-  voice = voiceScope.run(() => useVoiceWebSocket({ platform: profile }));
+  voice = voiceScope.run(() => useVoiceWebSocket({ platform: profile, ...options }));
   applyPlatformSignals(profile);
 }
 
@@ -940,6 +940,7 @@ test("legacy members without UIDs get fresh private scopes after departure and r
   const chat = chatView(t);
   chat.openPrivateChat(7);
   const before = chat.privateConversationKey.value;
+  assert.equal(before, voice.memberConversationKey(7));
   socket.receive({ type: "chatMessage", scope: "private", invokerId: 7, invokerName: "Legacy", message: "Old" });
   assert.equal(chat.visibleMessages.value.length, 1);
   socket.receive({ type: "memberLeave", id: 7 });
@@ -1077,6 +1078,74 @@ async function connectWebRtc({ negotiateOnly = false } = {}) {
   }
   return { socket, peer: TestPeer.instances.at(-1) };
 }
+
+test("Lite sends the PC microphone directly, honors mute and releases the native track", async () => {
+  createVoiceWithPlatform("desktop", { minimalAudio: true, compactSession: true });
+  const stream = microphoneStream();
+  navigator.mediaDevices.getUserMedia = async () => stream;
+  const { peer } = await connectWebRtc();
+  assert.equal(peer.sender.track, stream.track);
+  assert.equal(voice.noiseSuppressionMode.value, "browser");
+  assert.equal(voice.notificationSoundsEnabled.value, false);
+  assert.equal(AudioContextStub.instances.length, 0);
+  voice.setMicrophoneMuted(true);
+  assert.equal(stream.track.enabled, false);
+  voice.setMicrophoneMuted(false);
+  assert.equal(stream.track.enabled, true);
+  voice.disconnect();
+  assert.equal(stream.track.stopped, 1);
+  assert.equal(peer.connectionState, "closed");
+  assert.equal(voice.sessionTrace.snapshot().length, 0);
+});
+
+test("Lite starts compatibility audio only on WebRTC failure, with one microphone acquisition", async () => {
+  createVoiceWithPlatform("desktop", { minimalAudio: true });
+  const stream = microphoneStream();
+  let requests = 0;
+  navigator.mediaDevices.getUserMedia = async () => { requests++; return stream; };
+  const { peer, socket } = await connectWebRtc();
+  peer.connectionState = "failed";
+  peer.onconnectionstatechange();
+  await nextTurn();
+  assertCompatibilityAudio(socket);
+  assert.equal(requests, 1);
+  voice.disconnect();
+  assert.equal(stream.track.stopped, 1);
+});
+
+test("Lite bounds received and sent messages, drafts and unused event data across sessions", async t => {
+  createVoiceWithPlatform("desktop", { compactSession: true, minimalAudio: true });
+  const { socket } = await connectWebRtc();
+  const currentChannel = ref({ id: "1", parentID: "0", name: "Lobby" });
+  const chat = chatView(t, { ephemeral: true, currentChannel });
+  socket.receive({ type: "channelList", channels: [{ ...currentChannel.value, members: [
+    { id: 1, nickname: "Me" }, { id: 2, nickname: "Other", avatar: "data:image/png;base64,AAAA" },
+  ] }] });
+  assert.equal(voice.members.length, 2);
+  assert.equal(voice.members[1].avatar, undefined);
+  for (let i = 0; i < 1000; i++) {
+    socket.receive({ type: "chatMessage", invokerId: 2, invokerName: "Other", message: String(i), scope: "channel" });
+    socket.receive({ type: "serverEvent", event: { kind: "channelEnter", message: String(i), timestamp: i + 1 } });
+    socket.receive({ type: "pokeReceived", invokerId: 2, invokerName: "Other", message: "Ping" });
+  }
+  const sent = voice.sendServerMessage("last");
+  socket.receive({ type: "commandCompleted", requestId: socket.messages.at(-1).requestId });
+  await sent;
+  assert.equal(voice.chatMessages.length, 50);
+  assert.equal(voice.chatMessages[0].message, "951");
+  assert.equal(voice.chatMessages.at(-1).message, "last");
+  assert.equal(voice.serverEvents.length + voice.pokeNotifications.length + voice.channelActivity.length, 0);
+  for (let i = 1; i < 30; i++) {
+    chat.messageDraft.value = "draft " + i;
+    currentChannel.value = { ...currentChannel.value, id: String(i + 1) };
+  }
+  currentChannel.value = { ...currentChannel.value, id: "29" };
+  assert.equal(chat.messageDraft.value, "draft 29");
+  currentChannel.value = { ...currentChannel.value, id: "1" };
+  assert.equal(chat.messageDraft.value, "");
+  voice.disconnect();
+  assert.equal(voice.chatMessages.length + voice.members.length + voice.channels.length, 0);
+});
 
 test("background calls automatically send the existing raw mic and preserve mute", async () => {
   const stream = microphoneStream();

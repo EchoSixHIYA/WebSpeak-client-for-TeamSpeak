@@ -1,8 +1,12 @@
-import { reactive, ref } from "vue";
+import { reactive, ref, shallowReactive } from "vue";
 import type { ServerMessage } from "../../../src/shared/server-messages.js";
 import type { ChannelEventCause, ChannelInfo, ChannelMember, ChatMessage, ServerEvent } from "../../../src/shared/voice-models.js";
 
+export const COMPACT_CHAT_LIMIT = 50;
+
 interface SessionStateOptions {
+  /** No image, event, or poke backlog. Bound the live conversation across all tabs. */
+  compact?: boolean;
   selfId(): number;
   onMemberRemoved(id: number): void;
   onMembersChanged(): void;
@@ -12,7 +16,9 @@ export function createVoiceSessionState(options: SessionStateOptions) {
   const epoch = ref(0);
   const members = reactive<ChannelMember[]>([]);
   const channels = reactive<ChannelInfo[]>([]);
-  const chatMessages = reactive<ChatMessage[]>([]);
+  // Chat records are immutable in the compact view. Only the array must be observable.
+  const chatMessages = options.compact ? shallowReactive<ChatMessage[]>([]) : reactive<ChatMessage[]>([]);
+  const incoming: ChatMessage[] = [];
   const serverEvents = reactive<ServerEvent[]>([]);
   const channelActivity = reactive<{ id: string; kind: "channelEnter" | "channelExit"; timestamp: number; cause?: ChannelEventCause }[]>([]);
   const pokeNotifications = reactive<{ id: string; invokerId: number; invokerUid: string; invokerName: string; message: string; timestamp: number }[]>([]);
@@ -21,7 +27,24 @@ export function createVoiceSessionState(options: SessionStateOptions) {
   const memberKeys = reactive(new Map<number, string>());
   const unknownSenders = new Map<number, string>();
   const nextId = (kind: string) => `${kind}-${epoch.value}-${sequence++}`;
-  const normalize = (member: ChannelMember): ChannelMember => ({ ...member, isSelf: member.id === options.selfId() });
+  const normalize = (member: ChannelMember): ChannelMember => ({
+    ...member, ...(options.compact ? { avatar: undefined } : {}), isSelf: member.id === options.selfId(),
+  });
+  function flushIncoming() {
+    if (!incoming.length) return;
+    const excess = chatMessages.length + incoming.length - COMPACT_CHAT_LIMIT;
+    if (excess > 0) chatMessages.splice(0, excess);
+    chatMessages.push(...incoming);
+    incoming.length = 0;
+  }
+  function appendChat(message: ChatMessage) {
+    if (!options.compact) { chatMessages.push(message); return; }
+    // Collapse bursts in one turn. Do not shift the reactive array for every
+    // packet, or retain the previous session in a queued callback.
+    if (!incoming.length) queueMicrotask(flushIncoming);
+    if (incoming.length === COMPACT_CHAT_LIMIT) incoming.shift();
+    incoming.push(message);
+  }
   function conversationKey(id: number, uid?: string): string {
     if (uid) return `uid:${uid}`;
     const key = memberKeys.get(id) ?? nextId("member");
@@ -33,6 +56,9 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     const known = memberKeys.get(id);
     if (known) return known;
     const key = unknownSenders.get(id) ?? nextId("unknown-member");
+    if (options.compact && !unknownSenders.has(id) && unknownSenders.size >= COMPACT_CHAT_LIMIT) {
+      unknownSenders.delete(unknownSenders.keys().next().value!);
+    }
     unknownSenders.set(id, key);
     return key;
   }
@@ -72,7 +98,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     const canonical = new Map(members.map(member => [member.id, member]));
     const nextChannels = snapshot.map(channel => {
       const known = channel.members ?? previous.get(channel.id)?.members;
-      return { ...channel, ...(known ? { members: known.flatMap(member => {
+      return { ...channel, ...(options.compact ? { description: undefined } : {}), ...(known ? { members: known.flatMap(member => {
         const current = canonical.get(member.id);
         return current ? [current] : [];
       }) } : {}) };
@@ -119,7 +145,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     memberKeys.clear();
     unknownSenders.clear();
     replaceMembers(message.members ?? []);
-    serverEvents.splice(0, serverEvents.length, ...(message.serverEventLog ?? []));
+    serverEvents.splice(0, serverEvents.length, ...(options.compact ? [] : message.serverEventLog ?? []));
     channelActivity.length = 0;
     pokeNotifications.length = 0;
   }
@@ -134,6 +160,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
       case "memberLeave": leave(message.id); break;
       case "channelList": applyChannels(message.channels); break;
       case "memberAvatar": {
+        if (options.compact) break;
         const member = members.find(candidate => candidate.id === message.id && (!message.uid || candidate.uid === message.uid));
         if (member) member.avatar = message.avatar || undefined;
         break;
@@ -142,7 +169,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
         if (message.invokerId === options.selfId()) break;
         const scope = message.scope === "channel" || message.scope === "server" || message.scope === "private" ? message.scope : "system";
         const targetId = message.targetId === undefined ? "" : String(message.targetId);
-        chatMessages.push({ id: nextId("remote"), scope,
+        appendChat({ id: nextId("remote"), scope,
           ...(targetId && targetId !== "0" ? { targetId } : {}),
           ...(scope === "private" ? { conversationId: String(message.invokerId || 0),
             conversationKey: incomingConversationKey(message.invokerId || 0, message.senderUid),
@@ -153,6 +180,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
         break;
       }
       case "serverEvent": {
+        if (options.compact) break;
         const event = message.event;
         serverEvents.push(event);
         // Replayed history from `connected` never passes through here, so a
@@ -164,6 +192,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
         break;
       }
       case "pokeReceived":
+        if (options.compact) break;
         pokeNotifications.push({ id: nextId("poke"), invokerId: message.invokerId || 0,
           invokerUid: message.invokerUid || "", invokerName: message.invokerName || "Unknown",
           message: message.message, timestamp: message.timestamp ?? Date.now() });
@@ -174,7 +203,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
   }
 
   function appendLocal(message: Omit<ChatMessage, "id" | "timestamp" | "isSelf">): void {
-    chatMessages.push({ ...message, id: nextId("self"), timestamp: Date.now(), isSelf: true });
+    appendChat({ ...message, id: nextId("self"), timestamp: Date.now(), isSelf: true });
   }
 
   function reset(): void {
@@ -183,6 +212,7 @@ export function createVoiceSessionState(options: SessionStateOptions) {
     memberKeys.clear();
     unknownSenders.clear();
     channels.length = 0;
+    incoming.length = 0;
     chatMessages.length = 0;
     serverEvents.length = 0;
     channelActivity.length = 0;

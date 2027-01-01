@@ -250,8 +250,13 @@ function isCompatAudioDownlinkVersion(version: number): boolean {
   return version === 4 || version === 5;
 }
 
-export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() => PlatformProfile) }) {
-  const sessionTrace = createVoiceSessionTrace();
+export function useVoiceWebSocket(options?: {
+  platform?: PlatformProfile | (() => PlatformProfile);
+  /** Session-only browser processing, without neural models or notification sounds. */
+  minimalAudio?: boolean;
+  compactSession?: boolean;
+}) {
+  const sessionTrace = createVoiceSessionTrace(!options?.compactSession);
   // An explicit injection is kept for tests (see IMPLEMENTATION_CONTRACT §5) and, from
   // WebClient, for the shared platform profile: the settings UI and the voice path must
   // agree on desktop vs mobile/shell, while the server's `mobile` flag can only arrive
@@ -270,6 +275,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   const state = reactive<VoiceState>({ connected: false, connecting: false, reconnecting: false, reconnectAttempt: 0, reconnectFailed: false, tsClientId: 0, error: "", errorCode: "", microphoneError: "", microphoneErrorCode: "", audioNotice: "", audioNoticeCode: "", webrtcReconnecting: false, channelSwitchedChannelId: "" });
   const pluginSession = ref("");
   const sessionState = createVoiceSessionState({
+    compact: options?.compactSession,
     selfId: () => state.tsClientId,
     onMemberRemoved(id) {
       clearSpeaking(id);
@@ -497,7 +503,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     onError: error => { setMicrophoneError(error); },
   });
   const microphoneMuted = ref(false);
-  const noiseSuppressionMode = ref<NoiseSuppressionMode>("gtcrn");
+  const noiseSuppressionMode = ref<NoiseSuppressionMode>(options?.minimalAudio ? "browser" : "gtcrn");
   // Compatibility view for existing skins/tests: the old three-value field.
   const noiseSuppressionLevel = computed<StoredNoiseSuppressionLevel>(() => legacyNoiseSuppressionLevel(noiseSuppressionMode.value));
   const noiseSuppressionEnabled = computed(() => noiseSuppressionMode.value !== "off");
@@ -511,7 +517,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   const notificationVolume = ref(0.5);
   // Master switch for non-voice prompts (channel enter/exit, connection, poke, private).
   // Voice, accompaniment and the microphone self-test never consult it.
-  const notificationSoundsEnabled = ref(true);
+  const notificationSoundsEnabled = ref(!options?.minimalAudio);
   const voxThreshold = ref(0.008);
   let voxAttack = 0;
   let voxRelease = 0;
@@ -606,7 +612,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     iceTransportPolicy: () => voiceIceTransportPolicy,
     prepareMicrophone: async () => {
       await ensureMicrophone();
-      return micStream ? { context: getAudioCtx(), stream: micStream,
+      return micStream ? { context: microphoneCapture ? getAudioCtx() : null, stream: micStream,
         processedStream: microphoneCapture?.processedStream ?? micStream } : null;
     },
     muted: () => microphoneMuted.value,
@@ -1069,6 +1075,13 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     (channel, previous) => { if (channel && previous && channel !== previous) resetAdaptiveUplink(); });
 
   async function saveAudioPreferences(): Promise<void> {
+    // The lightweight controls must not overwrite the full client's audio choices.
+    if (options?.minimalAudio) {
+      await saveLocalPreferences({
+        schemaVersion: 1, microphoneMuted: microphoneMuted.value, outputVolume: outputVolume.value,
+      });
+      return;
+    }
     await saveLocalPreferences({
       schemaVersion: 1,
       preferredInputDeviceId: committedInputDeviceId,
@@ -1111,8 +1124,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
         level: preferences.noiseSuppressionLevel,
         enabled: preferences.noiseSuppressionEnabled,
       });
-      noiseSuppressionMode.value = storedMode;
-      committedNoiseSuppressionMode = storedMode;
+      noiseSuppressionMode.value = options?.minimalAudio && storedMode !== "off" ? "browser" : storedMode;
+      committedNoiseSuppressionMode = noiseSuppressionMode.value;
     }
     if (typeof preferences.voxThreshold === "number") voxThreshold.value = clamp(preferences.voxThreshold, 0.001, 0.08);
     if (typeof preferences.inputGain === "number") inputVolume.value = Math.max(0, Math.min(1, preferences.inputGain));
@@ -1124,7 +1137,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     }
     if (typeof preferences.notificationVolume === "number") notificationVolume.value = clamp(preferences.notificationVolume, 0, 1);
     // Absent key (older profiles) means "on": nobody loses their prompts after upgrading.
-    if (typeof preferences.notificationSoundsEnabled === "boolean") {
+    if (!options?.minimalAudio && typeof preferences.notificationSoundsEnabled === "boolean") {
       notificationSoundsEnabled.value = preferences.notificationSoundsEnabled;
     }
     Object.assign(storedVolumesByUid, preferences.volumesByUid ?? {});
@@ -1459,7 +1472,11 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     const controller = new AbortController();
     pendingMicrophoneCapture = controller;
     syncCallMediaSession();
-    const ctx = getAudioCtx();
+    // PC Lite can send the browser's own track. Keep Web Audio out of the
+    // steady-state path and build a PCM graph only on transport fallback.
+    const direct = options?.minimalAudio && platform() === "desktop" && webRtcEnabled.value
+      && !webRtcFailed && !isNeuralDenoiseEngine(noiseSuppressionMode.value);
+    const ctx = direct ? null : getAudioCtx();
     const assertCurrent = (): void => {
       if (generation !== microphoneGeneration || (ctx && audioCtx !== ctx) || controller.signal.aborted) throw new CancelledMediaOperation();
     };
@@ -1470,7 +1487,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     let plan = resolveDenoisePlan({
       mode: requestedMode,
       sampleRate: ctx?.sampleRate ?? 48_000,
-      workletSupported: audioWorkletSupported(ctx!),
+      workletSupported: !!ctx && audioWorkletSupported(ctx),
     });
     try {
       if (permissionPrimePromise) {
@@ -1512,14 +1529,16 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       microphonePermissionFailure.value = null;
       suppressAutoPrompt = false;
       suppressedPermissionError = null;
-      factoryOwnsStream = true;
-      nextCapture = await microphoneCaptureFactory.prepare({
-        context: ctx!, stream: nextStream, signal: controller.signal, assertCurrent,
-        plan, volume: inputVolume.value, agc: microphoneAgc.value, onSamples: handleCaptureChunk,
-        onAgcUnavailable() {
-          if (nextCapture && microphoneCapture === nextCapture) microphoneProcessing.agcActive = false;
-        },
-      });
+      if (ctx) {
+        factoryOwnsStream = true;
+        nextCapture = await microphoneCaptureFactory.prepare({
+          context: ctx, stream: nextStream, signal: controller.signal, assertCurrent,
+          plan, volume: inputVolume.value, agc: microphoneAgc.value, onSamples: handleCaptureChunk,
+          onAgcUnavailable() {
+            if (nextCapture && microphoneCapture === nextCapture) microphoneProcessing.agcActive = false;
+          },
+        });
+      }
       assertCurrent();
       // Commit only a complete graph. Permission and node failures leave the
       // previous stream, PCM route and WebRTC peer untouched.
@@ -1528,7 +1547,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
       microphoneReady.value = true;
       microphoneCapture = nextCapture;
       backgroundCallInterrupted.value = false;
-      sessionTrace.record("microphone.route", { native: false });
+      sessionTrace.record("microphone.route", { native: !ctx });
       const microphoneTrack = nextStream.getAudioTracks()[0];
       if (microphoneTrack) {
         const recordTrack = (stateName: string) => {
@@ -1562,16 +1581,24 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
           });
         });
       }
-      Object.assign(microphoneProcessing, nextCapture.processing);
-      sessionTrace.record("microphone.denoise", {
-        requested: nextCapture.processing.requestedEngine,
-        active: nextCapture.processing.engine,
-        fallback: nextCapture.processing.fallback ?? "",
-        sampleRate: ctx?.sampleRate ?? 48_000,
-      });
-      nextCapture.setVolume(inputVolume.value);
-      nextCapture.setAgcEnabled(microphoneAgc.value);
-      nextCapture.activate();
+      if (nextCapture) {
+        Object.assign(microphoneProcessing, nextCapture.processing);
+        sessionTrace.record("microphone.denoise", {
+          requested: nextCapture.processing.requestedEngine,
+          active: nextCapture.processing.engine,
+          fallback: nextCapture.processing.fallback ?? "",
+          sampleRate: ctx?.sampleRate ?? 48_000,
+        });
+        nextCapture.setVolume(inputVolume.value);
+        nextCapture.setAgcEnabled(microphoneAgc.value);
+        nextCapture.activate();
+      } else if (microphoneTrack) {
+        microphoneTrack.enabled = !microphoneMuted.value && inputVolume.value > 0;
+        const settings = microphoneTrack.getSettings();
+        Object.assign(microphoneProcessing, { echoCancellation: settings.echoCancellation ?? null,
+          noiseSuppression: settings.noiseSuppression ?? null, autoGainControl: settings.autoGainControl ?? null,
+          engine: plan.engine, requestedEngine: plan.mode, agcActive: false, fallback: plan.fallback });
+      }
       // The fallback for a later failed change is this actual live graph, even
       // if device enumeration or WebRTC negotiation is still in progress.
       committedInputDeviceId = selectedInputDeviceId.value;
@@ -1893,6 +1920,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
   }
 
   function stopCaptureGraph(): void {
+    borrowedCapture?.abort();
+    borrowedCapture = null;
     accumLen = 0;
     opusStreamOpen = false;
     opusUplink.resetStream();
@@ -1904,7 +1933,33 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     microphoneCapture?.stopCapture();
   }
 
+  let borrowedCapture: AbortController | null = null;
+  async function startCompatibilityGraph(stream: MediaStream, signal: AbortSignal) {
+    const context = getAudioCtx();
+    const assertCurrent = () => {
+      if (signal.aborted || stream !== micStream || context !== audioCtx) throw new CancelledMediaOperation();
+    };
+    if (context.state === "suspended") await context.resume();
+    assertCurrent();
+    const capture = await microphoneCaptureFactory.prepare({
+      context, stream, borrowedStream: true, signal, assertCurrent,
+      plan: resolveDenoisePlan({ mode: noiseSuppressionMode.value,
+        sampleRate: context.sampleRate, workletSupported: audioWorkletSupported(context) }),
+      volume: inputVolume.value, agc: false, onSamples: handleCaptureChunk,
+    });
+    if (signal.aborted || stream !== micStream) { capture.dispose(); return; }
+    microphoneCapture = capture;
+    capture.activate();
+  }
+
   function resumeCompatibilityCapture(): void {
+    if (!microphoneCapture && micStream && options?.minimalAudio && !borrowedCapture) {
+      const controller = borrowedCapture = new AbortController();
+      void startCompatibilityGraph(micStream, controller.signal).catch(error => {
+        if (!controller.signal.aborted) setMicrophoneError(error);
+      }).finally(() => { if (borrowedCapture === controller) borrowedCapture = null; });
+      return;
+    }
     try { microphoneCapture?.activate(); }
     catch (error) { setMicrophoneError(error); }
   }
@@ -1919,6 +1974,8 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     stopCaptureGraph();
     if (micStream) sessionTrace.record("microphone.track", { state: "released" });
     microphoneCapture?.dispose();
+    // Direct tracks do not belong to a Web Audio graph.
+    if (options?.minimalAudio) micStream?.getTracks().forEach(track => { if (track.readyState === "live") track.stop(); });
     microphoneCapture = null;
     microphoneProcessing.agcActive = null;
     backgroundCallInterrupted.value = false;
@@ -2494,7 +2551,7 @@ export function useVoiceWebSocket(options?: { platform?: PlatformProfile | (() =
     if (!msg || screenShare.handleMessage(msg) || sessionState.receive(msg)) return;
     switch (msg.type) {
       case "serverInfo":
-        serverInfo.value = {
+        serverInfo.value = options?.compactSession ? { name: msg.name } : {
           name: msg.name,
           icon: msg.icon ?? null,
           bannerUrl: msg.bannerUrl ?? null,

@@ -11,11 +11,12 @@ const LIFECYCLE_WINDOW_MS = 20 * 60_000;
 const TRACE_MAX_EVENTS = 240;
 
 /** Keeps a short, local-only trace. Callers must pass state and counters, never user content. */
-export function createVoiceSessionTrace() {
+export function createVoiceSessionTrace(enabled = true) {
   const events = shallowRef<VoiceTraceEvent[]>([]);
   const recent = (item: VoiceTraceEvent, now: number) => now - Date.parse(item.at)
     <= (item.event === "audio.sample" ? TRACE_WINDOW_MS : LIFECYCLE_WINDOW_MS);
   function record(event: string, data: Record<string, string | number | boolean | null> = {}): void {
+    if (!enabled) return;
     const safeEvent = event.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64);
     if (!safeEvent) return;
     const safeData: VoiceTraceEvent["data"] = {};
@@ -40,9 +41,11 @@ export function createVoiceSessionTrace() {
   const visibility = () => record("page.visibility", { state: document.visibilityState });
   const pageHide = () => record("page.lifecycle", { state: "pagehide" });
   const pageShow = () => record("page.lifecycle", { state: "pageshow" });
-  document.addEventListener("visibilitychange", visibility);
-  window.addEventListener("pagehide", pageHide);
-  window.addEventListener("pageshow", pageShow);
+  if (enabled) {
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", pageHide);
+    window.addEventListener("pageshow", pageShow);
+  }
   record("page.lifecycle", { state: "loaded" });
   visibility();
 

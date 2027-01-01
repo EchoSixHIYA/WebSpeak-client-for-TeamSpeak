@@ -23,11 +23,12 @@ export default defineConfig(({ mode }) => ({
     },
   ],
   // Android's generated asset copies and Gradle reports are not web entries.
-  optimizeDeps: { entries: ["index.html"] },
+  optimizeDeps: { entries: ["index.html", "lite/index.html"] },
   build: {
     rollupOptions: {
       input: {
         app: fileURLToPath(new URL("./index.html", import.meta.url)),
+        lite: fileURLToPath(new URL("./lite/index.html", import.meta.url)),
         hostChromePreview: fileURLToPath(new URL("./host-chrome-preview.html", import.meta.url)),
       },
     },
