@@ -22,6 +22,11 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
   editor.setAttribute("aria-label", t("send"));
   log.onscroll = () => { following = log.scrollHeight - log.scrollTop - log.clientHeight < 28; };
 
+  // Keep the newest line in view when docking chat or opening a stream.
+  new ResizeObserver(() => {
+    if (following && log.clientHeight) log.scrollTop = log.scrollHeight;
+  }).observe(log);
+
   function select(key: string, name = "") {
     if (key !== selected) {
       drafts.delete(selected);
@@ -34,6 +39,7 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
     selected = key;
     peerName = name;
     draw();
+    tabs.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   function visible(m: ChatMessage) {
     if (selected === channelKey()) return m.scope === "channel" && (!m.targetId || m.targetId === channelId);
@@ -59,22 +65,38 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
         else tabs.append(fresh);
         tab = fresh;
       }
-      tab.setAttribute("aria-pressed", String(selected === key));
+      const pressed = String(selected === key);
+      if (tab.getAttribute("aria-pressed") !== pressed) tab.setAttribute("aria-pressed", pressed);
     }
     while (tabs.childElementCount > index) tabs.lastChild!.remove();
     const offline = selected !== channelKey() && selected !== "server" && !peer();
-    editor.disabled = offline || !senderId || (selected === channelKey() && !channelId);
-    editor.placeholder = offline ? t("chatTargetUnavailable") : entries.get(selected) ?? "";
-    button("send").disabled = pending || editor.disabled;
+    const disabled = offline || !senderId || (selected === channelKey() && !channelId);
+    const placeholder = offline ? t("chatTargetUnavailable") : entries.get(selected) ?? "";
+    if (editor.disabled !== disabled) editor.disabled = disabled;
+    if (editor.placeholder !== placeholder) editor.placeholder = placeholder;
+    const send = button("send");
+    if (send.disabled !== (pending || disabled)) send.disabled = pending || disabled;
     const messages = session.chatMessages.filter(visible);
     if (!messages.length) {
+      if (log.firstElementChild?.classList.contains("empty")) return;
       const empty = text("p", t("chatStart"));
       empty.className = "empty";
       log.replaceChildren(empty);
       return;
     }
-    // Reuse the same bounded set of rows. Never parse user-supplied markup.
+    // Immutable messages only enter at the tail and expire at the head.
+    // Rotate expired rows so one new line doesn't repaint all 50 messages.
     if (log.firstElementChild?.classList.contains("empty")) log.replaceChildren();
+    const first = messages[0].id;
+    if (log.firstElementChild?.getAttribute("data-id") === first) {
+      if (log.lastElementChild?.getAttribute("data-id") === messages[messages.length - 1].id) return;
+    } else {
+      for (let i = 1; i < log.childElementCount; i++) {
+        if (log.children[i].getAttribute("data-id") !== first) continue;
+        for (let j = 0; j < i; j++) log.append(log.firstElementChild!);
+        break;
+      }
+    }
     while (log.childElementCount > messages.length) log.lastChild!.remove();
     messages.forEach((m, i) => {
       let line = log.children[i] as HTMLElement;

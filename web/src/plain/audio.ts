@@ -1,7 +1,7 @@
 import { createWebRtcTransport } from "../voice/webrtc-transport.js";
 import type { ServerMessage } from "../../../src/shared/server-messages.js";
 import { saveLocalPreferences } from "../services/local-persistence.js";
-import { button, input, t } from "./dom.js";
+import { button, el, input, t } from "./dom.js";
 
 type Connected = Extract<ServerMessage, { type: "connected" }>;
 
@@ -19,9 +19,9 @@ export function createAudio(report: (message: string, offerCompatibility?: boole
   let ice: Pick<Connected, "voiceIceServers" | "voiceIceTransportPolicy" | "webRtcStunServer"> = {};
   const level = () => quiet ? 0 : volume.valueAsNumber;
   function paint() {
-    mic.textContent = t(failed ? "microphonePermissionRetry" : muted ? "unmuteMic" : "muteMic");
+    el("mic-label").textContent = t(failed ? "microphonePermissionRetry" : muted ? "unmuteMic" : "muteMic");
     mic.setAttribute("aria-pressed", String(muted));
-    sound.textContent = t(quiet || blocked ? "unmuteOutput" : "muteOutput");
+    el("sound-label").textContent = t(quiet || blocked ? "unmuteOutput" : "muteOutput");
     sound.setAttribute("aria-pressed", String(quiet));
     volume.disabled = quiet;
   }

@@ -37,6 +37,21 @@ function switchMode(event: MouseEvent) {
   leave();
 }
 back.onclick = compat.onclick = switchMode;
+
+const layoutKey = "webspeak:lite-layout";
+function arrange(columns: boolean) {
+  el("workspace").classList.toggle("columns", columns);
+  button("stacked").setAttribute("aria-pressed", String(!columns));
+  button("columns").setAttribute("aria-pressed", String(columns));
+}
+arrange(preferenceStorage.getItem(layoutKey) === "columns");
+for (const id of ["stacked", "columns"]) {
+  button(id).onclick = () => {
+    arrange(id === "columns");
+    preferenceStorage.setItem(layoutKey, id);
+  };
+}
+
 let identity = "";
 let open = false;
 let mobile = false;

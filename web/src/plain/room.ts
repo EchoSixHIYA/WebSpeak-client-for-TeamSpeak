@@ -37,6 +37,15 @@ el("dialog").addEventListener("close", () => {
   if (!(el("dialog") as HTMLDialogElement).open) closePrompt();
 });
 
+function mutedIcon(key: "microphoneMuted" | "outputMuted") {
+  const icon = document.createElement("span");
+  icon.className = key;
+  icon.title = t(key);
+  icon.setAttribute("role", "img");
+  icon.setAttribute("aria-label", icon.title);
+  return icon;
+}
+
 export function createRoom(commands: ReturnType<typeof createVoiceCommands>, report: (message: string) => void) {
   let self = 0;
   let current = "";
@@ -85,7 +94,7 @@ export function createRoom(commands: ReturnType<typeof createVoiceCommands>, rep
     rows.clear();
     for (const item of channels) {
       const section = document.createElement("section");
-      section.style.paddingInlineStart = Math.min(5, item.depth) * 10 + "px";
+      section.style.setProperty("--indent", Math.min(5, item.depth) * 12 + "px");
       const channel = action("", () => {
         if (item.id === current) return;
         if (item.passwordProtected) promptValue(t("channelPasswordTitle"), true, password => void move(item.id, password));
@@ -94,9 +103,17 @@ export function createRoom(commands: ReturnType<typeof createVoiceCommands>, rep
       channel.className = "channel";
       channel.setAttribute("aria-current", String(current === item.id));
       channel.disabled = Boolean(switching);
-      channel.append(text("span", "#"), text("span", channelDisplayName(item) + (item.passwordProtected ? " 🔒" : "")),
+      const icon = document.createElement("span");
+      icon.className = item.passwordProtected ? "locked" : "voice";
+      if (item.passwordProtected) {
+        icon.setAttribute("role", "img");
+        icon.setAttribute("aria-label", t("channelPasswordTitle"));
+      }
+      channel.append(icon, text("span", channelDisplayName(item)),
         text("small", switching === item.id ? "…" : String(item.members.length)));
-      section.append(channel);
+      const members = document.createElement("div");
+      members.className = "members";
+      section.append(channel, members);
       for (const m of item.members) {
         const row = document.createElement("div");
         row.className = speakers.has(m.id) ? "member speaking" : "member";
@@ -104,10 +121,10 @@ export function createRoom(commands: ReturnType<typeof createVoiceCommands>, rep
         dot.className = "dot";
         row.append(dot, m.isSelf ? text("span", m.nickname + " · " + t("you"))
           : action(m.nickname, () => chat.open(m.id, m.nickname)));
-        if (m.inputMuted) row.append(text("small", t("microphoneMuted")));
-        if (m.outputMuted) row.append(text("small", t("outputMuted")));
+        if (m.inputMuted) row.append(mutedIcon("microphoneMuted"));
+        if (m.outputMuted) row.append(mutedIcon("outputMuted"));
         rows.set(m.id, row);
-        section.append(row);
+        members.append(row);
       }
       fragment.append(section);
     }

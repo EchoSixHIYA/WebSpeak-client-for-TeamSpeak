@@ -7,7 +7,7 @@ const keys = `liteMode backToNormalMode modeChangeConfirm compatibilityMode
   serverAddress serverPort serverPassword targetChannel nickname enterVoice
   serverPasswordTitle serverPasswordInvalidLead passwordDialogConfirm mobileSwitchServer
   channelPasswordTitle channelPasswordSubmit connecting cancel exitVoice reconnectNow
-  voiceChannels voiceLobby serverChat chatTabs chatStart chatTargetUnavailable chatSendFailed
+  liteStacked liteColumns channelMembers voiceChannels voiceLobby serverChat chatTabs chatStart chatTargetUnavailable chatSendFailed
   microphonePermissionRetry muteMic unmuteMic muteOutput unmuteOutput outputVolume
   stopScreenShare startScreenShare watchScreenShare leaveScreenShare send speaking you
   microphoneMuted outputMuted privateMessage notConfigured quickConnectFailed`.split(/\s+/);

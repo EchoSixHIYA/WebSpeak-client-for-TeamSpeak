@@ -36,7 +36,7 @@ export function createShare(report: (message: string) => void) {
       item.disabled = state.screenShareViewingStreamId === s.streamId;
       items.push(item);
     }
-    if (state.screenShareViewingStreamId) items.push(action(t("leaveScreenShare"), api.leaveScreenShare));
+    if (state.screenShareViewingStreamId) items.unshift(action(t("leaveScreenShare"), api.leaveScreenShare));
     list.hidden = !items.length;
     list.replaceChildren(...items);
     const stream = state.screenShareRemoteStream;
@@ -50,7 +50,7 @@ export function createShare(report: (message: string) => void) {
       player = document.createElement("video");
       player.controls = player.autoplay = player.playsInline = true;
       player.srcObject = stream;
-      list.after(player);
+      el("workspace").prepend(player);
     }
   }
   start.onclick = () => {
