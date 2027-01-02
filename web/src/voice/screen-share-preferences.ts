@@ -36,7 +36,16 @@ export const bitrateOptions: ScreenShareBitrateOption[] = [
 ];
 export const codecOptions = ["auto", "h264", "av1", "vp8"] as const;
 export const audioOptions = [0, 64, 128, 192, 256];
-export const preferenceOptions = ["motion", "detail"] as const;
+export const preferenceOptions = [
+  { value: "detail", label: "screenShareDetail" },
+  { value: "motion", label: "screenShareMotion" },
+  { value: "balanced", label: "screenShareBalanced" },
+] as const;
+export const adaptiveOptions = [
+  { value: "off", label: "screenShareAdaptiveOff" },
+  { value: "fps", label: "screenShareAdaptiveFps" },
+  { value: "step", label: "screenShareAdaptiveStep" },
+] as const;
 
 export function loadSharePreferences() {
   const read = (name: string) => preferenceStorage.getItem("webspeak:screen-share-" + name);
@@ -46,14 +55,16 @@ export function loadSharePreferences() {
   const codec = read("codec");
   const audio = read("audio");
   const preference = read("preference");
+  const adaptive = read("adaptive");
   return {
     resolutionPreset: resolutionOptions.find(option => option.value === resolution)?.value ?? "1080p",
     frameRate: frameRateOptions.includes(frameRate) ? frameRate : 60,
     bitratePreset: bitrateOptions.find(option => option.value === bitrate)?.value ?? "auto",
     codec: codecOptions.find(value => value === codec) ?? "auto",
-    preference: preferenceOptions.find(value => value === preference) ?? "motion",
+    preference: preferenceOptions.find(option => option.value === preference)?.value ?? "motion",
     audioKbps: audio && audioOptions.includes(+audio) ? +audio : 128,
-    autoDowngrade: read("adaptive") !== "false",
+    // Earlier clients persisted the checkbox as "true" or "false".
+    adaptive: adaptive === "false" ? "off" as const : adaptiveOptions.find(option => option.value === adaptive)?.value ?? "step",
   };
 }
 
@@ -68,7 +79,7 @@ export function saveSharePreferences(settings: SharePreferences) {
   write("codec", settings.codec);
   write("preference", settings.preference);
   write("audio", settings.audioKbps);
-  write("adaptive", settings.autoDowngrade);
+  write("adaptive", settings.adaptive === "fps" ? "fps" : settings.adaptive !== "off");
 }
 
 export function shareRequest(settings: SharePreferences): [audio: boolean, output: ScreenShareOutputSettings] {
@@ -79,7 +90,8 @@ export function shareRequest(settings: SharePreferences): [audio: boolean, outpu
     maxFrameRate: settings.frameRate,
     codec: settings.codec,
     preference: settings.preference,
-    autoDowngrade: settings.autoDowngrade,
+    autoDowngrade: settings.adaptive !== "off",
+    ...(settings.adaptive === "fps" ? { onlyReduceFrameRate: true } : {}),
     ...(settings.audioKbps ? { audioBitrate: settings.audioKbps * 1000 } : {}),
     ...(bitrate ? { maxBitrate: bitrate } : {}),
   }];

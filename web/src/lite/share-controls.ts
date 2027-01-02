@@ -1,5 +1,5 @@
 import {
-  audioOptions, bitrateOptions, codecOptions, frameRateOptions, preferenceOptions, resolutionOptions,
+  adaptiveOptions, audioOptions, bitrateOptions, codecOptions, frameRateOptions, preferenceOptions, resolutionOptions,
   loadSharePreferences, saveSharePreferences, shareRequest,
 } from "../voice/screen-share-preferences.js";
 
@@ -9,6 +9,8 @@ export function createShareControls(
   t: (key: string) => string,
   capture: (...args: ReturnType<typeof shareRequest>) => Promise<void>,
   gateway: () => boolean,
+  active: () => boolean,
+  update: (output: ReturnType<typeof shareRequest>[1]) => Promise<boolean>,
 ) {
   let dialog: HTMLDialogElement | undefined;
   let settings = loadSharePreferences();
@@ -37,6 +39,7 @@ export function createShareControls(
     const fields = document.createElement("div");
     fields.className = "share-fields";
     const draft = { ...settings };
+    const live = active();
 
     function field<T extends string | number>(
       name: string, values: readonly T[], selected: T, display: (value: T) => string, change: (value: T) => void,
@@ -50,26 +53,24 @@ export function createShareControls(
       fields.append(label);
     }
 
-    field("screenShareResolution", resolutionOptions.map(o => o.value), draft.resolutionPreset,
+    if (!live) field("screenShareResolution", resolutionOptions.map(o => o.value), draft.resolutionPreset,
       value => t(resolutionOptions.find(o => o.value === value)!.label), value => draft.resolutionPreset = value);
-    field("screenShareFrameRate", frameRateOptions, draft.frameRate, fps => fps + " FPS", value => draft.frameRate = value);
+    if (!live) field("screenShareFrameRate", frameRateOptions, draft.frameRate, fps => fps + " FPS", value => draft.frameRate = value);
     field("screenShareBitrate", bitrateOptions.map(o => o.value), draft.bitratePreset,
       value => t(bitrateOptions.find(o => o.value === value)!.label), value => draft.bitratePreset = value);
-    field("screenShareCodec", codecOptions, draft.codec,
+    if (!live) field("screenShareCodec", codecOptions, draft.codec,
       value => value === "auto" ? t("screenShareCodecAuto") : value === "h264" ? "H.264" : value.toUpperCase(),
       value => draft.codec = value);
-    field("screenSharePreference", preferenceOptions, draft.preference,
-      value => t(value === "motion" ? "screenShareMotion" : "screenShareDetail"), value => draft.preference = value);
-    field("screenShareAudio", audioOptions, draft.audioKbps,
+    field("screenSharePreference", preferenceOptions.map(o => o.value), draft.preference,
+      value => t(preferenceOptions.find(o => o.value === value)!.label), value => draft.preference = value);
+    field("screenShareAdaptive", adaptiveOptions.map(o => o.value), draft.adaptive,
+      value => t(adaptiveOptions.find(o => o.value === value)!.label), value => draft.adaptive = value);
+    if (!live) field("screenShareAudio", audioOptions, draft.audioKbps,
       rate => rate ? rate + " kbps" : t("screenShareAudioOff"), value => draft.audioKbps = value);
 
-    const adaptive = document.createElement("label");
-    const check = document.createElement("input");
-    check.type = "checkbox";
-    check.checked = draft.autoDowngrade;
-    adaptive.append(check, t("screenShareAdaptive"));
     const note = document.createElement("small");
-    note.textContent = [t("screenShareSettingsNote"), gateway() ? t("screenShareGateway") : ""].join(" ").trim();
+    note.textContent = [t("screenShareAdaptiveNote"), t(live ? "screenShareLiveHint" : "screenShareSettingsNote"),
+      !live && gateway() ? t("screenShareGateway") : ""].join(" ").trim();
     const actions = document.createElement("div");
     const cancel = document.createElement("button");
     cancel.type = "button";
@@ -77,16 +78,27 @@ export function createShareControls(
     cancel.onclick = close;
     const submit = document.createElement("button");
     submit.className = "primary";
-    submit.textContent = t("startScreenShare");
+    submit.textContent = t(live ? "screenShareApply" : "startScreenShare");
     actions.append(cancel, submit);
-    form.append(fields, adaptive, note, actions);
-    form.onsubmit = event => {
+    form.append(fields, note, actions);
+    form.onsubmit = async event => {
       event.preventDefault();
-      draft.autoDowngrade = check.checked;
+      if (live !== active()) return close();
+      if (live) {
+        submit.disabled = true;
+        const applied = await update(shareRequest(draft)[1]);
+        if (dialog !== panel) return;
+        submit.disabled = false;
+        if (!applied) {
+          note.setAttribute("role", "alert");
+          note.textContent = t("screenShareApplyFailed");
+          return;
+        }
+      }
       settings = draft;
       saveSharePreferences(settings);
       close();
-      start();
+      if (!live) start();
     };
     panel.append(title, form);
     document.body.append(panel);

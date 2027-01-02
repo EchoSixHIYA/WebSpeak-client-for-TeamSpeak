@@ -1,4 +1,4 @@
-import { captureOptions, configureSender, EncoderHealth, lowerProfile, preferCodecs, preferredCodec, type ScreenShareOutputSettings } from "./screen-share-quality.js";
+import { captureOptions, configureSender, EncoderHealth, lowerProfile, preferCodecs, preferredCodec, setVideoHint, type ScreenShareOutputSettings } from "./screen-share-quality.js";
 export type { ScreenShareOutputSettings } from "./screen-share-quality.js";
 import { parseScreenShareStream, parseScreenShareViewers, type ServerMessage } from "../../../src/shared/server-messages.js";
 import { normalizeScreenShareIceServers, type ScreenShareIceServer, type ScreenShareClientMessage, type ScreenShareStreamDescription as ScreenShareStream, type ScreenSharePeerSignal as ScreenShareSignal } from "../../../src/shared/screen-share.js";
@@ -92,6 +92,18 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
   let reducing = false;
   let screenShareCodec: "h264" | "av1" | "vp8" = "h264";
   let screenShareOutputSettings: ScreenShareOutputSettings | null = null;
+  let requestedOutput: ScreenShareOutputSettings = {};
+  const senderUpdates = new WeakMap<RTCRtpSender, Promise<boolean>>();
+
+  // getParameters/setParameters is one transaction. A manual update must win
+  // even when negotiation or the overload monitor is still writing parameters.
+  function queueSender(sender: RTCRtpSender, settings: ScreenShareOutputSettings) {
+    const pending = senderUpdates.get(sender);
+    const apply = () => configureSender(sender, settings);
+    const next = pending ? pending.then(apply) : apply();
+    senderUpdates.set(sender, next);
+    return next;
+  }
   // The same remote client can watch us while we watch them. Keep the wire
   // peer ID unchanged and isolate all local negotiation state by direction.
   type PeerRole = ScreenSharePeerStats["role"];
@@ -456,7 +468,7 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
         const sender = peer.addTrack(track, outgoing!);
         const transceiver = peer.getTransceivers().find((candidate) => candidate.sender === sender);
         if (transceiver) transceiver.direction = "sendonly";
-        void configureSender(sender, role === "owner" ? screenShareOutputSettings ?? {} : {});
+        void queueSender(sender, role === "owner" ? screenShareOutputSettings ?? {} : {});
       }
       // The native receiver does not answer video-only offers. Window/monitor
       // capture (or audio disabled by the user) often returns no audio track.
@@ -536,22 +548,58 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
 
   function refreshSenders(peer: RTCPeerConnection, role: PeerRole): void {
     for (const { sender } of peer.getTransceivers()) {
-      if (sender.track) void configureSender(sender, role === "helper" ? {} : screenShareOutputSettings ?? {});
+      if (sender.track) void queueSender(sender, role === "helper" ? {} : screenShareOutputSettings ?? {});
     }
   }
 
-  async function reduceOutput(source: MediaTrackSettings): Promise<void> {
-    const session = screenShareStartGeneration;
-    const lower = lowerProfile(screenShareOutputSettings ?? {}, source);
-    if (!lower || reducing || state.screenShareReduced) return;
-    reducing = true;
-    const applied = await Promise.all([...screenSharePeers].flatMap(([key, peer]) =>
-      roleOf(key) !== "owner" ? [] : peer.getTransceivers().filter(t => t.sender.track?.kind === "video").map(async t =>
-        await configureSender(t.sender, lower) && isCurrentPeer(key, peer))));
-    if (screenShareStartGeneration !== session || !screenShareLocalStream) return;
+  function updateOwnerSenders(settings: ScreenShareOutputSettings) {
+    return Promise.all([...screenSharePeers].flatMap(([key, peer]) =>
+      roleOf(key) !== "owner" ? [] : peer.getTransceivers().filter(t => t.sender.track?.kind === "video").map(async t => {
+        const applied = await queueSender(t.sender, settings);
+        return isCurrentPeer(key, peer) ? applied : null;
+      })));
+  }
+
+  async function updateScreenShareQuality(settings: ScreenShareOutputSettings): Promise<boolean> {
+    const track = screenShareLocalStream?.getVideoTracks()[0];
+    if (!state.screenShareActive || !track || !screenShareOutputSettings) return false;
+    // Keep capture, codec, and audio unchanged. Reapplying the policy restores
+    // the originally requested output even after an automatic reduction.
+    const { preference, maxBitrate, autoDowngrade, onlyReduceFrameRate } = settings;
+    const next = { ...requestedOutput, preference, maxBitrate, autoDowngrade, onlyReduceFrameRate };
+    const previous = screenShareOutputSettings;
+    const wasReduced = state.screenShareReduced || reducing;
+    screenShareOutputSettings = next;
+    health.clear();
     reducing = false;
-    if (!applied.some(Boolean)) return;
+    state.screenShareReduced = false;
+    setVideoHint(track, preference);
+    const applied = await updateOwnerSenders(next);
+    if (screenShareOutputSettings !== next) return false;
+    if (!applied.includes(false)) return true;
+    // Keep the active session in sync with the last saved settings if one
+    // connection rejected the change. A viewer leaving mid-update is ignored.
+    screenShareOutputSettings = previous;
+    state.screenShareReduced = wasReduced;
+    setVideoHint(track, previous.preference);
+    await updateOwnerSenders(previous);
+    return false;
+  }
+
+  async function reduceOutput(source: MediaTrackSettings): Promise<void> {
+    const current = screenShareOutputSettings;
+    if (!current || reducing || state.screenShareReduced) return;
+    const lower = lowerProfile(current, source);
+    if (!lower) return;
+    reducing = true;
     screenShareOutputSettings = lower;
+    const applied = await updateOwnerSenders(lower);
+    if (screenShareOutputSettings !== lower || !screenShareLocalStream) return;
+    reducing = false;
+    if (!applied.some(Boolean)) {
+      screenShareOutputSettings = current;
+      return;
+    }
     state.screenShareReduced = true;
     health.clear();
   }
@@ -766,7 +814,9 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
     state.screenShareStarting = true;
     screenShareStartCancelled = false;
     const requested = settings ?? { maxWidth: 1920, maxHeight: 1080, maxFrameRate: 60 };
+    requestedOutput = requested;
     screenShareOutputSettings = requested;
+    health.clear();
     reducing = false;
     state.screenShareReduced = false;
     state.screenShareMissingAudio = false;
@@ -780,8 +830,8 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
       const videoTrack = stream.getVideoTracks()[0];
       if (!videoTrack) throw new Error("NO_VIDEO_TRACK");
       const audioTrack = stream.getAudioTracks()[0];
+      setVideoHint(videoTrack, requested.preference);
       try {
-        if ("contentHint" in videoTrack) videoTrack.contentHint = requested.preference ?? "motion";
         if (audioTrack && "contentHint" in audioTrack) audioTrack.contentHint = "music";
       } catch { /* A hint is optional even when the property exists. */ }
       screenShareLocalStream = stream;
@@ -1011,6 +1061,7 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
       get preview() { return state.screenShareActive ? screenShareLocalStream : null; },
       setScreenShareAssist,
       startScreenShare,
+      updateScreenShareQuality,
       stopScreenShare,
       joinScreenShare,
       leaveScreenShare: () => leaveScreenShare(),

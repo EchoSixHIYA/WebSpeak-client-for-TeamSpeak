@@ -15,7 +15,9 @@ const keys = `liteMode backToNormalMode modeChangeConfirm compatibilityMode
   screenShareResolution1080p screenShareResolution1440p screenShareResolution2160p screenShareFrameRate
   screenShareBitrate screenShareBitrateAuto screenShareBitrate1_5M screenShareBitrate3M screenShareBitrate5M
   screenShareBitrate8M screenShareBitrate12M screenShareCodec screenShareCodecAuto screenSharePreference
-  screenShareMotion screenShareDetail screenShareAudio screenShareAudioOff screenShareAdaptive
+  screenShareMotion screenShareDetail screenShareBalanced screenShareAudio screenShareAudioOff screenShareAdaptive
+  screenShareAdaptiveOff screenShareAdaptiveFps screenShareAdaptiveStep screenShareAdaptiveNote
+  screenShareApply screenShareApplyFailed screenShareLiveHint
   screenShareSettingsNote screenShareGateway
   microphoneMuted outputMuted privateMessage notConfigured quickConnectFailed`.split(/\s+/);
 

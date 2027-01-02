@@ -2265,6 +2265,7 @@ const {
   startAccompaniment,
   stopAccompaniment,
   startScreenShare,
+  updateScreenShareQuality,
   stopScreenShare,
   joinScreenShare,
   leaveScreenShare,
@@ -2692,7 +2693,8 @@ function persistLanguage() {
 
 const screenShareControls = useWebClientScreenShare({
   streams: screenShareStreams,
-  delivery: { screenShareGateway, screenShareRoute, screenShareCanAssist, screenShareAssisting, setScreenShareAssist, screenShareWebRtcStats },
+  delivery: { screenShareGateway, screenShareRoute, screenShareCanAssist, screenShareAssisting, setScreenShareAssist, screenShareWebRtcStats,
+    screenShareActive, updateScreenShareQuality },
   viewing: screenShareViewing,
   viewingStreamId: screenShareViewingStreamId,
   remoteStream: screenShareRemoteStream,

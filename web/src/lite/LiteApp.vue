@@ -167,7 +167,9 @@ watch(identityMaterial, value => {
   if (connected.value && rememberIdentity.value && value) void saveStoredIdentity(value);
 });
 watch(() => currentChannel.value?.id, () => { notice.value = ""; });
-const share = createShareControls(t, voice.startScreenShare, () => voice.screenShareGateway.value);
+const share = createShareControls(t, voice.startScreenShare, () => voice.screenShareGateway.value,
+  () => screenShareActive.value, voice.updateScreenShareQuality);
+watch(screenShareActive, share.close);
 const streams = computed(() => desktop.value ? screenShareStreams.filter(stream =>
   stream.source === "browser" && stream.ownerClientId !== clientId.value &&
   stream.streamId !== voice.screenShareActiveStreamId.value) : []);
@@ -375,8 +377,8 @@ onUnmounted(() => {
         <input type="range" min="0" max="1" step=".01" :value="outputVolume" :aria-label="t('outputVolume')" :disabled="outputMuted"
           @change="voice.setOutputVolume(($event.target as HTMLInputElement).valueAsNumber)">
         <button v-if="screenShareActive || screenShareStarting" id="stop-share" class="danger" @click="voice.stopScreenShare">{{ t("stopScreenShare") }}</button>
-        <template v-else-if="canCapture">
-          <button id="share" :disabled="!connected" @click="share.start">{{ t("startScreenShare") }}</button>
+        <template v-if="canCapture && !screenShareStarting">
+          <button v-if="!screenShareActive" id="share" :disabled="!connected" @click="share.start">{{ t("startScreenShare") }}</button>
           <button id="share-settings" :disabled="!connected" aria-haspopup="dialog" :title="t('screenShareSettings')"
             :aria-label="t('screenShareSettings')" @click="share.open">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">

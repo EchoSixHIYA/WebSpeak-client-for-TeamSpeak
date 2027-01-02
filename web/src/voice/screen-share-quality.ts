@@ -7,8 +7,16 @@ export interface ScreenShareOutputSettings {
   maxBitrate?: number;
   audioBitrate?: number;
   codec?: ScreenShareCodec | "auto";
-  preference?: "motion" | "detail";
+  preference?: "motion" | "detail" | "balanced";
   autoDowngrade?: boolean;
+  onlyReduceFrameRate?: boolean;
+}
+
+export function setVideoHint(track: MediaStreamTrack, preference: ScreenShareOutputSettings["preference"]) {
+  try {
+    // "balanced" is an RTP preference, not a valid capture content hint.
+    if ("contentHint" in track) track.contentHint = preference === "balanced" ? "" : preference ?? "motion";
+  } catch { /* Optional on older browsers. */ }
 }
 
 export function captureOptions(audio: boolean, settings: ScreenShareOutputSettings): DisplayMediaStreamOptions {
@@ -91,8 +99,10 @@ export async function configureSender(sender: RTCRtpSender, settings: ScreenShar
         if (scale > 1 || encoding.scaleResolutionDownBy) encoding.scaleResolutionDownBy = scale;
         encoding.maxFramerate = Math.min(settings.maxFrameRate ?? 60, source.frameRate || Infinity);
         if (settings.maxBitrate) encoding.maxBitrate = settings.maxBitrate;
+        else delete encoding.maxBitrate;
       }
-      if (includePreference) params.degradationPreference = settings.preference === "detail" ? "maintain-resolution" : "maintain-framerate";
+      if (includePreference) params.degradationPreference = settings.preference === "balanced" ? "balanced"
+        : settings.preference === "detail" ? "maintain-resolution" : "maintain-framerate";
       await sender.setParameters(params);
       return true;
     } catch { /* Some engines only accept a subset or require completed SDP negotiation. */ }
@@ -101,8 +111,10 @@ export async function configureSender(sender: RTCRtpSender, settings: ScreenShar
 }
 
 export function lowerProfile(settings: ScreenShareOutputSettings, source: MediaTrackSettings): ScreenShareOutputSettings | null {
+  if (settings.autoDowngrade === false) return null;
   const fps = Math.min(settings.maxFrameRate ?? 60, source.frameRate || Infinity);
   if (fps > 30) return { ...settings, maxFrameRate: 30 };
+  if (settings.onlyReduceFrameRate) return null;
   const width = Math.min(settings.maxWidth ?? Infinity, source.width || Infinity);
   const height = Math.min(settings.maxHeight ?? Infinity, source.height || Infinity);
   if (!Number.isFinite(width) && !Number.isFinite(height)) return null;

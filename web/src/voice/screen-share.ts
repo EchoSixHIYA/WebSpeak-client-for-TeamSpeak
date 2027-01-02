@@ -17,6 +17,7 @@ export function createScreenShareController(transport: ScreenShareTransport) {
       screenShareViewing: computed(() => Boolean(state.screenShareViewingStreamId)),
       screenSharePreview: computed(() => engine.api.preview),
       setScreenShareAssist, startScreenShare, stopScreenShare, joinScreenShare, leaveScreenShare,
+      updateScreenShareQuality: engine.api.updateScreenShareQuality,
     },
   };
 }

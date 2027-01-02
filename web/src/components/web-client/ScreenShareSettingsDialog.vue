@@ -29,13 +29,13 @@
         data-ws-part="voice.screen-share-settings.heading"
         ><span class="card-kicker">{{ t("screenShare") }}</span
         ><h2 id="screen-share-settings-title">{{ t("screenShareSettings") }}</h2
-        ><p>{{ t("screenShareSettingsHint") }}</p></div
+        ><p>{{ t(live ? "screenShareLiveHint" : "screenShareSettingsHint") }}</p></div
       >
       <div
         class="screen-share-settings-fields"
         data-ws-part="voice.screen-share-settings.fields"
       >
-        <label
+        <label v-if="!live"
           ><span>{{ t("screenShareResolution") }}</span
           ><select
             v-model="screenShareResolutionPreset"
@@ -48,7 +48,7 @@
             ></select
           ></label
         >
-        <label
+        <label v-if="!live"
           ><span>{{ t("screenShareFrameRate") }}</span
           ><select
             v-model.number="screenShareFrameRate"
@@ -74,7 +74,7 @@
             ></select
           ></label
         >
-        <label>
+        <label v-if="!live">
           <span>{{ t("screenShareCodec") }}</span>
           <select v-model="codec">
             <option v-for="value in codecOptions" :key="value" :value="value">
@@ -85,11 +85,16 @@
         <label>
           <span>{{ t("screenSharePreference") }}</span>
           <select v-model="preference">
-            <option value="motion">{{ t("screenShareMotion") }}</option>
-            <option value="detail">{{ t("screenShareDetail") }}</option>
+            <option v-for="option in preferenceOptions" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
           </select>
         </label>
         <label>
+          <span>{{ t("screenShareAdaptive") }}</span>
+          <select v-model="adaptive">
+            <option v-for="option in adaptiveOptions" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
+          </select>
+        </label>
+        <label v-if="!live">
           <span>{{ t("screenShareAudio") }}</span>
           <select v-model.number="audioKbps">
             <option v-for="rate in audioOptions" :key="rate" :value="rate">
@@ -98,14 +103,14 @@
           </select>
         </label>
       </div>
-      <div class="screen-share-policies">
-        <label><input type="checkbox" v-model="autoDowngrade" />{{ t("screenShareAdaptive") }}</label>
-        <span v-if="delivery.screenShareGateway.value">{{ t("screenShareGateway") }}</span>
+      <div v-if="!live && delivery.screenShareGateway.value" class="screen-share-policies">
+        <span>{{ t("screenShareGateway") }}</span>
       </div>
+      <p v-if="failed" role="alert">{{ t("screenShareApplyFailed") }}</p>
       <p
         class="screen-share-settings-note"
         data-ws-part="voice.screen-share-settings.note"
-        >{{ t("screenShareSettingsNote") }}</p
+        >{{ t("screenShareAdaptiveNote") }} {{ live ? "" : t("screenShareSettingsNote") }}</p
       >
       <footer
         class="screen-share-settings-footer"
@@ -118,12 +123,13 @@
         ><button
           type="button"
           class="primary-button screen-share-settings-start"
-          @click="startScreenShareWithSettings"
+          :disabled="applying"
+          @click="submit"
           ><Icon
             name="monitor"
             :size="14"
           />
-          {{ t("startScreenShare") }}</button
+          {{ t(live ? "screenShareApply" : "startScreenShare") }}</button
         ></footer
       >
     </section>
@@ -136,7 +142,16 @@ import Icon from "../Icon.vue";
 import { useDialogFocus } from "../../composables/useDialogFocus.js";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
 const props = defineProps<{ model: ReturnType<typeof useWebClientScreenShare>; t: (key: string) => string }>();
-const { codec, codecOptions, preference, audioKbps, audioOptions, autoDowngrade, delivery } = props.model;
+const { codec, codecOptions, preference, preferenceOptions, audioKbps, audioOptions, adaptive, adaptiveOptions, delivery } = props.model;
+const live = delivery.screenShareActive.value;
+const applying = ref(false);
+const failed = ref(false);
+async function submit() {
+  if (!live) return startScreenShareWithSettings();
+  applying.value = true;
+  try { failed.value = !await props.model.applyLiveSettings(); }
+  finally { applying.value = false; }
+}
 const { resolutionOptions: screenShareResolutionOptions, frameRateOptions: screenShareFrameRateOptions, bitrateOptions: screenShareBitrateOptions, resolutionPreset: screenShareResolutionPreset, frameRate: screenShareFrameRate, bitratePreset: screenShareBitratePreset, startWithSettings: startScreenShareWithSettings } = props.model;
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLElement | null>(null);

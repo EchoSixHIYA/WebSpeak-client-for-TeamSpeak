@@ -1357,6 +1357,7 @@ html[data-ws-route="webclient"] .ws-skin-root[data-ws-skin^="builtin."] .stage-p
   cursor: pointer;
 }
 
+.stage-panel-preview .stage-panel-preview-settings,
 .stage-panel-preview .stage-panel-preview-fullscreen {
   width: 38px;
   padding: 0;

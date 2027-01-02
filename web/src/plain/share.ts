@@ -31,8 +31,13 @@ export function createShare(report: (message: string) => void) {
   const controls = createShareControls(t, (audio, output) => {
     report("");
     return api.startScreenShare(audio, output);
-  }, () => state.screenShareGateway);
+  }, () => state.screenShareGateway, () => state.screenShareActive, api.updateScreenShareQuality);
+  let active = false;
   function render() {
+    if (active !== state.screenShareActive) {
+      active = state.screenShareActive;
+      controls.close();
+    }
     // Keep shared audio, picture-in-picture and stream teardown independent
     // of visibility. Only the toolbar can wait for the user to return.
     const stream = state.screenShareRemoteStream;
@@ -51,7 +56,7 @@ export function createShare(report: (message: string) => void) {
     if (document.hidden && socket) return;
     const sharing = state.screenShareActive || state.screenShareStarting;
     start.hidden = !socket || sharing || typeof navigator.mediaDevices?.getDisplayMedia !== "function";
-    settings.hidden = start.hidden;
+    settings.hidden = start.hidden && !active;
     stop.hidden = !sharing;
     if (state.screenShareError) report(state.screenShareError);
     const items = [];

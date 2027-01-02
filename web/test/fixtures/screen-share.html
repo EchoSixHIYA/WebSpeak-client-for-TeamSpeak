@@ -68,6 +68,18 @@ socket.onopen = async () => {
       });
     };
     await watch(first, "direct");
+    const preview = host.screenSharePreview.value;
+    const remote = first.screenShareRemoteStream.value;
+    for (const preference of ["detail", "balanced", "motion"]) {
+      const applied = await host.updateScreenShareQuality({
+        preference, autoDowngrade: false, maxBitrate: preference === "detail" ? 1500000 : undefined,
+      });
+      if (!applied || host.screenSharePreview.value !== preview || first.screenShareRemoteStream.value !== remote)
+        throw Error("Live update interrupted the active share");
+      if (preview.getVideoTracks()[0].contentHint !== (preference === "balanced" ? "" : preference))
+        throw Error("Incorrect content hint");
+    }
+    await watch(first, "direct", false);
     await wait("automatic relay ready", () => first.screenShareAssisting.value);
     await watch(second, "direct");
     await wait("second relay ready", () => second.screenShareAssisting.value);

@@ -149,13 +149,14 @@
           memberStatus(member)
         }}</span>
         <div
-          v-if="(!stageLayout || !member.isSelf) && (screenShareStreamForMember(member) || (member.isSelf && screenShareStatusEnabled))"
+          v-if="(!stageLayout || !member.isSelf || screenShareActive) && (screenShareStreamForMember(member) || (member.isSelf && screenShareStatusEnabled))"
           class="screen-share-card-actions"
           data-ws-part="voice.member.share-actions"
         >
-          <template v-if="member.isSelf && !screenShareActive && !screenShareStarting">
+          <template v-if="member.isSelf && !screenShareStarting">
             <div class="screen-share-start-actions">
               <button
+                v-if="!screenShareActive"
                 type="button"
                 class="screen-share-card-button"
                 @click.stop="startScreenShareWithSettings"

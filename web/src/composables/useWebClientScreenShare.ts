@@ -1,5 +1,5 @@
 import {
-  audioOptions, bitrateOptions, codecOptions, frameRateOptions, resolutionOptions,
+  adaptiveOptions, audioOptions, bitrateOptions, codecOptions, frameRateOptions, preferenceOptions, resolutionOptions,
   loadSharePreferences, saveSharePreferences, shareRequest,
 } from "../voice/screen-share-preferences.js";
 import { computed, onMounted, onBeforeUnmount, reactive, ref, toRefs, watch, type Ref } from "vue";
@@ -9,7 +9,8 @@ export type { ScreenShareResolutionPreset, ScreenShareBitratePreset } from "../v
 
 interface UseWebClientScreenShareOptions {
   delivery: Pick<ReturnType<typeof useVoiceWebSocket>, "screenShareGateway" | "screenShareRoute" | "screenShareWebRtcStats"
-    | "screenShareCanAssist" | "screenShareAssisting" | "setScreenShareAssist">;
+    | "screenShareCanAssist" | "screenShareAssisting" | "setScreenShareAssist"
+    | "screenShareActive" | "updateScreenShareQuality">;
   streams: ScreenShareStream[];
   viewing: Ref<boolean>;
   viewingStreamId: Ref<string>;
@@ -48,8 +49,9 @@ export function useWebClientScreenShare({
   const playerElement = ref<HTMLElement | null>(null);
   const fullscreen = ref(false);
   let fullscreenPending = false;
-  const settings = reactive(loadSharePreferences());
-  const { resolutionPreset, frameRate, bitratePreset, codec, preference, audioKbps, autoDowngrade } = toRefs(settings);
+  let saved = loadSharePreferences();
+  const settings = reactive({ ...saved });
+  const { resolutionPreset, frameRate, bitratePreset, codec, preference, audioKbps, adaptive } = toRefs(settings);
   const routeLabel = computed(() => {
     const route = delivery.screenShareRoute.value;
     const inbound = delivery.screenShareWebRtcStats.peers.find(p => p.direction === "inbound");
@@ -59,6 +61,10 @@ export function useWebClientScreenShare({
       inbound?.codec?.split("/")[1]].filter(Boolean).join(" · ");
   });
   const settingsOpen = ref(false);
+  watch(delivery.screenShareActive, () => { settingsOpen.value = false; });
+  watch(settingsOpen, open => {
+    if (!open) Object.assign(settings, saved);
+  });
   const activeStream = computed<ScreenShareStream | null>(() => streams.find((stream) => stream.streamId === viewingStreamId.value) ?? null);
   const viewers = computed(() =>
     (activeStream.value?.viewers.slice(-5) ?? []).map(viewer => ({
@@ -144,9 +150,20 @@ export function useWebClientScreenShare({
   }
 
   async function startWithSettings(): Promise<void> {
-    saveSharePreferences(settings);
+    saved = { ...settings };
+    saveSharePreferences(saved);
     settingsOpen.value = false;
-    await startScreenShare(...shareRequest(settings));
+    await startScreenShare(...shareRequest(saved));
+  }
+
+  async function applyLiveSettings(): Promise<boolean> {
+    const next = { ...settings };
+    if (!await delivery.updateScreenShareQuality(shareRequest(next)[1])) return false;
+    saved = next;
+    saveSharePreferences(saved);
+    Object.assign(settings, saved);
+    settingsOpen.value = false;
+    return true;
   }
 
   // Volume and fullscreen updates must leave ongoing playback alone. A
@@ -180,7 +197,7 @@ export function useWebClientScreenShare({
     frameRate,
     bitratePreset,
     settingsOpen,
-    codec, codecOptions, preference, audioKbps, audioOptions, autoDowngrade,
+    codec, codecOptions, preference, preferenceOptions, audioKbps, audioOptions, adaptive, adaptiveOptions, applyLiveSettings,
     delivery, routeLabel,
     activeStream,
     viewers,
