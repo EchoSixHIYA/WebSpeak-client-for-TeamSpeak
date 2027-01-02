@@ -156,6 +156,38 @@ async function connectTransport(transport: ReturnType<typeof createWebRtcTranspo
   return { peer, offer };
 }
 
+test("a native-only sender keeps its microphone without route swaps or duplicate mute writes", async () => {
+  const w = installFakeWindow();
+  const previousPeer = globalThis.RTCPeerConnection;
+  Object.assign(globalThis, { RTCPeerConnection: FakePeer });
+  const stream = fakeStream();
+  const writes: boolean[] = [];
+  Object.defineProperty(stream.getAudioTracks()[0], "enabled", { set: value => writes.push(value) });
+  const { options } = transportOptions({
+    prepareMicrophone: async () => ({ stream, processedStream: stream, context: null }),
+  });
+  const transport = createWebRtcTransport(options as never);
+  try {
+    const { peer } = await connectTransport(transport, fakeConnection().connection);
+    let swaps = 0;
+    peer.sender.replaceTrack = async () => { swaps++; };
+    transport.input!.setVolume(0);
+    assert.equal(await transport.setBackgrounded(true), true);
+    assert.equal(await transport.setBackgrounded(false), true);
+    transport.input!.setVolume(1);
+    assert.equal(peer.sender.track, stream.getAudioTracks()[0]);
+    assert.equal(swaps, 0);
+    assert.deepEqual(writes, [true, false, true]);
+    transport.stop();
+    assert.equal(await transport.setBackgrounded(true), false);
+  } finally {
+    transport.stop();
+    w.restore();
+    if (previousPeer === undefined) Reflect.deleteProperty(globalThis, "RTCPeerConnection");
+    else globalThis.RTCPeerConnection = previousPeer;
+  }
+});
+
 test("WebRTC transport: disconnected keeps the route during grace, then reconnects with a fresh peer", async () => {
   const w = installFakeWindow();
   const previousPeer = (globalThis as unknown as { RTCPeerConnection?: unknown }).RTCPeerConnection;

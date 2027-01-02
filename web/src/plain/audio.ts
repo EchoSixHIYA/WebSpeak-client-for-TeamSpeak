@@ -33,6 +33,7 @@ export function createAudio(report: (message: string, offerCompatibility?: boole
     capture = undefined;
   }
   function fail(message: string, offerCompatibility = false) {
+    ++generation; // Invalidate any permission prompt still in flight.
     stopCapture();
     failed = true;
     paint();
@@ -40,6 +41,12 @@ export function createAudio(report: (message: string, offerCompatibility?: boole
   }
   const rtc = createWebRtcTransport({
     async prepareMicrophone() {
+      // A replacement peer belongs to the same call. Never overwrite the
+      // live capture: closing a peer does not release the microphone.
+      if (capture?.getAudioTracks()[0]?.readyState === "live") {
+        return { stream: capture, processedStream: capture, context: null };
+      }
+      stopCapture();
       const attempt = generation;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       // A permission prompt can complete after a leave or a server switch.

@@ -272,24 +272,28 @@ export function createWebRtcTransport(options: TransportOptions) {
         if (record.peer !== peer || !isCurrent(record)) return;
         options.onIceCandidateError?.(event.errorCode, event.url);
       };
-      track.enabled = !options.muted();
       const volume = options.muted() ? 0 : options.inputVolume();
-      const input = context ? createWebRtcInput(context, processedStream, volume) : createNativeWebRtcInput(stream, volume);
-      const raw = createNativeWebRtcInput(stream, volume);
-      record.input = {
-        stream: input.stream,
-        setVolume(value) { input.setVolume(value); raw.setVolume(value); },
-        setAccompaniment: source => input.setAccompaniment(source),
-        dispose() { input.dispose(); raw.dispose(); },
-      };
       const native = !context || options.backgrounded?.() === true;
-      const sendingStream = native ? stream : input.stream;
-      const sender = peer.addTrack(sendingStream.getAudioTracks()[0]!, sendingStream);
-      record.inputRoute = createWebRtcInputRoute({ sender,
-        foreground: input.stream.getAudioTracks()[0]!, background: track, native,
-        isCurrent: () => isCurrent(record),
-        onChange: value => options.onInputRoute?.(value), onError: () => options.onInputRouteError?.(),
-      });
+      const raw = createNativeWebRtcInput(stream, volume);
+      record.input = raw;
+      if (!context) {
+        // Direct capture has one track in both foreground and background.
+        peer.addTrack(track, stream);
+      } else {
+        const input = createWebRtcInput(context, processedStream, volume);
+        record.input = {
+          stream: input.stream,
+          setVolume(value) { input.setVolume(value); raw.setVolume(value); },
+          setAccompaniment: source => input.setAccompaniment(source),
+          dispose() { input.dispose(); raw.dispose(); },
+        };
+        const foreground = input.stream.getAudioTracks()[0]!;
+        const sender = native ? peer.addTrack(track, stream) : peer.addTrack(foreground, input.stream);
+        record.inputRoute = createWebRtcInputRoute({ sender, foreground, background: track, native,
+          isCurrent: () => isCurrent(record),
+          onChange: value => options.onInputRoute?.(value), onError: () => options.onInputRouteError?.(),
+        });
+      }
       options.onInputRoute?.(native);
       peer.ontrack = event => {
         if (!isCurrent(record)) return;
@@ -398,6 +402,9 @@ export function createWebRtcTransport(options: TransportOptions) {
     get output() { return playback.output; },
     setOutputVolume: playback.setVolume,
     resumePlayback: playback.resume,
-    setBackgrounded(value: boolean): Promise<boolean> { return current?.inputRoute?.setNative(value) ?? Promise.resolve(false); },
+    setBackgrounded(value: boolean): Promise<boolean> {
+      if (current?.inputRoute) return current.inputRoute.setNative(value);
+      return Promise.resolve(!!current?.input && isCurrent(current));
+    },
   };
 }

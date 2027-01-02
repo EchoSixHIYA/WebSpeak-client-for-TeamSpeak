@@ -4,6 +4,7 @@ import { setImmediate as nextTurn, setTimeout as delay } from "node:timers/promi
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { createServer, resolveConfig } from "vite";
+import { plainClient } from "../build/plain-client.ts";
 import { computed, effectScope, nextTick, ref } from "vue";
 import { encodeVoiceBatch, encodeVoiceV5Frame } from "../../src/shared/voice-audio.ts";
 import { channelSoundUrl, channelSoundUrlFor, CHANNEL_SOUND_URLS, loadChannelSoundManifest } from "../src/voice/notification-sounds.ts";
@@ -307,6 +308,7 @@ before(async () => {
   replaceGlobal("AudioWorkletNode", class {});
   vite = await createServer({
     configFile: false,
+    plugins: [plainClient()],
     root: fileURLToPath(new URL("../", import.meta.url)),
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
@@ -1101,6 +1103,92 @@ test("plain HTML batches chat, bounds retained rows and cancels queued writes on
   await nextTurn();
   assert.deepEqual(session.chatMessages.map(m => m.message), ["new session"]);
   assert.equal(updates, 2);
+});
+
+async function plainAudio() {
+  navigator.language = "en";
+  const elements = new Map();
+  document.documentElement = {};
+  document.querySelectorAll = () => [];
+  document.getElementById = id => {
+    if (!elements.has(id)) elements.set(id, new TestAudioElement());
+    return elements.get(id);
+  };
+  const { createAudio } = await vite.ssrLoadModule("/src/plain/audio.ts");
+  return createAudio(() => {}, () => {});
+}
+
+test("plain HTML reuses a single muted microphone across peer replacement and releases it on exit", async t => {
+  const audio = await plainAudio();
+  const captures = [];
+  navigator.mediaDevices.getUserMedia = async () => {
+    const stream = microphoneStream();
+    captures.push(stream);
+    return stream;
+  };
+  const socket = new TestSocket("test");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    audio.preferences(true);
+    audio.connect(socket, { type: "connected" });
+    await nextTurn();
+    for (let i = 0; i < 3; i++) {
+      const offer = socket.messages.at(-1);
+      assert.equal(offer.type, "webrtcOffer");
+      audio.handle({ type: "webrtcAnswer", requestId: offer.requestId, payload: { sdp: { type: "answer", sdp: "answer" } } });
+      await nextTurn();
+      const peer = TestPeer.instances[i];
+      assert.equal(peer.sender.track, captures[0].track);
+      assert.equal(peer.sender.track.enabled, false);
+      assert.equal(captures.length, 1);
+      if (i === 2) break;
+      peer.connectionState = "disconnected";
+      peer.onconnectionstatechange();
+      t.mock.timers.tick(5_000);
+      await nextTurn();
+      assert.equal(peer.connectionState, "closed");
+    }
+    document.getElementById("mic").onclick();
+    assert.equal(captures[0].track.enabled, true);
+  } finally {
+    audio.stop();
+  }
+  assert.equal(captures[0].track.stopped, 1);
+  assert.equal(captures[0].track.onended, null);
+});
+
+test("plain HTML retries an ended microphone and discards a late permission result after exit", async () => {
+  const audio = await plainAudio();
+  const first = microphoneStream();
+  const late = microphoneStream();
+  const request = deferred();
+  navigator.mediaDevices.getUserMedia = async () => first;
+  audio.connect(new TestSocket("test"), { type: "connected" });
+  await nextTurn();
+  first.track.readyState = "ended";
+  first.track.onended();
+  assert.equal(TestPeer.instances[0].connectionState, "closed");
+  navigator.mediaDevices.getUserMedia = () => request.promise;
+  document.getElementById("mic").onclick();
+  audio.stop();
+  request.resolve(late);
+  await nextTurn();
+  assert.equal(late.track.stopped, 1);
+  assert.equal(TestPeer.instances.length, 1);
+});
+
+test("plain HTML cancels pending capture when negotiation fails before permission resolves", async () => {
+  const audio = await plainAudio();
+  const request = deferred();
+  const late = microphoneStream();
+  navigator.mediaDevices.getUserMedia = () => request.promise;
+  audio.connect(new TestSocket("test"), { type: "connected" });
+  audio.handle({ type: "webrtcError", code: "WEBRTC_DISABLED" });
+  request.resolve(late);
+  await nextTurn();
+  assert.equal(late.track.stopped, 1);
+  assert.equal(TestPeer.instances.length, 0);
+  audio.stop();
 });
 
 test("Lite sends the PC microphone directly, honors mute and releases the native track", async () => {
