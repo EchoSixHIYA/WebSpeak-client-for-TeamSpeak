@@ -26,16 +26,20 @@ flowchart TD
 - Only **Gateway SFU fallback** routes screen media through the WebSpeak server and consumes server outbound bandwidth.
 :::
 
-## Capture Quality, Codecs & Automatic Downscaling
-
-Configure capture options in the sharing dialog:
+## Capture Quality, Codecs & Automatic Downscaling {#quality}
 
 - **Default profile**: requests **`1080p @ 60 FPS`** with motion priority and adaptive video bitrate.
 - **Resolution presets**: Source, `720p`, `1080p`, `1440p` and `4K`.
 - **Preferred codec**: `Auto`, `H.264`, `VP8` or `AV1`. Native **TeamSpeak 6** receivers prefer `VP8` for maximum compatibility.
 - **System / tab audio**: check the browser's audio-sharing checkbox when picking a window or tab (defaults to a `128 kbps` cap).
-- The player reports the active route, frame rate and viewer count. Check that route first if voice works but video does not.
-- **Automatic downscaling**: if two consecutive ~2-second encoding windows indicate overload, the current share steps down at most once (`60 → 30 FPS`, or lower resolution at lower frame rates) without asking you to pick the window again or altering saved defaults.
+
+Select capture settings before sharing. During a share, open **Share settings** next to the share button or at the top right of the preview. Change these three controls and select **Apply to current share**. The selected window stays open.
+
+- **Bitrate limit**. Auto removes the manual cap. A fixed value caps the sending rate, which may be lower in practice.
+- **On a slow connection**. Prioritize resolution for text or frame rate for fast motion, or balance both.
+- **Auto-reduce on encoder overload**. Turn it off, limit only rates above 30 FPS to 30 FPS, or allow one step down. The last option reduces frame rate first. At 30 FPS or below it lowers resolution instead.
+
+Applying restores the starting resolution and frame rate limits. The browser can still adjust output to bandwidth and device load. Changing tabs keeps playback active. **Exit viewer** or **Stop watching** in Lite stops reception and relaying while the voice call continues.
 
 ## Viewer Relay (Enabled by Default)
 

@@ -41,3 +41,11 @@ The selected identity is sent to this WebSpeak gateway at login. Only import it 
 :::
 
 Next, learn how to [share a screen with sound](/en/config/screen-sharing).
+
+## Lite mode on desktop {#lite}
+
+Open **Skins → Lite mode** on a computer. Switching during a call asks you to leave the room first. Reconnect on the Lite page. To use skins, plugins or the full audio controls, select **Return to normal mode** at the top.
+
+Lite supports calls, channel switching, text chat and [screen sharing](/en/config/screen-sharing#quality). You can also switch servers if the site allows it. A hidden tab pauses list rendering and refreshes it when you return. Chat retains only recent messages.
+
+The default entry at `/lite/plain/` requires WebRTC for voice. If the connection fails, try **Compatibility mode** at `/lite/`.

@@ -8,9 +8,9 @@
 2. 选择 **日间模式Pro** 或 **夜间模式Pro**。要使用原来的布局，选择不带 Pro 的日间或夜间模式。
 3. 刷新页面。只要浏览器能保存站点数据，且所选皮肤仍然可用，就会沿用你的选择。
 
-![皮肤菜单中两款 Pro 皮肤排在最上方，原日间和夜间模式紧随其后](/screenshots/webspeak-zh-menu.png)
+![皮肤菜单顶部的轻量模式入口和两款 Pro 皮肤](/screenshots/webspeak-zh-menu.png)
 
-_图中展示的是主分支的菜单顺序。0.3.9 正式版中的位置可能不同。_ [主分支更新](/guide/changelog#unreleased)
+桌面端可从菜单顶部进入[轻量模式](/guide/join-a-call#lite)。
 
 ## 谁决定默认皮肤？ {#default}
 

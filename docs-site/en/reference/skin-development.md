@@ -67,7 +67,7 @@ Zip the two files without a parent folder and rename the archive `sample-workspa
 
 ### First paint and docked windows {#startup}
 
-[Unreleased](/en/guide/changelog#unreleased) · [06cc76e](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)
+[v0.4.0](/en/guide/changelog)
 
 **First paint.** The frontend build validates registered style-only packages and emits a separate file for each. The browser preloads the likely choice. If the file is unavailable, WebSpeak tries an installed copy or downloads the `.wskin` archive. Third-party authors only distribute the `.wskin` file.
 

@@ -67,7 +67,7 @@ Packe beide Dateien ohne übergeordneten Ordner in ein ZIP-Archiv und benenne es
 
 ### Erste Anzeige und angedockte Fenster {#startup}
 
-[Noch nicht veröffentlicht](/de/guide/changelog#unreleased) · [06cc76e](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)
+[v0.4.0](/de/guide/changelog)
 
 **Erste Anzeige.** Der Frontend-Build prüft die registrierten reinen Stilpakete und erzeugt je eine Datei. Der Browser lädt die voraussichtlich benötigte Datei vorab. Fehlt sie, versucht WebSpeak die installierte Kopie oder lädt das `.wskin`-Archiv herunter. Für eigene Skins genügt die `.wskin`-Datei.
 

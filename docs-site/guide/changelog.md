@@ -1,14 +1,11 @@
 # 更新日志
 
-## 尚未发布 {#unreleased}
+## [v0.4.0](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) · 2027-01-02
 
-以下改动已进入 [主分支](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master)，不包含在 0.3.9 正式版中。已发布的安装包和校验文件见 [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases)。
-
-- [两款 Pro 皮肤](/extensions/skins)更新到 1.0.3，排在选择器最上方。保留原皮肤 ID、个人选择和实例默认值。
-- Pro 频道树中，自己和其他成员的状态图标在桌面和手机上保持对齐。侧栏过窄时，图标移到昵称下方，避免挤掉名字。 ([#98](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/98))
-- 构建时直接从 `.wskin` 生成[按需加载文件](/reference/skin-development#startup)。修复刷新时先闪现基础配色的问题。
-- 修正皮肤和语言菜单、成员标识、发言指示器及插件窗口的圆角。调整英文和德文首页的字号与间距。
-- 右栏收起时，可从顶栏进入[应用库](/extensions/skins#apps)。语音状态面板暂时挡住按钮时，不再弹出重复入口。
+- **桌面轻量模式**。从皮肤菜单进入，保留语音、频道和服务器切换、文字聊天与屏幕共享。页面转入后台时暂停列表渲染，并限制聊天记录占用。
+- **共享中调整画质**。共享者可直接修改码率上限、网络受限时的画面偏好和编码过载时的降档策略。设置会保存，无需重新选择共享窗口。
+- **退出观看时清理资源**。释放播放器、接收轨道和观众转发连接。自己同时发起的共享和语音通话可继续。
+- **皮肤与房间布局**。改善 Pro 皮肤首次加载的配色、菜单和窗口圆角。修复频道树状态图标错位和窄栏昵称挤压，右栏收起时可从顶栏打开应用库。
 
 ## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
 

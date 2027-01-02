@@ -67,7 +67,7 @@ v3 または v4 の `workspace` 内に `"mode": "persistent"` を指定すると
 
 ### 初期表示とドッキングしたウィンドウ {#startup}
 
-[未リリース](/ja/guide/changelog#unreleased) · [06cc76e](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)
+[v0.4.0](/ja/guide/changelog)
 
 **初期表示。** フロントエンドのビルド時に、配布対象として登録されたスタイル専用スキンを検証し、個別のファイルを生成します。ブラウザーは使用する可能性の高いファイルを先読みします。取得できなければインストール済みのコピーまたは `.wskin` のダウンロードを試みます。外部の作者が配布するのは `.wskin` だけです。
 

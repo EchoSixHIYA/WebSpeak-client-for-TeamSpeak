@@ -26,16 +26,20 @@ flowchart TD
 - Erst das **Gateway-SFU-Fallback** leitet Bildschirmmedien über den WebSpeak-Server und verbraucht ausgehende Serverbandbreite.
 :::
 
-## Aufnahmequalität, Codecs & automatische Skalierung
-
-Aufnahmeoptionen direkt im Freigabedialog festlegen:
+## Aufnahmequalität, Codecs & automatische Skalierung {#quality}
 
 - **Standardprofil**: Fordert **`1080p @ 60 FPS`** mit Fokus auf flüssige Bewegung und adaptiver Videobitrate an.
 - **Auflösungsstufen**: Originalgröße, `720p`, `1080p`, `1440p` und `4K`.
 - **Bevorzugter Codec**: `Automatisch`, `H.264`, `VP8` oder `AV1`. Native **TeamSpeak-6**-Empfänger bevorzugen `VP8` für höchste Kompatibilität.
 - **System- / Tab-Audio**: Bei der Fenster- oder Tab-Auswahl im Browser das Kontrollkästchen zur Audiofreigabe aktivieren (Standardlimit `128 kbit/s`).
-- Der Player zeigt Route, Bildrate und Zuschauerzahl. Prüfe die Route, wenn du Stimmen hörst, aber kein Bild siehst.
-- **Automatische Herunterskalierung**: Zeigen zwei aufeinanderfolgende Encoding-Fenster von je ca. 2 Sekunden eine Überlastung, stuft die laufende Freigabe höchstens einmal herunter (`60 → 30 FPS`, oder bei geringerer Bildrate die Auflösung), ohne eine neue Fensterauswahl anzufordern oder gespeicherte Vorgaben zu verändern.
+
+Wähle die Aufnahmeoptionen vor der Freigabe. Öffne während der Übertragung die **Freigabeeinstellungen** rechts oben in der Vorschau oder neben der Freigabetaste. Mit **Jetzt anwenden** bleibt das gewählte Fenster erhalten.
+
+- **Bitratenlimit**. Automatisch entfernt die manuelle Obergrenze. Die tatsächliche Bitrate kann unter dem eingestellten Wert liegen.
+- **Bei schwacher Verbindung**. Bevorzuge die Auflösung für Text, die Bildrate für Bewegung oder einen Ausgleich.
+- **Bei Encoder-Überlast**. Wähle „Aus“, eine reine Begrenzung auf 30 FPS oder die Reduktion um eine Stufe. Die letzte Option senkt zuerst die Bildrate. Bei höchstens 30 FPS sinkt die Auflösung.
+
+Beim Anwenden gelten wieder die ursprünglichen Obergrenzen für Auflösung und Bildrate. Der Browser kann die Ausgabe weiterhin an Bandbreite und Gerätelast anpassen. Ein Tabwechsel lässt die Wiedergabe laufen. **Ansicht verlassen** beendet Empfang und Weiterleitung bei laufendem Sprachchat.
 
 ## Zuschauer-Relay (Standardmäßig aktiv)
 

@@ -41,3 +41,11 @@ Die ausgewählte Identität wird beim Anmelden an das WebSpeak-Gateway übertrag
 :::
 
 Als Nächstes kannst du [deinen Bildschirm mit Ton teilen](/de/config/screen-sharing).
+
+## Lite-Modus am Desktop {#lite}
+
+Öffne am Computer das Skin-Menü und wähle **Lite-Modus**. Bestätigst du den Wechsel während eines Gesprächs, verlässt du den Raum. Verbinde dich auf der neuen Seite erneut. Über **Zurück zum normalen Modus** erreichst du wieder Skins, Plugins und alle Audioeinstellungen.
+
+Lite unterstützt Sprachchat, Kanalwechsel, Textchat und [Bildschirmfreigabe](/de/config/screen-sharing#quality). Ein Serverwechsel ist möglich, wenn die Instanz ihn erlaubt. Im Hintergrund pausiert die Darstellung der Listen. Der Chat behält nur die jüngsten Nachrichten.
+
+Unter `/lite/plain/` erfordert der Sprachchat WebRTC. Wenn die Verbindung scheitert, probiere den **Kompatibilitätsmodus** unter `/lite/`.

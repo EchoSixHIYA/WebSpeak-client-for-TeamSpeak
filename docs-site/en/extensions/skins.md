@@ -8,9 +8,9 @@ Skins change the home page, the voice room and the demo. You can choose a differ
 2. Choose **Day mode Pro** or **Night mode Pro**. To use the original layout, select Day mode or Night mode without Pro.
 3. Reload the page. Your choice persists as long as the browser can save site data and the skin remains available.
 
-![Skin menu with the two Pro skins first and both original modes below](/screenshots/webspeak-en-menu.png)
+![The Lite mode entry and two Pro skins at the top of the skin menu](/screenshots/webspeak-en-menu.png)
 
-_The screenshot shows the menu on the main branch. The order in release 0.3.9 can differ._ [Changes on the main branch](/en/guide/changelog#unreleased)
+On desktop, open [Lite mode](/en/guide/join-a-call#lite) at the top of the menu.
 
 ## Which skin opens by default? {#default}
 

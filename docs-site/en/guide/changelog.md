@@ -1,14 +1,11 @@
 # Changelog
 
-## Unreleased {#unreleased}
+## [v0.4.0](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) · 2027-01-02
 
-The changes below are on the [main branch](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master) and are not part of release 0.3.9. Download published builds and checksums from [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
-
-- [Both Pro skins](/en/extensions/skins) are now at 1.0.3 and appear first in the selector. Skin IDs, personal choices and instance defaults stay the same.
-- In both Pro skins, your status icons now line up with other members’ icons on desktop and mobile. In narrow channel trees the icons move below the name to keep it readable. ([#98](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/98))
-- The build generates [on-demand files](/en/reference/skin-development#startup) from the `.wskin` archives. This fixes a flash of the base colors on reload.
-- Restored rounded corners on the skin and language menus, member badges, speaking indicators and docked apps. Corrected text size and spacing on the English and German home pages.
-- The top toolbar now opens the [app library](/en/extensions/skins#apps) when the right pane is collapsed. Opening the voice status panel no longer adds a duplicate button.
+- **Lite mode for desktop** keeps voice, channel and server switching, text chat and screen sharing available from a smaller interface. Hidden tabs pause list rendering and the chat keeps a limited history.
+- **Live sharing controls** let the presenter adjust the bitrate cap, network priority and encoder overload policy without choosing a window again. The browser saves these preferences.
+- **Leaving a stream** releases the player, incoming tracks and viewer relay connections. Your voice call and any screen you are sharing continue.
+- **Skins and room layout** now show Pro colors earlier and restore rounded corners on menus and windows. Status icons align in narrow channel trees and nicknames stay readable. The top bar provides access to the app library when the right panel is collapsed.
 
 ## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
 

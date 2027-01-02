@@ -1,14 +1,11 @@
 # Änderungsprotokoll
 
-## Noch nicht veröffentlicht {#unreleased}
+## [v0.4.0](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) · 2027-01-02
 
-Diese Änderungen sind im [Hauptzweig](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master) enthalten und folgen auf Version 0.3.9. Veröffentlichte Pakete und Prüfsummen findest du bei [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases).
-
-- [Beide Pro-Skins](/de/extensions/skins) stehen in Version 1.0.3 oben in der Auswahl. IDs, persönliche Auswahl und Standard der Instanz bleiben erhalten.
-- In beiden Pro-Skins stehen deine Statussymbole am Desktop und auf dem Smartphone bündig mit denen anderer Mitglieder. Bei wenig Platz erscheinen die Symbole unter dem Namen. ([#98](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/98))
-- Beim Build entstehen aus den `.wskin`-Paketen [bei Bedarf geladene Dateien](/de/reference/skin-development#startup). So blitzen beim Neuladen die Grundfarben nicht mehr auf.
-- Runde Ecken an Skin- und Sprachmenüs, Mitgliederkennzeichen, Sprechanzeigen und angedockten Apps wurden wiederhergestellt. Schriftgröße und Abstände der englischen und deutschen Startseite wurden korrigiert.
-- Bei eingeklappter rechter Spalte ist die [App-Bibliothek](/de/extensions/skins#apps) über die obere Symbolleiste erreichbar. Beim Öffnen des Sprachstatus erscheint keine zweite Schaltfläche mehr.
+- **Lite-Modus für den Desktop** mit Sprachchat, Kanal- und Serverwechsel, Textchat und Bildschirmfreigabe. Im Hintergrund pausiert die Listenansicht. Der Chat behält nur die jüngsten Nachrichten.
+- **Laufende Freigaben** lassen sich ohne erneute Fensterauswahl anpassen. Bitratenlimit, Priorität bei schwacher Verbindung und Verhalten bei Encoder-Überlast werden gespeichert.
+- **Beim Verlassen einer Übertragung** werden Player, empfangene Spuren und Relay-Verbindungen freigegeben. Sprachchat und eigene Freigabe laufen weiter.
+- **Pro-Skins** zeigen beim Laden früher die richtigen Farben. Menüs und Fenster haben wieder abgerundete Ecken. In schmalen Kanalbäumen bleiben Namen lesbar und Statussymbole ausgerichtet. Bei eingeklappter Seitenleiste ist die App-Bibliothek oben erreichbar.
 
 ## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
 

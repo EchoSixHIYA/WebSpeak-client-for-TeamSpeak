@@ -1,14 +1,11 @@
 # 更新履歴
 
-## 未リリース {#unreleased}
+## [v0.4.0](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) · 2027-01-02
 
-以下は[メインブランチ](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/tree/master)の変更で、正式版 0.3.9 には含まれません。リリース済みのファイルとチェックサムは [GitHub Releases](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases) から入手できます。
-
-- [2 種類の Pro スキン](/ja/extensions/skins)を 1.0.3 に更新し、メニューの先頭に移動しました。スキン ID、利用者の選択、インスタンスの既定値は変わりません。
-- 両方の Pro スキンで、PC とスマートフォンのチャンネル一覧に表示する自分と他のメンバーの状態アイコンの位置を揃えました。表示幅が狭い場合は、名前が隠れないようにアイコンをその下に移します。 ([#98](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/pull/98))
-- ビルド時に `.wskin` から[必要なときだけ読み込むファイル](/ja/reference/skin-development#startup)を生成します。再読み込み時に標準の配色が一瞬表示される問題を修正しました。
-- スキン・言語メニュー、メンバーのラベル、発話表示、ドッキングしたアプリの角丸を修正しました。英語とドイツ語のホームでは文字サイズと間隔も調整しました。
-- 右パネルを閉じると、上部のツールバーから[アプリライブラリ](/ja/extensions/skins#apps)を開けます。音声ステータスの表示中にボタンが重複する問題も修正しました。
+- **PC 向け軽量モード**では、音声通話、チャンネルやサーバーの切り替え、チャット、画面共有を利用できます。バックグラウンドではリストの描画を休止し、チャットは直近のメッセージだけを保持します。
+- **共有中の画質設定**を追加しました。ウィンドウを選び直さずに、ビットレート上限、回線が遅いときの優先項目、エンコード過負荷時の動作を変更し、保存できます。
+- **視聴終了時**にプレーヤー、受信トラック、中継接続を解放します。通話や自分の画面共有は続けられます。
+- **Pro スキン**の初期表示と、メニューやウィンドウの角丸を修正しました。狭いチャンネル一覧でも名前と状態アイコンが重なりにくくなりました。右パネルを閉じたときは上部からアプリ一覧を開けます。
 
 ## [v0.3.9](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/releases/tag/v0.3.9) · 2026-12-31
 

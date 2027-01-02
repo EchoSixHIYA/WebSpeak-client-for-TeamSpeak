@@ -67,7 +67,7 @@ plugins/<id>/assets/            # v4 插件专属本地素材
 
 ### 首次加载与停靠窗口 {#startup}
 
-[尚未发布](/guide/changelog#unreleased) · [06cc76e](https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak/commit/06cc76ed2c8e286345a5fbc1fa776dd925fcf25c)
+[v0.4.0](/guide/changelog)
 
 **首次加载。** WebSpeak 构建前端时，先校验发行包中登记的纯样式皮肤，再按包生成独立文件。浏览器会预加载可能用到的文件。如果文件不可用，仍会尝试读取已安装的包或下载 `.wskin`。第三方作者只需分发 `.wskin`，无需生成额外文件。
 

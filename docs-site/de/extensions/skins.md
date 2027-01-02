@@ -8,9 +8,9 @@ Skins bestimmen das Aussehen der Startseite, des Sprachraums und der Demo. Jede 
 2. Wähle **Tagesmodus Pro** oder **Nachtmodus Pro**. Für das ursprüngliche Layout wähle den Tages- oder Nachtmodus ohne den Zusatz Pro.
 3. Lade die Seite neu. Deine Auswahl bleibt erhalten, solange der Browser Websitedaten speichern kann und der Skin verfügbar ist.
 
-![Skin-Menü mit den beiden Pro-Skins vor den ursprünglichen Modi](/screenshots/webspeak-de-menu.png)
+![Lite-Modus und beide Pro-Skins oben im Skin-Menü](/screenshots/webspeak-de-menu.png)
 
-_Die Abbildung zeigt die Reihenfolge im Entwicklungsstand von `master`. In Version 0.3.9 kann sie abweichen._ [Änderungen im Hauptzweig](/de/guide/changelog#unreleased)
+Oben im Menü öffnest du am Desktop den [Lite-Modus](/de/guide/join-a-call#lite).
 
 ## Welcher Skin wird beim Start verwendet? {#default}
 
