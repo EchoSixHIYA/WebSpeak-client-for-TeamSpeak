@@ -25,6 +25,22 @@ export function createShare(report: (message: string) => void) {
   }, state);
   const api = engine.api;
   function render() {
+    // Keep shared audio, picture-in-picture and stream teardown independent
+    // of visibility. Only the toolbar can wait for the user to return.
+    const stream = state.screenShareRemoteStream;
+    if (player && player.srcObject !== stream) {
+      player.pause();
+      player.srcObject = null;
+      player.remove();
+      player = undefined;
+    }
+    if (!player && stream) {
+      player = document.createElement("video");
+      player.controls = player.autoplay = player.playsInline = true;
+      player.srcObject = stream;
+      el("workspace").prepend(player);
+    }
+    if (document.hidden && socket) return;
     const sharing = state.screenShareActive || state.screenShareStarting;
     start.hidden = !socket || sharing || typeof navigator.mediaDevices?.getDisplayMedia !== "function";
     stop.hidden = !sharing;
@@ -39,20 +55,10 @@ export function createShare(report: (message: string) => void) {
     if (state.screenShareViewingStreamId) items.unshift(action(t("leaveScreenShare"), api.leaveScreenShare));
     list.hidden = !items.length;
     list.replaceChildren(...items);
-    const stream = state.screenShareRemoteStream;
-    if (player && player.srcObject !== stream) {
-      player.pause();
-      player.srcObject = null;
-      player.remove();
-      player = undefined;
-    }
-    if (!player && stream) {
-      player = document.createElement("video");
-      player.controls = player.autoplay = player.playsInline = true;
-      player.srcObject = stream;
-      el("workspace").prepend(player);
-    }
   }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && socket) schedule();
+  });
   start.onclick = () => {
     report("");
     void api.startScreenShare(true, {

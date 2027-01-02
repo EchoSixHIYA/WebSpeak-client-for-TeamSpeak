@@ -46,11 +46,17 @@ function mutedIcon(key: "microphoneMuted" | "outputMuted") {
   return icon;
 }
 
+// Quick tab switches should not pay to reconstruct the room.
+const BACKGROUND_TRIM_MS = 5_000;
+
 export function createRoom(commands: ReturnType<typeof createVoiceCommands>, report: (message: string) => void) {
   let self = 0;
   let current = "";
   let switching = "";
   const tree = el("tree");
+  let trimTimer: number | undefined;
+  let directoryDirty = false;
+  let treeScroll: number | undefined;
   const speakers = new Map<number, number>();
   const rows = new Map<number, HTMLElement>();
   function silence(id: number) {
@@ -60,7 +66,7 @@ export function createRoom(commands: ReturnType<typeof createVoiceCommands>, rep
   }
   const session = createVoiceSessionState({
     compact: true, selfId: () => self, onMemberRemoved: silence, onMembersChanged() {},
-    onChatFlushed: () => chat.draw(),
+    onChatFlushed() { if (!document.hidden) chat.draw(); },
   });
   const chat = createChat(session, commands);
 
@@ -87,9 +93,13 @@ export function createRoom(commands: ReturnType<typeof createVoiceCommands>, rep
 
   const refresh = oncePerTurn(() => {
     if (!self) return;
+    if (document.hidden) {
+      directoryDirty = true;
+      return;
+    }
+    directoryDirty = false;
     const channels = buildChannelTree(session.channels, self);
-    const own = channels.find(item => item.members.some(m => m.isSelf));
-    current = own?.id ?? "";
+    const own = channels.find(item => item.id === current);
     const fragment = document.createDocumentFragment();
     rows.clear();
     for (const item of channels) {
@@ -129,15 +139,41 @@ export function createRoom(commands: ReturnType<typeof createVoiceCommands>, rep
       fragment.append(section);
     }
     tree.replaceChildren(fragment);
+    if (treeScroll !== undefined) {
+      tree.parentElement!.scrollTop = treeScroll;
+      treeScroll = undefined;
+    }
     chat.directory(self, current, own ? channelDisplayName(own) : t("voiceLobby"));
   });
+
+  document.addEventListener("visibilitychange", () => {
+    window.clearTimeout(trimTimer);
+    if (!self) return;
+    if (!document.hidden) {
+      if (directoryDirty) refresh();
+      else chat.draw();
+      return;
+    }
+    for (const id of speakers.keys()) silence(id);
+    trimTimer = window.setTimeout(() => {
+      if (!self || !document.hidden) return;
+      treeScroll = tree.parentElement!.scrollTop;
+      chat.releaseView();
+      rows.clear();
+      tree.replaceChildren();
+      directoryDirty = true;
+    }, BACKGROUND_TRIM_MS);
+  });
+
   return {
     handle(msg: ServerMessage) {
       if (msg.type === "connected") {
         self = msg.tsClientId;
+        current = "";
         session.connected(msg);
         refresh();
       } else if (msg.type === "voiceActivity") {
+        if (document.hidden) return;
         for (const id of msg.clientIds) {
           const row = rows.get(id);
           if (!row) continue;
@@ -146,14 +182,20 @@ export function createRoom(commands: ReturnType<typeof createVoiceCommands>, rep
           speakers.set(id, window.setTimeout(() => silence(id), 380));
         }
       } else if (msg.type === "chatMessage") {
-        if (msg.scope === "channel" && !msg.targetId && current) session.receive({ ...msg, targetId: current });
+        if (msg.scope === "channel" && (!msg.targetId || msg.targetId === "0") && current) session.receive({ ...msg, targetId: current });
         else session.receive(msg);
       } else if (msg.type === "channelList" || msg.type === "memberEnter" || msg.type === "memberLeave") {
         session.receive(msg);
+        // An untargeted message can follow a move before the next paint.
+        // Bind it to the actual channel even when the room view is asleep.
+        current = session.channels.find(c => c.members?.some(m => m.isSelf))?.id ?? "";
         refresh();
       }
     },
     reset() {
+      window.clearTimeout(trimTimer);
+      treeScroll = undefined;
+      directoryDirty = false;
       self = 0;
       current = switching = "";
       closePrompt();

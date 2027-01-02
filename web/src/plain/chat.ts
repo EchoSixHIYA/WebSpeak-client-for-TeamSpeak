@@ -16,15 +16,18 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
   let senderId = 0;
   let pending = false;
   let following = true;
+  let savedScroll: { top: number; left: number } | undefined;
   const channelKey = () => "channel:" + channelId;
   const peer = () => session.members.find(m => !m.isSelf && session.memberConversationKey(m.id) === selected);
   tabs.setAttribute("aria-label", t("chatTabs"));
   editor.setAttribute("aria-label", t("send"));
-  log.onscroll = () => { following = log.scrollHeight - log.scrollTop - log.clientHeight < 28; };
+  log.onscroll = () => {
+    if (!document.hidden && log.childElementCount) following = log.scrollHeight - log.scrollTop - log.clientHeight < 28;
+  };
 
   // Keep the newest line in view when docking chat or opening a stream.
   new ResizeObserver(() => {
-    if (following && log.clientHeight) log.scrollTop = log.scrollHeight;
+    if (!document.hidden && following && log.clientHeight) log.scrollTop = log.scrollHeight;
   }).observe(log);
 
   function select(key: string, name = "") {
@@ -35,6 +38,7 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
       editor.value = drafts.get(key) ?? "";
       status.hidden = true;
       following = true;
+      savedScroll = undefined;
     }
     selected = key;
     peerName = name;
@@ -69,6 +73,9 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
       if (tab.getAttribute("aria-pressed") !== pressed) tab.setAttribute("aria-pressed", pressed);
     }
     while (tabs.childElementCount > index) tabs.lastChild!.remove();
+    const scroll = savedScroll;
+    savedScroll = undefined;
+    if (scroll) tabs.scrollLeft = scroll.left;
     const offline = selected !== channelKey() && selected !== "server" && !peer();
     const disabled = offline || !senderId || (selected === channelKey() && !channelId);
     const placeholder = offline ? t("chatTargetUnavailable") : entries.get(selected) ?? "";
@@ -113,6 +120,7 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
       line.children[2].textContent = m.message;
     });
     if (following) log.scrollTop = log.scrollHeight;
+    else if (scroll) log.scrollTop = scroll.top;
   }
   el("composer").onsubmit = async event => {
     event.preventDefault();
@@ -171,10 +179,16 @@ export function createChat(session: ReturnType<typeof createVoiceSessionState>, 
       if (changed || !selected) select(channelKey());
       else draw();
     },
+    releaseView() {
+      savedScroll = { top: log.scrollTop, left: tabs.scrollLeft };
+      tabs.replaceChildren();
+      log.replaceChildren();
+    },
     reset() {
       editor.value = selected = channelId = channelName = peerName = status.textContent = "";
       senderId = 0;
       following = true;
+      savedScroll = undefined;
       pending = false;
       status.hidden = true;
       drafts.clear();
