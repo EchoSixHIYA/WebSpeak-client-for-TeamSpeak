@@ -1,4 +1,5 @@
 import { createShareControls } from "../lite/share-controls.js";
+import { releaseShareVideo } from "../voice/screen-share-video.js";
 import { createScreenShareEngine, screenShareState } from "../voice/screen-share-engine.js";
 import { readPlatformSignals, resolvePlatform } from "../services/platform-profile.js";
 import { action, button, el, oncePerTurn, t } from "./dom.js";
@@ -42,8 +43,7 @@ export function createShare(report: (message: string) => void) {
     // of visibility. Only the toolbar can wait for the user to return.
     const stream = state.screenShareRemoteStream;
     if (player && player.srcObject !== stream) {
-      player.pause();
-      player.srcObject = null;
+      releaseShareVideo(player);
       player.remove();
       player = undefined;
     }

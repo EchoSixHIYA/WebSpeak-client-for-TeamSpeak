@@ -117,7 +117,11 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
   let screenShareStatsCollecting = false;
   let screenShareStatsGeneration = 0;
   const screenSharePendingIce = new Map<PeerKey, RTCIceCandidateInit[]>();
-  const screenSharePeerStreams = new Map<PeerKey, MediaStream>();
+  const received = new Map<PeerKey, {
+    stream: MediaStream;
+    tracks: Set<MediaStreamTrack>;
+    onEnded: () => void;
+  }>();
   const screenSharePeerTimers = new Map<PeerKey, ReturnType<typeof setTimeout>>();
   const screenShareLoggedIcePeers = new Set<PeerKey>();
   let screenShareRequestSequence = 0;
@@ -343,13 +347,31 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
     screenShareStatsPrevious.delete(key);
     screenSharePendingIce.delete(key);
     screenShareLoggedIcePeers.delete(key);
-    screenSharePeerStreams.get(key)?.getTracks().forEach(track => track.stop());
-    screenSharePeerStreams.delete(key);
+    const media = received.get(key);
+    received.delete(key);
     if (peer) {
       peer.onicecandidate = null;
       peer.ontrack = null;
       peer.oniceconnectionstatechange = null;
       peer.onconnectionstatechange = null;
+      // A removed track need no longer be part of event.streams[0]. Dispose
+      // every received track, never the sender tracks shared by other peers.
+      if (media) {
+        for (const track of media.stream.getTracks()) media.tracks.add(track);
+        for (const track of media.tracks) {
+          if (track.kind === "video") track.removeEventListener("ended", media.onEnded);
+          track.stop();
+        }
+      }
+      if (screenSharePeers.size) {
+        // A concurrent getStats batch may already have sampled the closed peer.
+        screenShareStatsGeneration++;
+        screenShareStatsCollecting = false;
+        screenShareWebRtcStats.peers = screenShareWebRtcStats.peers.filter(p => peerKey(p.role, p.peerId) !== key);
+        if (roleOf(key) === "owner" && !screenShareWebRtcStats.peers.some(p => p.role === "owner")) {
+          screenShareWebRtcStats.capture = null;
+        }
+      }
     }
     try { peer?.close(); } catch { /* closing an already closed peer is harmless */ }
     if (!screenSharePeers.size) stopScreenShareStatsPolling();
@@ -510,17 +532,23 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
     peer.ontrack = (event) => {
       if (!isCurrentPeer(key, peer) || role !== "viewer") return;
       traceScreenShare("remote-track-received", { streamId, peerId, role, kind: event.track.kind, readyState: event.track.readyState });
-      const remote = screenSharePeerStreams.get(key) ?? event.streams[0] ?? new MediaStream();
-      if (!remote.getTracks().includes(event.track)) remote.addTrack(event.track);
-      screenSharePeerStreams.set(key, remote);
-      state.screenShareRemoteStream = remote;
+      let media = received.get(key);
+      if (!media) {
+        media = {
+          stream: event.streams[0] ?? new MediaStream(),
+          tracks: new Set(),
+          onEnded() { if (isCurrentPeer(key, peer)) failScreenSharePeer(key); },
+        };
+        received.set(key, media);
+      }
+      media.tracks.add(event.track);
+      if (!media.stream.getTracks().includes(event.track)) media.stream.addTrack(event.track);
+      state.screenShareRemoteStream = media.stream;
       if (event.track.kind !== "video") return;
       // ontrack can run during SDP before ICE or the first media packet.
       // Coupling volunteer eligibility to decoded frames avoids a dead upstream.
       if (!routed && peer.connectionState === "connected") clearScreenSharePeerTimer(key);
-      event.track.addEventListener("ended", () => {
-        if (isCurrentPeer(key, peer)) failScreenSharePeer(key);
-      }, { once: true });
+      event.track.addEventListener("ended", media.onEnded, { once: true });
     };
     peer.onconnectionstatechange = () => {
       if (!isCurrentPeer(key, peer)) return;
@@ -534,7 +562,7 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
         else armScreenSharePeerTimer(key);
       } else if (peer.connectionState === "disconnected") {
         armScreenSharePeerTimer(key);
-      } else if (peer.connectionState === "failed") {
+      } else if (peer.connectionState === "failed" || (role === "viewer" && peer.connectionState === "closed")) {
         failScreenSharePeer(key);
       }
       if (peer.connectionState === "closed" && screenSharePeers.get(key) === peer) closeScreenSharePeer(key);
@@ -802,6 +830,23 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
     return active?.ownerPeerId ?? "";
   }
 
+  function onCaptureEnded(event: Event) {
+    if (screenShareLocalStream?.getTracks().some(track => track === event.target)) stopScreenShare();
+  }
+
+  function releaseCapture() {
+    const stream = screenShareLocalStream;
+    screenShareLocalStream = null;
+    for (const track of stream?.getTracks() ?? []) {
+      track.removeEventListener("ended", onCaptureEnded);
+      track.stop();
+    }
+    screenShareOutputSettings = null;
+    requestedOutput = {};
+    state.screenShareReduced = false;
+    state.screenShareMissingAudio = false;
+  }
+
   async function startScreenShare(audio = true, settings?: ScreenShareOutputSettings): Promise<void> {
     if (!transport.isOpen() || state.screenShareActive || state.screenShareStarting) return;
     if (!navigator.mediaDevices?.getDisplayMedia) {
@@ -837,9 +882,7 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
       screenShareLocalStream = stream;
       screenShareRequestSequence = (screenShareRequestSequence + 1) % 1_000_000;
       screenSharePendingStartId = `screen-start-${screenShareRequestSequence}`;
-      for (const track of stream.getTracks()) track.addEventListener("ended", () => {
-        if (screenShareLocalStream === stream) stopScreenShare();
-      }, { once: true });
+      for (const track of stream.getTracks()) track.addEventListener("ended", onCaptureEnded, { once: true });
       const codec = await preferredCodec(requested, videoTrack.getSettings());
       if (screenShareLocalStream !== stream || startGeneration !== screenShareStartGeneration) return;
       screenShareCodec = codec;
@@ -847,10 +890,9 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
       sendScreenShareMessage({ type: "screenShareStart", requestId: screenSharePendingStartId, audio: !!audioTrack,
         codec, allowGateway: state.screenShareGateway, name: "我的屏幕" });
     } catch (error: unknown) {
-      acquiredStream?.getTracks().forEach(track => track.stop());
+      if (acquiredStream !== screenShareLocalStream) acquiredStream?.getTracks().forEach(track => track.stop());
       if (startGeneration !== screenShareStartGeneration) return;
-      screenShareLocalStream = null;
-      screenShareOutputSettings = null;
+      releaseCapture();
       state.screenShareStarting = false;
       screenSharePendingStartId = "";
       screenShareStartCancelled = false;
@@ -862,16 +904,15 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
   function stopScreenShare(): void {
     screenShareStartGeneration += 1;
     if (state.screenShareStarting) screenShareStartCancelled = true;
-    if (state.screenShareActive && state.screenShareActiveStreamId) sendScreenShareMessage({ type: "screenShareStop", streamId: state.screenShareActiveStreamId });
+    const id = state.screenShareActive && state.screenShareActiveStreamId;
     closeShareDirection("owner");
-    screenShareLocalStream?.getTracks().forEach((track) => track.stop());
-    screenShareLocalStream = null;
-    screenShareOutputSettings = null;
+    releaseCapture();
     state.screenShareStarting = false;
     screenSharePendingStartId = "";
     screenShareStartCancelled = false;
     state.screenShareActive = false;
     state.screenShareActiveStreamId = "";
+    if (id) sendScreenShareMessage({ type: "screenShareStop", streamId: id });
   }
 
   function joinScreenShare(streamId: string): void {
@@ -886,23 +927,21 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
 
   function leaveScreenShare(notify = true): void {
     const streamId = state.screenShareViewingStreamId || pendingView?.id;
-    if (notify && streamId) sendScreenShareMessage({ type: "screenShareLeave", streamId });
     pendingView = undefined;
-    closeShareDirection("viewer");
     resetRoute();
+    closeShareDirection("viewer");
     state.screenShareViewingStreamId = "";
     state.screenShareRemoteStream = null;
+    if (notify && streamId) sendScreenShareMessage({ type: "screenShareLeave", streamId });
   }
 
   function stopScreenShareTransport(sendStop: boolean): void {
     screenShareStartGeneration += 1;
-    if (sendStop && state.screenShareActive && state.screenShareActiveStreamId) sendScreenShareMessage({ type: "screenShareStop", streamId: state.screenShareActiveStreamId });
+    const id = sendStop && state.screenShareActive && state.screenShareActiveStreamId;
     if (state.screenShareStarting) screenShareStartCancelled = true;
     pendingView = undefined;
     closeAllScreenSharePeers();
-    screenShareLocalStream?.getTracks().forEach((track) => track.stop());
-    screenShareLocalStream = null;
-    screenShareOutputSettings = null;
+    releaseCapture();
     state.screenShareStarting = false;
     screenSharePendingStartId = "";
     screenShareStartCancelled = false;
@@ -912,6 +951,7 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
     state.screenShareViewingStreamId = "";
     state.screenShareRemoteStream = null;
     screenShareStreams.length = 0;
+    if (id) sendScreenShareMessage({ type: "screenShareStop", streamId: id });
   }
 
   function upsertScreenShareStream(raw: unknown): ScreenShareStream | null {
@@ -968,16 +1008,9 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
           screenShareStartCancelled = false;
           state.screenShareActive = false;
           state.screenShareActiveStreamId = "";
-          screenShareLocalStream?.getTracks().forEach((track) => track.stop());
-          screenShareLocalStream = null;
-          screenShareOutputSettings = null;
+          releaseCapture();
         }
-        if (state.screenShareViewingStreamId === streamId) {
-          closeShareDirection("viewer");
-          resetRoute();
-          state.screenShareViewingStreamId = "";
-          state.screenShareRemoteStream = null;
-        }
+        if (state.screenShareViewingStreamId === streamId) leaveScreenShare(false);
         break;
       }
       case "screenShareJoined": {
@@ -1038,17 +1071,11 @@ export function createScreenShareEngine(transport: ScreenShareTransport, state: 
           state.screenShareStarting = false;
           screenSharePendingStartId = "";
           screenShareStartCancelled = false;
-          screenShareLocalStream?.getTracks().forEach((track) => track.stop());
-          screenShareLocalStream = null;
-          screenShareOutputSettings = null;
+          releaseCapture();
           break;
         }
         if (state.screenShareViewingStreamId && !msg.requestId?.startsWith("screen-start-") && msg.code !== "SCREEN_SHARE_PEER_NOT_FOUND") {
-          if (state.screenShareViewingStreamId) sendScreenShareMessage({ type: "screenShareLeave", streamId: state.screenShareViewingStreamId });
-          closeShareDirection("viewer");
-          resetRoute();
-          state.screenShareViewingStreamId = "";
-          state.screenShareRemoteStream = null;
+          leaveScreenShare();
         }
         break;
       default: return false;

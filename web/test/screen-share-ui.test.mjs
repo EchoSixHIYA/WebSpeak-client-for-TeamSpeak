@@ -76,7 +76,12 @@ test("the standard member panel uses the same spacer display and hides only empt
 function mount(t, initialStream = null, memberAvatar = () => "") {
   const listeners = new Set(), starts = [], storage = new Map(); let exits = 0, ui;
   class Element {}
-  class Video extends Element { srcObject = null; volume = 1; plays = 0; paused = true; async play() { this.plays++; this.paused = false; } }
+  class Video extends Element {
+    srcObject = null; volume = 1; plays = 0; paused = true; resets = 0;
+    async play() { this.plays++; this.paused = false; }
+    pause() { this.paused = true; }
+    load() { assert.equal(this.srcObject, null); assert.ok(this.paused); this.resets++; }
+  }
   const doc = { fullscreenElement: null, addEventListener: (_event, fn) => listeners.add(fn), removeEventListener: (_event, fn) => listeners.delete(fn), async exitFullscreen() { exits++; doc.fullscreenElement = null; for (const fn of listeners) fn(); } };
   for (const [key, value] of Object.entries({ HTMLElement: Element, HTMLVideoElement: Video, document: doc, localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) } })) {
     const original = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -96,10 +101,15 @@ test("a newly mounted or replaced video receives the existing stream and volume"
     assert.equal(first.srcObject, media); assert.equal(first.volume, .4); assert.equal(first.plays, 1);
     const second = f.video(); f.ui.setVideoElement(second); await nextTick();
     assert.equal(first.srcObject, null); assert.equal(second.srcObject, media); assert.equal(second.volume, .4);
+    assert.equal(first.resets, 1);
     f.volume.value = .7; await nextTick(); assert.equal(second.volume, .7);
     assert.equal(second.plays, 1, "volume changes must not restart playback");
     f.ui.setVideoElement(second); await nextTick();
     assert.equal(second.plays, 1, "a repeated Vue ref callback must not rebind playback");
+    f.stream.value = null;
+    assert.equal(second.resets, 1, "release the decoder without waiting for another render");
+    f.ui.setVideoElement(null);
+    assert.equal(second.resets, 1, "unmount is idempotent");
   } finally { f.app.unmount(); }
 });
 

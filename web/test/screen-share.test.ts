@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import { afterEach, beforeEach, test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { createScreenShareController } from "../src/voice/screen-share.js";
@@ -124,6 +125,52 @@ test("the local preview follows the acknowledged capture independently of the vi
   controller.api.stopScreenShare();
   assert.equal(controller.api.screenSharePreview.value, null);
   assert.equal(controller.api.screenShareViewing.value, true);
+});
+
+test("closing a viewer retires detached tracks, listeners and stats while our publication stays live", async () => {
+  const own = stream();
+  Object.assign(navigator.mediaDevices, { getDisplayMedia: async () => own });
+  await controller.api.startScreenShare();
+  confirmStart("local");
+  controller.handleMessage({ type: "screenShareSignal", streamId: "local", fromPeerId: "subscriber", signal: { kind: "offer", sdp: "sdp" } });
+  await nextTurn();
+  const sender = Peer.instances[0]!;
+  assert.equal(getEventListeners(own.track, "ended").length, 1);
+  for (let i = 0; i < 12; i++) {
+    controller.handleMessage({ type: "screenShareJoined", stream: remote });
+    await nextTurn();
+    const peer = Peer.instances.at(-1)!;
+    const video = new Track(), audio = Object.assign(new Track(), { kind: "audio" });
+    const tracks = [audio, video];
+    const media = { getTracks: () => tracks };
+    const ontrack = (peer as unknown as RTCPeerConnection).ontrack!;
+    for (const track of tracks) ontrack.call(peer as unknown as RTCPeerConnection, { track, streams: [media] } as unknown as RTCTrackEvent);
+    assert.equal(getEventListeners(video, "ended").length, 1);
+    tracks.pop(); // The browser may remove a track before the player closes.
+    const stats = controller.api.screenShareWebRtcStats;
+    stats.peers = [{ peerId: "subscriber", role: "owner" }, { peerId: remote.ownerPeerId, role: "viewer" }] as typeof stats.peers;
+    if (i % 3 === 0) controller.api.leaveScreenShare();
+    else if (i % 3 === 1) controller.handleMessage({ type: "screenShareStopped", streamId: remote.streamId });
+    else {
+      peer.connectionState = "closed";
+      const pc = peer as unknown as RTCPeerConnection;
+      pc.onconnectionstatechange?.(new Event("connectionstatechange"));
+    }
+    assert.equal(getEventListeners(video, "ended").length, 0);
+    assert.equal(video.readyState, "ended");
+    assert.equal(audio.readyState, "ended");
+    assert.equal(controller.api.screenShareRemoteStream.value, null);
+    assert.equal(controller.api.screenShareViewing.value, false);
+    assert.equal(peer.closed, true);
+    assert.equal(sender.closed, false);
+    assert.equal(own.track.readyState, "live");
+    assert.deepEqual(stats.peers.map(p => p.role), ["owner"]);
+  }
+  controller.api.stopScreenShare();
+  assert.equal(getEventListeners(own.track, "ended").length, 0);
+  assert.equal(own.track.readyState, "ended");
+  assert.equal(sender.closed, true);
+  assert.equal(controller.api.screenShareWebRtcStats.updatedAt, null);
 });
 
 test("a late start acknowledgement cannot cancel a newer capture", async () => {

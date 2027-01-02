@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { releaseShareVideo } from "../voice/screen-share-video.js";
 import { getInitialLanguage } from "../i18n/web-client.js";
 import { useVoiceWebSocket } from "../composables/useVoiceWebSocket.js";
 import { useWebClientChannels } from "../composables/useWebClientChannels.js";
@@ -181,12 +182,8 @@ function clock(timestamp: number) {
   return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
 }
 const player = ref<HTMLVideoElement>();
-watch(screenShareRemoteStream, () => {
-  if (player.value) {
-    player.value.pause();
-    player.value.srcObject = null;
-  }
-}, { flush: "sync" });
+watch(screenShareRemoteStream, () => releaseShareVideo(player.value), { flush: "sync" });
+onBeforeUnmount(() => releaseShareVideo(player.value));
 function resetSession() {
   share.close();
   if (state.connecting || inRoom.value) doDisconnect(false);

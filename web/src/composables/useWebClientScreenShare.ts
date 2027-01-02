@@ -3,6 +3,7 @@ import {
   loadSharePreferences, saveSharePreferences, shareRequest,
 } from "../voice/screen-share-preferences.js";
 import { computed, onMounted, onBeforeUnmount, reactive, ref, toRefs, watch, type Ref } from "vue";
+import { releaseShareVideo } from "../voice/screen-share-video.js";
 import type { ChannelMember, ScreenShareOutputSettings, ScreenShareStream, useVoiceWebSocket } from "./useVoiceWebSocket.js";
 
 export type { ScreenShareResolutionPreset, ScreenShareBitratePreset } from "../voice/screen-share-preferences.js";
@@ -86,7 +87,7 @@ export function useWebClientScreenShare({
   function setVideoElement(element: unknown): void {
     const next = element instanceof HTMLVideoElement ? element : null;
     if (videoElement.value === next) return;
-    if (videoElement.value) videoElement.value.srcObject = null;
+    releaseShareVideo(videoElement.value);
     videoElement.value = next;
   }
 
@@ -168,12 +169,13 @@ export function useWebClientScreenShare({
 
   // Volume and fullscreen updates must leave ongoing playback alone. A
   // paused video can still retry on a volume change after autoplay fails.
+  watch(remoteStream, () => releaseShareVideo(videoElement.value), { flush: "sync" });
   watch([videoElement, remoteStream, remoteVolume], ([video, stream, volume]) => {
-    if (!video) return;
+    if (!video || !stream) return;
     const streamChanged = video.srcObject !== stream;
     if (streamChanged) video.srcObject = stream;
     video.volume = Math.max(0, Math.min(1, volume ?? 1));
-    if (stream && (streamChanged || video.paused)) void video.play().catch(() => undefined);
+    if (streamChanged || video.paused) void video.play().catch(() => undefined);
   }, { flush: "post", immediate: true });
   watch(viewing, (isViewing) => {
     if (!isViewing && playerElement.value && document.fullscreenElement === playerElement.value) void document.exitFullscreen().catch(() => undefined);

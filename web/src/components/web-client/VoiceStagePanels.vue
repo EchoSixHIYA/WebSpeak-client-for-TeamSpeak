@@ -11,7 +11,7 @@
     <div v-show="active === 'preview'" :id="prefix + '-preview'" :aria-labelledby="prefix + '-tab-preview'"
       ref="previewPanel" class="stage-panel stage-panel-preview" :data-ws-fullscreen="previewFullscreen ? 'true' : undefined"
       data-ws-part="voice.stage-panel" data-ws-stage="preview" role="tabpanel">
-      <video v-if="screenSharePreview" :srcObject.prop="screenSharePreview" autoplay muted playsinline />
+      <video v-if="screenSharePreview" ref="previewVideo" :srcObject.prop="screenSharePreview" autoplay muted playsinline />
       <div v-if="screenSharePreview" class="stage-panel-preview-actions">
         <button type="button" class="stage-panel-preview-settings" data-ws-part="voice.screen-preview.settings"
           :aria-label="t('screenShareSettings')" :title="t('screenShareSettings')" aria-haspopup="dialog"
@@ -46,6 +46,7 @@
 import { ref, watch, onMounted, onBeforeUnmount } from "vue";
 import Icon from "../Icon.vue";
 import ScreenSharePlayer from "./ScreenSharePlayer.vue";
+import { releaseShareVideo } from "../../voice/screen-share-video.js";
 import type { StageWindowId } from "../../composables/useVoiceStage.js";
 import type { useWebClientScreenShare } from "../../composables/useWebClientScreenShare.js";
 const props = withDefaults(defineProps<{
@@ -59,6 +60,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ pluginTarget: [target: HTMLElement | null]; stopShare: [] }>();
 const pluginTarget = ref<HTMLElement | null>(null);
 const previewPanel = ref<HTMLElement | null>(null);
+const previewVideo = ref<HTMLVideoElement | null>(null);
+watch(() => props.screenSharePreview, () => releaseShareVideo(previewVideo.value), { flush: "sync" });
 const previewFullscreen = ref(false);
 let previewFullscreenPending = false;
 watch(pluginTarget, value => emit("pluginTarget", value), { flush: "post" });
@@ -105,6 +108,7 @@ watch([() => props.screenSharePreview, () => props.active], ([stream, active]) =
 });
 onMounted(() => document.addEventListener("fullscreenchange", syncPreviewFullscreen));
 onBeforeUnmount(() => {
+  releaseShareVideo(previewVideo.value);
   document.removeEventListener("fullscreenchange", syncPreviewFullscreen);
   exitPreviewFullscreen();
 });
