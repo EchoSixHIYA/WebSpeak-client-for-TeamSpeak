@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -16,6 +16,9 @@ test("the entry paint hint tracks the instance default, without changing admin o
   const template = '<meta name="webspeak-default-skin" content="" />';
   await writeFile(path.join(dir, "index.html"), template);
   await writeFile(path.join(dir, "asset.txt"), "original");
+  await mkdir(path.join(dir, "lite/plain"), { recursive: true });
+  await writeFile(path.join(dir, "lite/plain/index.html"), "plain");
+  await writeFile(path.join(dir, "lite/index.html"), "compat");
   const skinRegistry = new SkinRegistry(path.join(dir, "skins"));
   const probe = createServer();
   await new Promise<void>(resolve => probe.listen(0, "127.0.0.1", resolve));
@@ -41,4 +44,16 @@ test("the entry paint hint tracks the instance default, without changing admin o
   }
   assert.equal(await (await get("/admin")).text(), template);
   assert.equal(await (await get("/asset.txt")).text(), "original");
+  for (const url of ["/lite/plain/", "/lite/plain/index.html?channel=Lobby", "/lite/plain"]) {
+    const res = await get(url);
+    assert.equal(await res.text(), "plain");
+    assert.equal(res.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(res.headers.get("cross-origin-embedder-policy"), "require-corp");
+    assert.equal(res.headers.get("cache-control"), "no-cache");
+  }
+  for (const url of ["/", "/admin", "/demo", "/lite/", "/asset.txt", "/api/health"]) {
+    const res = await get(url);
+    assert.equal(res.headers.get("cross-origin-opener-policy"), null);
+    assert.equal(res.headers.get("cross-origin-embedder-policy"), null);
+  }
 });

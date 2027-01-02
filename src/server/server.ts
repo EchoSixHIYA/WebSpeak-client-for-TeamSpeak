@@ -1,5 +1,6 @@
 import { DEFAULT_SKIN_ID } from "../shared/skin-catalog.js";
 import express from "express";
+import { plainEntryHeaders } from "../shared/plain-entry.js";
 import { acceptsOrigin, frontendCors, needsFirstPartyContext } from "./frontend-origin.js";
 import { deploymentOrigin } from "../shared/deployment-origin.js";
 import { createServer as createHttpsServer } from "node:https";
@@ -395,7 +396,14 @@ export function createWebServer(options: WebServerOptions): WebServer {
         } catch { next(); }
       });
     }
-    app.use(express.static(options.staticDir));
+    const plainEntry = path.resolve(options.staticDir, "lite/plain/index.html");
+    app.use(express.static(options.staticDir, {
+      setHeaders(res, file) {
+        if (file === plainEntry) {
+          for (const [key, value] of Object.entries(plainEntryHeaders)) res.setHeader(key, value);
+        }
+      },
+    }));
     app.get(/^(?!\/api|\/ws)/, (_req, res) => {
       res.sendFile(path.join(options.staticDir!, "index.html"));
     });

@@ -1,4 +1,5 @@
-import type { Plugin } from "vite";
+import type { Plugin, PreviewServer, ViteDevServer } from "vite";
+import { plainEntryHeaders } from "../../src/shared/plain-entry.js";
 import { webClientTranslations } from "../src/i18n/web-client.js";
 
 // Project only the labels used by the HTML client out of the main dictionaries.
@@ -18,10 +19,23 @@ const keys = `liteMode backToNormalMode modeChangeConfirm compatibilityMode
   screenShareSettingsNote screenShareGateway
   microphoneMuted outputMuted privateMessage notConfigured quickConnectFailed`.split(/\s+/);
 
+const entryPaths = ["/lite/plain", "/lite/plain/", "/lite/plain/index.html"];
+
+function isolatePlainEntry(server: ViteDevServer | PreviewServer) {
+  server.middlewares.use((req, res, next) => {
+    if (entryPaths.includes(req.url?.split("?")[0] ?? "")) {
+      for (const [key, value] of Object.entries(plainEntryHeaders)) res.setHeader(key, value);
+    }
+    next();
+  });
+}
+
 export function plainClient(): Plugin {
   const id = "virtual:webspeak-plain-labels";
   return {
     name: "webspeak-plain-client",
+    configureServer: isolatePlainEntry,
+    configurePreviewServer: isolatePlainEntry,
     resolveId(source) { if (source === id) return "\0" + id; },
     load(source) {
       if (source !== "\0" + id) return;
@@ -35,6 +49,9 @@ export function plainClient(): Plugin {
       return "export default " + JSON.stringify(labels);
     },
     generateBundle(_, bundle) {
+      // Apply the same policy when the web frontend is deployed to Pages.
+      const lines = Object.entries(plainEntryHeaders).map(([key, value]) => "  " + key + ": " + value);
+      this.emitFile({ type: "asset", fileName: "_headers", source: entryPaths.flatMap(route => [route, ...lines]).join("\n") + "\n" });
       const visited = new Set<string>();
       const check = (name: string) => {
         if (visited.has(name)) return;

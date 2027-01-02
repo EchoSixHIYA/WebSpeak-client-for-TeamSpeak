@@ -257,6 +257,34 @@ button("leave").onclick = () => {
   channel.value = "";
   if (invite) location.replace("/lite/plain/");
 };
+// A tab can accumulate a frozen Lite document for each round trip through
+// the full client. Notify only cached copies when a newer Lite page appears.
+// This is a best-effort hint to the browser, never a cross-tab disconnect.
+function manageCachedPages() {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const key = "webspeak:lite-tab";
+    const id = sessionStorage.getItem(key) || crypto.randomUUID();
+    sessionStorage.setItem(key, id);
+    const name = key + ":" + id;
+    let cached: BroadcastChannel | undefined;
+    window.addEventListener("pagehide", event => {
+      if (!event.persisted) return;
+      cached = new BroadcastChannel(name);
+      cached.onmessage = () => cached?.close();
+    });
+    window.addEventListener("pageshow", () => {
+      cached?.close();
+      cached = undefined;
+      const current = new BroadcastChannel(name);
+      current.postMessage("active");
+      current.close();
+    });
+  } catch {
+    // Private contexts may disallow session storage.
+  }
+}
+manageCachedPages();
 window.addEventListener("pagehide", leave);
 
 async function init() {
