@@ -430,6 +430,40 @@ test("the share form defaults to 1080p60, honors disabled sound and uses automat
   } finally { f.app.unmount(); }
 });
 
+test("both lightweight clients start with normal share settings, including source resolution and disabled audio", async t => {
+  const { createShareControls } = await vite.ssrLoadModule("/src/lite/share-controls.ts");
+  const f = mount(t);
+  const starts = [];
+  const lite = () => createShareControls(key => key, async (...args) => starts.push(args), () => false);
+  try {
+    lite().start();
+    await f.ui.startWithSettings();
+    assert.deepEqual(starts[0], f.starts[0]);
+    assert.equal(starts[0][1].maxFrameRate, 60);
+    assert.equal(starts[0][1].maxHeight, 1080);
+    f.ui.resolutionPreset.value = "2160p";
+    f.ui.codec.value = "av1";
+    f.ui.audioKbps.value = 256;
+    f.ui.bitratePreset.value = "12";
+    f.ui.autoDowngrade.value = false;
+    f.ui.preference.value = "detail";
+    await f.ui.startWithSettings();
+    lite().start();
+    assert.deepEqual(starts[1], f.starts[1]);
+    assert.equal(starts[1][1].maxWidth, 3840);
+    assert.equal(starts[1][1].audioBitrate, 256000);
+    f.ui.resolutionPreset.value = "source";
+    f.ui.bitratePreset.value = "auto";
+    f.ui.audioKbps.value = 0;
+    await f.ui.startWithSettings();
+    lite().start();
+    assert.deepEqual(starts[2], [false, { maxFrameRate: 60, codec: "av1", preference: "detail", autoDowngrade: false }]);
+    for (const key of f.storage.keys()) f.storage.set(key, "unknown");
+    lite().start();
+    assert.deepEqual(starts[3], starts[0]);
+  } finally { f.app.unmount(); }
+});
+
 test("the localized settings component renders quality controls and hides a disabled SFU", async t => {
   const { default: Dialog } = await vite.ssrLoadModule("/src/components/web-client/ScreenShareSettingsDialog.vue");
   const { webClientTranslations } = await vite.ssrLoadModule("/src/i18n/web-client.ts");

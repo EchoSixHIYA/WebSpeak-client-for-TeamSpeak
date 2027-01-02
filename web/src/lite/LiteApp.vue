@@ -14,6 +14,7 @@ import { quickServerId } from "../services/quick-servers.js";
 import { readPlatformSignals, resolvePlatform } from "../services/platform-profile.js";
 import { combineTeamSpeakTarget, inlineTeamSpeakTarget, splitTeamSpeakTarget } from "../services/teamspeak-target.js";
 import { channelDisplayName } from "../../../src/shared/channel-spacer.js";
+import { createShareControls } from "./share-controls.js";
 import LiteMember from "./LiteMember.vue";
 
 const language = ref(getInitialLanguage());
@@ -157,17 +158,16 @@ watch(connected, joined => {
     plainUrl.value = clientModePath("/lite/plain/", query, false);
   }
   if (joined && open.value) void recordCurrentServer();
-  if (!joined) nextServer.value = "";
+  if (!joined) {
+    nextServer.value = "";
+    share.close();
+  }
 });
 watch(identityMaterial, value => {
   if (connected.value && rememberIdentity.value && value) void saveStoredIdentity(value);
 });
 watch(() => currentChannel.value?.id, () => { notice.value = ""; });
-function share() {
-  void voice.startScreenShare(true, {
-    maxWidth: 1280, maxHeight: 720, maxFrameRate: 30, preference: "motion", autoDowngrade: true,
-  });
-}
+const share = createShareControls(t, voice.startScreenShare, () => voice.screenShareGateway.value);
 const streams = computed(() => desktop.value ? screenShareStreams.filter(stream =>
   stream.source === "browser" && stream.ownerClientId !== clientId.value &&
   stream.streamId !== voice.screenShareActiveStreamId.value) : []);
@@ -186,6 +186,7 @@ watch(screenShareRemoteStream, () => {
   }
 }, { flush: "sync" });
 function resetSession() {
+  share.close();
   if (state.connecting || inRoom.value) doDisconnect(false);
   channelPrompt.password = "";
   serverPrompt.password = "";
@@ -223,7 +224,10 @@ onMounted(() => {
   window.addEventListener("pagehide", resetSession);
   void initialize();
 });
-onUnmounted(() => window.removeEventListener("pagehide", resetSession));
+onUnmounted(() => {
+  share.close();
+  window.removeEventListener("pagehide", resetSession);
+});
 </script>
 
 <template>
@@ -371,7 +375,15 @@ onUnmounted(() => window.removeEventListener("pagehide", resetSession));
         <input type="range" min="0" max="1" step=".01" :value="outputVolume" :aria-label="t('outputVolume')" :disabled="outputMuted"
           @change="voice.setOutputVolume(($event.target as HTMLInputElement).valueAsNumber)">
         <button v-if="screenShareActive || screenShareStarting" id="stop-share" class="danger" @click="voice.stopScreenShare">{{ t("stopScreenShare") }}</button>
-        <button v-else-if="canCapture" id="share" :disabled="!connected" @click="share">{{ t("startScreenShare") }}</button>
+        <template v-else-if="canCapture">
+          <button id="share" :disabled="!connected" @click="share.start">{{ t("startScreenShare") }}</button>
+          <button id="share-settings" :disabled="!connected" aria-haspopup="dialog" :title="t('screenShareSettings')"
+            :aria-label="t('screenShareSettings')" @click="share.open">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
+            </svg>
+          </button>
+        </template>
       </footer>
     </template>
   </div>

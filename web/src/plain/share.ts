@@ -1,3 +1,4 @@
+import { createShareControls } from "../lite/share-controls.js";
 import { createScreenShareEngine, screenShareState } from "../voice/screen-share-engine.js";
 import { readPlatformSignals, resolvePlatform } from "../services/platform-profile.js";
 import { action, button, el, oncePerTurn, t } from "./dom.js";
@@ -7,6 +8,9 @@ export function createShare(report: (message: string) => void) {
   const list = el("streams");
   const start = button("share");
   const stop = button("stop-share");
+  const settings = button("share-settings");
+  settings.title = t("screenShareSettings");
+  settings.setAttribute("aria-label", settings.title);
   let player: HTMLVideoElement | undefined;
   let socket: WebSocket | undefined;
   let self = 0;
@@ -24,6 +28,10 @@ export function createShare(report: (message: string) => void) {
     send: message => socket?.send(JSON.stringify(message)),
   }, state);
   const api = engine.api;
+  const controls = createShareControls(t, (audio, output) => {
+    report("");
+    return api.startScreenShare(audio, output);
+  }, () => state.screenShareGateway);
   function render() {
     // Keep shared audio, picture-in-picture and stream teardown independent
     // of visibility. Only the toolbar can wait for the user to return.
@@ -43,6 +51,7 @@ export function createShare(report: (message: string) => void) {
     if (document.hidden && socket) return;
     const sharing = state.screenShareActive || state.screenShareStarting;
     start.hidden = !socket || sharing || typeof navigator.mediaDevices?.getDisplayMedia !== "function";
+    settings.hidden = start.hidden;
     stop.hidden = !sharing;
     if (state.screenShareError) report(state.screenShareError);
     const items = [];
@@ -59,12 +68,8 @@ export function createShare(report: (message: string) => void) {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && socket) schedule();
   });
-  start.onclick = () => {
-    report("");
-    void api.startScreenShare(true, {
-      maxWidth: 1280, maxHeight: 720, maxFrameRate: 30, preference: "motion", autoDowngrade: true,
-    });
-  };
+  start.onclick = controls.start;
+  settings.onclick = controls.open;
   stop.onclick = () => api.stopScreenShare();
   return {
     connect(ws: WebSocket, msg: Extract<ServerMessage, { type: "connected" }>, mobile: boolean) {
@@ -79,6 +84,7 @@ export function createShare(report: (message: string) => void) {
       if (socket && engine.handleMessage(msg)) schedule();
     },
     stop() {
+      controls.close();
       engine.stopTransport(socket?.readyState === WebSocket.OPEN);
       socket = undefined;
       state.screenShareError = "";

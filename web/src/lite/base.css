@@ -55,6 +55,17 @@ a { text-underline-offset: 3px; }
 .join { width: min(100%, 440px); padding: 30px 22px; margin: auto; }
 dialog { width: min(380px, 94vw); color: inherit; background: var(--surface); border: 1px solid var(--border); }
 dialog form, .join form, fieldset, label { display: grid; gap: 16px; }
+#share-settings { display: inline-flex; align-items: center; }
+.share-settings { width: min(570px, 94vw); border-radius: 8px; padding: 20px; }
+.share-settings::backdrop { background: #10263065; }
+.share-settings h2 { display: block; position: static; margin: 0 0 16px; min-height: 0; border: 0; color: inherit; background: none; font-size: 18px; }
+.share-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.share-fields label { align-content: end; }
+.share-fields select { font-size: 14px; padding-inline: 6px; }
+.share-settings form > label { display: flex; align-items: center; gap: 8px; }
+.share-settings input { width: auto; margin: 0; }
+.share-settings small { color: var(--muted); line-height: 1.5; }
+.share-settings form > div:last-child { display: flex; gap: 8px; justify-content: end; }
 fieldset { padding: 0; border: 0; }
 h1 { font-size: 26px; letter-spacing: -.5px; }
 label { gap: 5px; font-size: 14px; font-weight: 600; }

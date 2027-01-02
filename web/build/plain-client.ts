@@ -10,6 +10,12 @@ const keys = `liteMode backToNormalMode modeChangeConfirm compatibilityMode
   liteStacked liteColumns channelMembers voiceChannels voiceLobby serverChat chatTabs chatStart chatTargetUnavailable chatSendFailed
   microphonePermissionRetry muteMic unmuteMic muteOutput unmuteOutput outputVolume
   stopScreenShare startScreenShare watchScreenShare leaveScreenShare send speaking you
+  screenShareSettings screenShareResolution screenShareResolutionSource screenShareResolution720p
+  screenShareResolution1080p screenShareResolution1440p screenShareResolution2160p screenShareFrameRate
+  screenShareBitrate screenShareBitrateAuto screenShareBitrate1_5M screenShareBitrate3M screenShareBitrate5M
+  screenShareBitrate8M screenShareBitrate12M screenShareCodec screenShareCodecAuto screenSharePreference
+  screenShareMotion screenShareDetail screenShareAudio screenShareAudioOff screenShareAdaptive
+  screenShareSettingsNote screenShareGateway
   microphoneMuted outputMuted privateMessage notConfigured quickConnectFailed`.split(/\s+/);
 
 export function plainClient(): Plugin {

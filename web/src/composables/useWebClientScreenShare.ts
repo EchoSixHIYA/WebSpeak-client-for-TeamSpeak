@@ -1,23 +1,11 @@
-import { preferenceStorage } from "../services/preference-storage.js";
-import { computed, onMounted, onBeforeUnmount, ref, watch, type Ref } from "vue";
+import {
+  audioOptions, bitrateOptions, codecOptions, frameRateOptions, resolutionOptions,
+  loadSharePreferences, saveSharePreferences, shareRequest,
+} from "../voice/screen-share-preferences.js";
+import { computed, onMounted, onBeforeUnmount, reactive, ref, toRefs, watch, type Ref } from "vue";
 import type { ChannelMember, ScreenShareOutputSettings, ScreenShareStream, useVoiceWebSocket } from "./useVoiceWebSocket.js";
 
-export type ScreenShareResolutionPreset = "source" | "720p" | "1080p" | "1440p" | "2160p";
-
-export type ScreenShareBitratePreset = "auto" | "1.5" | "3" | "5" | "8" | "12";
-
-interface ScreenShareResolutionOption {
-  value: ScreenShareResolutionPreset;
-  width?: number;
-  height?: number;
-  label: string;
-}
-
-interface ScreenShareBitrateOption {
-  value: ScreenShareBitratePreset;
-  bitrate?: number;
-  label: string;
-}
+export type { ScreenShareResolutionPreset, ScreenShareBitratePreset } from "../voice/screen-share-preferences.js";
 
 interface UseWebClientScreenShareOptions {
   delivery: Pick<ReturnType<typeof useVoiceWebSocket>, "screenShareGateway" | "screenShareRoute" | "screenShareWebRtcStats"
@@ -60,36 +48,8 @@ export function useWebClientScreenShare({
   const playerElement = ref<HTMLElement | null>(null);
   const fullscreen = ref(false);
   let fullscreenPending = false;
-  const resolutionOptions: ScreenShareResolutionOption[] = [
-    { value: "source", label: "screenShareResolutionSource" },
-    { value: "720p", width: 1280, height: 720, label: "screenShareResolution720p" },
-    { value: "1080p", width: 1920, height: 1080, label: "screenShareResolution1080p" },
-    { value: "1440p", width: 2560, height: 1440, label: "screenShareResolution1440p" },
-    { value: "2160p", width: 3840, height: 2160, label: "screenShareResolution2160p" },
-  ];
-  const frameRateOptions = [5, 10, 15, 24, 30, 60];
-  const bitrateOptions: ScreenShareBitrateOption[] = [
-    { value: "auto", label: "screenShareBitrateAuto" },
-    { value: "1.5", bitrate: 1_500_000, label: "screenShareBitrate1_5M" },
-    { value: "3", bitrate: 3_000_000, label: "screenShareBitrate3M" },
-    { value: "5", bitrate: 5_000_000, label: "screenShareBitrate5M" },
-    { value: "8", bitrate: 8_000_000, label: "screenShareBitrate8M" },
-    { value: "12", bitrate: 12_000_000, label: "screenShareBitrate12M" },
-  ];
-  const storedResolution = preferenceStorage.getItem("webspeak:screen-share-resolution") as ScreenShareResolutionPreset | null;
-  const resolutionPreset = ref<ScreenShareResolutionPreset>(resolutionOptions.some((option) => option.value === storedResolution) ? storedResolution! : "1080p");
-  const storedFrameRate = Number(preferenceStorage.getItem("webspeak:screen-share-framerate"));
-  const frameRate = ref(frameRateOptions.includes(storedFrameRate) ? storedFrameRate : 60);
-  const storedBitrate = preferenceStorage.getItem("webspeak:screen-share-bitrate") as ScreenShareBitratePreset | null;
-  const bitratePreset = ref<ScreenShareBitratePreset>(bitrateOptions.some((option) => option.value === storedBitrate) ? storedBitrate! : "auto");
-  const codecOptions = ["auto", "h264", "av1", "vp8"] as const;
-  const storedCodec = preferenceStorage.getItem("webspeak:screen-share-codec");
-  const codec = ref(codecOptions.find(c => c === storedCodec) ?? "auto");
-  const preference = ref<"detail" | "motion">(preferenceStorage.getItem("webspeak:screen-share-preference") === "detail" ? "detail" : "motion");
-  const audioOptions = [0, 64, 128, 192, 256];
-  const storedAudio = preferenceStorage.getItem("webspeak:screen-share-audio");
-  const audioKbps = ref(storedAudio && audioOptions.includes(+storedAudio) ? +storedAudio : 128);
-  const autoDowngrade = ref(preferenceStorage.getItem("webspeak:screen-share-adaptive") !== "false");
+  const settings = reactive(loadSharePreferences());
+  const { resolutionPreset, frameRate, bitratePreset, codec, preference, audioKbps, autoDowngrade } = toRefs(settings);
   const routeLabel = computed(() => {
     const route = delivery.screenShareRoute.value;
     const inbound = delivery.screenShareWebRtcStats.peers.find(p => p.direction === "inbound");
@@ -184,24 +144,9 @@ export function useWebClientScreenShare({
   }
 
   async function startWithSettings(): Promise<void> {
-    const preset = resolutionOptions.find((option) => option.value === resolutionPreset.value);
-    const bitrateOption = bitrateOptions.find((option) => option.value === bitratePreset.value);
-    const settings: ScreenShareOutputSettings = {
-      ...(preset?.width && preset.height ? { maxWidth: preset.width, maxHeight: preset.height } : {}),
-      maxFrameRate: frameRate.value,
-      codec: codec.value, preference: preference.value, autoDowngrade: autoDowngrade.value,
-      ...(audioKbps.value ? { audioBitrate: audioKbps.value * 1000 } : {}),
-      ...(bitrateOption?.bitrate ? { maxBitrate: bitrateOption.bitrate } : {}),
-    };
-    preferenceStorage.setItem("webspeak:screen-share-resolution", resolutionPreset.value);
-    preferenceStorage.setItem("webspeak:screen-share-framerate", String(frameRate.value));
-    preferenceStorage.setItem("webspeak:screen-share-bitrate", bitratePreset.value);
-    preferenceStorage.setItem("webspeak:screen-share-codec", codec.value);
-    preferenceStorage.setItem("webspeak:screen-share-preference", preference.value);
-    preferenceStorage.setItem("webspeak:screen-share-audio", String(audioKbps.value));
-    preferenceStorage.setItem("webspeak:screen-share-adaptive", String(autoDowngrade.value));
+    saveSharePreferences(settings);
     settingsOpen.value = false;
-    await startScreenShare(audioKbps.value > 0, settings);
+    await startScreenShare(...shareRequest(settings));
   }
 
   // Volume and fullscreen updates must leave ongoing playback alone. A

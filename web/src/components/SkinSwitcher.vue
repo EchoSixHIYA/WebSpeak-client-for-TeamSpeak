@@ -19,6 +19,12 @@
     </button>
 
     <div v-if="open" :id="menuId" class="skin-dropdown" data-ws-part="skin.menu" role="listbox" :aria-label="menuLabel" @click.stop>
+      <button v-if="liteMode" type="button" class="skin-option skin-lite" role="option" :aria-selected="false"
+        @click="close(); liteMode.enter()">
+        <Icon name="monitor" :size="16" />
+        <span>{{ liteMode.label }}</span>
+        <span class="lite-badge" lang="en" aria-hidden="true">New</span>
+      </button>
       <button
         v-for="option in options"
         :key="option.value"
@@ -40,10 +46,6 @@
       </button>
       <button v-if="thirdPartyAllowed && pluginLibraryAvailable" type="button" class="skin-option skin-library" data-ws-part="skin.library" role="option" :aria-selected="false" @click="openLibrary">
         <Icon name="grid" :size="16" /><span>{{ libraryLabel }}</span>
-      </button>
-      <button v-if="liteMode" type="button" class="skin-option skin-lite" role="option" :aria-selected="false"
-        @click="close(); liteMode.enter()">
-        <Icon name="monitor" :size="16" /><span>{{ liteMode.label }}</span><Icon name="chevron-right" :size="14" />
       </button>
     </div>
   </div>
@@ -120,6 +122,46 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
 .skin-authorization{margin-top:6px;border-top:1px solid #8bdad8!important}
 .skin-authorization small{margin-left:auto;font-size:10px;opacity:.75}
 .skin-library{opacity:.9}
+
+.skin-option.skin-lite > .lite-badge {
+  flex: none;
+  margin-inline-start: auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: 0 7px 0 6px;
+  color: #fff;
+  background: linear-gradient(115deg, #00837f, #1463cc 55%, #7341ce);
+  box-shadow: 0 2px 6px #2563eb38, inset 0 1px 0 #ffffff50;
+  font: 750 11px/18px system-ui, sans-serif;
+  letter-spacing: .2px;
+}
+.lite-badge::before {
+  content: "";
+  width: 9px;
+  height: 10px;
+  background: #c4ffef;
+  clip-path: polygon(50% 0, 63% 36%, 100% 50%, 63% 64%, 50% 100%, 37% 64%, 0 50%, 37% 36%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lite-badge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 28%, #ffffff70, transparent 72%);
+    animation: lite-shine .85s ease-out .12s both;
+  }
+}
+@keyframes lite-shine {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@media (forced-colors: active) {
+  .lite-badge { outline: 1px solid currentColor; }
+}
 
 .skin-trigger {
   display: inline-flex;
